@@ -18,3 +18,5 @@ config/**
 slime_core/**
 !slime_core/__init__.py
 !slime_core/rewards.py
+!slime_core/movement.py
+!config/community-map.yaml

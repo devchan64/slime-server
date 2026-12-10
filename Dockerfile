@@ -5,7 +5,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt && useradd --system --uid 10001 slime && install -d -o slime /var/lib/slime
 COPY app/ ./app/
 COPY slime_core/ ./slime_core/
-COPY config/community-world.yaml ./config/community-world.yaml
+COPY config/ ./config/
 USER slime
 EXPOSE 18080
 CMD ["python", "-m", "uvicorn", "app.community_api:create_community_api", "--factory", "--host", "0.0.0.0", "--port", "18080"]

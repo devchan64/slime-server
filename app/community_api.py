@@ -11,8 +11,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.community_accounts import (
     authenticate_player_session, issue_player_session, migrate_account_tables, open_community_database,
 )
-from app.community_world import enter_world, migrate_world_tables, submit_exploration
-from app.world_table import load_community_world_table
+from app.community_world import enter_world, migrate_world_tables, move_in_world, submit_exploration
+from app.world_table import load_community_map, load_community_world_table
 
 
 class LoginCredentials(BaseModel):
@@ -27,12 +27,20 @@ class ExplorationRequest(BaseModel):
     revision: int = Field(strict=True, ge=0)
 
 
+class MoveRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    column: int
+    row: int
+    revision: int = Field(ge=0)
+
+
 def create_community_api():
     database_path = Path(os.environ["SLIME_DATABASE_PATH"])
     table_path = Path(os.environ.get("SLIME_WORLD_TABLE", Path(__file__).resolve().parents[1] / "config/community-world.yaml"))
 
     @asynccontextmanager
     async def lifespan(application):
+        application.state.surface = load_community_map(os.environ.get("SLIME_WORLD_MAP", Path(__file__).resolve().parents[1] / "config/community-map.yaml"))
         application.state.world = load_community_world_table(table_path)
         with closing(open_community_database(database_path)) as database:
             migrate_account_tables(database)
@@ -68,7 +76,17 @@ def create_community_api():
     @application.get("/v1/community/world")
     def world(player_id: str = Depends(current_player)):
         with closing(open_community_database(database_path)) as database:
-            return enter_world(database, player_id, application.state.world)
+            return enter_world(database, player_id, application.state.world, application.state.surface)
+
+    @application.post("/v1/community/move")
+    def move(command: MoveRequest, player_id: str = Depends(current_player)):
+        with closing(open_community_database(database_path)) as database:
+            try:
+                move_in_world(database, player_id, {"column": command.column, "row": command.row},
+                              command.revision, application.state.surface)
+            except ValueError as error:
+                raise HTTPException(409, str(error)) from error
+            return enter_world(database, player_id, application.state.world, application.state.surface)
 
     @application.post("/v1/community/explorations")
     def explore(command: ExplorationRequest, player_id: str = Depends(current_player)):

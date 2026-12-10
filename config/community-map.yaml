@@ -1,0 +1,6 @@
+managementId: community.map
+data:
+  columns: 4
+  rows: 3
+  start: {column: 0, row: 0}
+  blocked: [{column: 2, row: 1}]
