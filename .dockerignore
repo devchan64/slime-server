@@ -1,0 +1,16 @@
+**
+!Dockerfile
+!requirements.txt
+!app/
+app/**
+!app/__init__.py
+!app/channel_addresses.py
+!app/config_documents.py
+!app/community_accounts.py
+!app/community_api.py
+!app/community_worker.py
+!app/community_world.py
+!app/world_table.py
+!config/
+config/**
+!config/community-world.yaml

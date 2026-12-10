@@ -1,0 +1,18 @@
+x-runtime: &runtime
+  build: .
+  image: slime-community-server:local
+  volumes:
+    - world-data:/var/lib/slime
+    - ./config/community-world.yaml:/srv/slime/config/community-world.yaml:ro
+
+services:
+  api:
+    <<: *runtime
+    ports:
+      - "127.0.0.1:${SLIME_API_PORT:-18080}:18080"
+  worker:
+    <<: *runtime
+    command: ["python", "-m", "app.community_worker"]
+
+volumes:
+  world-data:

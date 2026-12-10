@@ -1,0 +1,70 @@
+"""샘플 월드의 탐사 명령을 계정별로 저장하고 worker에서 정산한다."""
+import sqlite3
+
+
+def migrate_world_tables(database):
+    with database:
+        database.execute("""CREATE TABLE IF NOT EXISTS community_explorers (
+            player_id TEXT PRIMARY KEY REFERENCES community_accounts(player_id),
+            channel TEXT NOT NULL,
+            coins INTEGER NOT NULL DEFAULT 0 CHECK(typeof(coins)='integer' AND coins >= 0),
+            revision INTEGER NOT NULL DEFAULT 0
+        )""")
+        database.execute("""CREATE TABLE IF NOT EXISTS community_explorations (
+            player_id TEXT NOT NULL REFERENCES community_explorers(player_id),
+            request_id TEXT NOT NULL,
+            revision INTEGER NOT NULL,
+            reward INTEGER NOT NULL CHECK(reward >= 0),
+            settled INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY(player_id, request_id),
+            UNIQUE(player_id, revision)
+        )""")
+
+
+def enter_world(database, player_id, world):
+    with database:
+        database.execute("""INSERT INTO community_explorers(player_id,channel) VALUES (?,?)
+                         ON CONFLICT(player_id) DO NOTHING""", (player_id, world.spawn_channel_address))
+        channel, coins, revision = database.execute(
+            "SELECT channel, coins, revision FROM community_explorers WHERE player_id=?", (player_id,)
+        ).fetchone()
+        pending = database.execute(
+            "SELECT request_id FROM community_explorations WHERE player_id=? AND settled=0", (player_id,)
+        ).fetchone()
+    return {"playerId": player_id, "channel": channel, "coins": coins, "revision": revision,
+            "pendingExploration": pending[0] if pending else None}
+
+
+def submit_exploration(database, player_id, request_id, revision, world):
+    with database:
+        database.execute("BEGIN IMMEDIATE")
+        previous = database.execute("""SELECT revision, reward, settled FROM community_explorations
+                                    WHERE player_id=? AND request_id=?""", (player_id, request_id)).fetchone()
+        if previous:
+            if previous[0] != revision:
+                raise ValueError("다른 탐사에 사용한 요청 ID입니다.")
+            return {"requestId": request_id, "reward": previous[1], "settled": bool(previous[2])}
+        current = database.execute("SELECT revision FROM community_explorers WHERE player_id=?", (player_id,)).fetchone()
+        if not current or current[0] != revision:
+            raise ValueError("현재 월드 상태를 확인한 뒤 탐사를 시작하세요.")
+        try:
+            database.execute("""INSERT INTO community_explorations(player_id,request_id,revision,reward)
+                             VALUES (?,?,?,?)""", (player_id, request_id, revision, world.fixed_reward_amount))
+        except sqlite3.IntegrityError as error:
+            raise ValueError("진행 중인 탐사가 있습니다.") from error
+    return {"requestId": request_id, "reward": world.fixed_reward_amount, "settled": False}
+
+
+def settle_next_exploration(database):
+    with database:
+        database.execute("BEGIN IMMEDIATE")
+        pending = database.execute("""SELECT player_id, request_id, reward FROM community_explorations
+                                   WHERE settled=0 ORDER BY rowid LIMIT 1""").fetchone()
+        if pending is None:
+            return False
+        player_id, request_id, reward = pending
+        database.execute("UPDATE community_explorers SET coins=coins+?, revision=revision+1 WHERE player_id=?",
+                         (reward, player_id))
+        database.execute("UPDATE community_explorations SET settled=1 WHERE player_id=? AND request_id=?",
+                         (player_id, request_id))
+    return True

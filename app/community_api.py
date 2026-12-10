@@ -1,0 +1,86 @@
+"""커뮤니티 인증과 게임 API의 공통 진입점."""
+from contextlib import asynccontextmanager, closing
+import os
+from pathlib import Path
+from uuid import UUID
+
+from fastapi import Depends, FastAPI, Header, HTTPException, Response
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.community_accounts import (
+    authenticate_player_session, issue_player_session, migrate_account_tables, open_community_database,
+)
+from app.community_world import enter_world, migrate_world_tables, submit_exploration
+from app.world_table import load_community_world_table
+
+
+class LoginCredentials(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    login_name: str = Field(min_length=1, max_length=80)
+    password: str = Field(min_length=1, max_length=256)
+
+
+class ExplorationRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    requestId: UUID
+    revision: int = Field(strict=True, ge=0)
+
+
+def create_community_api():
+    database_path = Path(os.environ["SLIME_DATABASE_PATH"])
+    table_path = Path(os.environ.get("SLIME_WORLD_TABLE", Path(__file__).resolve().parents[1] / "config/community-world.yaml"))
+
+    @asynccontextmanager
+    async def lifespan(application):
+        application.state.world = load_community_world_table(table_path)
+        with closing(open_community_database(database_path)) as database:
+            migrate_account_tables(database)
+            migrate_world_tables(database)
+        yield
+
+    application = FastAPI(lifespan=lifespan)
+
+    def current_player(authorization: str = Header(default="")):
+        scheme, _, token = authorization.partition(" ")
+        if scheme.lower() != "bearer" or not token:
+            raise HTTPException(401, "게임 세션이 필요합니다.")
+        with closing(open_community_database(database_path)) as database:
+            try:
+                return authenticate_player_session(database, token)
+            except PermissionError as error:
+                raise HTTPException(401, str(error)) from error
+
+    @application.post("/v1/auth/community/login")
+    def login(credentials: LoginCredentials, response: Response):
+        with closing(open_community_database(database_path)) as database:
+            try:
+                session = issue_player_session(database, credentials.login_name, credentials.password)
+            except PermissionError as error:
+                raise HTTPException(401, str(error)) from error
+        response.headers["Cache-Control"] = "no-store"
+        return session
+
+    @application.post("/v1/auth/session")
+    def session(player_id: str = Depends(current_player)):
+        return {"user_id": player_id, "generation": 1}
+
+    @application.get("/v1/community/world")
+    def world(player_id: str = Depends(current_player)):
+        with closing(open_community_database(database_path)) as database:
+            return enter_world(database, player_id, application.state.world)
+
+    @application.post("/v1/community/explorations")
+    def explore(command: ExplorationRequest, player_id: str = Depends(current_player)):
+        with closing(open_community_database(database_path)) as database:
+            try:
+                return submit_exploration(database, player_id, str(command.requestId),
+                                          command.revision, application.state.world)
+            except ValueError as error:
+                raise HTTPException(409, str(error)) from error
+
+    client_directory = os.environ.get("SLIME_CLIENT_DIST")
+    if client_directory:
+        application.mount("/", StaticFiles(directory=client_directory, html=True), name="community-client")
+
+    return application

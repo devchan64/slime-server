@@ -11,3 +11,30 @@ Python 환경에서 `python3 -m pip install -r requirements.txt`로 YAML 로더�
 ```bash
 python3 -c 'from app.world_table import load_community_world_table; print(load_community_world_table("config/community-world.yaml"))'
 ```
+
+## 로컬 플레이어 인증
+
+Python 가상환경에 의존성을 설치한 뒤 다음 명령을 레포 루트에서 실행합니다. 계정 생성 명령은 비밀번호를 터미널에서 입력받습니다. API와 계정 생성기는 같은 SQLite 파일을 사용합니다.
+
+```bash
+mkdir -p -m 700 .local
+export SLIME_DATABASE_PATH="$PWD/.local/community.sqlite3"
+python3 -m app.community_accounts "$SLIME_DATABASE_PATH" visitor
+python3 -m uvicorn app.community_api:create_community_api --factory --host 127.0.0.1 --port 18080
+```
+
+`POST /v1/auth/community/login`에 `login_name`과 `password`를 JSON으로 보내면 한 시간 동안 유효한 접속 토큰을 받습니다. `POST /v1/auth/session`은 Bearer 토큰을 확인해 플레이어 ID와 세션 세대를 반환합니다.
+
+## 샘플 월드 탐사
+
+API와 같은 데이터베이스 경로를 지정한 두 번째 터미널에서 `python3 -m app.community_worker`를 실행합니다. 접속 토큰으로 `GET /v1/community/world`를 호출하면 시작 채널과 보유 코인, 현재 상태의 `revision`을 확인할 수 있습니다. `POST /v1/community/explorations`에 새 UUID인 `requestId`와 현재 `revision`을 보내면 탐사를 접수합니다. worker가 정산하면 보유 코인과 상태 버전이 갱신됩니다. 연결이 끊겼을 때는 같은 요청 ID로 재시도합니다.
+
+## 공개 웹 클라이언트로 접속
+
+공개 `slime-frontend`와 `slime-assets`를 같은 상위 디렉터리에 준비합니다. 서버 API와 worker를 실행한 뒤 프런트엔드에서 `npm ci`, `npm run dev -- --mode community`를 실행합니다. 브라우저에서 `http://127.0.0.1:8080`을 열고 생성한 계정으로 월드에 입장합니다. **탐사하기**를 누르면 worker 정산 후 보유 코인이 갱신됩니다. 월드를 나갔다가 같은 계정으로 접속해 잔액을 확인할 수 있습니다.
+
+API와 같은 주소에서 정적 클라이언트를 제공하려면 프런트엔드에서 `npx vite build --mode community --outDir dist-community`로 빌드하고 API 시작 전에 `SLIME_CLIENT_DIST`를 해당 출력 디렉터리의 절대 경로로 지정합니다. 이 경우 브라우저에서 API 주소를 직접 엽니다.
+
+## Docker로 API와 worker 실행
+
+저장소 루트에서 `docker compose up --build -d`로 실행합니다. 두 서비스는 같은 데이터 볼륨을 사용합니다. `docker compose exec api python -m app.community_accounts /var/lib/slime/world.sqlite3 visitor`로 계정을 만들 수 있습니다. 샘플 테이블을 수정한 후 `docker compose restart api`로 다시 읽습니다. 호스트 포트는 `SLIME_API_PORT`로 변경할 수 있습니다.
