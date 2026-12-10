@@ -4,6 +4,7 @@ WORKDIR /srv/slime
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt && useradd --system --uid 10001 slime && install -d -o slime /var/lib/slime
 COPY app/ ./app/
+COPY slime_core/ ./slime_core/
 COPY config/community-world.yaml ./config/community-world.yaml
 USER slime
 EXPOSE 18080

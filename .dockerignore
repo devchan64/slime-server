@@ -14,3 +14,7 @@ app/**
 !config/
 config/**
 !config/community-world.yaml
+!slime_core/
+slime_core/**
+!slime_core/__init__.py
+!slime_core/rewards.py

@@ -1,6 +1,8 @@
 """샘플 월드의 탐사 명령을 계정별로 저장하고 worker에서 정산한다."""
 import sqlite3
 
+from slime_core.rewards import apply_currency_reward
+
 
 def migrate_world_tables(database):
     with database:
@@ -63,8 +65,9 @@ def settle_next_exploration(database):
         if pending is None:
             return False
         player_id, request_id, reward = pending
-        database.execute("UPDATE community_explorers SET coins=coins+?, revision=revision+1 WHERE player_id=?",
-                         (reward, player_id))
+        balance, = database.execute("SELECT coins FROM community_explorers WHERE player_id=?", (player_id,)).fetchone()
+        database.execute("UPDATE community_explorers SET coins=?, revision=revision+1 WHERE player_id=?",
+                         (apply_currency_reward(balance, reward), player_id))
         database.execute("UPDATE community_explorations SET settled=1 WHERE player_id=? AND request_id=?",
                          (player_id, request_id))
     return True
