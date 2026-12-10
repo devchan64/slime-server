@@ -1,0 +1,11 @@
+services:
+  api:
+    environment:
+      SLIME_CLIENT_DIST: /srv/community-client
+    volumes:
+      - type: bind
+        source: ${SLIME_CLIENT_DIST:?Set the host path to the built community client}
+        target: /srv/community-client
+        read_only: true
+        bind:
+          create_host_path: false

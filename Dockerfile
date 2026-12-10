@@ -3,6 +3,7 @@ ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 SLIME_DATABASE_PATH=/var/lib/sl
 WORKDIR /srv/slime
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt && useradd --system --uid 10001 slime && install -d -o slime /var/lib/slime
+COPY LICENSE ./LICENSE
 COPY app/ ./app/
 COPY slime_core/ ./slime_core/
 COPY config/ ./config/

@@ -2,6 +2,8 @@
 
 이 저장소의 코드를 이용해 비영리 커뮤니티 서버를 운영하고, 그 운영에 필요한 코드를 수정할 수 있습니다. 비영리 운영자는 별도 허가 없이 후원을 받을 수 있습니다. 수정판을 배포하거나 다른 이용자에게 서비스할 때의 소스 게시 의무는 [SLIME 비영리 소프트웨어 라이선스](LICENSE)를 따릅니다.
 
+프로젝트 팀은 서버 변경을 비공개 저장소에서 개발·검증한 뒤, 공개 샘플만으로 동작을 확인한 안정판을 이 저장소에 게시합니다.
+
 ## 모델과 생성 에셋의 이용 조건
 
 위 비영리 운영 허용은 이 프로젝트의 서버 코드에 관한 안내입니다. SLIME 제작 도구에서 사용하는 AI 모델에는 각 배포자의 이용 조건이 적용됩니다. 모델을 내려받거나 실행·수정·재배포하는 사용자는 자신이 사용하는 기본 모델·체크포인트·LoRA별로 정확한 버전의 라이선스 원문을 직접 확인하고 준수해야 합니다. 외부 생성 API를 사용했다면 생성 당시의 서비스 약관도 확인하세요.
@@ -44,6 +46,13 @@ API와 같은 주소에서 정적 클라이언트를 제공하려면 프런트�
 ## Docker로 API와 worker 실행
 
 저장소 루트에서 `docker compose up --build -d`로 실행합니다. 두 서비스는 같은 데이터 볼륨을 사용합니다. `docker compose exec api python -m app.community_accounts /var/lib/slime/world.sqlite3 visitor`로 계정을 만들 수 있습니다. 샘플 테이블을 수정한 후 `docker compose restart api`로 다시 읽습니다. 호스트 포트는 `SLIME_API_PORT`로 변경할 수 있습니다.
+
+Docker에서 빌드한 웹 클라이언트도 제공하려면 호스트의 출력 경로를 지정해 API에 읽기 전용으로 연결합니다. 별도의 웹 서버 없이 API 주소에서 게임에 접속할 수 있습니다.
+
+```bash
+export SLIME_CLIENT_DIST="$(cd ../slime-frontend/dist-community && pwd)"
+docker compose -f compose.yaml -f compose.client.yaml up --build -d
+```
 
 필드에서 동서남북으로 한 칸씩 이동할 수 있습니다. 서버가 맵 경계와 통행 제한 셀을 검사하고 현재 위치를 저장합니다. 운영자는 `config/community-map.yaml`에서 크기·시작점·통행 제한 셀을 설정합니다. 기존 플레이어가 저장한 좌표는 맵 편집 시에도 유지되므로 사용 중인 필드를 축소할 때는 좌표 이관을 함께 준비합니다.
 
