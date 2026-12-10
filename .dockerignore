@@ -20,3 +20,6 @@ slime_core/**
 !slime_core/rewards.py
 !slime_core/movement.py
 !config/community-map.yaml
+!config/community-encounter.yaml
+!app/community_encounter.py
+!slime_core/combat.py

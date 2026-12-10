@@ -13,6 +13,10 @@ def migrate_world_tables(database):
             coins INTEGER NOT NULL DEFAULT 0 CHECK(typeof(coins)='integer' AND coins >= 0),
             revision INTEGER NOT NULL DEFAULT 0
         )""")
+        database.execute("""CREATE TABLE IF NOT EXISTS community_encounters (
+            player_id TEXT PRIMARY KEY REFERENCES community_explorers(player_id),
+            remaining INTEGER NOT NULL CHECK(remaining >= 0)
+        )""")
         database.execute("""CREATE TABLE IF NOT EXISTS community_positions (
             player_id TEXT PRIMARY KEY REFERENCES community_explorers(player_id),
             column_index INTEGER NOT NULL,

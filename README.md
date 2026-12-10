@@ -40,3 +40,5 @@ API와 같은 주소에서 정적 클라이언트를 제공하려면 프런트�
 저장소 루트에서 `docker compose up --build -d`로 실행합니다. 두 서비스는 같은 데이터 볼륨을 사용합니다. `docker compose exec api python -m app.community_accounts /var/lib/slime/world.sqlite3 visitor`로 계정을 만들 수 있습니다. 샘플 테이블을 수정한 후 `docker compose restart api`로 다시 읽습니다. 호스트 포트는 `SLIME_API_PORT`로 변경할 수 있습니다.
 
 필드에서 동서남북으로 한 칸씩 이동할 수 있습니다. 서버가 맵 경계와 통행 제한 셀을 검사하고 현재 위치를 저장합니다. 운영자는 `config/community-map.yaml`에서 크기·시작점·통행 제한 셀을 설정합니다. 기존 플레이어가 저장한 좌표는 맵 편집 시에도 유지되므로 사용 중인 필드를 축소할 때는 좌표 이관을 함께 준비합니다.
+
+샘플 필드의 조우 좌표로 이동하면 **공격**을 선택할 수 있습니다. 공격 결과와 몬스터의 남은 체력은 플레이어별로 저장됩니다. 운영자는 `config/community-encounter.yaml`에서 조우 위치와 전투 수치를 설정합니다.

@@ -3,6 +3,7 @@ x-runtime: &runtime
   image: slime-community-server:local
   volumes:
     - world-data:/var/lib/slime
+    - ./config/community-encounter.yaml:/srv/slime/config/community-encounter.yaml:ro
     - ./config/community-map.yaml:/srv/slime/config/community-map.yaml:ro
     - ./config/community-world.yaml:/srv/slime/config/community-world.yaml:ro
 

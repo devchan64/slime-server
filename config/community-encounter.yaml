@@ -1,0 +1,9 @@
+managementId: community.encounter
+data:
+  name: 이끼 슬라임
+  position: {column: 1, row: 0}
+  health: 11
+  defense: 2
+  playerAttack: 6
+  minimumDamage: 1
+  guardDivisor: 3

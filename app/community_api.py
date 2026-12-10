@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.community_accounts import (
     authenticate_player_session, issue_player_session, migrate_account_tables, open_community_database,
 )
+from app.community_encounter import attack_encounter, load_encounter, read_encounter
 from app.community_world import enter_world, migrate_world_tables, move_in_world, submit_exploration
 from app.world_table import load_community_map, load_community_world_table
 
@@ -27,7 +28,12 @@ class ExplorationRequest(BaseModel):
     revision: int = Field(strict=True, ge=0)
 
 
-class MoveRequest(BaseModel):
+class RevisionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    revision: int = Field(ge=0)
+
+
+class MoveRequest(RevisionRequest):
     model_config = ConfigDict(extra="forbid", strict=True)
     column: int
     row: int
@@ -41,6 +47,7 @@ def create_community_api():
     @asynccontextmanager
     async def lifespan(application):
         application.state.surface = load_community_map(os.environ.get("SLIME_WORLD_MAP", Path(__file__).resolve().parents[1] / "config/community-map.yaml"))
+        application.state.encounter = load_encounter(os.environ.get("SLIME_ENCOUNTER_TABLE", Path(__file__).resolve().parents[1] / "config/community-encounter.yaml"), application.state.surface)
         application.state.world = load_community_world_table(table_path)
         with closing(open_community_database(database_path)) as database:
             migrate_account_tables(database)
@@ -73,10 +80,24 @@ def create_community_api():
     def session(player_id: str = Depends(current_player)):
         return {"user_id": player_id, "generation": 1}
 
+    def player_world(database, player_id):
+        state = enter_world(database, player_id, application.state.world, application.state.surface)
+        state["encounter"] = read_encounter(database, player_id, application.state.encounter)
+        return state
+
+    @application.post("/v1/community/attack")
+    def attack(command: RevisionRequest, player_id: str = Depends(current_player)):
+        with closing(open_community_database(database_path)) as database:
+            try:
+                attack_encounter(database, player_id, command.revision, application.state.encounter)
+            except ValueError as error:
+                raise HTTPException(409, str(error)) from error
+            return player_world(database, player_id)
+
     @application.get("/v1/community/world")
     def world(player_id: str = Depends(current_player)):
         with closing(open_community_database(database_path)) as database:
-            return enter_world(database, player_id, application.state.world, application.state.surface)
+            return player_world(database, player_id)
 
     @application.post("/v1/community/move")
     def move(command: MoveRequest, player_id: str = Depends(current_player)):
@@ -86,7 +107,7 @@ def create_community_api():
                               command.revision, application.state.surface)
             except ValueError as error:
                 raise HTTPException(409, str(error)) from error
-            return enter_world(database, player_id, application.state.world, application.state.surface)
+            return player_world(database, player_id)
 
     @application.post("/v1/community/explorations")
     def explore(command: ExplorationRequest, player_id: str = Depends(current_player)):
