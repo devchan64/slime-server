@@ -1,6 +1,14 @@
 # SLIME 커뮤니티 서버
 
+문서 버전: main
+
 공개 샘플 월드에서 계정을 만들고 이동·전투·탐사를 할 수 있다. `app/`의 API가 로그인과 플레이어별 권한을 확인하고 worker가 탐사 보상을 정산한다. 두 프로세스는 같은 SQLite 파일을 사용한다. `slime_core/`에는 공통 게임 규칙이 있다.
+
+## 실행 환경 선택
+
+처음 플레이할 때는 [빠른 시작](#빠른-시작)의 SQLite 샘플을 사용한다. 워크스페이스 `slime.sh`의 game-db·worker·api는 [로컬 개발용 PostgreSQL](#로컬-개발용-postgresql-게임-실행)을 사용한다. 두 API의 기본 포트는 18080이며 계정과 저장 데이터는 분리된다. 개발용 명령 목록은 이 폴더에서 `bash scripts/dev_game.sh --help`로 확인한다.
+
+신규 설치는 [빠른 시작](#빠른-시작)부터 진행한다. 아래 원장 검사와 발행은 샘플 실행에 필요하지 않다. Python 모듈 예시는 저장소 루트에서 의존성을 설치한 가상환경을 활성화하고 실행한다.
 
 ## 게임 데이터
 
@@ -27,6 +35,22 @@ python -m app.content_release --publish
 첫 명령은 원장 목록, 관리 ID, 참조, 샘플 설정과 스토리 연결을 검사하고 경로별 SHA-256으로 콘텐츠 지문을 계산한다. 두 번째 명령은 원장, 승인 목록, 샘플 설정, 스토리 실행본과 맵 잠금을 `.local/releases/<지문>.zip`에 저장한다. 기존 파일의 내용이 다르면 덮어쓰지 않는다. ZIP은 데이터 보관용이다. 이미지 빌드는 동일한 저장소 입력을 검증하며 ZIP을 자동 배포하지 않는다.
 
 전환 기간에는 편집 DB를 가리키는 별도 DB 환경 변수와 읽기 전용 계정으로 `python -m app.content_release --check-db --publish`를 실행할 수 있다. 현재 카탈로그가 지정한 버전의 원장 본문과 관리 ID를 대조한다. 미발행 초안이나 스토리의 작성 원고는 검사 대상에서 제외한다. 실행 서버에는 편집 DB 연결이 필요하지 않다. DB 편집·종료 발행이 전환될 때까지 원장 사본을 직접 수정하지 않는다.
+
+### 분리한 개발 DB에서 게임 원장 편집
+
+`app.content_editor`는 개발용 편집 DB에만 연결한다. PostgreSQL 환경 변수는 아래의 DB 설정과 같으며 게임 API와 worker는 편집 계정을 사용하지 않는다. 기존 편집 프로세스가 쓰는 DB를 직접 지정하지 않는다. 게임 스키마가 있으면 편집을 거부한다.
+
+1. 기존 개발 DB의 `content` 스키마를 전용 빈 DB로 복원한다. 원본 쓰기가 계속되는 동안 복원본은 검수 전용이다. 편집 주체를 바꾸려면 기존 쓰기와 종료 발행을 마치고 최종 스냅샷으로 다시 대조한다.
+2. 전용 스키마 소유자가 `python -m app.content_editor initialize`를 한 번 실행한다. 승인 목록의 관리 ID와 파일 본문이 DB와 일치해야 한다. 실행 계정에는 스키마 사용, 두 개발 테이블과 두 편집 테이블 조회, 개발 문서와 영수증 추가, 카탈로그와 편집 상태 갱신 권한이 필요하다.
+3. `python -m app.content_editor status`로 리비전과 발행 지문을 확인한다. 다음 명령에서 경로는 `deploy/game-ledger.json`의 키다. read는 새 파일만 만들고 리비전과 이전 해시를 출력한다. 후보를 편집한 후 한 요청에 하나의 UUID를 사용한다.
+
+```sh
+python -m app.content_editor read "$LEDGER_PATH" "$CANDIDATE"
+python -m app.content_editor edit "$LEDGER_PATH" "$CANDIDATE" \
+  --revision "$REVISION" --previous "$PREVIOUS" --request "$REQUEST_UUID"
+```
+
+성공한 편집은 DB 커밋 후 종료 전에 `.local/editor-releases/`에 승인된 실행 입력만 ZIP으로 발행한다. 발행 실패 시 `published`가 비어 있다. 동일 요청을 재전송하거나 `python -m app.content_editor flush`로 발행만 재시도할 수 있다. 같은 요청 ID에 다른 내용을 보내거나 DB·기준 파일이 별도로 변경되면 멈춘다. Git 원장과 운영 배포본은 자동 교체하지 않는다. 대사 초안과 미리보기는 기존 전용 편집 경로를 사용한다.
 
 ## 스토리 실행본과 맵 잠금
 
@@ -84,6 +108,8 @@ python3 -m uvicorn app.community_api:create_community_api --factory --host 127.0
 export SLIME_DATABASE_PATH="$PWD/.local/community.sqlite3"
 .venv/bin/python -m app.community_worker
 ```
+
+API 시작 로그와 worker 프로세스를 확인한 뒤 [웹 클라이언트와 저장 확인](#웹-클라이언트와-저장-확인)으로 이동한다. 종료할 때는 두 터미널에서 각각 Ctrl+C를 누른다. 다음 실행은 같은 DB 경로를 두 터미널에 다시 export하고 첫 터미널에서 가상환경을 활성화한 뒤 API와 worker 명령만 반복한다. Docker 볼륨과 호스트 SQLite 파일은 별개다.
 
 ## PostgreSQL 공통 스키마
 

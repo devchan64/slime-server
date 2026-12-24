@@ -8,6 +8,19 @@ export SLIME_STORY_ASSET_ROOT="$PWD/../slime-assets"
 export SLIME_REALTIME_ORIGINS="${SLIME_REALTIME_ORIGINS:-http://127.0.0.1:8080,http://localhost:8080}"
 secrets="$PWD/.local/dev-game"
 python=.venv/bin/python
+if [[ $# == 0 || ${1-} == help || ${1-} == --help || ${1-} == -h || ${2-} == --help || ${2-} == -h ]]; then
+    cat <<'HELP'
+사용법  bash scripts/dev_game.sh <명령>
+로컬 PostgreSQL 개발 환경 전용입니다. SQLite 샘플은 README의 빠른 시작을 따르세요.
+  db          Docker Compose로 game-db 준비 및 시작 (15433)
+  setup       DB 시작 후 의존성 설치, 콘텐츠 발행과 스키마 초기화
+  account 이름  자체 계정 생성 (비밀번호 입력)
+  worker      정산 프로세스 실행
+  api         별도 터미널에서 자체 인증 API 실행 (18080)
+worker와 api는 Ctrl+C로 종료합니다. DB는 별도로 중지하세요.
+HELP
+    exit 0
+fi
 case "${1:-}" in
   db)
     mkdir -p -m 700 "$secrets"
