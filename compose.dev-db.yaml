@@ -1,0 +1,21 @@
+name: slime-game-dev
+services:
+  game-db:
+    image: postgres:17.6-bookworm
+    environment:
+      POSTGRES_USER: slime_dev_owner
+      POSTGRES_DB: slime_dev
+      POSTGRES_PASSWORD_FILE: /run/secrets/admin
+    secrets: [admin]
+    ports: ["127.0.0.1:15433:5432"]
+    volumes: ["game-data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "slime_dev_owner", "-d", "slime_dev"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+secrets:
+  admin:
+    file: .local/dev-game/admin
+volumes:
+  game-data:

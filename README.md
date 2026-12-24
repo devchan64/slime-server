@@ -290,6 +290,18 @@ python -m app.postgres_game_world --initialize
 
 게임 API에서 자체 운영 토큰을 사용해 `GET /v1/game/state`를 호출하면 선택된 기존 캐릭터의 기본 상태와 현재 채널 주소, 필드에서 보이는 몬스터 요약을 조회할 수 있다. 맵을 연결한 경우 현재 맵과 서버 시각을 상태에 포함한다. 샘플 계정은 기존 `/v1/community/world`를 사용한다.
 
+### 로컬 개발용 PostgreSQL 게임 실행
+
+Linux에서 Docker Compose, Python venv, OpenSSL, sha256sum과 인접한 `slime-assets`가 필요하다. 저장소 루트에서 다음 명령을 사용한다. 이 구성은 `slime-game-dev` 프로젝트의 영구 볼륨과 호스트의 `127.0.0.1:15433`을 사용한다. 기존 DB를 변경하거나 가져오지 않는다.
+
+```bash
+bash scripts/dev_game.sh db
+bash scripts/dev_game.sh setup
+bash scripts/dev_game.sh account visitor
+```
+
+계정 생성은 최초 한 번만 실행한다. Setup은 API와 worker가 정지한 상태에서 실행한다. 관리자 및 역할별 비밀번호 파일은 Git에서 제외되는 `.local/dev-game/`에 보관한다. 볼륨과 비밀번호 파일을 함께 보존한다. 별도 터미널에서 각각 `bash scripts/dev_game.sh worker`와 `bash scripts/dev_game.sh api`를 실행한다. `http://127.0.0.1:18080/readyz`에서 준비 상태를 확인한다. worker와 API를 종료한 뒤 `docker compose -p slime-game-dev -f compose.dev-db.yaml stop game-db`로 데이터베이스만 정지한다. 다시 시작할 때는 `bash scripts/dev_game.sh db`를 사용한다.
+
 ### PostgreSQL 게임 월드 실행과 재시작 검사
 
 공개 샘플과 게임 월드는 같은 서버 이미지에서 서로 다른 경로를 사용한다. 게임 월드에 들어갈 계정은 샘플 채널에 먼저 입장시키지 않는다. 새 DB라면 위의 DB 접속 설정과 LOGIN 역할을 준비한 후 관리 역할로 다음을 실행한다. 기존 DB라면 백업을 복원한 격리 복제본에서 먼저 검증한다.
