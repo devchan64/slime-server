@@ -55,31 +55,47 @@ def fingerprint(files):
     return sha256(json.dumps(entries, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
-def verify_source(db, files):
-    """전환 기간에 편집 DB의 게임 카탈로그와 공개 대상으로 승인된 본문만 대조한다."""
-    db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
-    row = db.execute("SELECT source_hash,entries FROM content.development_catalogs "
-                     "WHERE ledger_name='ledger'").fetchone()
-    if not row or sha256(json.dumps(row["entries"], ensure_ascii=False, sort_keys=True,
-                                    separators=(",", ":")).encode()).hexdigest() != row["source_hash"]:
+def catalog_hash(entries):
+    body = json.dumps(entries, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return sha256(body.encode()).hexdigest()
+
+
+def read_catalog(db, *, lock=False):
+    query = "SELECT source_hash,entries FROM content.development_catalogs WHERE ledger_name='ledger'"
+    row = db.execute(query + (" FOR UPDATE" if lock else "")).fetchone()
+    if not row or catalog_hash(row["entries"]) != row["source_hash"]:
         raise ValueError("편집 DB 원장 카탈로그를 검증할 수 없습니다.")
+    return row
+
+
+def approved_documents(db, files, entries):
     approved = json.loads(files["deploy/game-ledger.json"], object_pairs_hook=unique_object)
     keys = [key.removeprefix("ledger/") for key in approved]
     source = db.execute("""SELECT d.path,d.source_hash,d.body
         FROM content.development_documents d JOIN content.development_catalogs c
           ON d.ledger_name=c.ledger_name AND d.source_hash=(c.entries -> d.path ->> 1)
         WHERE d.ledger_name='ledger' AND d.path=ANY(%s)""", (keys,))
-    seen = set()
+    documents = {}
     for record in source:
         key = "ledger/" + record["path"]
-        digest = sha256(files[key]).hexdigest()
-        if (row["entries"].get(record["path"]) != [approved[key], digest]
-                or record["source_hash"] != digest or record["body"] != files[key]):
+        digest = sha256(record["body"]).hexdigest()
+        if (entries.get(record["path"]) != [approved[key], digest]
+                or record["source_hash"] != digest or key in documents):
             raise ValueError(f"DB 발행본 불일치 {key}")
-        seen.add(key)
-    if seen != set(approved):
+        documents[key] = record["body"]
+    if documents.keys() != approved.keys():
         raise ValueError("DB 발행 문서 누락")
-    return len(seen)
+    return documents
+
+
+def verify_source(db, files):
+    """편집 DB에서 공개 대상으로 승인된 본문만 대조한다."""
+    db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+    documents = approved_documents(db, files, read_catalog(db)["entries"])
+    for key, body in documents.items():
+        if files[key] != body:
+            raise ValueError(f"DB 발행본 불일치 {key}")
+    return len(documents)
 
 
 def publish(files, directory):
