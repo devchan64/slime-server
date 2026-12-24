@@ -1,5 +1,8 @@
 """공개 실행본과 소비자 잠금을 읽는다. 에셋 원본 검사는 명시적으로 실행한다."""
 import argparse
+from functools import lru_cache
+import os
+import yaml
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -92,7 +95,43 @@ def read_image(doc, asset_id, root):
     return data
 
 
+# 공개 대사에 등장하는 화자만 허용한다. 실제 경로와 버전은 에셋 등록부에서 확인한다.
+SPEAKERS = {
+    "주인공": "garam", "도윤": "doyun", "유나": "yuna", "하린": "harin",
+    "모라": "mora", "라온": "raon", "다온": "daon", "서린": "seorin",
+    "미레": "mire", "무겸": "mugyeom", "로엔": "roen", "세르크": "serk",
+    "다미": "dami", "이든": "eden", "포로1": "prisoner",
+}
+
+
+def story_root():
+    return Path(os.environ.get("SLIME_STORY_ASSET_ROOT") or Path(__file__).resolve().parents[2] / "slime-assets")
+
+
+@lru_cache(maxsize=4)
+def portraits(root):
+    allowed = {f"assets/story/portraits/{name}-face-v1.webp" for name in SPEAKERS.values()}
+    records = {}
+    for group in ("a-c", "d-g", "h-l", "m", "n-p", "q-r", "s", "t-z"):
+        path = root / "ledger/catalog" / f"story-{group}.yaml"
+        if not path.is_file():
+            continue
+        for item in yaml.load(path.read_bytes(), Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader))["registrations"]:
+            if item["path"] not in allowed:
+                continue
+            key = Path(item["path"]).stem
+            if key in records or item["version"] != "v1" or not re.fullmatch("[0-9a-f]{64}", item["sha256"]):
+                raise ValueError(f"초상화 등록 오류 {key}")
+            records[key] = {"path": item["path"], "sha256": item["sha256"]}
+    return records
+
+
 def verify_assets(doc, root):
+    faces = portraits(root)
+    if len(faces) != len(SPEAKERS):
+        raise ValueError("가람편 초상화 등록 누락")
+    for key in faces:
+        read_image({"assets": faces}, key, root)
     source = root / "assets/maps"
     with open_verified_map_read_snapshot():
         files = validate_map_asset_sources(source)

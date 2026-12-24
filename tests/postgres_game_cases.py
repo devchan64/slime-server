@@ -2019,6 +2019,55 @@ class GameTests(TestCase):
         self.assertEqual({r["id"]:r["quantity"] for r in state["me"]["bag"]["items"]},{"hide":8})
         self.assertEqual(self.client.post(url,json=dict(cmd,requestId=str(uuid4()),expectedVersion=7)).status_code,409)
 
+    def test_garam_first_login(self):
+        from app.map_asset_source import MAP_ASSET_ROOT_DIRECTORY
+        from app.postgres_game_world import load_worlds
+        from psycopg.types.json import Jsonb
+        if not MAP_ASSET_ROOT_DIRECTORY.is_dir():
+            self.skipTest("공개 맵 에셋 필요")
+        maps = {}
+        worlds = load_worlds(maps)
+        self.client.app.state.fields = maps
+        with connect() as db:
+            channel = "zgaram1"
+            db.execute("INSERT INTO game.channels(id,data) VALUES (%s,%s)", (channel, Jsonb(worlds["meadow"])))
+            db.execute("INSERT INTO game.channel_directory(channel_id,map_definition_id,address) VALUES (%s,'meadow',%s)",
+                       (channel, channel))
+        self.assertEqual(self.client.get("/v1/game/state").json()["code"], "PLAYER_REQUIRED")
+
+        def command(path, version, **args):
+            response = self.client.post(path, json=dict(requestId=str(uuid4()), expectedVersion=version, **args))
+            self.assertEqual(response.status_code, 200, response.text[:200])
+            return response.json()["state"]["me"]
+
+        me = command("/v2/players/me", 0, nickname="초행자")
+        self.assertEqual(me["nickname"], "초행자")
+        self.assertEqual(me["protagonistNames"]["ko"], "가람")
+        me = command("/v1/world/enter", me["version"])
+        self.assertEqual(me["mode"], "FIELD")
+        self.assertEqual(me["storyPrologue"]["sceneId"], "opening")
+        seen = set()
+        for _ in range(24):
+            step = me["storyPrologue"]
+            seen.add(step["op"])
+            if step["op"] == "choice":
+                self.assertEqual([o["id"] for o in step["options"]], ["HOLD_CARGO", "RETIE_ROPE"])
+                break
+            if step["op"] == "say":
+                self.assertFalse(me["storyProloguePending"])
+                self.assertIn("유나", step["fieldStage"]["cast"])
+                self.assertTrue(step["illustration"]["url"])
+                if step["actor"] == "유나":
+                    self.assertIn("yuna-face-v1", step["speakerPortrait"])
+                    self.assertEqual(self.client.get(step["speakerPortrait"]).status_code, 200)
+            me = command("/v1/game/story/prologue", me["version"], action=step["action"], stepRequestId=step["requestId"])
+        else:
+            self.fail("첫 선택지에 도달하지 못했습니다.")
+        self.assertTrue({"show", "say", "motion"} <= seen)
+        me = command("/v1/game/story/prologue", me["version"], action="HOLD_CARGO", stepRequestId=step["requestId"])
+        self.login()
+        self.assertEqual(self.client.get("/v1/game/state").json()["me"]["storyPrologue"], me["storyPrologue"])
+
     def test_travel_and_story(self):
         from app.map_asset_source import MAP_ASSET_ROOT_DIRECTORY
         from app.postgres_game_world import initialize, load_worlds

@@ -71,6 +71,8 @@ PostgreSQL 게임 이미지는 빌드 중에 장면 연결과 잠금 참조를 �
 docker run --rm --network none \
   -v "$PWD/../slime-assets/assets/maps:/data/assets/maps:ro" \
   -v "$PWD/../slime-assets/assets/story/illustrations:/data/assets/story/illustrations:ro" \
+  -v "$PWD/../slime-assets/assets/story/portraits:/data/assets/story/portraits:ro" \
+  -v "$PWD/../slime-assets/ledger/catalog:/data/ledger/catalog:ro" \
   slime-postgres-game:local python -m app.story_release --assets /data
 ```
 
@@ -513,6 +515,7 @@ docker compose -f compose.postgres.yaml -f compose.fields.yaml -f compose.story.
 
 - `GET /v1/game/story/opening`에서 오프닝 삽화 순서를 확인한다. 삽화 요청은 발행본에 있는 ID만 허용하며 파일 해시가 맞지 않으면 전송하지 않는다.
 - `GET /v1/game/state`의 `me.storyPrologue`에서 현재 단계와 목표 위치를 확인한다. `POST /v1/game/story/prologue`에 새 UUID인 `requestId`, `expectedVersion`, 현재 단계의 `requestId`를 옮긴 `stepRequestId`, `action`을 보낸다. 선택과 조사 단계는 각각 `options`와 `targets`의 ID를 행동으로 사용한다. 다른 단계는 응답에 표시된 행동을 보낸다.
+- 가람편에서 계정 닉네임과 주인공 이름은 구분한다. 장면에 따라 앞선 낭독문 `readingTurns`, 등록된 화자 초상 `speakerPortrait`, 인물 배치 `fieldStage`를 함께 제공한다.
 - 전투 행동은 서버에서 별도 1인 전투를 시작한다. 이후 기존 전투 명령을 사용한다. 서버가 승패와 항복 결과에 따라 이야기 단계를 변경한다. 일반 사냥 보상은 지급하지 않는다.
 - 공개 실행본의 진행 상태는 플레이어 데이터의 `garamPlayback`에 저장한다. 기존 `storyPrologue` 저장값은 자동 변환하지 않으며 공개 체크포인트가 없으면 오프닝부터 시작한다. 발행본과 체크포인트가 맞지 않으면 진행을 차단한다.
 

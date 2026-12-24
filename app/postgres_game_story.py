@@ -16,7 +16,7 @@ from app.story_engine import (
     project_story_step,
     start_story_playback,
 )
-from app.story_release import load_release
+from app.story_release import load_release, SPEAKERS, portraits, story_root
 from slime_core.battle_spawn_positions import select_battle_positions
 from slime_core.health_precision import read_health_hundredths
 
@@ -74,6 +74,36 @@ def required_region(step, state, bindings):
     return None
 
 
+def portrait(actor):
+    if actor in SPEAKERS:
+        key = SPEAKERS[actor] + "-face-v1"
+        record = portraits(story_root()).get(key)
+        if record:
+            return f"/v1/game/story/illustrations/{key}?sha256={record['sha256']}"
+
+
+def project_stage(graph, state, stage):
+    # 현재 위치까지만 투영한다. 다음 연출과 경로는 보내지 않는다.
+    anchors = dict(stage["anchors"])
+    cast = {name: dict(pose) for name, pose in stage["cast"].items()}
+    for key, command in graph.steps.items():
+        if key == state.step_id:
+            break
+        actor = command.get("actor")
+        op = command["op"]
+        if op == "moveVisual" and actor in cast:
+            anchor = "end-" + key
+            anchors[anchor] = stage["paths"][command["path"]][-1]
+            cast[actor]["anchor"] = anchor
+        elif op == "disappear":
+            cast.pop(actor, None)
+        elif op == "appear":
+            cast[actor] = dict(anchor=command["anchor"], direction=command.get("direction", "right"))
+        elif op == "face" and actor in cast:
+            cast[actor]["direction"] = command["direction"]
+    return dict(mapId=stage["mapId"], anchors=anchors, cast=cast)
+
+
 def view(data):
     if data.get("achievementSeasonId") != "initial":
         return None
@@ -83,10 +113,24 @@ def view(data):
         return {"status": "CHECKPOINT_MISMATCH"}
     step = graph.steps[state.step_id]
     result = project_story_step(graph, state)
-    result.update(sceneId=scene, stepId=state.step_id)
+    result.update(sceneId=scene, stepId=state.step_id, title=graph.header.get("title"))
     if state.completed:
         return result
     result["region"] = required_region(step, state, bindings)
+    result["beatIndex"] = state.sequence
+    if bindings.get("stage"):
+        result["fieldStage"] = project_stage(graph, state, bindings["stage"])
+    if step["op"] == "say":
+        result["speakerPortrait"] = portrait(step["actor"])
+    turns = []
+    for line in bindings.get("narration", {}).get(state.step_id, []):
+        turn = dict(speaker=line["actor"], line=line["text"], speakerPortrait=portrait(line["actor"]))
+        if "picture" in line:
+            image = release()[0]["scenes"][scene]["pictures"][line["picture"]]
+            turn["propImage"] = dict(url=image_url(image["asset"]), alt=image["alt"], kind="scene")
+        turns.append(turn)
+    if turns:
+        result["readingTurns"] = turns
     picture_id = bindings.get("illustrations", {}).get("screens", {}).get(state.step_id)
     picture = release()[0]["scenes"][scene].get("pictures", {}).get(picture_id)
     if picture and picture.get("asset"):

@@ -1,8 +1,6 @@
 """선택된 플레이어의 맵 전환, 경비센터 발급, 가람편 입력."""
 
-import os
 from hashlib import sha256 as digest256
-from pathlib import Path
 from typing import Annotated
 from uuid import uuid4
 
@@ -20,7 +18,7 @@ from app.postgres_game_encounter import Command
 from app.postgres_game_maps import INITIAL_MAPS
 from app.postgres_game_players import access_token, lock_roster, snapshot
 from app.rule_errors import require
-from app.story_release import read_image
+from app.story_release import read_image, portraits, story_root
 from app.waypoints import waypoint_arrival
 
 router = APIRouter()
@@ -290,10 +288,12 @@ def prologue(body: Story, request: Request, token: Token):
 @router.get("/v1/game/story/illustrations/{asset}")
 def illustration(asset: str, sha256: str | None = None):
     doc = story.release()[0]
+    root = story_root()
+    if asset not in doc["assets"]:
+        doc = {"assets": portraits(root)}
     record = doc["assets"].get(asset)
     if not record or (sha256 is not None and record["sha256"] != sha256):
         raise HTTPException(404, "등록된 삽화가 없습니다.")
-    root = os.environ.get("SLIME_STORY_ASSET_ROOT") or Path(__file__).resolve().parents[2] / "slime-assets"
     try:
         data = read_image(doc, asset, root)
     except (OSError, ValueError) as exc:

@@ -9,3 +9,15 @@ services:
         read_only: true
         bind:
           create_host_path: false
+      - type: bind
+        source: ${SLIME_STORY_ASSET_ROOT:?}/assets/story/portraits
+        target: /srv/story-source/assets/story/portraits
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${SLIME_STORY_ASSET_ROOT:?}/ledger/catalog
+        target: /srv/story-source/ledger/catalog
+        read_only: true
+        bind:
+          create_host_path: false

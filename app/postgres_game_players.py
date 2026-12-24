@@ -178,6 +178,10 @@ def snapshot(db, session, player):
     me.update(automaticPattern=data.get("automaticPattern"), skills=data.get("skills", {}), battleSkillLoadout=data.get("battleSkillLoadout", []),
               battleSkillSlotLimit=catalog()["skillIndex"]["loadoutLimit"])
     me.update(id=player["id"], nickname=data["name"], bag=bag(data), storyPrologue=story_view(data))
+    if data.get("achievementSeasonId") == "initial":
+        me["protagonistNames"] = (dict(ko=data["name"], en=data["name"]) if data.get("openWorldOnly")
+                                  else dict(ko="가람", en="Garam"))
+        me["storyProloguePending"] = me["storyProloguePending"] and me["storyPrologue"].get("sceneId") == "opening"
     party = world.get("parties", {}).get(data.get("partyId"))
     if party and player["id"] in party["members"]:
         party = {key: party[key] for key in ("id", "leader", "members")}
