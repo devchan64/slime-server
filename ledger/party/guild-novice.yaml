@@ -1,0 +1,13 @@
+managementId: config.party.guild-novice
+data:
+  version: 2
+  candidateId: guild:novice
+  name: 초보 길드원
+  englishName: Novice Guild Member
+  totalCP: 1
+  body: 1
+  intellect: 1
+  spirit: 1
+  startingSkillLevel: 1
+  contractDays: 7
+  costP: 0

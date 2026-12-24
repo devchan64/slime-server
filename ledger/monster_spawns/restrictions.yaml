@@ -1,0 +1,25 @@
+managementId: config.monster-spawns.restrictions
+data:
+  version: 1
+  allowedSpeciesByMap:
+    meadow:
+    - slime
+    - field-rabbit
+    - lantern-moth
+    - reed-crawler
+    - stone-crab
+    granary-flats:
+    - slime
+    - field-rabbit
+    old-orchard:
+    - slime
+    - lantern-moth
+    - moss-turtle
+    wind-hills:
+    - slime
+    - ridge-boar
+    - field-rabbit
+  passiveSmallMaps:
+  - granary-flats
+  passiveSmallMediumMaps:
+  - old-orchard

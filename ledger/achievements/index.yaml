@@ -1,0 +1,52 @@
+managementId: config.achievements.index
+data:
+  version: 1
+  includes:
+    achievements:
+      general-guild-dissection-practice: general/guild-dissection-practice.yaml
+      seasonal_daily_login: seasonal/daily-login.yaml
+      general-hunt-ash-fox: general/general-hunt-ash-fox.yaml
+      general-hunt-beast: general/general-hunt-beast.yaml
+      general-hunt-crystal-bat: general/general-hunt-crystal-bat.yaml
+      general-hunt-crystal-lizard: general/general-hunt-crystal-lizard.yaml
+      general-hunt-ember-hedgehog: general/general-hunt-ember-hedgehog.yaml
+      general-hunt-field-rabbit: general/general-hunt-field-rabbit.yaml
+      general-hunt-giant: general/general-hunt-giant.yaml
+      general-hunt-lantern-moth: general/general-hunt-lantern-moth.yaml
+      general-hunt-mist-frog: general/general-hunt-mist-frog.yaml
+      general-hunt-moss-turtle: general/general-hunt-moss-turtle.yaml
+      general-hunt-reed-crawler: general/general-hunt-reed-crawler.yaml
+      general-hunt-ridge-boar: general/general-hunt-ridge-boar.yaml
+      general-hunt-sand-scorpion: general/general-hunt-sand-scorpion.yaml
+      general-hunt-slime: general/general-hunt-slime.yaml
+      general-hunt-stone-crab: general/general-hunt-stone-crab.yaml
+      general-hunt-ash-fox-10: general/general-hunt-ash-fox-10.yaml
+      general-hunt-ash-fox-100: general/general-hunt-ash-fox-100.yaml
+      general-hunt-beast-10: general/general-hunt-beast-10.yaml
+      general-hunt-beast-100: general/general-hunt-beast-100.yaml
+      general-hunt-crystal-bat-10: general/general-hunt-crystal-bat-10.yaml
+      general-hunt-crystal-bat-100: general/general-hunt-crystal-bat-100.yaml
+      general-hunt-crystal-lizard-10: general/general-hunt-crystal-lizard-10.yaml
+      general-hunt-crystal-lizard-100: general/general-hunt-crystal-lizard-100.yaml
+      general-hunt-ember-hedgehog-10: general/general-hunt-ember-hedgehog-10.yaml
+      general-hunt-ember-hedgehog-100: general/general-hunt-ember-hedgehog-100.yaml
+      general-hunt-field-rabbit-10: general/general-hunt-field-rabbit-10.yaml
+      general-hunt-field-rabbit-100: general/general-hunt-field-rabbit-100.yaml
+      general-hunt-giant-10: general/general-hunt-giant-10.yaml
+      general-hunt-giant-100: general/general-hunt-giant-100.yaml
+      general-hunt-lantern-moth-10: general/general-hunt-lantern-moth-10.yaml
+      general-hunt-lantern-moth-100: general/general-hunt-lantern-moth-100.yaml
+      general-hunt-mist-frog-10: general/general-hunt-mist-frog-10.yaml
+      general-hunt-mist-frog-100: general/general-hunt-mist-frog-100.yaml
+      general-hunt-moss-turtle-10: general/general-hunt-moss-turtle-10.yaml
+      general-hunt-moss-turtle-100: general/general-hunt-moss-turtle-100.yaml
+      general-hunt-reed-crawler-10: general/general-hunt-reed-crawler-10.yaml
+      general-hunt-reed-crawler-100: general/general-hunt-reed-crawler-100.yaml
+      general-hunt-ridge-boar-10: general/general-hunt-ridge-boar-10.yaml
+      general-hunt-ridge-boar-100: general/general-hunt-ridge-boar-100.yaml
+      general-hunt-sand-scorpion-10: general/general-hunt-sand-scorpion-10.yaml
+      general-hunt-sand-scorpion-100: general/general-hunt-sand-scorpion-100.yaml
+      general-hunt-slime-10: general/general-hunt-slime-10.yaml
+      general-hunt-slime-100: general/general-hunt-slime-100.yaml
+      general-hunt-stone-crab-10: general/general-hunt-stone-crab-10.yaml
+      general-hunt-stone-crab-100: general/general-hunt-stone-crab-100.yaml

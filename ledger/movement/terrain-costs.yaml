@@ -1,0 +1,269 @@
+managementId: config.movement.terrain-costs
+data:
+  version: 4
+  rollTarget: destination_tile
+  rows:
+  - tileId: ash
+    walkable: true
+    fp:
+      baseCost: 1
+      extraChanceBasisPoints: 2000
+      extraCost: 1
+    ap:
+      baseCost: 1
+      extraChanceBasisPoints: 1500
+      extraCost: 1
+  - tileId: boulder
+    walkable: false
+    fp: null
+    ap: null
+  - tileId: dew
+    walkable: true
+    fp:
+      baseCost: 1
+      extraChanceBasisPoints: 1500
+      extraCost: 1
+    ap:
+      baseCost: 1
+      extraChanceBasisPoints: 1000
+      extraCost: 1
+  - tileId: flowers
+    walkable: true
+    fp:
+      baseCost: 1
+      extraChanceBasisPoints: 1000
+      extraCost: 1
+    ap:
+      baseCost: 1
+      extraChanceBasisPoints: 500
+      extraCost: 1
+  - tileId: grass
+    walkable: true
+    fp:
+      baseCost: 1
+      extraChanceBasisPoints: 500
+      extraCost: 1
+    ap:
+      baseCost: 1
+      extraChanceBasisPoints: 500
+      extraCost: 1
+  - tileId: gravel
+    walkable: true
+    fp:
+      baseCost: 1
+      extraChanceBasisPoints: 2500
+      extraCost: 1
+    ap:
+      baseCost: 1
+      extraChanceBasisPoints: 2000
+      extraCost: 1
+  - tileId: leaf-litter
+    walkable: true
+    fp:
+      baseCost: 1
+      extraChanceBasisPoints: 2000
+      extraCost: 1
+    ap:
+      baseCost: 1
+      extraChanceBasisPoints: 1500
+      extraCost: 1
+  - tileId: moss
+    walkable: true
+    fp:
+      baseCost: 1
+      extraChanceBasisPoints: 2000
+      extraCost: 1
+    ap:
+      baseCost: 1
+      extraChanceBasisPoints: 2000
+      extraCost: 1
+  - tileId: mud
+    walkable: true
+    fp:
+      baseCost: 1
+      extraChanceBasisPoints: 4000
+      extraCost: 2
+    ap:
+      baseCost: 1
+      extraChanceBasisPoints: 3500
+      extraCost: 1
+  - tileId: paving
+    walkable: true
+    fp:
+      baseCost: 1
+      extraChanceBasisPoints: 0
+      extraCost: 0
+    ap:
+      baseCost: 1
+      extraChanceBasisPoints: 0
+      extraCost: 0
+  - tileId: reed-bed
+    walkable: true
+    fp:
+      baseCost: 1
+      extraChanceBasisPoints: 3000
+      extraCost: 2
+    ap:
+      baseCost: 1
+      extraChanceBasisPoints: 2500
+      extraCost: 1
+  - tileId: road
+    walkable: true
+    fp:
+      baseCost: 1
+      extraChanceBasisPoints: 0
+      extraCost: 0
+    ap:
+      baseCost: 1
+      extraChanceBasisPoints: 0
+      extraCost: 0
+  - tileId: stone
+    walkable: true
+    fp:
+      baseCost: 1
+      extraChanceBasisPoints: 1000
+      extraCost: 1
+    ap:
+      baseCost: 1
+      extraChanceBasisPoints: 1000
+      extraCost: 1
+  - tileId: wall
+    walkable: false
+    fp: null
+    ap: null
+  - tileId: water
+    walkable: false
+    fp: null
+    ap: null
+  - tileId: cactus
+    walkable: false
+    fp: null
+    ap: null
+  - tileId: shallow-water
+    walkable: false
+    fp: null
+    ap: null
+  - tileId: deep-water
+    walkable: false
+    fp: null
+    ap: null
+  - tileId: dry-soil-branches
+    walkable: true
+    fp:
+      baseCost: 1
+      extraChanceBasisPoints: 2500
+      extraCost: 1
+    ap:
+      baseCost: 1
+      extraChanceBasisPoints: 2000
+      extraCost: 1
+  - tileId: wind-swept-grass
+    walkable: true
+    fp:
+      baseCost: 1
+      extraChanceBasisPoints: 1500
+      extraCost: 1
+    ap:
+      baseCost: 1
+      extraChanceBasisPoints: 1000
+      extraCost: 1
+  - tileId: upland-grass-earth
+    walkable: true
+    fp:
+      baseCost: 1
+      extraChanceBasisPoints: 500
+      extraCost: 1
+    ap:
+      baseCost: 1
+      extraChanceBasisPoints: 500
+      extraCost: 1
+  - tileId: upland-rock-grass
+    walkable: true
+    fp:
+      baseCost: 1
+      extraChanceBasisPoints: 1000
+      extraCost: 1
+    ap:
+      baseCost: 1
+      extraChanceBasisPoints: 1000
+      extraCost: 1
+  - tileId: golden-grain-field
+    walkable: true
+    fp:
+      baseCost: 1
+      extraChanceBasisPoints: 1000
+      extraCost: 1
+    ap:
+      baseCost: 1
+      extraChanceBasisPoints: 500
+      extraCost: 1
+  - tileId: tilled-furrows
+    walkable: true
+    fp:
+      baseCost: 1
+      extraChanceBasisPoints: 4000
+      extraCost: 2
+    ap:
+      baseCost: 1
+      extraChanceBasisPoints: 3500
+      extraCost: 1
+  - tileId: farm-embankment
+    walkable: true
+    fp:
+      baseCost: 1
+      extraChanceBasisPoints: 2500
+      extraCost: 1
+    ap:
+      baseCost: 1
+      extraChanceBasisPoints: 2000
+      extraCost: 1
+  - tileId: fallen-orchard-fruit
+    walkable: true
+    fp:
+      baseCost: 1
+      extraChanceBasisPoints: 2000
+      extraCost: 1
+    ap:
+      baseCost: 1
+      extraChanceBasisPoints: 1500
+      extraCost: 1
+  - tileId: dirt-road
+    walkable: true
+    fp:
+      baseCost: 1
+      extraChanceBasisPoints: 0
+      extraCost: 0
+    ap:
+      baseCost: 1
+      extraChanceBasisPoints: 0
+      extraCost: 0
+  - tileId: stone-road
+    walkable: true
+    fp:
+      baseCost: 1
+      extraChanceBasisPoints: 0
+      extraCost: 0
+    ap:
+      baseCost: 1
+      extraChanceBasisPoints: 0
+      extraCost: 0
+  - tileId: fractured-bedrock
+    walkable: true
+    fp:
+      baseCost: 1
+      extraChanceBasisPoints: 1000
+      extraCost: 1
+    ap:
+      baseCost: 1
+      extraChanceBasisPoints: 1000
+      extraCost: 1
+  - tileId: angular-quarry-scree
+    walkable: true
+    fp:
+      baseCost: 1
+      extraChanceBasisPoints: 2500
+      extraCost: 1
+    ap:
+      baseCost: 1
+      extraChanceBasisPoints: 2000
+      extraCost: 1

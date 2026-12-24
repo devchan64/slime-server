@@ -1,0 +1,54 @@
+managementId: config.production.consumable-batch-recipes
+data:
+  version: 1
+  items:
+    clean-bandage:
+      version: 2
+      slots:
+      - materialId: woven-cloth
+        quantity: 1
+        contributionWeight: 1
+        source: production_batch
+      - materialId: clean-water
+        quantity: 1
+        contributionWeight: 0
+        source: inventory_material
+    cooling-wrap:
+      version: 2
+      slots:
+      - materialId: woven-cloth
+        quantity: 1
+        contributionWeight: 1
+        source: production_batch
+      - materialId: clean-water
+        quantity: 2
+        contributionWeight: 0
+        source: inventory_material
+    herb-poultice:
+      version: 2
+      slots:
+      - materialId: herb-extract-low
+        quantity: 2
+        contributionWeight: 3
+        source: refined_material
+        allowedMaterialIds: [herb-extract-low]
+      - materialId: woven-cloth
+        quantity: 1
+        contributionWeight: 1
+        source: production_batch
+      - materialId: clean-water
+        quantity: 1
+        contributionWeight: 0
+        source: inventory_material
+    scent-sachet:
+      version: 2
+      slots:
+      - materialId: herb-extract-low
+        quantity: 2
+        contributionWeight: 1
+        source: refined_material
+        allowedMaterialIds: [herb-extract-low]
+      - materialId: woven-cloth
+        quantity: 1
+        contributionWeight: 1
+        source: production_batch

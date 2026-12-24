@@ -1,0 +1,9 @@
+managementId: config.skills.entries.speaking
+data:
+  name: 말하기
+  icon: ✧
+  description: 말로 표현하고 전달하는 능숙함
+  initial: true
+  english:
+    name: "Speaking"
+    description: "Proficiency in expressing and communicating through speech."

@@ -1,0 +1,11 @@
+managementId: config.materials.ember-ash
+data:
+  name: 잿빛 가루
+  englishName: Ember Ash
+  description: 잿빛 가루 제작 재료.
+  valueP: 4
+  # 기본 단위 보완: 건조 재 한 봉은 부피 대비 가벼운 50g을 사용한다.
+  weightG: 50
+  sources:
+  - monster_drop
+  processingStage: raw

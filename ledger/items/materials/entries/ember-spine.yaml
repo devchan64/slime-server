@@ -1,0 +1,11 @@
+managementId: config.materials.ember-spine
+data:
+  name: 불씨 가시
+  englishName: Ember Spine
+  description: 불씨고슴도치에게서 얻는 가공용 수집품.
+  valueP: 5
+  # 기본 단위 보완: 가공용 가시 한 묶음을 100g으로 정의한다.
+  weightG: 100
+  sources:
+  - monster_drop
+  processingStage: raw

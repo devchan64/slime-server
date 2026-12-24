@@ -1,0 +1,163 @@
+"""잠금 에셋으로 필드·도시의 이동 가능 위치와 양방향 연결을 구성한다."""
+
+from app.waypoints import waypoint_arrival
+
+# 가람편 공개 실행본의 initial 시즌 이동 범위
+INITIAL_MAPS = frozenset(
+    [
+        "meadow",
+        "iseulon",
+        "mist-lake",
+        "reed-crossing",
+        "reedhaven",
+        "wind-hills",
+        "boar-ridge",
+        "broken-quarry",
+        "stonewarm",
+        "grove",
+        "old-orchard",
+        "windrow-road",
+        "granary-flats",
+        "grainstead",
+        "silver-marsh",
+        "pebble-shore",
+        "brine-bank",
+        "saltford",
+    ]
+)
+
+
+def gates_for(terrain, gates):
+    width, height = terrain["columns"], terrain["rows"]
+    connections = []
+    for gate in gates["connections"]:
+        side, offset = gate["direction"], gate["edgeOffset"]
+        if offset == "center":
+            offset = (width if side in ("north", "south") else height) // 2
+        x, y = {
+            "west": (0, offset),
+            "east": (width - 1, offset),
+            "north": (offset, 0),
+            "south": (offset, height - 1),
+        }[side]
+        connections.append(dict(gate, column=x, row=y))
+    return connections
+
+
+def town_map(name, layout, properties):
+    width, height = layout["columns"], layout["rows"]
+    cells = {
+        (x, y) for y, row in enumerate(layout["terrainRows"]) for x, c in enumerate(row) if c not in "whqb"
+    }
+    facilities = []
+    for b in layout["buildings"]:
+        origin = b["origin"]
+        cells.difference_update(
+            (origin["column"] + x, origin["row"] + y) for x in range(b["width"]) for y in range(b["height"])
+        )
+        facilities.append({k: b[k] for k in ("facilityId", "name", "entrance") if k in b})
+    for obj in layout.get("objects", []):
+        attrs = obj | properties.get(obj.get("textureKey"), {})
+        if attrs.get("billboardBlocksMovement"):
+            origin = obj["position"]
+            cells.difference_update(
+                (origin["column"] + x, origin["row"] + y)
+                for x in range(attrs["groundFootprintColumns"])
+                for y in range(attrs["groundFootprintRows"])
+            )
+    return {
+        "name": name,
+        "town": True,
+        "terrain": {"columns": width, "rows": height},
+        "cells": cells,
+        "edges": set(),
+        "tiles": layout["terrainRows"],
+        "connections": layout["connections"],
+        "facilities": facilities,
+        "spawn": {"startPoint": layout["startPoint"], "safeRadius": width + height},
+        "slots": {},
+        "sizes": {},
+    }
+
+
+def link_maps(maps, cities, policy):
+    for name, field in maps.items():
+        town = field.get("town", False)
+        width, height = field["terrain"]["columns"], field["terrain"]["rows"]
+        blocked = [
+            {"column": x, "row": y}
+            for y in range(height)
+            for x in range(width)
+            if (x, y) not in field["cells"]
+        ]
+        guards = []
+        for gate in field["connections"]:
+            dest = gate["target"]
+            if town:
+                reverse = [
+                    g
+                    for g in maps[dest]["connections"]
+                    if g["target"] == name and g.get("targetWaypointId", gate["id"]) == gate["id"]
+                ]
+                if len(reverse) != 1:
+                    raise ValueError(f"도시 연결 불일치 {name}/{gate['id']}")
+                gate["targetWaypointId"] = reverse[0]["id"]
+            elif dest in cities:
+                guards.append(
+                    {
+                        "id": gate["id"] + "-guard-center",
+                        "cityId": dest,
+                        "mapId": name,
+                        "connectionId": gate["id"],
+                        "position": {"column": gate["column"], "row": gate["row"]},
+                    }
+                )
+        field["policy"] = policy
+        field["view"] = dict(
+            id=name,
+            columns=width,
+            rows=height,
+            blocked=blocked,
+            safeTown=town,
+            connections=field["connections"],
+            guardCenters=guards,
+            facilities=field.get("facilities", []),
+            terrainRows=field["tiles"],
+            **field["spawn"],
+        )
+    for field in maps.values():
+        for gate in field["connections"]:
+            waypoint_arrival(field["view"], gate, maps[gate["target"]]["view"])
+
+
+def attach_world_catalog(fields, asset):
+    from app.postgres_game_layout import calculate_world_map_positions
+
+    positions = calculate_world_map_positions(fields)
+    names = asset("map_names/index.yaml")["includes"]["maps"]
+    layout = asset("world-map.yaml")["maps"]
+    if fields.keys() != names.keys() or fields.keys() != layout.keys():
+        raise ValueError("월드맵 이름과 표시 대상 불일치")
+    offsets = dict(west=(-1, 0), east=(1, 0), north=(0, -1), south=(0, 1))
+    if len({(n["column"], n["row"]) for n in layout.values()}) != len(fields):
+        raise ValueError("월드맵 위치 중복")
+    for key, field in fields.items():
+        node = layout[key]
+        translations = asset("map_names/" + names[key])
+        base = dict(id=key, name=translations["ko"], nameTranslations=translations,
+                    safeTown=field["view"]["safeTown"])
+        links = []
+        for gate in field["connections"]:
+            other = layout[gate["target"]]
+            delta = [other[k] - node[k] for k in ("column", "row")]
+            reverse = fields[gate["target"]]["connections"]
+            if (tuple((d > 0) - (d < 0) for d in delta) != offsets[gate["direction"]]
+                    or not any(r["target"] == key and r["id"] == gate["targetWaypointId"]
+                               and r["targetWaypointId"] == gate["id"] for r in reverse)):
+                raise ValueError(f"월드맵 연결 오류 {key}/{gate['id']}")
+            links.append({k: gate[k] for k in ("target", "direction", "id", "targetWaypointId")})
+        x, y = positions[key]
+        field["worldV1"] = dict(base, column=x, row=y, connections=[
+            dict(target=g["target"], direction=g["direction"]) for g in links])
+        field["worldV2"] = dict(base, column=node["column"], row=node["row"],
+                                thumbnailId=node["thumbnailId"], connections=links)

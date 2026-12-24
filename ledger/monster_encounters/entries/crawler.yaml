@@ -1,0 +1,5 @@
+managementId: config.monster-encounters.crawler
+data:
+  speciesId: reed-crawler
+  sizeClass: small
+  enemyCount: 1

@@ -1,0 +1,57 @@
+managementId: config.monster-spawns.maps.clover-bank
+data:
+- id: clover-bank-slime-fixed
+  kind: passive
+  encounterId: passive
+  disposition: PASSIVE
+  aggroRange: 2
+  placement:
+    type: FIXED
+    positions:
+    - column: 14
+      row: 14
+    - column: 18
+      row: 14
+    - column: 14
+      row: 18
+  respawnSeconds: 30
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 3
+- id: clover-bank-wild
+  kind: passive
+  encounterId: rabbit
+  disposition: PASSIVE
+  aggroRange: 2
+  placement:
+    type: FIXED
+    positions:
+    - column: 8
+      row: 12
+    - column: 24
+      row: 12
+    - column: 17
+      row: 26
+  respawnSeconds: 300
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 2
+- id: clover-bank-secondary
+  kind: passive
+  encounterId: passive
+  disposition: PASSIVE
+  aggroRange: 2
+  placement:
+    type: RANDOM
+    count: 2
+    center:
+      column: 24
+      row: 24
+    radius: 5
+  respawnSeconds: 30
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 3

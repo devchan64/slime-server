@@ -1,0 +1,55 @@
+managementId: config.monster-spawns.maps.boar-ridge
+data:
+- id: boar-ridge-slime-fixed
+  kind: passive
+  encounterId: passive
+  disposition: PASSIVE
+  aggroRange: 2
+  placement:
+    type: FIXED
+    positions:
+    - column: 14
+      row: 14
+    - column: 18
+      row: 14
+    - column: 14
+      row: 18
+  respawnSeconds: 30
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 3
+- id: boar-ridge-wild
+  kind: aggro
+  encounterId: boar
+  disposition: AGGRESSIVE
+  aggroRange: 2
+  placement:
+    type: RANDOM
+    count: 3
+    center:
+      column: 4
+      row: 8
+    radius: 5
+  respawnSeconds: 90
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 3
+- id: boar-ridge-secondary
+  kind: aggro
+  encounterId: aggro
+  disposition: AGGRESSIVE
+  aggroRange: 2
+  placement:
+    type: RANDOM
+    count: 2
+    center:
+      column: 21
+      row: 24
+    radius: 5
+  respawnSeconds: 90
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 3

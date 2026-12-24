@@ -1,0 +1,179 @@
+managementId: config.messages.en
+data:
+  COGNITO_UNAVAILABLE: Cognito sign-in is temporarily unavailable.
+  COSTUME_UNSUPPORTED: This costume design is not supported yet.
+  COSTUME_NOT_OWNED: You can only equip a costume you own.
+  TRANSACTION_UNAVAILABLE: This transaction cannot be completed right now. Please try again shortly.
+  STORY_MAP_LOCKED: This map is unavailable in this story season.
+  SERVER_FULL: The server is full. Please try connecting again later.
+  INVALID_AUTOMATION: Automatic battle requires an eligible participating ally and a valid enabled flag.
+  AUTOMATIC_PLAY_ACTIVE: Disable automatic battle before choosing a manual action.
+  ACCOUNT_EXISTS: This username or contact is already registered.
+  ACTION_USED: Your action has already been used.
+  ALREADY_IN_PARTY: You are already in a party.
+  BATTLE_CONFLICT: The battle being prepared has changed.
+  CHANNEL_CLOSED: This channel is not accepting new entries or encounters.
+  CHANNEL_FULL: The destination channel is full.
+  PLAYER_RECOVERY_PENDING: Recover at least 50% of maximum HP after incapacitation before moving.
+  PLAYER_HEALTH_DEPLETED: Your HP is depleted. Rest or log out to recover before starting an encounter.
+  PLAYER_REQUIRED: Create a player first.
+  CHAT_TOO_FAST: Wait two seconds between chat messages.
+  EMPTY_CREDENTIALS: Enter your username and password.
+  ENCOUNTER_BUSY: This encounter is already in progress.
+  ENCOUNTER_RESERVED: Cancel encounter preparation before viewing achievements.
+  FORBIDDEN: You are not allowed to perform this operation.
+  IDEMPOTENCY_CONFLICT: This request ID was used with different content.
+  SKILL_UNAVAILABLE: A physical activity level of at least 1 is required for a basic attack.
+  INSUFFICIENT_SP: Not enough SP.
+  INSUFFICIENT_CP: Not enough CP.
+  INVALID_ATTRIBUTE: Select a valid attribute.
+  INVALID_CONNECTION: Select a registered waypoint and stand on it to travel.
+  INVALID_FIELD: The battlefield terrain or deployment is invalid.
+  INVALID_FRAME: Unsupported WebSocket frame.
+  INVALID_LOGIN: Cognito sign-in could not be verified. Please sign in again.
+  INVALID_PARTICIPANT: Check participant availability, proximity and safe zones.
+  INVALID_PARTICIPANTS: A battle requires one to four distinct participants.
+  INVALID_PASSWORD: Only ASCII characters without spaces are allowed (maximum 128 characters).
+  INVALID_PROGRESSION: The saved progression state is invalid.
+  INVALID_PROTOCOL: The protocol version does not match.
+  INVALID_RECEIPT: Session transition access has expired. Sign in again.
+  INVALID_SKILL: Select a valid owned skill to improve.
+  INVALID_STATE: This operation is not available in the current state.
+  INVALID_TARGET: Select a valid target for this operation.
+  INVALID_TICKET: The connection ticket has expired.
+  INVALID_USER_ID: Use only lowercase Latin letters and numbers (maximum 40 characters).
+  INVITATION_GONE: The invitation has expired or the player is already in a party.
+  LEADER_REQUIRED: Only the party leader can perform this operation.
+  MOVE_TOO_FAST: Wait before moving again.
+  MOVE_USED: Your movement has already been used.
+  NOT_FOUND: The requested game resource was not found.
+  NOT_YOUR_TURN: It is not your turn.
+  OUT_OF_RANGE: The target is out of range.
+  PARTY_FULL: A party can have up to four members.
+  PARTY_CP_OUT_OF_RANGE: A party member's cumulative general and seasonal CP must be within 20% of the leader's total.
+  ONLINE_PARTY_UNAVAILABLE: Online parties are not available. Use adventurer loans and formation at the guild.
+  PARTY_LEAVE_REQUIRED: Leave your party before changing maps.
+  PARTY_LOCKED: Party membership cannot be changed now.
+  PLAYER_AWAY: Field events are paused while away. Return to the map.
+  PREPARATION_EXPIRED: Battle preparation has expired.
+  PREPARATION_PARTICIPANT_LEFT: A participant left during preparation. Wait for cancellation.
+  REMOVED_COMMAND: The guard command has been removed. End your turn without using an action to guard automatically.
+  RESERVATION_EXPIRED: The encounter reservation has expired.
+  RESERVATION_GONE: No valid encounter reservation exists.
+  SAVED_MAP_UNAVAILABLE: The saved map is unavailable.
+  SCHEMA_REQUIRED: The database must be initialized.
+  SESSION_EXPIRED: Your session or session credentials have expired. Sign in again.
+  STALE_GENERATION: Another session transition has occurred.
+  STATE_CHANGED: The game state has changed. Check it again.
+  QUEST_ACTION_REJECTED: Cannot process this quest. Check your location, citizenship, prerequisites, materials, and accepted quest limit.
+  TURN_CONFLICT: The active turn has changed.
+  TURN_EXPIRED: The turn deadline has passed.
+  UNAUTHENTICATED: Sign in to continue.
+  UNKNOWN_COMMAND: Unsupported command.
+  UNREACHABLE: Select a reachable, passable cell.
+  UNSUPPORTED_RULES: Unsupported battle rules.
+  VERSION_CONFLICT: The state has changed. Refresh and try again.
+  WAIT_BATTLE_SETTLEMENT: Wait for the existing battle to finish settling.
+  WEAK_CREDENTIALS: Use at least four characters for your username and twelve for your password.
+  GATEWAY_DRAINING: The server is no longer accepting new connections. Please reconnect.
+  WORKER_UNAVAILABLE: The game worker is not ready.
+  IDENTITY_RECOVERY_UNAVAILABLE: The identity recovery worker is not ready.
+  INVALID_INPUT: Check the input format and required fields.
+  STORAGE_UNAVAILABLE: Storage processing could not be completed. Check again using the same request.
+  REGISTERED: Registration is complete.
+  SESSION_TRANSITION: Checking the session transition.
+  LOGGED_OUT: You have signed out.
+  BATTLE_PREPARING: The battle is still being prepared.
+  BATTLE_FINISHED: The battle has already finished.
+  INSUFFICIENT_FP: Not enough FP for this action.
+  FIELD_POINTS_DEBT: Field actions are unavailable while FP is negative. Wait for recovery.
+  SPONSOR_UNAVAILABLE: Chat is locked until a sponsor provider and verification service are configured.
+  SPONSOR_REQUIRED: Verified advertisement completion is required for this room.
+  INVALID_SPONSOR_PROOF: The advertisement completion proof is invalid or expired.
+  SPONSOR_TOO_EARLY: The required advertisement playback time has not elapsed.
+  INSUFFICIENT_AP: Not enough AP for a basic attack.
+  INVALID_SKILL_LOADOUT: Check the skill slot limit and select owned skills without duplicates.
+  IDLE_DISCONNECTED: You were disconnected after five minutes without input. Please sign in again.
+  CONNECTION_EXPIRED: The connection has expired. Please reconnect.
+
+  ACCOUNT_REWARD_NOT_FOUND: Stored reward was not found.
+  ACCOUNT_REWARD_EXPIRED: This reward expired after seven days in storage.
+  EQUIPMENT_REQUEST_CONFLICT: This request ID was already used for different equipment changes.
+  EQUIPMENT_RESERVED: Reserved equipment cannot be equipped or changed.
+  EQUIPMENT_NOT_FOUND: Owned equipment was not found.
+  EQUIPMENT_SLOT_INVALID: The equipment does not match this slot.
+  EQUIPMENT_BROKEN: Equipment with no durability cannot be equipped.
+  FIRST_AID_SKILL_REQUIRED: Available first aid and literacy skill levels are too low.
+  FIRST_AID_REAGENT_REQUIRED: You do not have enough bandages for first aid.
+  HEALTH_ALREADY_FULL: Your HP is already full.
+  SKILL_SAFE_ZONE: Personal skills cannot be used in a safe zone.
+  CONSUMABLE_NOT_USABLE: This item cannot be used directly to restore HP.
+  CONSUMABLE_REQUIRED: You do not have enough of this consumable.
+  WORKSHOP_ACTION_REJECTED: Cannot process this workshop request. Check citizenship, materials, funds, equipment state, and completion time.
+  WORKSHOP_RESULT_NOT_FOUND: No confirmed contract record was found. Check again using the same request.
+  GUILD_SALE_REJECTED: Cannot sell these materials. Check the guild entrance, item and quantity.
+  GUILD_SALE_NOT_FOUND: No confirmed sale record was found.
+  GUILD_REGISTRATION_REJECTED: Register at the local guild entrance with valid citizenship.
+  GUILD_CANDIDATE_ACCESS_REQUIRED: Visit the guild entrance with valid local citizenship to recruit party members.
+  PARTY_CANDIDATE_UNAVAILABLE: Check the registered candidate and available loan capacity.
+  PARTY_CAPACITY_FULL: A party can contain at most four members including you.
+  PARTY_FORMATION_NOT_FOUND: No confirmed party formation record was found.
+  PARTY_FORMATION_INVALID: Check your loans and party formation before starting an encounter.
+  PARTY_FORMATION_CONFLICT: Remove the borrowed party formation before joining an online party.
+  SKILL_ACTION_UNAVAILABLE: Check the learned skill level and battle skill slots.
+  SKILL_WEAPON_REQUIRED: Equip a usable weapon for this skill.
+
+  SCOUTING_TARGET_UNAVAILABLE: This target cannot be scouted right now.
+  SCOUTING_SKILL_REQUIRED: Usable scouting and literacy levels are required.
+  SCOUTING_OUT_OF_RANGE: The target is outside scouting range.
+  SCOUTING_FP_REQUIRED: Not enough FP to scout.
+  BOOKSHOP_ACCESS_REQUIRED: Visit the bookshop entrance with valid local citizenship.
+  SKILL_CARD_NOT_FOUND: The requested skill card was not found.
+  SKILL_CARD_NOT_OWNED: This skill card is not in your account storage.
+  SKILL_CARD_ALREADY_OWNED: This skill card is already in your account storage.
+  SKILL_CARD_MONEY_REQUIRED: You do not have enough money to purchase this skill card.
+  SKILL_CARD_LITERACY_REQUIRED: Your literacy level is too low to use this skill card.
+  SKILL_CARD_NOT_SOLD: This bookshop does not sell this skill card.
+  SKILL_ALREADY_LEARNED: You have already learned this skill.
+  CITIZENSHIP_ACCESS_REQUIRED: Visit the local adventurer guild entrance to issue citizenship.
+  CITIZENSHIP_QUOTE_EXPIRED: This citizenship quote has expired. Check the price again.
+  CITIZENSHIP_ALREADY_VALID: You already have valid citizenship in this city.
+  CITIZENSHIP_MONEY_REQUIRED: You do not have enough money to issue citizenship.
+  CITY_ENTRY_PERMIT_REQUIRED: A valid citizenship or traveler certificate for this city is required. Visit the guard center at the field entrance.
+  SKILL_ANATOMY_REQUIRED: This action requires a body capable of devouring the target.
+  TARGET_HEALTH_FULL: The target is already at full HP.
+  EQUIPMENT_HANDS_OCCUPIED: Your other hand is occupied. Unequip the conflicting item first.
+  FIRST_HUNT_REQUIRED: Complete the first hunt achievement for this species before using substitute hunting.
+  COMMERCE_LEVEL_REQUIRED: A usable commerce skill level of at least 1 is required.
+  WORLD_SERIES_PREPARING: The World Story is in development.
+  WORLD_SERIES_LOCKED: Complete all episodes with this season’s character to qualify for the World Story.
+  MARKET_REQUIRED: Visit a market to open a shop.
+  SHOP_REQUIRED: Register the listing with a matching registered shop.
+  SHOP_OWNER_REQUIRED: Only the shop owner can register listings.
+  ITEM_NOT_TRADABLE: This item type cannot be sold.
+  INVALID_LISTING: Check the listing data format.
+  PAYMENT_CURRENCY_REQUIRED: Shop purchases must be paid in p.
+  INVALID_PRICE: The unit price must be a positive integer in p.
+  INVALID_QUANTITY: The purchase quantity must be a positive integer.
+  GATEWAY_CONFIGURATION_INVALID: The server connection transition configuration requires attention.
+  FP_REQUIRED: Not enough FP for exploration.
+  EXPLORATION_FIELD_REQUIRED: Explore outside a city while free of encounters and battles.
+  EXPLORATION_TARGET_BLOCKED: Choose a passable field cell to explore.
+  EXPLORATION_SKILL_REQUIRED: Exploration level 1 and Literacy level 2 are required.
+  EXPLORATION_OUT_OF_RANGE: Move closer to the selected cell before exploring.
+  EXPLORATION_COOLDOWN: This spot is not ready to be explored again. Wait or choose another cell.
+
+  DIRECT_MESSAGE_REJECTED: The direct message request cannot be accepted.
+  DIRECT_MESSAGE_EXPIRED: The send request has expired or its issue time is invalid.
+  DIRECT_MESSAGE_CONFLICT: This send request has a different recipient or message.
+  DIRECT_MESSAGE_RATE_LIMIT: You can send up to 10 new messages per minute.
+  DEVELOPER_FORBIDDEN: Developer tools are unavailable for this account or environment.
+  DEVELOPER_STATE_LOCKED: Adjust balances while your player is idle in the field.
+  INVALID_BALANCE: The stored balance is invalid.
+  INSUFFICIENT_BALANCE: You cannot remove more than the available balance.
+  LOCAL_ACCOUNT_ONLY: This account is available only in the local environment.
+  INVALID_CURSOR: Specify a valid history cursor for the current account.
+  INVALID_ITEM: Specify a registered item and its category.
+
+  DEVELOPER_RESET_SHARED: "Reset is blocked by shared battle, party, or loan records. Resolve shared activity before resetting."
+  DEVELOPER_RESET_BUSY: "Game processing is in progress. Check again using the same reset request."

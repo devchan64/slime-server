@@ -1,0 +1,20 @@
+managementId: config.monsters.index
+data:
+  version: 1
+  includes:
+    monsters:
+      slime: species/slime.yaml
+      beast: species/beast.yaml
+      giant: species/giant.yaml
+      field-rabbit: species/field-rabbit.yaml
+      ash-fox: species/ash-fox.yaml
+      crystal-lizard: species/crystal-lizard.yaml
+      lantern-moth: species/lantern-moth.yaml
+      reed-crawler: species/reed-crawler.yaml
+      ridge-boar: species/ridge-boar.yaml
+      stone-crab: species/stone-crab.yaml
+      moss-turtle: species/moss-turtle.yaml
+      mist-frog: species/mist-frog.yaml
+      sand-scorpion: species/sand-scorpion.yaml
+      ember-hedgehog: species/ember-hedgehog.yaml
+      crystal-bat: species/crystal-bat.yaml

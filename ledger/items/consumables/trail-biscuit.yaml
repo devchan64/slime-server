@@ -1,0 +1,21 @@
+managementId: config.consumables.trail-biscuit
+data:
+  name: 여행 비스킷
+  englishName: Trail Biscuit
+  description: 단단하게 구운 휴대식
+  valueP: 14
+  # 기본 단위 보완: 굽기·건조 후 휴대용 비스킷 한 묶음을 100g으로 둔다.
+  weightG: 100
+  stackLimit: 20
+  effect: restore_hp
+  restorationHp: 4
+  recipe:
+  - materialId: grain-flour-low
+    quantity: 3
+  - materialId: purified-salt-low
+    quantity: 1
+  craftSeconds: 120
+  productionRecipeVersion: 1
+  productionQualityWeights:
+    grain-flour-low: 1
+    purified-salt-low: 0

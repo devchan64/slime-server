@@ -1,0 +1,11 @@
+managementId: config.refining.collections.herb
+data:
+  version: 2
+  processingMethod: refining
+  outputs:
+    low:
+      materialId: herb-extract-low
+      name: 하급 정제 약초 원료
+      englishName: Low-grade Herb Extract
+      # 단위 기준: 약초 농축 추출물 한 단위 20g. 등급은 순도·선별 차이이며 규격 중량은 같다.
+      weightG: 20

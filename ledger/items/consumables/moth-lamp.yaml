@@ -1,0 +1,21 @@
+managementId: config.consumables.moth-lamp
+data:
+  name: 나방가루 등불
+  englishName: Moth Lamp
+  description: 밝은 인분을 밀폐한 일회용 표식
+  valueP: 22
+  # 기본 단위 보완: 목재 틀과 발광 재료가 포함된 소형 표식등 한 개를 300g으로 둔다.
+  weightG: 300
+  stackLimit: 20
+  effect: place_light_marker
+  validSeconds: 60
+  recipe:
+  - materialId: moth-pigment-low
+    quantity: 1
+  - materialId: processed-lumber-low
+    quantity: 1
+  craftSeconds: 60
+  productionRecipeVersion: 1
+  productionQualityWeights:
+    moth-pigment-low: 1
+    processed-lumber-low: 1

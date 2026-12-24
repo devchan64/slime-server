@@ -1,0 +1,33 @@
+managementId: config.economy.refined-material-prices
+data:
+  version: 2
+  prices:
+    gelatin-low: 3
+    rabbit-thread-low: 3
+    reed-thread-low: 3
+    moth-pigment-low: 5
+    moth-pigment-medium: 13
+    bristle-thread-low: 11
+    bristle-thread-medium: 28
+    shell-plate-low: 11
+    shell-plate-medium: 28
+    ash-pigment-low: 9
+    ash-pigment-medium: 23
+    tanned-leather-low: 17
+    tanned-leather-medium: 43
+    tanned-leather-high: 88
+    processed-lumber-low: 13
+    processed-lumber-medium: 33
+    processed-lumber-high: 68
+    refined-crystal-low: 21
+    refined-crystal-medium: 53
+    refined-crystal-high: 108
+    moss-plate-low: 13
+    water-essence-low: 9
+    chitin-plate-low: 13
+    fire-essence-low: 11
+    crystal-essence-low: 15
+    iron-ingot-low: 9
+    grain-flour-low: 3
+    herb-extract-low: 5
+    purified-salt-low: 3

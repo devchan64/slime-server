@@ -1,0 +1,17 @@
+managementId: config.consumables.herb-poultice
+data:
+  name: 약초 찜질팩
+  englishName: Herbal Poultice
+  description: 수변 약초를 짓이겨 만든 일회용 찜질
+  valueP: 16
+  # 기본 단위 보완: 농축 약초와 섬유를 포함한 습포 한 개를 100g으로 둔다.
+  weightG: 100
+  stackLimit: 20
+  effect: restore_hp
+  restorationHp: 5
+  recipe:
+  - materialId: herb-extract-low
+    quantity: 2
+  - materialId: clean-water
+    quantity: 1
+  craftSeconds: 75

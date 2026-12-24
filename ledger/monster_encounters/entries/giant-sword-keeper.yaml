@@ -1,0 +1,6 @@
+managementId: config.monster-encounters.giant-sword-keeper
+data:
+  speciesId: giant
+  sizeClass: large
+  enemyCount: 1
+  skillVariantId: giant-sword-keeper

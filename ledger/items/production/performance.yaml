@@ -1,0 +1,426 @@
+managementId: config.production.performance
+data:
+  version: 1
+  items:
+    woven-cloth:
+      version: 1
+      usage: material
+      maximumItemLevel: 2
+      levels:
+        '1':
+          material_strength_percent: 100
+        '2':
+          material_strength_percent: 120
+    fiber-cord:
+      version: 1
+      usage: material
+      maximumItemLevel: 2
+      levels:
+        '1':
+          material_strength_percent: 100
+        '2':
+          material_strength_percent: 120
+    leather-cord:
+      version: 1
+      usage: material
+      maximumItemLevel: 2
+      levels:
+        '1':
+          material_strength_percent: 100
+        '2':
+          material_strength_percent: 120
+    training-longsword:
+      version: 1
+      usage: equipment
+      maximumItemLevel: 2
+      levels:
+        '1':
+          attack_flat_bonus: 0
+          defense_flat_bonus: 0
+          maximum_durability_value: 30
+        '2':
+          attack_flat_bonus: 0
+          defense_flat_bonus: 0
+          maximum_durability_value: 36
+    iron-longsword:
+      version: 2
+      usage: equipment
+      maximumItemLevel: 2
+      levels:
+        '1':
+          attack_flat_bonus: 2
+          defense_flat_bonus: 0
+          maximum_durability_value: 80
+        '2':
+          attack_flat_bonus: 2
+          defense_flat_bonus: 0
+          maximum_durability_value: 96
+    leather-vest:
+      version: 1
+      usage: equipment
+      maximumItemLevel: 2
+      levels:
+        '1':
+          attack_flat_bonus: 0
+          defense_flat_bonus: 1
+          maximum_durability_value: 60
+        '2':
+          attack_flat_bonus: 0
+          defense_flat_bonus: 2
+          maximum_durability_value: 72
+    trail-boots:
+      version: 1
+      usage: equipment
+      maximumItemLevel: 2
+      levels:
+        '1':
+          attack_flat_bonus: 0
+          defense_flat_bonus: 0
+          maximum_durability_value: 50
+        '2':
+          attack_flat_bonus: 0
+          defense_flat_bonus: 0
+          maximum_durability_value: 60
+    reed-cloak:
+      version: 1
+      usage: equipment
+      maximumItemLevel: 2
+      levels:
+        '1':
+          attack_flat_bonus: 0
+          defense_flat_bonus: 0
+          maximum_durability_value: 40
+        '2':
+          attack_flat_bonus: 0
+          defense_flat_bonus: 0
+          maximum_durability_value: 48
+    survey-lens:
+      version: 1
+      usage: equipment
+      maximumItemLevel: 2
+      levels:
+        '1':
+          attack_flat_bonus: 0
+          defense_flat_bonus: 0
+          maximum_durability_value: 40
+        '2':
+          attack_flat_bonus: 0
+          defense_flat_bonus: 0
+          maximum_durability_value: 48
+    clean-bandage:
+      version: 1
+      usage: consumable
+      maximumItemLevel: 2
+      levels:
+        '1':
+          first_aid_bonus_hp: 0
+        '2':
+          first_aid_bonus_hp: 1
+    cooling-wrap:
+      version: 1
+      usage: consumable
+      maximumItemLevel: 2
+      levels:
+        '1':
+          restoration_hp_value: 5
+        '2':
+          restoration_hp_value: 6
+    gel-ration:
+      version: 1
+      usage: consumable
+      maximumItemLevel: 2
+      levels:
+        '1':
+          restoration_hp_value: 3
+        '2':
+          restoration_hp_value: 4
+    herb-poultice:
+      version: 1
+      usage: consumable
+      maximumItemLevel: 2
+      levels:
+        '1':
+          restoration_hp_value: 5
+        '2':
+          restoration_hp_value: 6
+    salt-broth:
+      version: 1
+      usage: consumable
+      maximumItemLevel: 2
+      levels:
+        '1':
+          restoration_hp_value: 2
+        '2':
+          restoration_hp_value: 3
+    scent-sachet:
+      version: 1
+      usage: consumable
+      maximumItemLevel: 2
+      levels:
+        '1':
+          effect_duration_seconds: 180
+        '2':
+          effect_duration_seconds: 216
+    trail-biscuit:
+      version: 1
+      usage: consumable
+      maximumItemLevel: 2
+      levels:
+        '1':
+          restoration_hp_value: 4
+        '2':
+          restoration_hp_value: 5
+    trail-chalk:
+      version: 1
+      usage: consumable
+      maximumItemLevel: 2
+      levels:
+        '1':
+          effect_duration_seconds: 120
+        '2':
+          effect_duration_seconds: 144
+    moth-lamp:
+      version: 1
+      usage: consumable
+      maximumItemLevel: 2
+      levels:
+        '1':
+          effect_duration_seconds: 60
+        '2':
+          effect_duration_seconds: 72
+    fiber-bag:
+      version: 1
+      usage: equipment
+      maximumItemLevel: 2
+      levels:
+        '1':
+          maximum_durability_value: 40
+        '2':
+          maximum_durability_value: 48
+    bristle-brush:
+      version: 1
+      usage: equipment
+      maximumItemLevel: 2
+      levels:
+        '1':
+          maximum_durability_value: 30
+        '2':
+          maximum_durability_value: 36
+    shell-vest:
+      version: 1
+      usage: equipment
+      maximumItemLevel: 2
+      levels:
+        '1':
+          defense_flat_bonus: 2
+          maximum_durability_value: 65
+        '2':
+          defense_flat_bonus: 3
+          maximum_durability_value: 78
+    crystal-pendant:
+      version: 1
+      usage: equipment
+      maximumItemLevel: 2
+      levels:
+        '1':
+          maximum_durability_value: 30
+        '2':
+          maximum_durability_value: 36
+    marking-ink:
+      version: 1
+      usage: consumable
+      maximumItemLevel: 2
+      levels:
+        '1':
+          effect_duration_seconds: 180
+        '2':
+          effect_duration_seconds: 216
+    cloth-tunic:
+      version: 1
+      usage: equipment
+      maximumItemLevel: 2
+      levels:
+        '1':
+          defense_flat_bonus: 0
+          maximum_durability_value: 45
+        '2':
+          defense_flat_bonus: 0
+          maximum_durability_value: 54
+    cloth-hood:
+      version: 1
+      usage: equipment
+      maximumItemLevel: 2
+      levels:
+        '1':
+          defense_flat_bonus: 0
+          maximum_durability_value: 25
+        '2':
+          defense_flat_bonus: 0
+          maximum_durability_value: 30
+    cloth-gloves:
+      version: 1
+      usage: equipment
+      maximumItemLevel: 2
+      levels:
+        '1':
+          defense_flat_bonus: 0
+          maximum_durability_value: 25
+        '2':
+          defense_flat_bonus: 0
+          maximum_durability_value: 30
+    cloth-trousers:
+      version: 1
+      usage: equipment
+      maximumItemLevel: 2
+      levels:
+        '1':
+          defense_flat_bonus: 0
+          maximum_durability_value: 40
+        '2':
+          defense_flat_bonus: 0
+          maximum_durability_value: 48
+    cloth-shoes:
+      version: 1
+      usage: equipment
+      maximumItemLevel: 2
+      levels:
+        '1':
+          defense_flat_bonus: 0
+          maximum_durability_value: 30
+        '2':
+          defense_flat_bonus: 0
+          maximum_durability_value: 36
+    leather-helmet:
+      version: 1
+      usage: equipment
+      maximumItemLevel: 2
+      levels:
+        '1':
+          defense_flat_bonus: 1
+          maximum_durability_value: 45
+        '2':
+          defense_flat_bonus: 2
+          maximum_durability_value: 54
+    leather-gloves:
+      version: 1
+      usage: equipment
+      maximumItemLevel: 2
+      levels:
+        '1':
+          defense_flat_bonus: 0
+          maximum_durability_value: 45
+        '2':
+          defense_flat_bonus: 0
+          maximum_durability_value: 54
+    leather-belt:
+      version: 1
+      usage: equipment
+      maximumItemLevel: 2
+      levels:
+        '1':
+          defense_flat_bonus: 0
+          maximum_durability_value: 50
+        '2':
+          defense_flat_bonus: 0
+          maximum_durability_value: 60
+    iron-helmet:
+      version: 1
+      usage: equipment
+      maximumItemLevel: 2
+      levels:
+        '1':
+          defense_flat_bonus: 2
+          maximum_durability_value: 70
+        '2':
+          defense_flat_bonus: 3
+          maximum_durability_value: 84
+    iron-armor:
+      version: 1
+      usage: equipment
+      maximumItemLevel: 2
+      levels:
+        '1':
+          defense_flat_bonus: 4
+          maximum_durability_value: 100
+        '2':
+          defense_flat_bonus: 5
+          maximum_durability_value: 120
+    iron-bracers:
+      version: 1
+      usage: equipment
+      maximumItemLevel: 2
+      levels:
+        '1':
+          defense_flat_bonus: 1
+          maximum_durability_value: 60
+        '2':
+          defense_flat_bonus: 2
+          maximum_durability_value: 72
+    iron-greaves:
+      version: 1
+      usage: equipment
+      maximumItemLevel: 2
+      levels:
+        '1':
+          defense_flat_bonus: 2
+          maximum_durability_value: 70
+        '2':
+          defense_flat_bonus: 3
+          maximum_durability_value: 84
+    repair-cloth:
+      version: 1
+      usage: consumable
+      maximumItemLevel: 2
+      levels:
+        '1':
+          repair_durability_value: 2
+        '2':
+          repair_durability_value: 3
+    travel-stew:
+      version: 1
+      usage: consumable
+      maximumItemLevel: 2
+      levels:
+        '1':
+          restoration_hp_value: 6
+        '2':
+          restoration_hp_value: 8
+    mist-membrane-cloak:
+      version: 1
+      usage: equipment
+      maximumItemLevel: 2
+      levels:
+        '1':
+          attack_flat_bonus: 0
+          defense_flat_bonus: 1
+          maximum_durability_value: 50
+        '2':
+          attack_flat_bonus: 0
+          defense_flat_bonus: 2
+          maximum_durability_value: 60
+    sand-chitin-vest:
+      version: 1
+      usage: equipment
+      maximumItemLevel: 2
+      levels:
+        '1':
+          attack_flat_bonus: 0
+          defense_flat_bonus: 1
+          maximum_durability_value: 50
+        '2':
+          attack_flat_bonus: 0
+          defense_flat_bonus: 2
+          maximum_durability_value: 60
+    crystal-wing-boots:
+      version: 1
+      usage: equipment
+      maximumItemLevel: 2
+      levels:
+        '1':
+          attack_flat_bonus: 0
+          defense_flat_bonus: 1
+          maximum_durability_value: 50
+        '2':
+          attack_flat_bonus: 0
+          defense_flat_bonus: 2
+          maximum_durability_value: 60

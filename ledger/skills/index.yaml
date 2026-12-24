@@ -1,0 +1,24 @@
+managementId: config.skills.index
+data:
+  version: 1
+  loadoutLimit: 10
+  includes:
+    skills:
+      physical_activity: entries/physical_activity.yaml
+      literacy: entries/literacy.yaml
+      speaking: entries/speaking.yaml
+      monster_lore: entries/monster_lore.yaml
+      mathematics: entries/mathematics.yaml
+      science: entries/science.yaml
+      commerce: entries/commerce.yaml
+      monster_dissection: entries/monster_dissection.yaml
+      scouting: entries/scouting.yaml
+      first_aid: entries/first_aid.yaml
+      longsword_technique: entries/longsword_technique.yaml
+      hunting: entries/hunting.yaml
+      fire_magic: entries/fire_magic.yaml
+      ice_magic: entries/ice_magic.yaml
+      healing_magic: entries/healing_magic.yaml
+      mineral_exploration: entries/mineral_exploration.yaml
+      treasure_exploration: entries/treasure_exploration.yaml
+      escort_tactics: entries/escort_tactics.yaml

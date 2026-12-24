@@ -1,0 +1,29 @@
+{
+  "startMapId": "meadow",
+  "startPosition": {
+    "column": 16,
+    "row": 17
+  },
+  "citizenshipCityId": "iseulon",
+  "costumeId": "default",
+  "coins": 0,
+  "equipment": {
+    "main_hand": "training-longsword"
+  },
+  "attributes": {
+    "body": 1,
+    "intellect": 1,
+    "spirit": 1
+  },
+  "cp": 10,
+  "sp": 0,
+  "skills": {
+    "physical_activity": 1,
+    "literacy": 1,
+    "speaking": 1,
+    "longsword_technique": 1
+  },
+  "battleSkillLoadout": [
+    "longsword_technique"
+  ]
+}

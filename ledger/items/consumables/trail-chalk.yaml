@@ -1,0 +1,17 @@
+managementId: config.consumables.trail-chalk
+data:
+  name: 길표시 분필
+  englishName: Trail Chalk
+  description: 돌에 문양을 남기는 분필
+  valueP: 12
+  # 기본 단위 보완: 광물 분말을 성형한 표식 분필 한 개를 50g으로 둔다.
+  weightG: 50
+  stackLimit: 20
+  effect: place_route_marker
+  validSeconds: 120
+  recipe:
+  - materialId: refined-crystal-low
+    quantity: 2
+  - materialId: clean-water
+    quantity: 1
+  craftSeconds: 60

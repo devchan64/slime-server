@@ -1,0 +1,14 @@
+managementId: config.monsters.species.giant
+data:
+  name: 고목 거인
+  englishName: Ancient Treant
+  body: 1
+  supportLevel: 0
+  attackPercent: 100
+  hp: 40
+  defense: 4
+  speed: 8
+  move: 3
+  range:
+  - 1
+  - 1

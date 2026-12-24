@@ -1,0 +1,6 @@
+managementId: config.facilities.reedhaven-bookshop
+data:
+  version: 1
+  name: 서점
+  cityId: reedhaven
+  kind: bookshop

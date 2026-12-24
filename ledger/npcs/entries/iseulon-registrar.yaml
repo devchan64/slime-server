@@ -1,0 +1,6 @@
+managementId: config.npcs.iseulon-registrar
+data:
+  version: 1
+  name: 하린
+  cityId: iseulon
+  facilityId: iseulon-guild

@@ -1,0 +1,6 @@
+managementId: config.facilities.reedhaven-guild
+data:
+  version: 1
+  name: 길드 회관
+  cityId: reedhaven
+  kind: guild

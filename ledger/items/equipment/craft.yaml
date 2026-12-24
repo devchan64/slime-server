@@ -1,0 +1,8 @@
+managementId: config.equipment.craft
+data:
+  version: 1
+  feePercentOfReferencePrice: 25
+  minimumFeeP: 1
+  claim: manual
+  progressWhileOffline: true
+  cancellationAfterContract: false

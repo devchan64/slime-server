@@ -1,0 +1,5 @@
+managementId: config.monster-encounters.entries.fox
+data:
+  speciesId: ash-fox
+  sizeClass: medium
+  enemyCount: 1

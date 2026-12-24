@@ -1,0 +1,6 @@
+managementId: config.monster-encounters.beast-elder
+data:
+  speciesId: beast
+  sizeClass: large
+  enemyCount: 1
+  skillVariantId: beast-elder

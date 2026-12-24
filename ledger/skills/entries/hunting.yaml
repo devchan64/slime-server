@@ -1,0 +1,12 @@
+managementId: config.skills.entries.hunting
+data:
+  name: 사냥기술
+  icon: ⌖
+  description: 야생에서 식량을 확보하기 위한 추적·매복·제압·포식 기술입니다. 체력 탈취는 허용된 포식 행동에만 적용하며 해부나 재료
+    드롭 확률을 대신하지 않습니다.
+  initial: false
+  english:
+    name: Hunting
+    description: Track, ambush, subdue, and feed to obtain food in the wild. Health
+      drain belongs only to eligible feeding actions; it does not replace dissection
+      or alter material drop rates.

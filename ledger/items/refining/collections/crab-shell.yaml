@@ -1,0 +1,17 @@
+managementId: config.refining.collections.crab-shell
+data:
+  version: 2
+  outputs:
+    low:
+      materialId: shell-plate-low
+      name: 하급 가공 갑각
+      englishName: Low-grade Processed Shell
+      # 단위 기준: 절삭·세척한 규격 갑각판 300g. 등급은 순도·선별 차이이며 규격 중량은 같다.
+      weightG: 300
+    medium:
+      materialId: shell-plate-medium
+      name: 중급 가공 갑각
+      englishName: Mid-grade Processed Shell
+      # 단위 기준: 절삭·세척한 규격 갑각판 300g. 등급은 순도·선별 차이이며 규격 중량은 같다.
+      weightG: 300
+  processingMethod: refining

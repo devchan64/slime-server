@@ -1,0 +1,10 @@
+managementId: config.materials.grain
+data:
+  name: 곡물
+  englishName: Grain
+  description: 곡물 제작 재료.
+  valueP: 1
+  # 기본 단위 보완: 분쇄용 곡물 한 봉을 100g으로 정의한다.
+  weightG: 100
+  sources: []
+  processingStage: raw

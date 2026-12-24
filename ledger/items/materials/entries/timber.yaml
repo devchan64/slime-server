@@ -1,0 +1,11 @@
+managementId: config.materials.timber
+data:
+  name: 마른 목질
+  englishName: Dry Wood
+  description: 고목 거인의 마른 목질 재료.
+  valueP: 6
+  # 기본 단위 보완: 원목 한 그루가 아닌 가공용 목재 토막 한 단위를 1kg으로 정의한다.
+  weightG: 1000
+  sources:
+  - monster_drop
+  processingStage: raw

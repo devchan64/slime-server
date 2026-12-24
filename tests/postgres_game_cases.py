@@ -1,0 +1,2120 @@
+from concurrent.futures import ThreadPoolExecutor
+import os
+from unittest import TestCase
+from unittest.mock import patch
+from uuid import uuid4
+
+import psycopg
+from fastapi.testclient import TestClient
+
+from app import channel_jobs
+from app.db import connect, migrate
+from app.game_roles import grant_game_roles
+from app.postgres_accounts import create_account
+from app.postgres_game import channel_id, load_world
+from app.postgres_game_api import create_game_api
+from app.postgres_worker import advance_channel, tick
+
+
+def api_connection():
+    db = connect()
+    db.execute("SET LOCAL ROLE sample_api")
+    return db
+
+
+def worker_connection():
+    db = connect()
+    db.autocommit = True
+    db.execute("SET ROLE sample_worker")
+    return db
+
+
+class GameTests(TestCase):
+    def assert_equivalent_response(self, left, right):
+        def normalized(response):
+            state = response["state"].copy()
+            self.assertGreater(state.pop("serverTime"), 0)
+            return dict(response, state=state)
+        self.assertEqual(normalized(left), normalized(right))
+
+    @classmethod
+    def setUpClass(cls):
+        with connect() as admin:
+            admin.autocommit = True
+            admin.execute("CREATE DATABASE world_test")
+        env = patch.dict(os.environ, DB_NAME="world_test")
+        env.start()
+        cls.addClassCleanup(env.stop)
+        migrate()
+        with connect() as db:
+            db.execute("CREATE ROLE sample_api; CREATE ROLE sample_worker")
+            grant_game_roles(db, "sample_api", "sample_worker")
+        cls.channel = channel_id(load_world())
+
+    def setUp(self):
+        self.credentials = {"login_name": uuid4().hex, "password": uuid4().hex}
+        with connect() as db:
+            self.player = create_account(db, **self.credentials)
+        for module in ("postgres_game_events.api", "postgres_game_message_api", "postgres_game_costumes", "postgres_game_parcels", "postgres_game_entry", "postgres_game_rewards", "postgres_game_guild", "postgres_game_party", "postgres_game_spectating", "postgres_game_chat", "game_extensions", "postgres_game_api", "postgres_auth_api", "postgres_game_players", "player_save_slots", "postgres_game_field", "postgres_game_stream", "postgres_game_encounter", "postgres_game_items", "postgres_game_travel"):
+            override = patch("app." + module + ".connect", api_connection)
+            override.start()
+            self.addCleanup(override.stop)
+        self.client = TestClient(create_game_api())
+        self.addCleanup(self.client.close)
+        self.login()
+
+    def login(self):
+        response = self.client.post("/v1/auth/community/login", json=self.credentials)
+        self.client.headers["Authorization"] = "Bearer " + response.json()["access_token"]
+
+    def world(self):
+        response = self.client.get("/v1/community/world")
+        self.assertEqual(response.status_code, 200, response.text)
+        return response.json()
+
+    def post(self, operation, revision, **args):
+        return self.client.post("/v1/community/" + operation, json=dict(revision=revision, **args))
+
+    def chat_hello(self):
+        response = self.client.post("/v1/chat/tickets")
+        self.assertEqual(response.status_code, 200, response.text)
+        return dict(protocolVersion=2, ticket=response.json()["ticket"])
+
+    def test_chat(self):
+        from starlette.websockets import WebSocketDisconnect
+        from app.postgres_worker import prune_chat
+
+        self.assertEqual(self.client.post("/v1/chat/tickets").status_code, 409)
+        initial = self.world()
+        url = "/v1/game/messages"
+        body = dict(requestId=str(uuid4()), expectedVersion=0, text="안녕하세요")
+        self.assertEqual(self.client.post(url, json=dict(body, text=" ")).status_code, 422)
+        self.assertEqual(self.client.post(url, json=dict(body, expectedVersion=4)).status_code, 409)
+        sent = self.client.post(url, json=body)
+        self.assertEqual(sent.status_code, 200, sent.text)
+        self.assertEqual(self.client.post(url, json=body).json(), sent.json())
+        self.assertEqual(self.client.post(url, json=dict(body, text="변경")).status_code, 409)
+        self.assertEqual(self.client.post(url, json=dict(body, requestId=str(uuid4()))).status_code, 429)
+        self.assertEqual(self.world(), initial)
+        hello = self.chat_hello()
+        with self.client.websocket_connect("/v1/chat/realtime") as ws:
+            ws.send_json(hello)
+            frame = ws.receive_json()
+            self.assertEqual(frame["room"], "map:" + self.channel)
+            self.assertEqual(frame["messages"][-1]["id"], sent.json()["messageId"])
+            self.login()
+            with self.assertRaises(WebSocketDisconnect):
+                ws.receive_json()
+        for invalid in (hello, self.chat_hello()):
+            with connect() as db:
+                db.execute("UPDATE game.chat_tickets SET expires=0 WHERE player=%s", (self.player,))
+            with self.assertRaises(WebSocketDisconnect):
+                with self.client.websocket_connect("/v1/chat/realtime") as ws:
+                    ws.send_json(invalid)
+                    ws.receive_json()
+        with connect() as db:
+            db.execute("""UPDATE game.channels SET data=jsonb_set(data,'{messages,0,at}','0') WHERE id=%s""",
+                       (self.channel,))
+        with worker_connection() as db:
+            prune_chat(db)
+            self.assertEqual(db.execute("SELECT data->'messages' AS m FROM game.channels WHERE id=%s",
+                                        (self.channel,)).fetchone()["m"], [])
+
+    def test_readiness(self):
+        from app.worker_release_status import record_worker_release_status
+        with worker_connection() as db:
+            self.assertEqual(self.client.get("/readyz").status_code, 503)
+            record_worker_release_status(db)
+            self.assertEqual(self.client.get("/readyz").json(), {"ok": True})
+            db.execute("""INSERT INTO game.worker_release_status VALUES
+                          ('community:old',repeat('0',64),1,extract(epoch from clock_timestamp()))""")
+            self.assertEqual(self.client.get("/readyz").status_code, 503)
+            db.execute("UPDATE game.worker_release_status SET seen=0 WHERE worker_id='community:old'")
+            self.assertEqual(self.client.get("/readyz").status_code, 200)
+            db.execute("UPDATE game.worker_release_status SET seen=0")
+            self.assertEqual(self.client.get("/readyz").status_code, 503)
+
+    def test_no_sponsor(self):
+        url = "/v1/sponsorship/status"
+        response = self.client.get(url)
+        self.assertEqual(response.json(), {"enabled": False})
+        self.assertEqual(response.headers["cache-control"], "no-store")
+        self.client.headers.pop("Authorization")
+        self.assertEqual(self.client.get(url).status_code, 401)
+
+    def test_world_battle(self):
+        self.assertEqual(self.world()["playerId"], self.player)
+        self.assertEqual(self.post("attack", 0).status_code, 409)
+        self.assertEqual(self.post("move", 0, column=3, row=0).status_code, 409)
+        self.assertEqual(self.post("move", 0, column=1, row=0).status_code, 200)
+        self.assertEqual(self.post("attack", 0).status_code, 409)
+        for revision, hp in enumerate((7, 3, 0), 1):
+            self.assertEqual(self.post("attack", revision).json()["encounter"]["remaining"], hp)
+        self.assertEqual(self.post("attack", 4).status_code, 409)
+        self.login()
+        self.assertEqual(self.world()["encounter"]["remaining"], 0)
+
+    def test_retry_and_parallel_workers(self):
+        self.world()
+        request = str(uuid4())
+        submit = lambda: self.post("explorations", 0, requestId=request).json()
+        self.assertFalse(submit()["settled"])
+        self.assertFalse(submit()["settled"])
+        self.assertEqual(self.world()["pendingExploration"], request)
+        self.assertEqual(self.post("move", 0, column=1, row=0).status_code, 409)
+        self.assertEqual(self.post("explorations", 1, requestId=request).status_code, 409)
+
+        def step(_):
+            with worker_connection() as db:
+                return tick(db, self.channel)
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            self.assertEqual(sum(pool.map(step, range(2))), 1)
+        self.assertTrue(submit()["settled"])
+        self.login()
+        self.assertEqual(self.world()["coins"], 17)
+        self.assertIsNone(self.world()["pendingExploration"])
+
+    def test_claimed_worker_waits_for_short_channel_lock(self):
+        import time
+        self.world()
+        self.post("explorations", 0, requestId=str(uuid4()))
+        with worker_connection() as db, ThreadPoolExecutor(1) as pool:
+            job = channel_jobs.claim(self.channel, worker_database_session=db)
+            with connect() as blocker:
+                blocker.execute("SELECT id FROM game.channels WHERE id=%s FOR UPDATE", (self.channel,))
+                pending = pool.submit(advance_channel, db, self.channel, job)
+                time.sleep(0.05)
+                self.assertFalse(pending.done())
+            self.assertTrue(pending.result(timeout=3))
+        self.assertEqual(self.world()["coins"], 17)
+
+    def test_claimed_worker_releases_busy_channel(self):
+        self.world()
+        self.post("explorations", 0, requestId=str(uuid4()))
+        with worker_connection() as db:
+            job = channel_jobs.claim(self.channel, worker_database_session=db)
+            with connect() as blocker:
+                blocker.execute("SELECT id FROM game.channels WHERE id=%s FOR UPDATE", (self.channel,))
+                self.assertFalse(advance_channel(db, self.channel, job))
+            self.assertTrue(tick(db, self.channel))
+        self.assertEqual(self.world()["coins"], 17)
+
+    def test_lease_takeover_and_rollback(self):
+        self.world()
+        self.post("explorations", 0, requestId=str(uuid4()))
+        with worker_connection() as db:
+            old = channel_jobs.claim(self.channel, worker_database_session=db)
+            db.execute("UPDATE game.channel_jobs SET lease_expires_at=0")
+            new = channel_jobs.claim(self.channel, worker_database_session=db)
+            with self.assertRaises(channel_jobs.LeaseLost):
+                advance_channel(db, self.channel, old)
+            with patch.object(channel_jobs, "complete", side_effect=RuntimeError), self.assertRaises(RuntimeError):
+                advance_channel(db, self.channel, new)
+            self.assertEqual(self.world()["coins"], 0)
+            self.assertTrue(advance_channel(db, self.channel, new))
+            self.assertEqual(self.world()["coins"], 17)
+            with self.assertRaises(psycopg.errors.InsufficientPrivilege):
+                db.execute("SELECT * FROM game_auth.accounts")
+
+    def test_existing_data_and_unauthorized(self):
+        with connect() as db:
+            db.execute("""INSERT INTO game.players(id,data) VALUES (%s,'{"version":9,"coins":88}')""", (self.player,))
+        self.assertEqual(self.client.get("/v1/community/world").status_code, 409)
+        self.client.headers.pop("Authorization")
+        self.assertEqual(self.client.get("/v1/community/world").status_code, 401)
+        with connect() as db:
+            self.assertEqual(db.execute("SELECT data FROM game.players WHERE id=%s", (self.player,)).fetchone()["data"],
+                             {"version": 9, "coins": 88})
+
+    def legacy_player(self):
+        from psycopg.types.json import Jsonb
+        other = uuid4().hex
+        with connect() as db:
+            for player, season in [(self.player, "first"), (other, "second")]:
+                db.execute("INSERT INTO game.players(id,data) VALUES (%s,%s)", (
+                    player, Jsonb(dict(name=season, achievementSeasonId=season, coins=21, internal="hidden"))))
+            db.execute("INSERT INTO game.story_characters(owner_id,season_id,player_id) VALUES (%s,'second',%s)",
+                       (self.player, other))
+        return other
+
+    def test_existing_binding(self):
+        owner = uuid4().hex
+        identity = ("https://issuer.example", uuid4(), owner)
+        with connect() as db:
+            db.execute("INSERT INTO game.cognito_players(issuer,subject,player_id) VALUES (%s,%s,%s)", identity)
+            with self.assertRaises(ValueError):
+                create_account(db, owner, owner, existing=(*identity[:2], self.player))
+            self.assertEqual(create_account(db, owner, owner, existing=identity), owner)
+            with self.assertRaises(psycopg.errors.UniqueViolation):
+                create_account(db, uuid4().hex, owner, existing=identity)
+        self.credentials = dict(login_name=owner, password=owner)
+        self.login()
+        self.assertEqual(self.client.get("/v1/auth/me").json()["user_id"], owner)
+
+    def test_delete_world_character(self):
+        target = self.legacy_player()
+        url = "/v2/players/me/story-characters"
+        with connect() as db:
+            db.execute("UPDATE game.cognito_players SET open_world_player_id=%s WHERE player_id=%s",
+                       (target,self.player))
+            db.execute("UPDATE game.story_characters SET season_id='@world',selected=true WHERE player_id=%s",(target,))
+            db.execute("""UPDATE game.players SET data=data ||
+                '{"openWorldOnly":true,"fpSourceSeason":"first","fp":32}'::jsonb WHERE id=%s""",(target,))
+        generation = self.client.get(url).json()["generation"]
+        body = dict(fromPlayerId=target,generation=generation,characterId=target,confirmation="second")
+        delete = url+"/open-world/delete"
+        for invalid in (dict(characterId=self.player),dict(confirmation="first"),dict(generation=generation+1)):
+            self.assertEqual(self.client.post(delete,json=dict(body,**invalid)).status_code,409)
+        result = self.client.post(delete,json=body)
+        self.assertEqual(result.json(),dict(user_id=self.player,generation=generation+1))
+        self.assertEqual(len(self.client.get(url).json()["characters"]),1)
+        with connect() as db:
+            self.assertEqual(db.execute("SELECT data FROM game.players WHERE id=%s",(self.player,)).fetchone()["data"]["fp"],32)
+            self.assertIn("deletedAt",db.execute("SELECT data FROM game.players WHERE id=%s",(target,)).fetchone()["data"])
+
+    def test_existing_selection(self):
+        other = self.legacy_player()
+        url = "/v2/players/me/story-characters"
+        roster = self.client.get(url).json()
+        body = dict(fromPlayerId=self.player, generation=roster["generation"], seasonId="unknown", mode="SEASON")
+        self.assertEqual(self.client.post(url, json=body).status_code, 409)
+        body["seasonId"] = "second"
+        result = self.client.post(url, json=body).json()
+        self.assertEqual(result["user_id"], other)
+        self.assertEqual(self.client.post(url, json=body).status_code, 409)
+        self.login()
+        self.assertEqual(self.client.get("/v1/auth/me").json()["user_id"], other)
+        self.assertEqual(self.client.get("/v2/players/me").json()["nickname"], "second")
+        self.assertEqual(self.client.get("/v1/community/world").status_code, 403)
+
+    def test_save_review_freezes_revision(self):
+        self.legacy_player()
+        url = "/v2/players/me/save-slots/manual1"
+        with ThreadPoolExecutor(2) as pool:
+            statuses = list(pool.map(lambda _: self.client.put(url, json={"expectedRevision": None}).status_code, range(2)))
+        self.assertEqual(sorted(statuses), [200, 409])
+        slots = self.client.get("/v1/game/save-slots").json()
+        self.assertNotIn("hidden", str(slots))
+        revision = dict(expectedRevision=slots["slots"][0]["revision"])
+        review = url + "/restore-requests"
+        self.assertEqual(self.client.post(review, json=revision).status_code, 200)
+        with connect() as db:
+            db.execute("""UPDATE game.players SET data=jsonb_set(data,'{coins}','42') WHERE id=%s""", (self.player,))
+        self.assertEqual(self.client.put(url, json=revision).status_code, 200)
+        self.assertEqual(self.client.put(url, json=revision).status_code, 409)
+        self.assertEqual(self.client.post(review, json=revision).status_code, 200)
+        with connect() as db:
+            rows = db.execute("SELECT payload,status FROM game.player_restore_requests WHERE owner_id=%s",
+                              (self.player,)).fetchall()
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(rows[0]["status"], "PENDING")
+            self.assertEqual(rows[0]["payload"]["player"]["coins"], 21)
+
+    def test_save_isolation(self):
+        other = self.legacy_player()
+        url = "/v1/game/save-slots"
+        body = {"expectedRevision": None}
+        self.assertEqual(self.client.put(url+"/manual1", json=body).status_code, 200)
+        revision = self.client.get(url).json()["slots"][0]["revision"]
+        with connect() as db:
+            db.execute("UPDATE game.story_characters SET selected=true WHERE player_id=%s", (other,))
+        self.assertEqual(self.client.get(url).json()["slots"], [])
+        self.assertEqual(self.client.post(url+"/manual1/restore-requests",
+                                         json={"expectedRevision": revision}).status_code, 409)
+        with connect() as db:
+            db.execute("UPDATE game.story_characters SET selected=false WHERE player_id=%s", (other,))
+            db.execute("""UPDATE game.players SET data=jsonb_set(data,'{achievementSeasonId}','"third"')
+                          WHERE id=%s""", (self.player,))
+        self.assertEqual(self.client.put(url+"/manual1", json=body).status_code, 409)
+        with connect() as db:
+            self.assertEqual(str(db.execute("SELECT revision FROM game.player_save_slots WHERE owner_id=%s",
+                                           (self.player,)).fetchone()["revision"]), revision)
+
+    def test_stream_retention(self):
+        from app.postgres_worker import prune_stream
+        with connect() as db:
+            db.execute("INSERT INTO game.players(id,data,epoch) VALUES (%s,'{}',3)",(self.player,))
+            now = channel_jobs.database_time(db)
+            db.execute("INSERT INTO game.tickets VALUES (%s,%s,1,0)",(self.player,self.player))
+            for epoch,seq,age in [(2,1,900),(3,1,700),(3,2,100),(3,3,800)]:
+                db.execute("INSERT INTO game.events(player,epoch,seq,created,payload) VALUES (%s,%s,%s,%s,'{}')",
+                           (self.player,epoch,seq,now-age))
+        with worker_connection() as db, db.transaction():
+            self.assertGreaterEqual(prune_stream(db),2)
+        with connect() as db:
+            self.assertFalse(db.execute("SELECT 1 FROM game.tickets WHERE hash=%s",(self.player,)).fetchone())
+            rows = db.execute("SELECT seq FROM game.events WHERE player=%s ORDER BY seq",(self.player,)).fetchall()
+            self.assertEqual([r["seq"] for r in rows],[2,3])
+            rows = db.execute("SELECT epoch,min_retained_sequence FROM game.event_retention WHERE player=%s",
+                              (self.player,)).fetchall()
+            self.assertEqual(rows,[dict(epoch=3,min_retained_sequence=2)])
+
+    def test_channel_population(self):
+        from app import postgres_game_population as population
+        from app.postgres_game_world import initialize
+        from psycopg.types.json import Jsonb
+        channel = uuid4().hex
+        with connect() as db, patch.object(population,"CAPACITY",3), patch.object(population,"MAX_MULTIPLIER",3):
+            initialize(db,{channel:dict(mapDefinitionId=channel,version=0,status="OPEN",monsters=[])})
+            for seen,activity,battle in [(999,999,None),(990,990,None),(999,700,None),(900,900,"pending")]:
+                db.execute("INSERT INTO game.players(id,channel,seen,data) VALUES (%s,%s,%s,%s)",
+                           (uuid4().hex,channel,seen,Jsonb(dict(mode="FIELD",lastUserActivityAt=activity,battleId=battle))))
+            counts = population.channels(db,1000,channel)[0]
+            self.assertEqual((counts["onlineUsers"],counts["reservedSeats"]),(2,3))
+            self.assertEqual(population.respawn_delay(db,channel,60,1000),30)
+            self.assertEqual(population.respawn_delay(db,channel,60,1040),60)
+            from app.rule_errors import RuleError
+            with self.assertRaises(RuleError):
+                population.check_seat(db,channel,1000)
+            population.check_seat(db,channel,1040)
+
+    def test_channel_initialization(self):
+        from app.postgres_game_world import initialize
+        self.legacy_player()
+        name = "test-" + uuid4().hex
+        worlds = {name: dict(mapDefinitionId=name, version=0, status="OPEN", monsters=[
+            dict(id="sample", state="AVAILABLE", monsterInstanceId="hidden", movement=dict(mode="ROAM", turn=1)),
+            dict(id="other", state="COOLDOWN")])}
+        with connect() as db:
+            db.execute("""UPDATE game.players SET channel=%s,data=jsonb_set(data,'{mode}','"FIELD"')
+                          WHERE id=%s""", (name, self.player))
+        url = "/v1/game/state"
+        self.assertEqual(self.client.get(url).status_code, 409)
+
+        def seed(_):
+            with connect() as db:
+                return initialize(db, worlds)
+
+        with ThreadPoolExecutor(2) as pool:
+            self.assertEqual(sorted(pool.map(seed, range(2))), [0, 1])
+        state = self.client.get(url).json()
+        self.assertEqual(state["channel"]["id"], name)
+        self.assertEqual(state["monsters"], [dict(id="sample", state="AVAILABLE", movement=dict(mode="ROAM"))])
+        self.assertNotIn("hidden", str(state))
+        worlds[name]["monsters"] = []
+        self.assertEqual(seed(None), 0)
+        unchanged = self.client.get(url).json()
+        self.assertGreaterEqual(unchanged.pop("serverTime"), state.pop("serverTime"))
+        self.assertEqual(unchanged, state)
+        with connect() as db:
+            db.execute("UPDATE game.channels SET data='{}' WHERE id=%s", (name,))
+            with self.assertRaises(ValueError):
+                initialize(db, {"aaa": dict(mapDefinitionId="aaa", monsters=[]), **worlds})
+            self.assertIsNone(db.execute("SELECT 1 FROM game.channels WHERE id='aaa'").fetchone())
+
+    def test_zz_entry_to_world(self):
+        from psycopg.types.json import Jsonb
+        from app.postgres_game_field import can_step
+        from app.postgres_game_world import load_worlds, initialize
+        from app.map_asset_source import MAP_ASSET_ROOT_DIRECTORY
+        if not MAP_ASSET_ROOT_DIRECTORY.is_dir():
+            self.skipTest("공개 맵 에셋이 설치되지 않았습니다.")
+        fields={}
+        worlds=load_worlds(fields)
+        self.client.app.state.fields=fields
+        with connect() as db:
+            initialize(db,worlds)
+        state=lambda:self.client.get("/v1/game/state").json()
+        def cmd(url,version,**extra):
+            body=dict(requestId=str(uuid4()),expectedVersion=version,**extra)
+            res=self.client.post(url,json=body)
+            self.assertEqual(res.status_code,200,res.text)
+            self.assertEqual(self.client.post(url,json=body).json(),res.json())
+            return res.json()
+        cmd("/v2/players/me",0,nickname="  초행자 ")
+        for version in (1, 2):
+            catalog = self.client.get(f"/v{version}/maps/world").json()
+            self.assertEqual(catalog["version"],version+1)
+            self.assertEqual({item["id"] for item in catalog["maps"]},set(fields))
+        self.assertEqual(self.client.get("/v2/players/me/hunts").json()["entries"],[])
+        self.assertEqual(state()["me"]["nickname"],"초행자")
+        self.assertEqual(state()["me"]["mode"],"LOBBY")
+        self.assertEqual(self.client.post("/v2/players/me",json=dict(requestId=str(uuid4()),
+                         expectedVersion=0,nickname="다시")).status_code,409)
+        cmd("/v1/world/enter",1)
+        me=state()["me"]
+        self.assertEqual((me["hp"],me["fp"],me["cp"],me["mode"]),(10,200,10,"FIELD"))
+        self.assertEqual(me["costumeAppearance"]["costumeId"], "default")
+        self.assertEqual(me["battleSkillLoadout"],["longsword_technique"])
+        pos=me["position"]
+        field=fields["meadow"]
+        step=next(dict(column=x,row=y) for x,y in sorted(field["cells"])
+                  if can_step(field,pos,dict(column=x,row=y)))
+        cmd("/v1/game/moves",2,position=step)
+        cmd("/v1/world/away",3)
+        cmd("/v1/world/resume",4)
+        self.assertEqual(self.client.post("/v1/sessions/activity",json={}).status_code,200)
+        self.assertEqual(self.client.post("/v1/sessions/heartbeat").status_code,200)
+        self.login()
+        self.assertEqual(state()["me"]["position"],step)
+        self.assertTrue(any(c["mapDefinitionId"]=="meadow" for c in self.client.get("/v1/channels").json()))
+        with connect() as db:
+            row=db.execute("SELECT data FROM game.players WHERE id=%s",(self.player,)).fetchone()["data"]
+            self.assertEqual(row["equipmentLoadout"]["slots"]["main_hand"]["definitionId"],"training-longsword")
+            self.assertEqual(row["citizenships"][0]["playerId"],self.player)
+            self.assertEqual(db.execute("SELECT count(*) AS n FROM game.equipment_history WHERE owner_player_id=%s",
+                                        (self.player,)).fetchone()["n"],1)
+
+        cmd("/v2/players/me/attributes",5,attribute="body")
+        self.assertEqual(state()["me"]["cp"],9)
+        self.assertEqual(state()["me"]["attributes"]["body"],2)
+        url="/v2/players/me/skills"
+        body=dict(requestId=str(uuid4()),expectedVersion=6,skill="literacy")
+        self.assertEqual(self.client.post(url,json=body).status_code,409)
+        with connect() as db:
+            db.execute("""UPDATE game.players SET data=jsonb_set(data,'{sp}','1') WHERE id=%s""",(self.player,))
+        cmd(url,6,skill="literacy")
+        self.assertEqual(state()["me"]["skills"]["literacy"],2)
+        self.assertEqual(state()["me"]["sp"],0)
+        cmd("/v2/players/me/skill-loadout",7,skills=["longsword_technique"])
+        cmd("/v2/players/me/automatic-pattern",8,pattern=None)
+        self.assertEqual(self.client.get("/v2/players/me/automatic-pattern").json(),
+                         dict(playerVersion=9,pattern=None))
+
+        cmd("/v1/game/rest/start",9)
+        self.assertTrue(state()["me"]["fieldRest"]["active"])
+        with connect() as db:
+            data=db.execute("SELECT data FROM game.players WHERE id=%s",(self.player,)).fetchone()["data"]
+            data["fieldRestSettledAt"] -= 62
+            data["fieldRestStartedAt"] -= 62
+            data.update(hp=1,healthRecoveryPending=True,consumables={"clean-bandage":1})
+            data["skills"]["first_aid"]=1
+            db.execute("UPDATE game.players SET data=%s WHERE id=%s",(Jsonb(data),self.player))
+        cmd("/v1/game/rest/stop",10)
+        hp=state()["me"]["hp"]
+        self.assertIn(hp,(3,5))
+        with connect() as db:
+            db.execute("UPDATE game.players SET data=jsonb_set(data,'{position}',%s) WHERE id=%s",
+                       (Jsonb(field["spawn"]["startPoint"]),self.player))
+        denied = self.client.post("/v1/game/skills/first-aid",json=dict(requestId=str(uuid4()),expectedVersion=11))
+        self.assertEqual(denied.json()["code"],"SKILL_SAFE_ZONE")
+        with connect() as db:
+            db.execute("""UPDATE game.players SET data=jsonb_set(data,'{position}',
+                (SELECT data->'monsters'->0->'position' FROM game.channels WHERE id='meadow')) WHERE id=%s""",
+                (self.player,))
+        cmd("/v1/game/skills/first-aid",11)
+        self.assertEqual(state()["me"]["hp"],hp+5)
+        self.assertFalse(state()["me"]["healthRecoveryPending"])
+        self.assertEqual(self.client.post("/v1/game/skills/first-aid",
+            json=dict(requestId=str(uuid4()),expectedVersion=12)).status_code,409)
+
+        with connect() as db:
+            target=db.execute("SELECT data->'monsters'->0 AS m FROM game.channels WHERE id='meadow'").fetchone()["m"]
+            data=db.execute("SELECT data FROM game.players WHERE id=%s",(self.player,)).fetchone()["data"]
+            data["skills"].update(scouting=1,mineral_exploration=1,treasure_exploration=1)
+            data["position"]=target["position"]
+            db.execute("UPDATE game.players SET data=%s WHERE id=%s",(Jsonb(data),self.player))
+        fp=state()["me"]["fp"]
+        with patch("app.postgres_game_observation.randbelow",side_effect=[99,0,0,99]) as draw:
+            def attempt(version):
+                return cmd("/v1/game/skills/scout",version,monsterId=target["id"])["scouting"]
+            self.assertNotIn("countBand",attempt(12))
+            self.assertIn("riskGrade",attempt(13))
+            url="/v1/game/skills/explore"
+            args=dict(position=target["position"],resourceKind="mineral")
+            self.assertEqual(cmd(url,14,**args)["exploration"]["reward"]["itemId"],"iron-ore")
+            self.assertEqual(self.client.post(url,json=dict(requestId=str(uuid4()),expectedVersion=15,**args)).status_code,409)
+            args["resourceKind"]="treasure"
+            self.assertFalse(cmd(url,15,**args)["exploration"]["succeeded"])
+            self.assertEqual(draw.call_count,4)
+        self.assertEqual(state()["me"]["fp"],fp-6)
+        with connect() as db:
+            db.execute("UPDATE game.players SET seen=seen-200 WHERE id=%s",(self.player,))
+        cmd("/v1/game/rest/start",16)
+        with connect() as db:
+            db.execute("""UPDATE game.players SET seen=seen-200,
+                data=jsonb_set(data,'{fieldRestSettledAt}',to_jsonb(seen-200)) WHERE id=%s""",(self.player,))
+        self.client.post("/v1/sessions/heartbeat").raise_for_status()
+        self.assertFalse(state()["me"]["fieldRest"]["active"])
+        self.assertEqual(state()["me"]["hp"],hp+5)
+
+    def test_zz_city_workshop(self):
+        from app.postgres_game_world import initialize
+        from psycopg.types.json import Jsonb
+        shop = "/v1/game/workshops/iseulon-workshop/"
+        entrance = dict(column=27,row=25)
+        self.client.app.state.fields = dict(iseulon=dict(facilities=[dict(facilityId="iseulon-workshop", entrance=entrance)]))
+        with connect() as db:
+            initialize(db,dict(iseulon=dict(mapDefinitionId="iseulon",version=0,status="OPEN",monsters=[])))
+            data = dict(mode="FIELD",name="artisan",achievementSeasonId="initial",version=0,coins=100,
+                        attributes=dict(body=1),hp=10,materials=dict(hide=6),position=dict(column=1,row=1))
+            db.execute("INSERT INTO game.players(id,channel,data) VALUES (%s,'iseulon',%s)",(self.player,Jsonb(data)))
+        self.assertEqual(self.client.get(shop+"refining-catalog").status_code,409)
+        with connect() as db:
+            data["position"]=entrance
+            db.execute("UPDATE game.players SET data=%s WHERE id=%s",(Jsonb(data),self.player))
+        self.assertEqual(self.client.get(shop+"refining-catalog").json()["grades"],["low"])
+        quote=shop+"refining-quote?collectionId=hide&quantity=2&grade="
+        self.assertEqual(self.client.get(quote+"high").status_code,409)
+        q=self.client.get(quote+"low").json()
+        body=dict(requestId=str(uuid4()),expectedVersion=0,quoteToken=q["quoteToken"],collectionId="hide",quantity=2,grade="low")
+        url=shop+"refining-contracts"
+        self.assertEqual(self.client.post(url,json=dict(body,quantity=1)).status_code,409)
+        r=self.client.post(url,json=body)
+        self.assertEqual(r.status_code,200,r.text)
+        self.assertEqual(self.client.post(url,json=body).json(),r.json())
+        cid=r.json()["receipt"]["contractId"]
+        result="/v1/game/refining-results/"+body["requestId"]
+        self.assertEqual(self.client.get(result).json()["contractId"],cid)
+        self.assertEqual(self.client.get(url).json()["entries"][0]["status"],"IN_PROGRESS")
+        self.assertEqual(self.client.get(url+"?after="+cid).json()["entries"],[])
+        claim=url+"/"+cid+"/claim"
+        self.assertEqual(self.client.post(claim,json=dict(expectedVersion=1)).status_code,409)
+        with connect() as db:
+            db.execute("UPDATE game.refining_contracts SET started_at=started_at-100,ready_at=ready_at-100 WHERE id=%s",(cid,))
+        for _ in range(2):
+            self.assertEqual(self.client.post(claim,json=dict(expectedVersion=1)).json()["receipt"]["quantity"],2)
+        self.assertEqual(self.client.get(url).json()["entries"][0]["status"],"CLAIMED")
+        with connect() as db:
+            data=db.execute("SELECT data FROM game.players WHERE id=%s",(self.player,)).fetchone()["data"]
+        self.assertEqual((data["coins"],data["materials"]["hide"],data["refinedMaterials"]["tanned-leather-low"]),(98,2,2))
+
+        for kind in ("craft", "material", "consumable"):
+            self.assertTrue(self.client.get(shop+"catalog?kind="+kind).json()["items"])
+
+        def produce(version, kind, key, material, amount, batch=None):
+            args=dict(kind=kind,targetId=key,quantity=1,materialInputs=[dict(materialId=material,quantity=amount)])
+            if batch:
+                args["batchInputs"]=[dict(batchId=batch,quantity=1)]
+            response=self.client.post(shop+"production-quote",json=args)
+            self.assertEqual(response.status_code,200,response.text)
+            quote=response.json()
+            order=dict(args,requestId=str(uuid4()),expectedVersion=version,quoteToken=quote["quoteToken"])
+            result=self.client.post(shop+"contracts",json=order)
+            self.assertEqual(result.status_code,200,result.text)
+            self.assertEqual(self.client.post(shop+"contracts",json=order).json(),result.json())
+            cid=result.json()["receipt"]["contractId"]
+            saved=self.client.get("/v1/game/workshop-results/"+order["requestId"]+"?kind="+kind).json()
+            self.assertEqual(saved["targetId"],key)
+            self.assertEqual(self.client.get(shop+"contracts?kind="+kind).json()["entries"][0]["contractId"],cid)
+            table=dict(material="material_craft_contracts",consumable="consumable_craft_contracts",
+                       craft="equipment_craft_contracts")[kind]
+            with connect() as db:
+                db.execute(f"UPDATE game.{table} SET started_at=started_at-2000,ready_at=ready_at-2000 WHERE id=%s",(cid,))
+            result=self.client.post(shop+"contracts/"+cid+"/claim",json=dict(kind=kind,expectedVersion=version+1))
+            self.assertEqual(result.status_code,200,result.text)
+            return result.json()["receipt"],quote["quote"]
+
+        cloth,q=produce(2,"material","woven-cloth","reed-thread-low",2)
+        self.assertEqual(q["missingMaterialCostP"],9)
+        bandage,q=produce(4,"consumable","clean-bandage","clean-water",1,cloth["batchId"])
+        self.assertEqual(q["productionResult"]["usage"],"consumable")
+        item,q=produce(6,"craft","leather-vest","tanned-leather-low",4)
+        self.assertEqual(q["materialAllocation"][0]["consumedQuantity"],2)
+        with connect() as db:
+            data=db.execute("SELECT data FROM game.players WHERE id=%s",(self.player,)).fetchone()["data"]
+        self.assertEqual([b["batchId"] for b in data["productionBatches"]],[bandage["batchId"]])
+        self.assertNotIn("tanned-leather-low",data["refinedMaterials"])
+
+    @patch("app.postgres_game_events.api.policy",return_value=({"serviceStatus":"OPEN"},))
+    @patch("app.postgres_game_events.timed_event_availability.secrets.randbelow",return_value=0)
+    def test_zz_city_timed_quests(self, draw, policy):
+        from app.postgres_game_world import initialize
+        from psycopg.types.json import Jsonb
+        from time import time
+        now = int(time())
+        pos = dict(column=12,row=13)
+        self.client.app.state.fields = {"stonewarm": dict(
+            facilities=[dict(facilityId="stonewarm-market",entrance=pos),
+                        dict(facilityId="stonewarm-workshop",entrance=pos)],
+            worldV2=dict(nameTranslations=dict(ko="돌",en="Stonewarm")))}
+        data = dict(mode="FIELD",name="merchant",achievementSeasonId="initial",version=0,coins=400,
+                    attributes=dict(body=1),hp=10,materials={"hide":1},skills={},playMode="WORLD_STORY",
+                    position=pos,battleId=None,citizenships=[dict(playerId=self.player,cityId="stonewarm",
+                    source="initial",startsAt=now-60,expiresAt=now+86400)])
+        with connect() as db:
+            initialize(db,dict(stonewarm=dict(mapDefinitionId="stonewarm",version=0,status="OPEN",monsters=[])))
+            db.execute("INSERT INTO game.players(id,channel,data) VALUES (%s,'stonewarm',%s)",(self.player,Jsonb(data)))
+        root = "/v1/game/"
+        offers = self.client.get(root+"npcs/stonewarm-factor/timed-events?language=en")
+        self.assertEqual(offers.status_code,200,offers.text)
+        entry = offers.json()["entries"][0]
+        path = root+"timed-events/"+entry["offerId"]+"/"
+        for i,(action,npc) in enumerate([("accept","stonewarm-factor"),("complete","stonewarm-smith")]):
+            result = self.client.post(path+action,json=dict(npcId=npc,expectedVersion=i))
+            self.assertEqual(result.status_code,200,result.text)
+        self.assertEqual(self.client.get(root+"timed-events").json()["entries"][0]["status"],"COMPLETED")
+        with connect() as db:
+            saved = db.execute("SELECT data FROM game.players WHERE id=%s",(self.player,)).fetchone()["data"]
+            self.assertEqual((saved["version"],saved["coins"]),(2,405))
+
+    def quest_fixture(self):
+        from app.postgres_game_world import initialize
+        from psycopg.types.json import Jsonb
+        from time import time
+        now = int(time())
+        pos = dict(column=12,row=13)
+        dest = dict(column=13,row=13)
+        self.client.app.state.fields = {"iseulon": dict(
+            facilities=[dict(facilityId="iseulon-guild",entrance=pos),
+                        dict(facilityId="iseulon-market",entrance=dest)],
+            worldV2=dict(nameTranslations=dict(ko="이슬론", en="Iseulon")))}
+        data = dict(mode="FIELD",name="merchant",achievementSeasonId="initial",version=0,coins=400,
+                    attributes=dict(body=1),hp=10,materials={"protein-jelly":2},skills=dict(literacy=2),
+                    position=pos,battleId=None,citizenships=[dict(playerId=self.player,cityId="iseulon",
+                    source="initial",startsAt=now-60,expiresAt=now+86400)])
+        with connect() as db:
+            initialize(db,dict(iseulon=dict(mapDefinitionId="iseulon",version=0,status="OPEN",monsters=[])))
+            db.execute("INSERT INTO game.players(id,channel,data) VALUES (%s,'iseulon',%s)",(self.player,Jsonb(data)))
+        root = "/v1/game/"
+        self.assertEqual(self.client.get(root+"timed-events").status_code,403)
+        self.assertEqual(self.client.get(root+"refining-missions").json()["entries"],[])
+        offers = self.client.get(root+"npcs/iseulon-registrar/main-events?language=en&includeDestination=true")
+        self.assertEqual(offers.status_code,200,offers.text)
+        return root
+
+    def test_zz_city_quests(self):
+        root = self.quest_fixture()
+        from psycopg.types.json import Jsonb
+        dest = dict(column=13,row=13)
+        path = root+"main-events/main-trade-route-first-delivery/"
+        body = dict(npcId="iseulon-registrar",expectedVersion=0)
+        for _ in range(2):
+            result = self.client.post(path+"accept",json=body)
+            self.assertEqual(result.status_code,200,result.text)
+        self.assertEqual(self.client.get(root+"main-events?includeCapacity=true").json()["acceptedCount"],1)
+        complete = dict(npcId="iseulon-grocer",expectedVersion=1)
+        self.assertNotEqual(self.client.post(path+"complete",json=complete).status_code,200)
+        with connect() as db:
+            db.execute("UPDATE game.players SET data=jsonb_set(data,'{position}',%s) WHERE id=%s",(Jsonb(dest),self.player))
+        result = self.client.post(path+"complete",json=complete)
+        self.assertEqual(result.status_code,200,result.text)
+        with connect() as db:
+            saved = db.execute("SELECT data FROM game.players WHERE id=%s",(self.player,)).fetchone()["data"]
+            self.assertEqual((saved["version"],saved["coins"]),(2,404))
+
+    def test_zz_city_training(self):
+        root = self.quest_fixture()
+        path = root+"main-events/main-guild-dissection-practice/"
+        for i, action in enumerate(("accept", "complete")):
+            result = self.client.post(path+action,json=dict(npcId="iseulon-registrar",expectedVersion=i))
+            self.assertEqual(result.status_code,200,result.text)
+        with connect() as db:
+            saved = db.execute("SELECT data FROM game.players WHERE id=%s",(self.player,)).fetchone()["data"]
+            self.assertIn("monster-dissection-card",saved["skillCards"])
+            self.assertEqual((saved["version"],saved["coins"]),(2,401))
+
+    def test_zz_city_economy(self):
+        from app.postgres_game_economy import refresh_prices, rates
+        from app.postgres_game_world import initialize
+        from psycopg.types.json import Jsonb
+        self.assertEqual(rates(dict(a=3,b=1,c=0)), dict(a=30000,b=15000,c=10000))
+        guild="/v1/game/guilds/iseulon-guild/"
+        pos=dict(column=12,row=13)
+        self.client.app.state.fields={"iseulon":dict(facilities=[dict(facilityId="iseulon-guild",entrance=pos)])}
+        data=dict(mode="FIELD",name="citizen",achievementSeasonId="initial",version=0,coins=400,
+                  attributes=dict(body=1),hp=10,materials=dict(hide=4),skills=dict(literacy=2),position=pos)
+        with connect() as db:
+            initialize(db,dict(iseulon=dict(mapDefinitionId="iseulon",version=0,status="OPEN",monsters=[])))
+            db.execute("INSERT INTO game.players(id,channel,data) VALUES (%s,'iseulon',%s)",(self.player,Jsonb(data)))
+        with worker_connection() as db:
+            refresh_prices(db)
+            refresh_prices(db)
+        self.assertEqual(self.client.get(guild+"materials").json()["items"][0]["quantity"],4)
+        quote=self.client.get(guild+"material-quote?materialId=hide&quantity=3").json()
+        body={k:quote[k] for k in ("materialId","quantity","policyVersion","unitPriceP")}
+        body.update(requestId=str(uuid4()),expectedVersion=0)
+        self.assertEqual(self.client.post(guild+"material-sales",json=dict(body,unitPriceP=999)).status_code,409)
+        receipt=self.client.post(guild+"material-sales",json=body).json()["receipt"]
+        self.assertEqual(self.client.get("/v1/game/guild-sales/"+body["requestId"]).json(),receipt)
+        self.assertEqual(self.client.post(guild+"material-sales",json=body).json()["receipt"],receipt)
+        self.assertEqual(self.client.get(guild+"materials").json()["items"][0]["quantity"],1)
+        q=self.client.get(guild+"citizenship-quote").json()
+        issue=dict(requestId=str(uuid4()),expectedVersion=1,policyVersion=q["policyVersion"],
+                   priceP=q["priceP"],quotedExpiresAt=q["expiresAt"])
+        url=guild+"citizenship-purchases"
+        self.assertEqual(self.client.post(url,json=dict(issue,quotedExpiresAt=0)).status_code,409)
+        result=self.client.post(url,json=issue)
+        self.assertEqual(result.status_code,200,result.text)
+        self.assertEqual(self.client.post(url,json=issue).json(),result.json())
+        self.assertEqual(self.client.post(url,json=dict(issue,expectedVersion=2,requestId=str(uuid4()))).status_code,409)
+        self.assertEqual(result.json()["state"]["me"]["coins"],400+quote["totalPriceP"]-q["priceP"])
+
+        self.client.app.state.fields["iseulon"]["facilities"]=[dict(facilityId="iseulon-bookshop",entrance=pos)]
+        shop="/v1/game/bookshops/iseulon-bookshop/"
+        cards="/v1/accounts/me/skill-cards"
+        catalog=self.client.get(shop+"skill-cards").json()["catalog"]
+        spec=next(r for r in catalog if r["cardId"]=="first-aid-card")
+        body={key:spec[key] for key in ("cardId","priceP","definitionVersion")}
+        body.update(requestId=str(uuid4()),expectedVersion=2)
+        purchase=self.client.post(shop+"skill-card-purchases",json=body)
+        self.assertEqual(purchase.status_code,200,purchase.text)
+        self.assertEqual(self.client.get(cards).json()["cards"][0]["grantsSkill"],"first_aid")
+        use=dict(requestId=str(uuid4()),expectedVersion=3)
+        learned=self.client.post(cards+"/first-aid-card/use",json=use)
+        self.assertEqual(learned.json()["state"]["me"]["skills"]["first_aid"],0)
+        self.assertEqual(self.client.post(shop+"skill-card-purchases",json=body).json(),purchase.json())
+        self.assertEqual(self.client.get(cards).json()["cards"],[])
+
+    def test_season_hunts(self):
+        from app.postgres_game_achievements import settle_battle
+        from psycopg.types.json import Jsonb
+        self.workshop_player()
+        url="/v1/game/substitute-hunts"
+        body=dict(requestId=str(uuid4()),expectedVersion=0,encounterId="passive")
+        self.assertEqual(self.client.post(url,json=body).status_code,409)
+        self.assertIn("scouting",self.client.get("/v1/achievements").json()["skillDefinitions"])
+        with connect() as db:
+            data=db.execute("SELECT data FROM game.players WHERE id=%s",(self.player,)).fetchone()["data"]
+            data.update(fp=200,fpLoginDate=None,fpUpdatedAt=channel_jobs.database_time(db))
+            battle=dict(id=str(uuid4()),units=[dict(side="enemy",appearance="slime",hp=0)],
+                        skillUses={self.player:dict(physical_activity=2)})
+            settle_battle(data,self.player,battle,channel_jobs.database_time(db))
+            db.execute("UPDATE game.players SET data=%s WHERE id=%s",(Jsonb(data),self.player))
+        progress=self.client.get("/v2/players/me/achievements").json()
+        self.assertEqual((progress["sp"],progress["cpSeasonal"]),(2,2))
+        q=next(q for q in self.client.get(url+"/catalog").json()["encounters"] if q["encounterId"]=="passive")
+        self.assertTrue(q["available"])
+        res=self.client.post(url,json=body)
+        self.assertEqual(res.status_code,200,res.text)
+        self.assertEqual(res.json()["substituteHunt"]["fpRemaining"],200-q["fpCost"])
+        with connect() as db:
+            db.execute("DELETE FROM game.commands WHERE player=%s AND request_id=%s",(self.player,body["requestId"]))
+        self.assertEqual(res.json(),self.client.post(url,json=body).json())
+        self.assertEqual(self.client.get("/v2/players/me/achievements").json(),progress)
+        self.assertEqual(self.client.get("/v1/game/state").json()["me"]["coins"],100)
+
+    def test_direct_messages(self):
+        self.workshop_player()
+        a=self.player
+        a_headers=dict(self.client.headers)
+        creds=dict(login_name=uuid4().hex,password=uuid4().hex)
+        with connect() as db:
+            b=create_account(db,**creds)
+        self.player=b
+        self.workshop_player()
+        self.player=a
+        root="/v1/direct-messages/"
+        def send():
+            rid=self.client.get(root+"request-id").json()["requestId"]
+            body=dict(requestId=rid,recipientId=b,text="반가워요")
+            response=self.client.post(root+"messages",json=body)
+            self.assertEqual(response.json(),self.client.post(root+"messages",json=body).json())
+            return response
+        message=send()
+        self.assertEqual(message.status_code,200,message.text)
+        mid=message.json()["messageId"]
+        self.assertEqual(self.client.post(root+"acknowledgements",json=dict(messageIds=[mid])).json()["messageIds"],[])
+        self.credentials=creds
+        self.login()
+        self.assertEqual(self.client.get(root+"notifications").json()["count"],1)
+        self.assertEqual(self.client.get(root+"conversations").json()["entries"][0]["playerId"],a)
+        self.assertIn("반가워요",self.client.get(root+"conversations/"+a+"/messages").text)
+        self.assertEqual(self.client.post(root+"acknowledgements",json=dict(messageIds=[mid])).json()["messageIds"],[mid])
+        self.assertEqual(self.client.get(root+"notifications").json()["count"],0)
+        self.client.put(root+"blocks/"+a,json=dict(blocked=True)).raise_for_status()
+        self.client.headers.update(a_headers)
+        self.assertGreaterEqual(send().status_code,400)
+        from app.postgres_game_messages import prune_expired_direct_messages
+        with worker_connection() as db:
+            with db.transaction():
+                self.assertEqual(prune_expired_direct_messages(db)["messages"],0)
+
+    def test_parcel_mailbox(self):
+        from app.postgres_game_parcels import expire
+        from psycopg.types.json import Jsonb
+        self.workshop_player()
+        base="/v2/accounts/me/parcels"
+        for path in ("/v2/players/me/world-series/access","/v2/players/me/costumes","/v1/costumes","/v2/costumes"):
+            self.assertEqual(self.client.get(path).status_code,403)
+        with connect() as db:
+            now=channel_jobs.database_time(db)
+            def send(owner, items, end):
+                key=str(uuid4())
+                db.execute("""INSERT INTO game.system_parcels
+                    (id,source_key,player_id,owner_id,content_hash,attachments,sent_at,expires_at,status)
+                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s,'STORED')""",
+                    (key,key,self.player,owner,'1'*64,Jsonb(items),now-120,end))
+                return key
+            money=dict(kind="money",amountP=5)
+            foreign=send(uuid4().hex,[money],now+80)
+            expired=send(self.player,[money],now-1)
+            blocked=send(self.player,[money,dict(kind="costume",costumeId="default")],now+80)
+            good=send(self.player,[money,dict(kind="item",category="material",itemId="hide",quantity=1),
+                dict(kind="item",category="equipment",itemId="training-longsword",quantity=1)],now+80)
+        self.assertEqual(self.client.get(base+"/notice").json()["pendingCount"],2)
+        rows=self.client.get(base+"?includeNames=true").json()["entries"]
+        self.assertEqual({row["parcelId"] for row in rows},{good,blocked})
+        def claim(key):
+            return self.client.post(base+"/"+key+"/claim",json=dict(expectedVersion=0))
+        self.assertEqual(claim(foreign).status_code,404)
+        self.assertEqual(claim(expired).status_code,409)
+        self.assertEqual(claim(blocked).status_code,403)
+        first=claim(good)
+        self.assertEqual(first.status_code,200,first.text)
+        self.assertEqual(first.json()["state"]["me"]["coins"],105)
+        self.assertEqual(claim(good).json()["receipt"],first.json()["receipt"])
+        with worker_connection() as db:
+            self.assertGreaterEqual(expire(db),1)
+        with connect() as db:
+            self.assertEqual(db.execute("SELECT attachments FROM game.system_parcels WHERE id=%s",(expired,)).fetchone()["attachments"],[])
+            self.assertEqual(db.execute("SELECT count(*) AS n FROM game.equipment_instances WHERE owner_player_id=%s",(self.player,)).fetchone()["n"],1)
+        self.assertEqual(self.client.get("/v1/game/parcels/notice").json()["pendingCount"],1)
+
+    def test_locked_worlds(self):
+        from app.map_asset_source import MAP_ASSET_ROOT_DIRECTORY
+        from app.postgres_game_world import initialize, load_worlds
+        if not MAP_ASSET_ROOT_DIRECTORY.is_dir():
+            self.skipTest("공개 맵 에셋이 설치되지 않았습니다.")
+        worlds = load_worlds()
+        self.assertTrue(worlds["meadow"]["monsters"])
+        self.assertFalse(worlds["iseulon"]["monsters"])
+        with connect() as db:
+            self.assertEqual(initialize(db, worlds), len(worlds))
+            self.assertEqual(initialize(db, worlds), 0)
+            self.assertEqual(db.execute("SELECT data FROM game.channels WHERE id='meadow'").fetchone()["data"],
+                             worlds["meadow"])
+
+    def test_move_and_stream(self):
+        from app.postgres_game_world import initialize
+        from app.postgres_game_field import tick_field
+        from psycopg.types.json import Jsonb
+        from starlette.websockets import WebSocketDisconnect
+        import time
+
+        name = "field-" + uuid4().hex
+        pos = dict(column=1, row=1)
+        target = dict(column=2, row=1)
+        field = dict(name=name, terrain=dict(columns=4, rows=4), cells={(1, 1), (2, 1), (3, 1)},
+                     tiles=["dddd"]*4, codes={"d": "dew"}, edges=set(), costVersion=1,
+                     costs={"dew": dict(baseCost=1, extraChanceBasisPoints=0, extraCost=0)},
+                     sizes={"m": "small"}, spawn=dict(startPoint=dict(column=0, row=0), safeRadius=0))
+        self.client.app.state.fields[name] = field
+        monster = dict(id="m", position=target, state="AVAILABLE",
+                       movement=dict(origin=target, turn=0, nextAt=1, mode="ROAM", interval=20, radius=1))
+        data = dict(mode="FIELD", name="visitor", achievementSeasonId="first", version=0, fp=10,
+                    fpUpdatedAt=time.time(), fpLoginDate=None, position=pos)
+        with connect() as db:
+            initialize(db, {name: dict(mapDefinitionId=name, version=0, status="OPEN", monsters=[monster])})
+            db.execute("INSERT INTO game.players(id,channel,data) VALUES (%s,%s,%s)", (self.player, name, Jsonb(data)))
+
+        def ticket():
+            return self.client.post("/v1/realtime/tickets").json()["ticket"]
+
+        secret = ticket()
+        hello = dict(ticket=secret, protocolVersion=2)
+        path = "/v1/game/moves"
+        move = dict(expectedVersion=0, requestId=str(uuid4()), position=target)
+        with self.client.websocket_connect("/v1/realtime") as ws:
+            ws.send_json(hello)
+            initial = ws.receive_json()["state"]
+            self.assertEqual(initial["cursor"], 0)
+            ws.send_json({"type":"activity"})
+            self.assertEqual(ws.receive_json()["type"],"heartbeat")
+            with connect() as db:
+                row = db.execute("SELECT seen,data FROM game.players WHERE id=%s",(self.player,)).fetchone()
+                self.assertEqual(row["data"]["lastUserActivityAt"],row["seen"])
+            self.assertEqual(self.client.post(path, json=dict(move, position=dict(column=0, row=1))).status_code, 409)
+            with ThreadPoolExecutor(2) as pool:
+                results = list(pool.map(lambda _: self.client.post(path, json=move).json(), range(2)))
+            self.assertEqual(results[0], results[1])
+            self.assertEqual(results[0]["cursor"], 1)
+            self.assertEqual(self.client.post(path, json=dict(move, position=pos)).status_code, 409)
+            self.assertEqual(self.client.post(path, json=dict(move, requestId=str(uuid4()))).status_code, 409)
+            frame = ws.receive_json()
+            self.assertEqual(frame["type"], "state")
+            self.assertEqual(frame["state"]["me"]["fp"], 9)
+            self.assertEqual(frame["state"]["me"]["position"], target)
+        with self.assertRaises(WebSocketDisconnect):
+            with self.client.websocket_connect("/v1/realtime") as ws:
+                ws.send_json(hello)
+                ws.receive_json()
+        resume = {key: initial[key] for key in ("epoch", "cursor", "generation")}
+        with self.client.websocket_connect("/v1/realtime") as ws:
+            ws.send_json(dict(hello, ticket=ticket(), resume=resume))
+            self.assertEqual(ws.receive_json()["type"], "resumed")
+            self.assertEqual(ws.receive_json(), frame)
+            with worker_connection() as worker:
+                self.assertTrue(tick_field(worker, name, field))
+                self.assertFalse(tick_field(worker, name, field))
+            changed = ws.receive_json()
+            self.assertEqual(changed["state"]["monsters"][0]["position"], dict(column=3, row=1))
+            self.login()
+            with self.assertRaises(WebSocketDisconnect):
+                ws.receive_json()
+        with self.client.websocket_connect("/v1/realtime") as ws:
+            ws.send_json(dict(hello, ticket=ticket(), resume=resume))
+            self.assertEqual(ws.receive_json()["type"], "snapshot")
+        with self.assertRaises(WebSocketDisconnect):
+            with self.client.websocket_connect("/v1/realtime", headers={"origin": "https://untrusted.invalid"}):
+                self.fail("허용되지 않은 출처")
+        expired = ticket()
+        with connect() as db:
+            db.execute("UPDATE game.tickets SET expires=0 WHERE player=%s", (self.player,))
+        with self.assertRaises(WebSocketDisconnect):
+            with self.client.websocket_connect("/v1/realtime") as ws:
+                ws.send_json(dict(hello, ticket=expired))
+                ws.receive_json()
+
+    def attach_loan(self):
+        from psycopg.types.json import Jsonb
+        loan = str(uuid4())
+        loadout = dict(version=1,slots=dict(main_hand=dict(currentDurability=1,attackFlat=5)))
+        source = dict(name="helper",attributes=dict(body=1),skills={},equipmentLoadout=loadout,
+                      partyGrowthSnapshot=dict(version=1,totalCP=0))
+        health = dict(hp=8,hpFractionHundredths=25,healthPrecisionPolicyVersion=1,attributes=dict(body=1),
+                      mode="FIELD",version=0,battleId=None)
+        with connect() as db:
+            db.execute("""INSERT INTO game.player_loans(id,source_player_id,owner_account_id,borrower_account_id,
+                request_id,started_at,expires_at,snapshot,health_state,equipment_state)
+                VALUES (%s,'supporter','supporter',%s,%s,1,4102444800,%s,%s,%s)""",
+                (loan,self.player,str(uuid4()),Jsonb(source),Jsonb(health),Jsonb(loadout)))
+            db.execute("UPDATE game.players SET data=data||%s WHERE id=%s",
+                       (Jsonb(dict(borrowedPartyLoanIds=[loan])),self.player))
+        return loan
+
+    def test_loan_logout_recovery(self):
+        from psycopg.types.json import Jsonb
+        self.workshop_player()
+        lid = self.attach_loan()
+        def gap(minutes):
+            with connect() as db:
+                db.execute("""UPDATE game.players SET data=jsonb_set(data,'{communityLoanSeenAt}',
+                   to_jsonb(extract(epoch FROM clock_timestamp())-30-%s)) WHERE id=%s""",(minutes*60,self.player))
+            return self.client.get("/v2/players/me/loans").json()["entries"][0]
+        with connect() as db:
+            db.execute("""UPDATE game.player_loans SET health_state=health_state||%s WHERE id=%s""",
+                       (Jsonb(dict(hp=0,hpFractionHundredths=0,healthRecoveryPending=True)),lid))
+        self.assertTrue(gap(4)["healthRecoveryPending"])
+        self.assertFalse(gap(1)["healthRecoveryPending"])
+        self.assertEqual(self.client.get("/v2/players/me/loans").json()["entries"][0]["hp"],5)
+        self.assertEqual(gap(100)["hp"],10)
+
+    def test_party_rewards(self):
+        from app.postgres_game_rewards import distribute,reward_snapshot
+        from app.postgres_worker import expire_rewards
+        from psycopg.types.json import Jsonb
+        self.workshop_player()
+        creds = dict(login_name=uuid4().hex,password=uuid4().hex)
+        bid = str(uuid4())
+        lids = sorted([str(uuid4()),str(uuid4())])
+        with connect() as db:
+            other = create_account(db,**creds)
+            db.execute("INSERT INTO game.players(id,channel,data) SELECT %s,channel,data FROM game.players WHERE id=%s",
+                       (other,self.player))
+            for lid,source,owner,snap in [(lids[0],other,other,{}),(lids[1],"guild:novice",None,
+                    dict(guildSource=dict(candidateId="guild:novice",guildId="iseulon")))]:
+                db.execute("""INSERT INTO game.player_loans(id,source_player_id,owner_account_id,borrower_account_id,
+                    request_id,started_at,expires_at,snapshot,health_state) VALUES (%s,%s,%s,%s,%s,1,2,%s,%s)""",
+                    (lid,source,owner,self.player,str(uuid4()),Jsonb(snap),Jsonb(dict(battleId=bid))))
+            loans=db.execute("SELECT * FROM game.player_loans WHERE id=ANY(%s)",(lids,)).fetchall()
+            battle=dict(id=bid,participants=[self.player],units=[dict(id=self.player,name="leader",side="ally")]+
+                [dict(id="loan:"+lid,name="support",side="ally") for lid in lids])
+            battle["partyRewardSnapshot"]=reward_snapshot(battle,loans).model_dump(mode="json")
+            db.execute("INSERT INTO game.battles(id,channel,data) VALUES (%s,'sample',%s)",(bid,Jsonb(battle)))
+        for rolls in ([0,1,2,9],[]):
+            result=dict(materials=[dict(materialId="timber",quantity=4)])
+            with api_connection() as db, patch("app.postgres_game_rewards.randbelow",side_effect=rolls):
+                distribute(db,battle,result)
+            self.assertEqual(result["materials"],[dict(materialId="timber",quantity=2)])
+            self.assertNotIn(other,str(result))
+            self.assertEqual(result["rewardDistribution"]["materials"][0]["mineQuantity"],2)
+        root="/v1/accounts/me/rewards"
+        with connect() as db:
+            row=db.execute("SELECT materials FROM game.guild_support_rewards WHERE battle_id=%s",(bid,)).fetchone()
+            self.assertEqual(row["materials"],[dict(materialId="timber",quantity=1)])
+            rid=db.execute("SELECT id FROM game.account_rewards WHERE owner_id=%s",(other,)).fetchone()["id"]
+        claim=root+"/"+rid+"/claim"
+        self.assertEqual(self.client.post(claim).status_code,404)
+        self.credentials=creds
+        self.login()
+        self.assertEqual(len(self.client.get(root).json()["entries"]),1)
+        with ThreadPoolExecutor(2) as pool:
+            receipts=list(pool.map(lambda _:self.client.post(claim).json(),range(2)))
+        self.assertEqual(receipts[0]["status"],"CLAIMED")
+        self.assertEqual(receipts[0],receipts[1])
+        self.assertEqual(self.client.post(root+"/claim-all").json()["claimedCount"],0)
+        with connect() as db:
+            self.assertEqual(db.execute("SELECT data FROM game.players WHERE id=%s",(other,)).fetchone()["data"]["materials"]["timber"],1)
+            db.execute("""INSERT INTO game.account_rewards(id,owner_id,source_key,content_hash,materials,stored_at,expires_at,status)
+                VALUES ('expired',%s,'expired','hash','[]',1,2,'STORED')""",(other,))
+        with worker_connection() as db:
+            expire_rewards(db)
+        with connect() as db:
+            self.assertEqual(db.execute("SELECT status,materials FROM game.account_rewards WHERE id='expired'").fetchone(),
+                             dict(status="EXPIRED",materials=None))
+
+    def test_inactive_contract(self):
+        from app.postgres_game_loan_presence import release_inactive
+        self.workshop_player()
+        loan = self.attach_loan()
+        with worker_connection() as worker, worker.transaction():
+            self.assertEqual(release_inactive(worker),0)
+        self.assertEqual(self.client.get("/v1/game/state").json()["me"]["borrowedPartyLoanIds"],[loan])
+        with connect() as db:
+            db.execute("""UPDATE game.players SET data=jsonb_set(data,'{communityLoanSeenAt}','100')
+                WHERE id=%s""",(self.player,))
+        with worker_connection() as worker, worker.transaction():
+            self.assertEqual(release_inactive(worker),1)
+            self.assertEqual(release_inactive(worker),0)
+        with connect() as db:
+            row=db.execute("""SELECT l.expires_at,r.original_expires_at,r.reason FROM game.player_loans l
+                JOIN game.party_loan_releases r ON l.id=r.loan_id WHERE l.id=%s""",(loan,)).fetchone()
+            self.assertEqual(row,dict(expires_at=86530,original_expires_at=4102444800,reason="LEADER_OFFLINE"))
+        me=self.client.get("/v1/game/state").json()["me"]
+        self.assertEqual(me["borrowedPartyLoanIds"],[])
+        self.assertEqual(me["lastPartyDisband"]["reason"],"LEADER_OFFLINE")
+
+    def open_borrowed_combat(self, supporter=None, mage=False, auto=False, variant=None, terrain=False):
+        from psycopg.types.json import Jsonb
+        self.workshop_player()
+        loan=self.attach_loan()
+        cells=[dict(column=x,row=0) for x in range(3)]
+        board=dict(columns=3,rows=1,blocked=[],elevations=[[0,0,0]],allySpawns=cells[:2],enemySpawns=cells[2:])
+        if terrain:
+            from app.postgres_game_movement import surface
+            board.update(columns=5,rows=2, **surface(dict(terrain=["ppppu","ppppp"],elevations=["00000","00000"])))
+            cells[1]=dict(column=0,row=1)
+            board["allySpawns"]=cells[:2]
+            cells[2]=dict(column=4,row=0)
+            board["enemySpawns"]=cells[2:]
+        with connect() as db:
+            if supporter:
+                db.execute("UPDATE game.player_loans SET owner_account_id=%s,source_player_id=%s WHERE id=%s",
+                           (supporter,supporter,loan))
+            channel=db.execute("SELECT channel FROM game.players WHERE id=%s",(self.player,)).fetchone()["channel"]
+            db.execute("UPDATE game.players SET data=data||%s WHERE id=%s",
+                       (Jsonb(dict(position=dict(column=1,row=0))),self.player))
+            monster=dict(id="m",monsterInstanceId=str(uuid4()),state="AVAILABLE",position=dict(column=2,row=0))
+            db.execute("UPDATE game.channels SET data=data||%s WHERE id=%s",(Jsonb(dict(monsters=[monster])),channel))
+        self.client.app.state.fields[channel]=dict(name=channel,spawn=dict(startPoint=cells[0],safeRadius=0),
+            arenas=["sample"],slots={"m":dict(encounter=dict(speciesId="blob",enemyCount=1),group=dict(respawnSeconds=30))},
+            species={"blob":dict(body=1,supportLevel=0,attackPercent=100,hp=10,defense=1,range=[1,1])},
+            drops={"blob":dict(coins=1,materials=[dict(materialId="timber",chanceBasisPoints=10000,
+                    minimum=2,maximum=2)] if supporter else [])})
+        if variant:
+            from app.postgres_game_monsters import profiles
+            field=self.client.app.state.fields[channel]
+            field["species"]["giant"]=profiles()[2]["giant"]
+            field["drops"]["giant"]=field["drops"]["blob"]
+            field["slots"]["m"]["encounter"].update(speciesId="giant",skillVariantId=variant)
+        if mage:
+            with connect() as db:
+                db.execute("UPDATE game.players SET data=data||%s WHERE id=%s",
+                           (Jsonb(dict(skills=dict(fire_magic=1,physical_activity=6 if auto else 2))),self.player))
+            url="/v1/game/battle/loadout"
+            body=dict(requestId=str(uuid4()),expectedVersion=0,skillIds=["fire_magic"])
+            for ids in (["ice_magic"],["fire_magic"]*2):
+                self.assertEqual(self.client.post(url,json=dict(body,skillIds=ids)).status_code,409)
+            response=self.client.post(url,json=body)
+            self.assertEqual(response.status_code,200,response.text)
+            self.assertEqual(response.json(),self.client.post(url,json=body).json())
+        if auto:
+            pattern_url="/v1/game/battle/automatic-pattern"
+            end=dict(condition="ALWAYS",action="END_TURN")
+            cast=dict(condition="SELF_HP",hpPercent=40,action="SKILL",actionId="fire_bolt")
+            body=dict(requestId=str(uuid4()),expectedVersion=1,pattern=dict(version=1,rules=[cast,end]))
+            for rules in ([cast],[end]*11,[dict(cast,hpPercent=0),end],[dict(end,actionId="fire_bolt")]):
+                bad=dict(body,pattern=dict(version=1,rules=rules))
+                self.assertIn(self.client.post(pattern_url,json=bad).status_code,(400,422))
+            bad=dict(body,pattern=dict(version=1,rules=[dict(cast,actionId="fire_lance"),end]))
+            self.assertEqual(self.client.post(pattern_url,json=bad).status_code,409)
+            saved=self.client.post(pattern_url,json=body)
+            self.assertEqual(saved.status_code,200,saved.text)
+            self.assertEqual(self.client.post(pattern_url,json=body).json(),saved.json())
+        cmd=dict(requestId=str(uuid4()),expectedVersion=int(mage)+int(auto),monsterId="m")
+        reserve="/v1/game/encounters/reserve"
+        with patch("app.postgres_game_combat.arena",return_value=dict(board,allySpawns=cells[:1])):
+            self.assertEqual(self.client.post(reserve,json=cmd).status_code,409)
+        with patch("app.postgres_game_combat.arena",return_value=board), patch(
+                "app.postgres_game_support.select_battle_positions",return_value=dict(ally=cells[:2],enemy=cells[2:])):
+            opened=self.client.post(reserve,json=cmd)
+            self.assertEqual(opened.status_code,200,opened.text)
+        return loan,opened.json()["battleId"]
+
+    def test_battle_movement_replay(self):
+        _,bid=self.open_borrowed_combat(terrain=True)
+        state=lambda:self.client.get("/v1/game/state").json()["battle"]
+        self.assertNotIn("movementRandom",state())
+        dest=dict(column=2,row=0)
+        self.assertIn(dest,[o["position"] for o in state()["movementOptions"]])
+        action=dict(type="MOVE",battleId=bid,turnId=1,endTurn=False,position=dest)
+        body=dict(requestId=str(uuid4()),expectedVersion=0,action=action)
+        path="/v1/game/battle/commands"
+        result=self.client.post(path,json=body)
+        self.assertEqual(result.status_code,200,result.text)
+        self.assertEqual(result.json(),self.client.post(path,json=body).json())
+        battle=state()
+        self.assertEqual((battle["version"],battle["units"][0]["ap"]),(1,1))
+        self.assertEqual(len(battle["lastMovement"]["movementCharges"]),2)
+        self.assertNotIn("movementRandom",battle)
+
+    def test_monster_variant_replay(self):
+        _,bid=self.open_borrowed_combat(variant="giant-ember-reader")
+        state=lambda:self.client.get("/v1/game/state").json()["battle"]
+        enemy=state()["units"][-1]
+        self.assertEqual((enemy["monsterVariantId"],enemy["maxAp"]),("giant-ember-reader",13))
+        self.assertNotIn("learnedSkills",enemy)
+        path="/v1/game/battle/commands"
+        body=dict(requestId=str(uuid4()),expectedVersion=0,
+                  action=dict(type="END_TURN",turnId=1,battleId=bid))
+        with patch("app.postgres_game_tactics.roll_attack_damage",return_value=1), patch(
+                "app.postgres_game_combat.roll_attack_damage",return_value=1):
+            result=self.client.post(path,json=body)
+            self.assertEqual(result.status_code,200,result.text)
+            self.assertEqual(self.client.post(path,json=body).json(),result.json())
+        battle=state()
+        self.assertEqual((battle["turnId"],battle["version"]),(2,1))
+        self.assertLess(battle["units"][-1]["ap"],13)
+        with connect() as db:
+            stored=db.execute("SELECT data FROM game.battles WHERE id=%s",(bid,)).fetchone()["data"]
+        self.assertIn("fire_burst",stored["units"][-1]["battleSkillActions"])
+
+    def enable_auto(self, supporter=None):
+        from app.postgres_game_stream import consume, delivery
+        _,bid=self.open_borrowed_combat(supporter,mage=True,auto=True)
+        path="/v1/game/battle/commands"
+        action=dict(type="AUTO_PLAY",battleId=bid,turnId=1,enabled=True)
+        body=dict(requestId=str(uuid4()),expectedVersion=0,action=action)
+        self.assertEqual(self.client.post(path,json=body).status_code,409)
+        grant=consume(self.client.post("/v1/realtime/tickets").json()["ticket"])
+        delivery(grant,None,None)
+        response=self.client.post(path,json=body)
+        self.assertEqual(response.status_code,200,response.text)
+        self.assertEqual(response.json(),self.client.post(path,json=body).json())
+        return grant,bid
+
+    def due_auto(self,bid):
+        with connect() as db:
+            db.execute("""UPDATE game.battles SET data=jsonb_set(data,'{autoPlay,nextAt}','0')
+                WHERE id=%s""",(bid,))
+
+    def test_worker_auto(self):
+        from app.postgres_game_auto import tick_auto
+        grant,bid=self.enable_auto()
+        fields=self.client.app.state.fields
+        state=lambda:self.client.get("/v1/game/state").json()["battle"]
+        self.assertTrue(state()["units"][0]["automaticPlay"])
+        path="/v1/game/battle/commands"
+        action=dict(type="END_TURN",battleId=bid,turnId=1)
+        body=dict(requestId=str(uuid4()),expectedVersion=1,action=action)
+        self.assertEqual(self.client.post(path,json=body).status_code,409)
+        self.due_auto(bid)
+        with worker_connection() as db,patch("app.postgres_game_tactics.roll_attack_damage",return_value=2):
+            self.assertEqual(tick_auto(db,fields),1)
+        b=state()
+        self.assertEqual((b["version"],b["turnId"],b["units"][0]["ap"]),(2,1,5))
+        body.update(expectedVersion=2,action=dict(action,type="AUTO_PLAY",enabled=False))
+        self.assertEqual(self.client.post(path,json=body).status_code,200)
+        with worker_connection() as db:
+            self.assertEqual(tick_auto(db,fields),0)
+        self.assertFalse(state()["units"][0]["automaticPlay"])
+
+    def test_worker_auto_disconnect(self):
+        from app.postgres_game_auto import tick_auto
+        from app.postgres_game_stream import disconnect
+        grant,bid=self.enable_auto()
+        disconnect(grant)
+        self.due_auto(bid)
+        with worker_connection() as db:
+            self.assertEqual(tick_auto(db,self.client.app.state.fields),1)
+        b=self.client.get("/v1/game/state").json()["battle"]
+        self.assertFalse(b["units"][0]["automaticPlay"])
+        self.assertEqual(b["units"][0]["ap"],9)
+
+    def test_auto_session_replaced(self):
+        from app.postgres_game_auto import tick_auto
+        _,bid=self.enable_auto()
+        self.login()
+        self.due_auto(bid)
+        with worker_connection() as db:
+            self.assertEqual(tick_auto(db,self.client.app.state.fields),1)
+        b=self.client.get("/v1/game/state").json()["battle"]
+        self.assertFalse(b["units"][0]["automaticPlay"])
+        self.assertEqual(b["units"][0]["ap"],9)
+
+    def test_auto_next_turn_and_expiry(self):
+        from app.postgres_game_auto import tick_auto
+        from app.postgres_game_stream import delivery
+        grant,bid=self.enable_auto()
+        with worker_connection() as db, patch("app.postgres_game_tactics.roll_attack_damage",return_value=1), patch(
+                "app.postgres_game_combat.roll_attack_damage",return_value=1):
+            for _ in range(4):
+                self.due_auto(bid)
+                self.assertEqual(tick_auto(db,self.client.app.state.fields),1)
+            state=self.client.get("/v1/game/state").json()["battle"]
+            self.assertEqual((state["turnId"],state["units"][0]["ap"]),(2,5))
+            with connect() as admin:
+                admin.execute("UPDATE game.tickets SET expires=0 WHERE hash=%s",(grant["connection"],))
+            delivery(grant,None,None)
+            self.due_auto(bid)
+            self.assertEqual(tick_auto(db,self.client.app.state.fields),1)
+            unit=self.client.get("/v1/game/state").json()["battle"]["units"][0]
+            self.assertEqual(unit["ap"],5)
+            self.assertFalse(unit["automaticPlay"])
+
+    def test_worker_auto_victory(self):
+        from app.postgres_game_auto import tick_auto
+        with connect() as db:
+            supporter=create_account(db,login_name=uuid4().hex,password=uuid4().hex)
+        grant,bid=self.enable_auto(supporter)
+        self.due_auto(bid)
+        def step(_):
+            with worker_connection() as db:
+                return tick_auto(db,self.client.app.state.fields)
+        with patch("app.postgres_game_tactics.roll_attack_damage",return_value=10), patch(
+                "app.postgres_game_rewards.randbelow",side_effect=[0,9]), ThreadPoolExecutor(2) as pool:
+            self.assertEqual(sum(pool.map(step,range(2))),1)
+        state=self.client.get("/v1/game/state").json()
+        self.assertIsNone(state["battle"])
+        self.assertEqual(state["lastResult"]["result"],"WIN")
+        self.assertEqual(state["lastResult"]["materials"],[dict(materialId="timber",quantity=1)])
+        with connect() as db:
+            self.assertEqual(db.execute("SELECT count(*) AS n FROM game.account_rewards WHERE owner_id=%s",
+                                        (supporter,)).fetchone()["n"],1)
+
+    def test_player_auto_turn(self):
+        _,bid=self.open_borrowed_combat(mage=True,auto=True)
+        path="/v1/game/battle/commands"
+        state=lambda: self.client.get("/v1/game/state").json()
+        self.assertEqual(state()["me"]["automaticPattern"]["rules"][0]["actionId"],"fire_bolt")
+        clear=dict(requestId=str(uuid4()),expectedVersion=3,pattern=None)
+        self.assertEqual(self.client.post("/v1/game/battle/automatic-pattern",json=clear).status_code,409)
+        action=dict(type="AUTO_TURN",battleId=bid,turnId=1)
+        body=dict(requestId=str(uuid4()),expectedVersion=0,action=action)
+        for extra in (dict(turnId=2),dict(targetId="enemy-0"),dict(endTurn=False)):
+            self.assertEqual(self.client.post(path,json=dict(body,action=action|extra)).status_code,409)
+        with patch("app.postgres_game_tactics.roll_attack_damage",return_value=2) as spell, patch(
+                "app.postgres_game_combat.roll_attack_damage",return_value=1):
+            result=self.client.post(path,json=body)
+            self.assertEqual(result.status_code,200,result.text)
+            self.assertEqual(self.client.post(path,json=body).json(),result.json())
+            self.assertEqual(spell.call_count,2)
+        b=state()["battle"]
+        self.assertEqual((b["version"],b["turnId"],b["units"][0]["ap"]),(1,2,9))
+        body.update(requestId=str(uuid4()),expectedVersion=1,action=dict(action,type="SURRENDER",turnId=2))
+        self.assertEqual(self.client.post(path,json=body).status_code,200)
+        clear.update(expectedVersion=state()["me"]["version"])
+        self.assertEqual(self.client.post("/v1/game/battle/automatic-pattern",json=clear).status_code,200)
+        self.assertIsNone(state()["me"]["automaticPattern"])
+
+    def test_manual_spell_and_ap(self):
+        _,bid=self.open_borrowed_combat(mage=True)
+        path="/v1/game/battle/commands"
+        state=lambda: self.client.get("/v1/game/state").json()
+        self.assertEqual(state()["me"]["battleSkillLoadout"],["fire_magic"])
+        self.assertEqual(set(state()["battle"]["battleSkillActions"]),{"fire_bolt"})
+        change=dict(requestId=str(uuid4()),expectedVersion=2,skillIds=[])
+        self.assertEqual(self.client.post("/v1/game/battle/loadout",json=change).status_code,409)
+        action=dict(type="SKILL",actionId="fire_bolt",battleId=bid,turnId=1,targetId="enemy-0",endTurn=False)
+        body=dict(requestId=str(uuid4()),expectedVersion=0,action=action)
+        for bad in (dict(targetId=self.player),dict(actionId="ice_shard"),dict(targetId=None)):
+            self.assertEqual(self.client.post(path,json=dict(body,action=action|bad)).status_code,409)
+        with patch("app.postgres_game_tactics.roll_attack_damage",return_value=2):
+            response=self.client.post(path,json=body)
+            self.assertEqual(response.status_code,200,response.text)
+            self.assertEqual(response.json(),self.client.post(path,json=body).json())
+        b=state()["battle"]
+        self.assertEqual((b["version"],b["turnId"],b["units"][0]["ap"],b["units"][-1]["hp"]),(1,1,1,8))
+        body.update(requestId=str(uuid4()),expectedVersion=1)
+        for attempt in (action,dict(action,type="ATTACK")):
+            rejected=self.client.post(path,json=dict(body,action=attempt))
+            self.assertEqual(rejected.status_code,409)
+            self.assertIn("INSUFFICIENT_AP",rejected.text)
+        self.assertEqual(state()["battle"],b)
+        with patch("app.postgres_game_combat.roll_attack_damage",return_value=1):
+            body["action"]=dict(type="END_TURN",battleId=bid,turnId=1)
+            self.assertEqual(self.client.post(path,json=body).status_code,200)
+        b=state()["battle"]
+        self.assertEqual((b["turnId"],b["units"][0]["ap"]),(2,5))
+
+    def test_borrowed_victory_distribution(self):
+        with connect() as db:
+            supporter=create_account(db,login_name=uuid4().hex,password=uuid4().hex)
+        loan,bid=self.open_borrowed_combat(supporter)
+        path="/v1/game/battle/commands"
+        body=dict(requestId=str(uuid4()),expectedVersion=0,action=dict(type="END_TURN",battleId=bid,turnId=1))
+        with patch("app.postgres_game_combat.roll_attack_damage",return_value=10), patch(
+                "app.postgres_game_rewards.randbelow",side_effect=[0,9]):
+            win=self.client.post(path,json=body)
+            self.assertEqual(win.json()["result"],"WIN")
+            self.assertEqual(self.client.post(path,json=body).json(),win.json())
+        result=self.client.get("/v1/game/state").json()["lastResult"]
+        self.assertEqual(result["materials"],[dict(materialId="timber",quantity=1)])
+        self.assertEqual(result["rewardDistribution"]["materials"][0]["mineQuantity"],1)
+        self.assertNotIn(supporter,str(result))
+        with connect() as db:
+            stored=db.execute("SELECT materials FROM game.account_rewards WHERE owner_id=%s",(supporter,)).fetchall()
+            self.assertEqual(stored,[dict(materials=[dict(materialId="timber",quantity=1)])])
+
+    def test_borrowed_combat(self):
+        from psycopg.types.json import Jsonb
+        loan,bid=self.open_borrowed_combat()
+        self.login()
+        battle=self.client.get("/v1/game/state").json()["battle"]
+        self.assertEqual(battle["units"][1]["name"],"helper")
+        self.assertNotIn("equipment",str(battle))
+        self.assertEqual(self.client.get("/v1/game/borrowed-party/participation").json()["excluded"][0]["reason"],"IN_BATTLE")
+        with connect() as db:
+            db.execute("UPDATE game.battles SET data=data||%s WHERE id=%s",
+                (Jsonb(dict(equipmentWearPolicy=dict(chanceBasisPoints=10000,loss=1))),bid))
+            db.execute("UPDATE game.player_loans SET expires_at=2 WHERE id=%s",(loan,))
+        path="/v1/game/battle/commands"
+        def action(kind,version,**kwargs):
+            return dict(requestId=str(uuid4()),expectedVersion=version,
+                        action=dict(type=kind,battleId=bid,turnId=version+1,**kwargs))
+        self.assertEqual(self.client.post(path,json=action("ATTACK",0,targetId="loan:"+loan)).status_code,409)
+        with patch("app.postgres_game_combat.roll_attack_damage",return_value=2):
+            first=self.client.post(path,json=action("END_TURN",0))
+            self.assertEqual(first.status_code,200,first.text)
+        state=self.client.get("/v1/game/state").json()
+        self.assertEqual([u["hp"] for u in state["battle"]["units"]],[4,7,8])
+        finish=action("SURRENDER",1)
+        closed=self.client.post(path,json=finish)
+        self.assertEqual(closed.json()["result"],"SURRENDER")
+        self.assertEqual(self.client.post(path,json=finish).json(),closed.json())
+        with connect() as db:
+            saved=db.execute("SELECT * FROM game.player_loans WHERE id=%s",(loan,)).fetchone()
+            self.assertEqual(saved["health_state"]["hp"],6)
+            self.assertEqual(saved["health_state"]["hpFractionHundredths"],25)
+            self.assertIsNone(saved["health_state"]["battleId"])
+            self.assertEqual(saved["health_state"]["version"],2)
+            self.assertEqual(saved["health_state"]["lastSettledBattleId"],bid)
+            self.assertEqual(saved["equipment_state"]["slots"]["main_hand"]["currentDurability"],0)
+            self.assertEqual(saved["snapshot"]["equipmentLoadout"]["slots"]["main_hand"]["currentDurability"],1)
+
+    def test_solo_combat(self):
+        from app.postgres_game_world import initialize
+        from app.postgres_game_field import tick_field
+        from psycopg.types.json import Jsonb
+
+        name = "solo-" + uuid4().hex
+        pos = dict(column=3, row=2)
+        target = dict(column=4, row=2)
+        monster = dict(id="beast", state="AVAILABLE", position=target, disposition="PASSIVE",
+                       monsterInstanceId=str(uuid4()), movement=dict(mode="STATIONARY"))
+        world = dict(version=0, status="OPEN", mapDefinitionId=name, monsters=[monster])
+        group = dict(placement=dict(type="FIXED", positions=[target]), disposition="PASSIVE",
+                     movement=dict(mode="STATIONARY", interval=5, radius=1), respawnSeconds=30)
+        field = dict(name=name, spawn=dict(startPoint=dict(column=0, row=0), safeRadius=1),
+                     sizes={"beast":"small"}, cells={(0,1)}, arenas=["sample"],
+                     slots={"beast":dict(encounter=dict(speciesId="sample", enemyCount=1), group=group, index=0)},
+                     species={"sample":dict(body=1, supportLevel=0, attackPercent=100, hp=1, defense=1, range=[1,1])},
+                     drops={"sample":dict(coins=3, materials=[dict(materialId="timber", chanceBasisPoints=10000,
+                                                                 minimum=6, maximum=6)])})
+        board = dict(columns=2, rows=1, blocked=[], elevations=[[0,0]],
+                     allySpawns=[dict(column=0,row=0)], enemySpawns=[dict(column=1,row=0)])
+        self.client.app.state.fields[name] = field
+        with connect() as db:
+            initialize(db, {name:world})
+            data = dict(mode="FIELD", name="visitor", achievementSeasonId="first", version=0, coins=10,
+                        hp=10, attributes=dict(body=1), position=pos)
+            db.execute("INSERT INTO game.players(id,channel,data) VALUES (%s,%s,%s)", (self.player,name,Jsonb(data)))
+        url = "/v1/game/encounters/reserve"
+        reserve = dict(requestId=str(uuid4()), expectedVersion=0, monsterId="beast")
+        with patch("app.postgres_game_combat.arena",return_value=board):
+            opened = self.client.post(url, json=reserve)
+            self.assertEqual(opened.status_code,200,opened.text)
+            self.assertEqual(self.client.post(url, json=reserve).json(), opened.json())
+        self.login()
+        state = self.client.get("/v1/game/state").json()
+        battle = state["battle"]
+        self.assertEqual(battle["id"], opened.json()["battleId"])
+        sent = self.client.post("/v1/game/messages", json=dict(requestId=str(uuid4()),
+                                expectedVersion=state["me"]["version"], text="전투 전용"))
+        self.assert_equivalent_response(dict(state=sent.json()["state"]), dict(state=state))
+        self.assertNotIn("전투 전용", str(state))
+        with self.client.websocket_connect("/v1/chat/realtime") as ws:
+            ws.send_json(self.chat_hello())
+            frame = ws.receive_json()
+            self.assertEqual(frame["room"], "battle:" + battle["id"])
+            self.assertEqual(frame["room"], state["location"]["chatRoomId"])
+            self.assertEqual(frame["messages"][0]["text"], "전투 전용")
+        old_room = self.chat_hello()
+        credentials = dict(login_name=uuid4().hex, password=uuid4().hex)
+        with connect() as db:
+            viewer_id = create_account(db, **credentials)
+            db.execute("INSERT INTO game.players(id,channel,data) VALUES (%s,%s,%s)",
+                       (viewer_id, name, Jsonb(dict(data, name="watcher"))))
+        viewer = TestClient(self.client.app)
+        self.addCleanup(viewer.close)
+        login = viewer.post("/v1/auth/community/login", json=credentials)
+        viewer.headers["Authorization"] = "Bearer " + login.json()["access_token"]
+        root = "/v1/game/spectating/"
+        messages = root + battle["id"] + "/messages"
+        listing = viewer.get("/v1/game/state").json()
+        self.assertEqual(listing["monsters"][0]["spectatableBattleId"], battle["id"])
+        self.assertEqual(viewer.get(messages).status_code, 403)
+        watch = dict(requestId=str(uuid4()), battleId=battle["id"], monsterId="beast", expectedVersion=0)
+        self.assertEqual(viewer.post(root+"join", json=dict(watch, monsterId="wrong")).status_code, 409)
+        joined = viewer.post(root+"join", json=watch)
+        self.assertEqual(joined.status_code, 200, joined.text)
+        self.assert_equivalent_response(viewer.post(root+"join", json=watch).json(), joined.json())
+        view = joined.json()["state"]["spectating"]
+        self.assertEqual(view["id"], battle["id"])
+        self.assertFalse({"hp","id","attack","defense"} & set(view["units"][0]))
+        self.assertNotIn(self.player, str(view))
+        self.assertEqual(viewer.get(messages).json(), {"entries":[]})
+        chat = dict(requestId=str(uuid4()), battleId=battle["id"], expectedVersion=1, text="응원합니다")
+        from app.postgres_game_stream import delivery
+        grant = dict(player=self.player, generation=state["generation"])
+        _, mark, revision = delivery(grant, None, None)
+        posted = viewer.post(root+"messages", json=chat)
+        frames, current_mark, revision = delivery(grant, mark, revision)
+        self.assertEqual(current_mark, mark)
+        self.assertEqual(frames[0]["state"]["spectatorChatRevision"], posted.json()["messageId"])
+        self.assertNotIn(chat["text"], str(frames))
+        self.assertEqual(delivery(grant, current_mark, revision)[0], [])
+        self.assertEqual(posted.status_code, 200, posted.text)
+        self.assert_equivalent_response(viewer.post(root+"messages", json=chat).json(), posted.json())
+        self.assertEqual(self.client.get(messages).json(), viewer.get(messages).json())
+        self.assertEqual([e["text"] for e in viewer.get(messages).json()["entries"]], ["응원합니다"])
+        self.assertNotIn("응원합니다", str(viewer.get("/v1/game/state").json()))
+        leave = dict(requestId=str(uuid4()), battleId=battle["id"], expectedVersion=1)
+        self.assertEqual(viewer.post(root+"leave", json=leave).status_code, 200)
+        self.assertEqual(viewer.get(messages).status_code, 403)
+        self.assertEqual(viewer.post(root+"messages", json=chat).status_code, 403)
+        watch.update(requestId=str(uuid4()), expectedVersion=2)
+        self.assertEqual(viewer.post(root+"join", json=watch).status_code, 200)
+        self.assertNotIn("healthBand", view["units"][1])
+        self.assertNotIn("damageRandom", str(state))
+        self.assertNotIn("drops", str(state))
+        path = "/v1/game/battle/commands"
+        action = dict(type="ATTACK", battleId=battle["id"], targetId="enemy-0", turnId=1)
+        body = dict(requestId=str(uuid4()), expectedVersion=0, action=action)
+        self.assertEqual(self.client.post(path,json=dict(body,expectedVersion=2)).status_code,409)
+        self.assertEqual(self.client.post(path,json=dict(body,action=dict(action,turnId=2))).status_code,409)
+        with ThreadPoolExecutor(2) as pool:
+            results = list(pool.map(lambda _: self.client.post(path,json=body).json(),range(2)))
+        self.assertEqual(results[0],results[1])
+        self.assertEqual(results[0]["result"], "WIN")
+        with connect() as db:
+            row = db.execute("SELECT data FROM game.battles WHERE id=%s", (battle["id"],)).fetchone()
+            self.assertNotIn("spectatorMessages", row["data"])
+        finished = viewer.get("/v1/game/state").json()
+        self.assertIsNone(finished["spectating"])
+        outcome = finished["me"]["spectatorResult"]
+        self.assertEqual((outcome["id"], outcome["result"]), (battle["id"], "WIN"))
+        self.assertEqual(outcome["finalActions"][-1]["presentation"]["targetIndex"], 1)
+        self.assertEqual(viewer.get(messages).status_code, 409)
+        leave.update(requestId=str(uuid4()), expectedVersion=3)
+        self.assertEqual(viewer.post(root+"leave", json=leave).status_code, 200)
+        with connect() as db:
+            db.execute("UPDATE game.players SET data=data||%s WHERE id=%s",
+                       (Jsonb(dict(spectatorResult=outcome)),viewer_id))
+        restored = viewer.get("/v1/game/state").json()
+        self.assertEqual(restored["me"]["spectatorResult"], outcome)
+        leave.update(requestId=str(uuid4()), expectedVersion=restored["me"]["version"])
+        closed = viewer.post(root+"leave", json=leave)
+        self.assertNotIn("spectatorResult", closed.json()["state"]["me"])
+        state = self.client.get("/v1/game/state").json()
+        from starlette.websockets import WebSocketDisconnect
+        with self.assertRaises(WebSocketDisconnect):
+            with self.client.websocket_connect("/v1/chat/realtime") as ws:
+                ws.send_json(old_room)
+                ws.receive_json()
+        with self.client.websocket_connect("/v1/chat/realtime") as ws:
+            ws.send_json(self.chat_hello())
+            frame = ws.receive_json()
+            self.assertEqual(frame["room"], state["location"]["chatRoomId"])
+            self.assertEqual(frame["messages"], [])
+        self.assertEqual(state["me"]["coins"],13)
+        self.assertIsNone(state["battle"])
+        self.assertEqual(state["monsters"],[])
+        with connect() as db:
+            for table in ("hunt_ledger","rewards"):
+                self.assertEqual(db.execute(f"SELECT count(*) FROM game.{table} WHERE player=%s",
+                                            (self.player,)).fetchone()["count"],1)
+            self.assertEqual(db.execute("SELECT data FROM game.players WHERE id=%s",(self.player,)).fetchone()
+                             ["data"]["materials"],{"timber":6})
+        with worker_connection() as worker:
+            self.assertFalse(tick_field(worker,name,field))
+        with connect() as db:
+            db.execute("UPDATE game.channels SET data=jsonb_set(data,'{monsters,0,until}','0') WHERE id=%s",(name,))
+        with worker_connection() as worker:
+            self.assertTrue(tick_field(worker,name,field))
+        with connect() as db:
+            after = db.execute("SELECT data FROM game.channels WHERE id=%s",(name,)).fetchone()["data"]["monsters"][0]
+            self.assertEqual(after["state"],"AVAILABLE")
+            self.assertNotEqual(after["monsterInstanceId"],monster["monsterInstanceId"])
+        # 같은 심볼의 다음 개체를 상대하다 패배한 경우에만 회복 대기를 시작한다.
+        with connect() as db:
+            db.execute("UPDATE game.players SET data=jsonb_set(data,'{hp}','1') WHERE id=%s", (self.player,))
+        with patch("app.postgres_game_combat.arena", return_value=board):
+            new = self.client.post(url, json=dict(reserve, requestId=str(uuid4()),expectedVersion=2)).json()
+        loss = self.client.post(path,json=dict(requestId=str(uuid4()),expectedVersion=0,
+            action=dict(type="GUARD", battleId=new["battleId"], turnId=1))).json()
+        self.assertEqual(loss["result"], "LOSE")
+        lost = self.client.get("/v1/game/state").json()["me"]
+        self.assertEqual(lost["position"],dict(column=0,row=1))
+        self.assertTrue(lost["healthRecoveryPending"])
+        with connect() as db:
+            db.execute("""UPDATE game.players SET data=jsonb_set(data,'{soloRecoveryAt}',
+                       to_jsonb(extract(epoch FROM clock_timestamp())-301)) WHERE id=%s""",(self.player,))
+        with worker_connection() as worker:
+            self.assertTrue(tick_field(worker,name,field))
+        recovered = self.client.get("/v1/game/state").json()["me"]
+        self.assertEqual(recovered["hp"],5)
+        self.assertFalse(recovered["healthRecoveryPending"])
+
+
+        # 전투 전리품만으로 기본 무기를 제작한다.
+        self.shop = "/v1/game/workshops/community/"
+        self.gear = "/v1/game/equipment"
+        self.make_item(dict(collectionId="timber",grade="low",quantity=3),"refining_contracts")
+        crafted = self.make_item(dict(kind="craft",targetId="training-longsword"),"equipment_craft_contracts")
+        loadout = dict(requestId=str(uuid4()),slot="main_hand",expectedVersion=crafted["version"],
+                       instanceId=crafted["instanceId"],expectedInstanceVersion=1)
+        self.assertEqual(self.client.post(self.gear+"/loadout",json=loadout).status_code,200)
+        self.assertEqual(self.client.get(self.gear).json()["slots"]["main_hand"]["definitionId"],"training-longsword")
+        from app.postgres_game_inventory import wear_weapon
+        with api_connection() as db, patch("app.postgres_game_inventory.secrets.randbelow",return_value=0):
+            player = db.execute("SELECT id,data FROM game.players WHERE id=%s FOR UPDATE",(self.player,)).fetchone()
+            wear_weapon(db,player,dict(id="sample",equipmentWearPolicy=dict(loss=1,chanceBasisPoints=1000)),1)
+            self.assertEqual(player["data"]["equipmentLoadout"]["slots"]["main_hand"]["currentDurability"],29)
+            db.rollback()
+
+    def test_guild_growth(self):
+        from app.postgres_game_guild import eligible, total_cp, growth_status, rested
+        data = dict(cpLedger=[dict(scope="GENERAL", amount=90),dict(scope="SEASONAL", amount=20),
+                              dict(scope="INITIAL",amount=200)],
+                    seasonTransitions=[dict(adjustment=80),dict(resetPolicy="new_life"),dict(adjustment=-10)])
+        self.assertEqual(total_cp(data),100)
+        for value in (80,120):
+            self.assertTrue(eligible(100,value))
+        for value in (79,121):
+            self.assertFalse(eligible(100,value))
+        self.assertEqual(growth_status(100,dict(snapshot={})), "MIGRATION_REQUIRED")
+        self.assertEqual(growth_status(100,dict(snapshot=dict(partyGrowthSnapshot=dict(version=1,totalCP=121)))), "OUT_OF_RANGE")
+        pos = dict(column=1,row=1)
+        player = dict(seen=120,data=dict(position=pos,lastMapId="field"))
+        health = dict(fieldRestSettledAt=0,hp=1,attributes=dict(body=1),healthRecoveryPending=True)
+        projected = rested(health,player,1000,{"field":dict(spawn=dict(startPoint=pos,safeRadius=0))})
+        self.assertEqual(projected["hp"],5)
+        self.assertFalse(projected["healthRecoveryPending"])
+        self.assertEqual(health["hp"],1)
+
+    def test_guild_formation(self):
+        from psycopg.types.json import Jsonb
+        city = "iseulon"
+        guild = city + "-guild"
+        entrance = dict(column=12,row=13)
+        self.client.app.state.fields[city] = dict(facilities=[dict(facilityId=guild,entrance=entrance)])
+        root = "/v1/game/guilds/"+guild+"/"
+        candidates = root+"party-candidates"
+        add = root.replace("v1","v2")+"party-members"
+        status = "/v1/game/borrowed-party/participation"
+        loans = "/v2/players/me/loans"
+        creds = dict(login_name=uuid4().hex,password=uuid4().hex)
+        def citizen(pid):
+            return dict(playerId=pid,cityId=city,source="initial",startsAt=0,expiresAt=4102444800)
+        def body(pid,version):
+            return dict(playerId=pid,requestId=str(uuid4()),expectedVersion=version)
+        with connect() as db:
+            channel = "guild-" + uuid4().hex
+            db.execute("INSERT INTO game.channels(id,data) VALUES (%s,%s)",
+                       (channel,Jsonb(dict(mapDefinitionId=city,version=0,status="OPEN",monsters=[]))))
+            db.execute("INSERT INTO game.channel_directory(channel_id,map_definition_id,address) VALUES (%s,%s,'guild1')",
+                       (channel,city))
+            source = create_account(db,**creds)
+            for pid in (self.player,source):
+                data = dict(mode="FIELD",name="visitor",achievementSeasonId="first",version=0,
+                            hp=9,position=entrance,attributes=dict(body=1,intellect=1,spirit=1),
+                            cpLedger=[dict(scope="GENERAL",amount=1)],skills=dict(literacy=1),
+                            citizenships=[citizen(pid)] if pid==source else [])
+                db.execute("INSERT INTO game.players(id,channel,data) VALUES (%s,%s,%s)",(pid,channel,Jsonb(data)))
+        peer = TestClient(self.client.app)
+        self.addCleanup(peer.close)
+        login = peer.post("/v1/auth/community/login",json=creds).json()
+        peer.headers["Authorization"] = "Bearer "+login["access_token"]
+        self.assertEqual(self.client.get(candidates).status_code,409)
+        self.assertEqual(self.client.post(add,json=body(source,0)).status_code,409)
+        with connect() as db:
+            db.execute("UPDATE game.players SET data=data||%s WHERE id=%s",
+                       (Jsonb(dict(citizenships=[citizen(self.player)],position=dict(column=0,row=0))),self.player))
+        self.assertEqual(self.client.get(candidates).status_code,409)
+        with connect() as db:
+            db.execute("UPDATE game.players SET data=data||%s WHERE id=%s",(Jsonb(dict(position=entrance)),self.player))
+        self.assertEqual(self.client.post(add,json=body(source,0)).status_code,409)
+        reg = dict(registered=True,expectedVersion=0)
+        self.assertEqual(peer.post(root+"registration",json=reg).json()["playerVersion"],1)
+        self.assertEqual(peer.post(root+"registration",json=reg).json()["playerVersion"],1)
+        self.assertEqual(peer.get("/v1/game/guild-recruitments").json()["entries"][0]["cityId"],city)
+        page = self.client.get(candidates.replace("v1","v2")).json()
+        self.assertEqual(page["guildEntries"][0]["playerId"],"guild:novice")
+        self.assertEqual(page["entries"],[dict(playerId=source,source="USER",name="visitor",
+            status="AVAILABLE",cpEligible=True,remainingBorrowerSlots=3)])
+        self.assertEqual(self.client.get(candidates,params={"after":source}).json()["guildEntries"],[])
+        with connect() as db:
+            for _ in range(3):
+                db.execute("""INSERT INTO game.player_loans(id,source_player_id,owner_account_id,borrower_account_id,
+                    request_id,snapshot,started_at,expires_at) VALUES (%s,%s,%s,%s,%s,'{}',1,4102444800)""",
+                    (str(uuid4()),source,source,uuid4().hex,str(uuid4())))
+        self.assertEqual(self.client.get(candidates).json()["entries"][0]["status"],"CAPACITY_FULL")
+        self.assertEqual(self.client.post(add,json=body(source,0)).status_code,409)
+        with connect() as db:
+            db.execute("UPDATE game.player_loans SET expires_at=2 WHERE source_player_id=%s",(source,))
+        command = body(source,0)
+        with ThreadPoolExecutor(2) as pool:
+            results = list(pool.map(lambda _:self.client.post(add,json=command).json(),range(2)))
+        self.assert_equivalent_response(results[0],results[1])
+        receipt = results[0]["receipt"]
+        lid = receipt["loanId"]
+        self.assertEqual(self.client.get("/v1/game/borrowed-party-results/"+command["requestId"]).json(),receipt)
+        self.assertEqual(self.client.post(add,json=dict(command,playerId="guild:novice")).status_code,409)
+        self.assertEqual(self.client.post(add,json=body(source,1)).status_code,409)
+        self.assertEqual(self.client.get(candidates).json()["entries"][0]["status"],"ALREADY_BORROWED")
+        listed = self.client.get(loans).json()["entries"][0]
+        self.assertEqual(listed["expiresAt"]-listed["startedAt"],7*86400)
+        self.assertNotIn("owner_account_id",listed)
+        self.assertEqual(peer.get(loans).json()["entries"],[])
+        remove = "/v1/game/borrowed-party/"+lid+"/remove"
+        self.assertEqual(self.client.post(remove,json=dict(requestId=str(uuid4()),expectedVersion=1)).status_code,200)
+        with connect() as db:
+            db.execute("UPDATE game.players SET data=data||%s WHERE id=%s",
+                       (Jsonb(dict(cpLedger=[dict(scope="GENERAL",amount=100)])),source))
+        self.assertEqual(self.client.post(add,json=body(source,2)).json()["receipt"]["loanId"],lid)
+        self.assertEqual(self.client.post(root+"party-members",json=body("guild:novice",3)).status_code,200)
+        self.assertEqual({m["sourceKind"] for m in self.client.get(status).json()["participants"]},{"USER","GUILD"})
+        self.assertEqual(len(self.client.get("/v1/game/loans").json()["entries"]),2)
+        with connect() as db:
+            db.execute("UPDATE game.player_loans SET health_state=health_state||%s WHERE id=%s",(Jsonb(dict(hp=0)),lid))
+        self.assertEqual(self.client.get(status).json()["excluded"][0]["reason"],"RECOVERY_PENDING")
+        with connect() as db:
+            db.execute("UPDATE game.player_loans SET health_state=health_state||%s WHERE id=%s",(Jsonb(dict(battleId="busy")),lid))
+        self.assertEqual(self.client.get(status).json()["excluded"][0]["reason"],"IN_BATTLE")
+        with connect() as db:
+            db.execute("UPDATE game.player_loans SET started_at=0,expires_at=1 WHERE id=%s",(lid,))
+        self.assertEqual(self.client.get(status).json()["excluded"][0]["reason"],"EXPIRED")
+        self.assertEqual(peer.post(root+"registration",json=dict(registered=False,expectedVersion=1)).status_code,200)
+        self.assertEqual(self.client.get(candidates).json()["entries"],[])
+
+    def coop_pair(self):
+        from psycopg.types.json import Jsonb
+        from app.postgres_game_stream import consume, delivery
+        self.workshop_player()
+        creds = dict(login_name=uuid4().hex,password=uuid4().hex)
+        key = str(uuid4())
+        cells = [dict(column=i,row=0) for i in range(4)]
+        with connect() as db:
+            other = create_account(db,**creds)
+            row = db.execute("SELECT channel,data FROM game.players WHERE id=%s",(self.player,)).fetchone()
+            channel = row["channel"]
+            data = dict(row["data"],partyId=key,position=cells[1],hp=10)
+            db.execute("UPDATE game.players SET data=%s WHERE id=%s",(Jsonb(data),self.player))
+            db.execute("INSERT INTO game.players(id,channel,data) VALUES (%s,%s,%s)",
+                       (other,channel,Jsonb(dict(data,name="peer",position=cells[3]))))
+            party = dict(id=key,leader=self.player,members=[self.player,other])
+            monster = dict(id="m",position=cells[2],monsterInstanceId=str(uuid4()),state="AVAILABLE")
+            db.execute("UPDATE game.channels SET data=data||%s WHERE id=%s",
+                       (Jsonb(dict(parties={key:party},reservations={},monsters=[monster])),channel))
+        field=dict(name=channel,spawn=dict(startPoint=cells[0],safeRadius=0),cells={(i,0) for i in range(4)},
+            arenas=["sample"],slots={"m":dict(encounter=dict(speciesId="blob",enemyCount=1),group=dict(respawnSeconds=30))},
+            species={"blob":dict(body=1,supportLevel=0,attackPercent=100,hp=5,defense=1,range=[1,1])},
+            drops={"blob":dict(coins=3,materials=[dict(materialId="timber",chanceBasisPoints=10000,minimum=3,maximum=3)])})
+        self.client.app.state.fields[channel]=field
+        board=dict(columns=4,rows=1,blocked=[],elevations=[[0]*4],allySpawns=cells[:2],enemySpawns=[cells[2]])
+        for mock in (patch("app.postgres_game_combat.arena",return_value=board),
+                     patch("app.postgres_game_coop.select_battle_positions",return_value=dict(ally=cells[:2]))):
+            mock.start()
+            self.addCleanup(mock.stop)
+        peer=TestClient(self.client.app)
+        self.addCleanup(peer.close)
+        login=peer.post("/v1/auth/community/login",json=creds).json()
+        peer.headers["Authorization"]="Bearer "+login["access_token"]
+        for client in (self.client,peer):
+            delivery(consume(client.post("/v1/realtime/tickets").json()["ticket"]),None,None)
+        return peer,channel
+
+    def coop_request(self,client,path,**kwargs):
+        state=client.get("/v1/game/state").json()
+        version=state["battle"]["version"] if "action" in kwargs else state["me"]["version"]
+        body=dict(requestId=str(uuid4()),expectedVersion=version,**kwargs)
+        url="/v1/game/"+path
+        response=client.post(url,json=body)
+        self.assertEqual(response.status_code,200,response.text)
+        self.assertEqual(client.post(url,json=body).json(),response.json())
+        return response.json()
+
+    def test_coop_turns_and_rewards(self):
+        peer,_=self.coop_pair()
+        reserve="encounters/reserve"
+        self.assertEqual(peer.post("/v1/game/"+reserve,json=dict(requestId=str(uuid4()),
+                         expectedVersion=0,monsterId="m")).status_code,409)
+        rid=self.coop_request(self.client,reserve,monsterId="m")["reservationId"]
+        self.assertEqual(peer.get("/v1/game/state").json()["reservation"]["id"],rid)
+        bid=self.coop_request(peer,"encounters/ready",reservationId=rid)["battleId"]
+        action=lambda kind:dict(type=kind,battleId=bid,turnId=1)
+        path="battle/commands"
+        self.coop_request(self.client,path,action=action("READY"))
+        self.coop_request(peer,path,action=action("READY"))
+        state=peer.get("/v1/game/state").json()["battle"]
+        self.assertEqual(state["currentActorId"],self.player)
+        body=dict(requestId=str(uuid4()),expectedVersion=2,action=action("END_TURN"))
+        self.assertEqual(peer.post("/v1/game/"+path,json=body).status_code,409)
+        self.coop_request(self.client,path,action=action("END_TURN"))
+        with patch("app.postgres_game_combat.roll_attack_damage",return_value=5):
+            win=self.coop_request(peer,path,action=dict(action("ATTACK"),targetId="enemy-0",turnId=2))
+        self.assertEqual(win["result"],"WIN")
+        results=[c.get("/v1/game/state").json()["lastResult"] for c in (self.client,peer)]
+        self.assertEqual(sorted(r["coins"] for r in results),[1,2])
+        self.assertEqual(sorted(r["materials"][0]["quantity"] for r in results),[1,2])
+
+    def test_coop_round_and_unanimous_surrender(self):
+        peer,_=self.coop_pair()
+        rid=self.coop_request(self.client,"encounters/reserve",monsterId="m")["reservationId"]
+        bid=self.coop_request(peer,"encounters/ready",reservationId=rid)["battleId"]
+        def issue(client,kind,turn):
+            return self.coop_request(client,"battle/commands",action=dict(type=kind,turnId=turn,battleId=bid))
+        for client in (self.client,peer):
+            issue(client,"READY",1)
+        issue(self.client,"GUARD",1)
+        with patch("app.postgres_game_combat.roll_attack_damage",return_value=2):
+            issue(peer,"END_TURN",2)
+        state=peer.get("/v1/game/state").json()
+        self.assertEqual(state["me"]["hp"],8)
+        self.assertEqual(state["battle"]["currentActorId"],self.player)
+        issue(peer,"SURRENDER",3)
+        self.assertEqual(len(self.client.get("/v1/game/state").json()["battle"]["votes"]),1)
+        self.assertEqual(issue(self.client,"SURRENDER",3)["result"],"SURRENDER")
+
+    def test_coop_concurrent_reservation_and_lost_connection(self):
+        from app.postgres_game_stream import consume, delivery
+        peer,_=self.coop_pair()
+        url="/v1/game/encounters/reserve"
+        request=dict(requestId=str(uuid4()),expectedVersion=0,monsterId="m")
+        with ThreadPoolExecutor(2) as pool:
+            replies=list(pool.map(lambda _:self.client.post(url,json=request),range(2)))
+        self.assertEqual([r.status_code for r in replies],[200,200])
+        self.assertEqual(replies[0].json(),replies[1].json())
+        rid=replies[0].json()["reservationId"]
+        with connect() as db:
+            db.execute("DELETE FROM game.tickets WHERE player=%s",(self.player,))
+        ready=dict(requestId=str(uuid4()),expectedVersion=1,reservationId=rid)
+        self.assertEqual(peer.post("/v1/game/encounters/ready",json=ready).status_code,409)
+        delivery(consume(self.client.post("/v1/realtime/tickets").json()["ticket"]),None,None)
+        self.assertEqual(peer.post("/v1/game/encounters/ready",json=ready).status_code,200)
+
+    def test_coop_cancel_and_expiry(self):
+        from app.postgres_game_coop import expire
+        peer,channel=self.coop_pair()
+        reserve=lambda:self.coop_request(self.client,"encounters/reserve",monsterId="m")["reservationId"]
+        self.coop_request(peer,"encounters/cancel",reservationId=reserve())
+        rid=reserve()
+        with connect() as db:
+            db.execute("UPDATE game.channels SET data=jsonb_set(data,%s,'0') WHERE id=%s",
+                       (["reservations",rid,"deadline"],channel))
+        with worker_connection() as db,db.transaction():
+            expire(db)
+        self.assertEqual(peer.get("/v1/game/state").json()["me"]["mode"],"FIELD")
+        bid=self.coop_request(peer,"encounters/ready",reservationId=reserve())["battleId"]
+        with connect() as db:
+            db.execute("UPDATE game.battles SET data=jsonb_set(data,'{preparationDeadline}','0') WHERE id=%s",(bid,))
+        with worker_connection() as db,db.transaction():
+            expire(db)
+        for client in (self.client,peer):
+            state=client.get("/v1/game/state").json()
+            self.assertEqual(state["me"]["mode"],"FIELD")
+            self.assertIsNone(state["battle"])
+            self.assertEqual(state["monsters"][0]["state"],"AVAILABLE")
+
+    def test_party_management(self):
+        from psycopg.types.json import Jsonb
+        self.workshop_player()
+        party_id = str(uuid4())
+        creds = dict(login_name=uuid4().hex, password=uuid4().hex)
+        with connect() as db:
+            other = create_account(db, **creds)
+            row = db.execute("SELECT channel,data FROM game.players WHERE id=%s",(self.player,)).fetchone()
+            channel = row["channel"]
+            members = [self.player, other, str(uuid4())]
+            party = dict(id=party_id,leader=self.player,members=members,internal="hidden")
+            world = dict(parties={party_id:party}, invitations=[dict(partyId=party_id)],
+                         reservations={"test":dict(members=members,monsterId="one")},
+                         monsters=[dict(id="one",state="RESERVED")])
+            db.execute("UPDATE game.channels SET data=data||%s WHERE id=%s",(Jsonb(world),channel))
+            data = dict(row["data"],partyId=party_id,mode="RESERVED",position=dict(column=1,row=2))
+            db.execute("UPDATE game.players SET data=%s WHERE id=%s",(Jsonb(data),self.player))
+            for member in members[1:]:
+                db.execute("INSERT INTO game.players(id,channel,data) VALUES (%s,%s,%s)",(member,channel,Jsonb(data)))
+        peer = TestClient(self.client.app)
+        self.addCleanup(peer.close)
+        login = peer.post("/v1/auth/community/login",json=creds).json()
+        peer.headers["Authorization"] = "Bearer "+login["access_token"]
+        url = "/v1/game/party/commands"
+        def cmd(action,version=0,**kw):
+            return dict(requestId=str(uuid4()),expectedVersion=version,action=action,**kw)
+        for action in ("CREATE","ACCEPT","INVITE"):
+            self.assertEqual(self.client.post(url,json=cmd(action)).status_code,409)
+        self.assertEqual(peer.post(url,json=cmd("DISBAND")).status_code,409)
+        self.assertEqual(self.client.post(url,json=cmd("KICK",targetId=self.player)).status_code,409)
+        with connect() as db:
+            db.execute("UPDATE game.players SET data=data||%s WHERE id=%s",(Jsonb(dict(mode="SETTLING")),other))
+        self.assertEqual(self.client.post(url,json=cmd("LEAVE")).status_code,409)
+        with connect() as db:
+            db.execute("UPDATE game.players SET data=%s WHERE id=%s",(Jsonb(data),other))
+        kick = cmd("KICK",targetId=members[2])
+        with ThreadPoolExecutor(2) as pool:
+            results = list(pool.map(lambda _:self.client.post(url,json=kick).json(),range(2)))
+        self.assert_equivalent_response(results[0],results[1])
+        state = results[0]["state"]
+        self.assertEqual({m["id"] for m in state["members"]},set(members[:2]))
+        self.assertEqual(state["party"],dict(id=party_id,leader=self.player,members=members[:2]))
+        self.assertEqual(state["me"]["mode"],"FIELD")
+        self.assertEqual(state["monsters"][0]["state"],"AVAILABLE")
+        self.assertEqual(self.client.post(url,json=dict(kick,action="DISBAND")).status_code,409)
+        self.assertEqual(self.client.post(url,json=cmd("LEAVE")).status_code,409)
+        self.assertIsNone(self.client.post(url,json=cmd("LEAVE",1)).json()["state"]["party"])
+        self.assertEqual(peer.get("/v1/game/state").json()["party"]["leader"],other)
+        self.assertIsNone(peer.post(url,json=cmd("DISBAND",2)).json()["state"]["party"])
+        with connect() as db:
+            saved = db.execute("SELECT data FROM game.channels WHERE id=%s",(channel,)).fetchone()["data"]
+            self.assertFalse(saved["parties"] or saved["reservations"] or saved["invitations"])
+            self.assertIsNone(db.execute("SELECT data FROM game.players WHERE id=%s",(members[2],)).fetchone()["data"]["partyId"])
+
+    def test_borrowed_party_removal(self):
+        from psycopg.types.json import Jsonb
+        self.workshop_player()
+        loan, keep = str(uuid4()), str(uuid4())
+        with connect() as db:
+            db.execute("UPDATE game.players SET data=data||%s WHERE id=%s",
+                       (Jsonb(dict(borrowedPartyLoanIds=[loan,keep])),self.player))
+            db.execute("""INSERT INTO game.player_loans(id,source_player_id,owner_account_id,
+                borrower_account_id,request_id,snapshot,started_at,expires_at)
+                VALUES (%s,'guest','guest',%s,%s,'{}',1,100)""",(loan,self.player,str(uuid4())))
+        body = dict(requestId=str(uuid4()),expectedVersion=0)
+        url = "/v1/game/borrowed-party/"+loan+"/remove"
+        lookup = "/v1/game/borrowed-party-results/"+body["requestId"]
+        self.assertEqual(self.client.get(lookup).status_code,404)
+        self.assertEqual(self.client.post(url,json=dict(body,expectedVersion=1)).status_code,409)
+        removed = self.client.post(url,json=body)
+        self.assertEqual(removed.status_code,200,removed.text)
+        self.assertEqual(removed.json()["state"]["me"]["borrowedPartyLoanIds"],[keep])
+        self.assert_equivalent_response(self.client.post(url,json=body).json(),removed.json())
+        self.assertEqual(self.client.post(url.replace(loan,keep),json=body).status_code,409)
+        self.login()
+        self.assertEqual(self.client.get(lookup).json(),removed.json()["receipt"])
+        creds = dict(login_name=uuid4().hex,password=uuid4().hex)
+        with connect() as db:
+            self.assertEqual(db.execute("SELECT expires_at FROM game.player_loans WHERE id=%s",(loan,)).fetchone()["expires_at"],100)
+            other = create_account(db,**creds)
+            db.execute("""INSERT INTO game.players(id,channel,data)
+                SELECT %s,channel,data FROM game.players WHERE id=%s""",(other,self.player))
+        self.credentials = creds
+        self.login()
+        self.assertEqual(self.client.get(lookup).status_code,404)
+
+    def workshop_player(self):
+        from app.postgres_game_world import initialize
+        from psycopg.types.json import Jsonb
+        channel = "shop-"+uuid4().hex
+        data = dict(mode="FIELD", name="visitor", achievementSeasonId="first", version=0, coins=100,
+                    attributes=dict(body=1), hp=4, materials={"hide":8, "protein-jelly":4,"grain":2})
+        with connect() as db:
+            initialize(db,{channel:dict(mapDefinitionId=channel, version=0, status="OPEN", monsters=[])})
+            db.execute("INSERT INTO game.players(id,channel,data) VALUES (%s,%s,%s)",(self.player,channel,Jsonb(data)))
+        self.shop = "/v1/game/workshops/community/"
+        self.gear = "/v1/game/equipment"
+
+    def make_item(self, params, table, **extra):
+        prefix = "refining-" if table=="refining_contracts" else ""
+        quote = self.client.get(self.shop+prefix+"quote",params=params)
+        self.assertEqual(quote.status_code,200,quote.text)
+        body = dict(params,requestId=str(uuid4()),expectedVersion=quote.json()["playerVersion"],
+                    quoteToken=quote.json()["quoteToken"],**extra)
+        url = self.shop+prefix+"contracts"
+        self.assertEqual(self.client.post(url,json=dict(body,quoteToken="0"*64)).status_code,409)
+        order = self.client.post(url,json=body)
+        self.assertEqual(order.status_code,200,order.text)
+        self.assertEqual(self.client.post(url,json=body).json(),order.json())
+        cid = order.json()["contractId"]
+        self.assertEqual(self.client.get(url).json()["contracts"][0]["contractId"],cid)
+        data = dict(expectedVersion=body["expectedVersion"]+1)
+        if not prefix:
+            data["kind"] = params["kind"]
+        claim = url+"/"+cid+"/claim"
+        self.assertEqual(self.client.post(claim,json=data).status_code,409)
+        with connect() as db:
+            db.execute(f"UPDATE game.{table} SET started_at=1,ready_at=2 WHERE id=%s",(cid,))
+        with ThreadPoolExecutor(2) as pool:
+            results = list(pool.map(lambda _: self.client.post(claim,json=data), range(2)))
+        self.assertEqual(results[0].status_code,200,results[0].text)
+        self.assertEqual(results[0].json(),results[1].json())
+        self.assertEqual(self.client.get(url).json()["contracts"],[])
+        return results[0].json()
+
+    def test_workshop_loadout(self):
+        from app.postgres_game_combat import player_stats
+        self.workshop_player()
+        self.make_item(dict(collectionId="hide",grade="low",quantity=4),"refining_contracts")
+        refined = self.client.get(self.gear+"?includeRefining=true").json()["bag"]
+        self.assertEqual(refined["capacityG"],20000)
+        self.assertIn("tanned-leather-low",[i["id"] for i in refined["items"]])
+        acquired = self.make_item(dict(kind="craft",targetId="leather-vest"),"equipment_craft_contracts")
+        iid = acquired["instanceId"]
+        self.login()
+        inventory = self.client.get(self.gear).json()
+        self.assertEqual(len(inventory["items"]),1)
+        self.assertEqual(inventory["items"][0]["instanceId"],iid)
+        loadout = dict(requestId=str(uuid4()),slot="body",expectedVersion=4,instanceId=iid,expectedInstanceVersion=1)
+        url = self.gear+"/loadout"
+        self.assertEqual(self.client.post(url,json=dict(loadout,slot="feet")).status_code,409)
+        self.assertEqual(self.client.post(url,json=dict(loadout,expectedInstanceVersion=2)).status_code,409)
+        self.assertEqual(self.client.post(url,json=loadout).status_code,200)
+        self.assertEqual(self.client.get(self.gear).json()["slots"]["body"]["stateVersion"],2)
+        with connect() as db:
+            data = db.execute("SELECT data FROM game.players WHERE id=%s",(self.player,)).fetchone()["data"]
+            self.assertEqual(player_stats(data)[1],2)
+            self.assertEqual(data["coins"],82)
+            self.assertNotIn("hide",data["materials"])
+            self.assertEqual(data["refinedMaterials"],{})
+        self.assertEqual(self.client.post(url,json=dict(loadout,requestId=str(uuid4()),expectedVersion=5,
+                         instanceId=None,expectedInstanceVersion=None)).status_code,200)
+        with connect() as db:
+            db.execute("UPDATE game.equipment_instances SET current_durability=50 WHERE id=%s",(iid,))
+        self.make_item(dict(kind="repair",targetId=iid),"equipment_repair_contracts",expectedInstanceVersion=3)
+        history = self.client.get(self.gear+"/"+iid+"/history").json()["events"]
+        self.assertEqual([e["eventKind"] for e in history],
+                         ["REPAIRED","REPAIR_RESERVED","UNEQUIPPED","EQUIPPED","ACQUIRED"])
+        self.assertEqual(self.client.get(self.gear).json()["items"][0]["currentDurability"],59)
+        with connect() as db:
+            self.credentials = dict(login_name=uuid4().hex,password=uuid4().hex)
+            self.player = create_account(db, **self.credentials)
+        self.workshop_player()
+        self.login()
+        self.assertEqual(self.client.get(self.gear+"/"+iid+"/history").status_code,404)
+        self.assertEqual(self.client.post(url,json=dict(loadout,expectedVersion=0,expectedInstanceVersion=5)).status_code,404)
+
+    def test_workshop_consumable_batches(self):
+        from psycopg.types.json import Jsonb
+        self.workshop_player()
+        batch = dict(batchId="ration", quantity=1, productionResult=dict(productId="gel-ration",
+                     usage="consumable", itemLevel=1, performanceVersion=1,
+                     performance=dict(restoration_hp_value=2), quality=dict(numerator=1, denominator=1)))
+        with connect() as db:
+            db.execute("UPDATE game.players SET data=data || %s WHERE id=%s",
+                       (Jsonb(dict(position=dict(row=4,column=5),productionBatches=[batch],
+                                   consumables={"trail-chalk":1})),self.player))
+        def me():
+            return self.client.get("/v1/game/state").json()["me"]
+        before = me()
+        item = next(i for i in before["bag"]["items"] if i.get("batchId") == "ration")
+        self.assertNotIn("quality",item)
+        self.assertEqual(item["useAction"]["restorationHp"],2)
+        for version,key in enumerate([item["id"],"trail-chalk"]):
+            body = dict(expectedVersion=version,itemId=key,requestId=str(uuid4()))
+            for _ in range(2):
+                result = self.client.post("/v1/game/consumables/use",json=body)
+                self.assertEqual(result.status_code,200,result.text)
+        after = me()
+        self.assertEqual(after["hp"],before["hp"]+2)
+        self.assertEqual([m["kind"] for m in after["personalMarkers"]],["ROUTE"])
+        self.assertFalse(any(i["kind"]=="consumable" for i in after["bag"]["items"]))
+
+    def test_workshop_consumable(self):
+        self.workshop_player()
+        self.make_item(dict(collectionId="protein-jelly",grade="low",quantity=2),"refining_contracts")
+        self.make_item(dict(collectionId="grain",grade="low",quantity=1),"refining_contracts")
+        self.make_item(dict(kind="consumable",targetId="gel-ration"),"consumable_craft_contracts")
+        state = self.client.get("/v1/game/state").json()
+        self.assertEqual({r["id"]:r["quantity"] for r in state["me"]["bag"]["items"]},{"hide":8,"gel-ration":1})
+        cmd = dict(expectedVersion=6,requestId=str(uuid4()),itemId="gel-ration")
+        url = "/v1/game/consumables/use"
+        self.assertEqual(self.client.post(url,json=cmd).status_code,200)
+        self.assertEqual(self.client.post(url,json=cmd).status_code,200)
+        state = self.client.get("/v1/game/state").json()
+        self.assertEqual(state["me"]["hp"],7)
+        self.assertEqual({r["id"]:r["quantity"] for r in state["me"]["bag"]["items"]},{"hide":8})
+        self.assertEqual(self.client.post(url,json=dict(cmd,requestId=str(uuid4()),expectedVersion=7)).status_code,409)
+
+    def test_travel_and_story(self):
+        from app.map_asset_source import MAP_ASSET_ROOT_DIRECTORY
+        from app.postgres_game_world import initialize, load_worlds
+        from app.postgres_game_story import release
+        from app.story_engine import start_story_playback, advance_story_playback
+        from psycopg.types.json import Jsonb
+        if not MAP_ASSET_ROOT_DIRECTORY.is_dir():
+            self.skipTest("공개 맵 에셋 필요")
+        maps = {}
+        worlds = load_worlds(maps)
+        self.client.app.state.fields = maps
+        data = dict(mode="FIELD",name="visitor",achievementSeasonId="initial",version=0,coins=12,
+                    position=dict(column=16,row=1),attributes=dict(body=10),hp=55,fp=20,fpUpdatedAt=0,fpLoginDate=None)
+        with connect() as db:
+            initialize(db,worlds)
+            db.execute("INSERT INTO game.players(id,channel,data) VALUES (%s,'meadow',%s)",(self.player,Jsonb(data)))
+        state = "/v1/game/state"
+        path = "/v1/maps/transitions"
+        gate = dict(requestId=str(uuid4()),expectedVersion=0,connectionId="gate-north")
+        self.assertEqual(self.client.post(path,json=gate).status_code,409)
+        move = dict(requestId=str(uuid4()),expectedVersion=0,position=dict(column=16,row=0))
+        moved = self.client.post("/v1/game/moves",json=move)
+        self.assertEqual(moved.status_code,200,moved.text)
+        self.assertEqual(self.client.post(path,json=dict(gate,expectedVersion=1)).status_code,403)
+        url = "/v1/game/guard-centers/gate-north-guard-center/traveler-permit-"
+        quote = self.client.get(url+"quote").json()
+        buy = dict(expectedVersion=1,requestId=str(uuid4()),policyVersion=quote["policyVersion"],
+                   priceP=quote["priceP"],quotedExpiresAt=quote["expiresAt"])
+        self.assertEqual(self.client.post(url+"purchases",json=dict(buy,priceP=1)).status_code,409)
+        issued = self.client.post(url+"purchases",json=buy)
+        self.assertEqual(issued.status_code,200,issued.text)
+        self.assertEqual(self.client.post(url+"purchases",json=buy).json(),issued.json())
+        gate["expectedVersion"]=2
+        entered = self.client.post(path,json=gate)
+        self.assertEqual(entered.status_code,200,entered.text)
+        self.assertEqual(self.client.post(path,json=gate).json(),entered.json())
+        self.login()
+        town = self.client.get(state).json()
+        self.assertEqual(town["channel"]["id"],"iseulon")
+        self.assertEqual(town["epoch"],1)
+        self.assertEqual(town["me"]["coins"],7)
+        self.assertTrue(self.client.get("/v1/maps/current").json()["facilities"])
+        back = dict(expectedVersion=3,requestId=str(uuid4()),connectionId="iseulon-to-meadow")
+        self.assertEqual(self.client.post(path,json=back).json()["position"],move["position"])
+        story = "/v1/game/story/prologue"
+        self.assertEqual(len(self.client.get("/v1/game/story/opening").json()["frames"]),7)
+        current = self.client.get(state).json()["me"]["storyPrologue"]
+        cmd = dict(expectedVersion=4,requestId=str(uuid4()),action="SHOWN",stepRequestId=current["requestId"])
+        self.assertEqual(self.client.post(story,json=dict(cmd,action="victory")).status_code,409)
+        result = self.client.post(story,json=cmd)
+        self.assertEqual(result.status_code,200,result.text)
+        self.assertEqual(self.client.post(story,json=cmd).json(),result.json())
+        self.login()
+        self.assertNotEqual(self.client.get(state).json()["me"]["storyPrologue"]["requestId"],cmd["stepRequestId"])
+        scene="CS-GARAM-SC0003"
+        graph=release()[1][scene]
+        playback=start_story_playback(graph,scene)
+        while graph.steps[playback.step_id]["op"]!="battle":
+            playback=advance_story_playback(graph,playback,request_id=playback.current_request_id,event="continue")
+        with connect() as db:
+            db.execute("UPDATE game.players SET data=data||%s WHERE id=%s",
+                       (Jsonb(dict(garamPlayback=dict(sceneId=scene,checkpoint=playback.save_story_checkpoint()))),self.player))
+        cmd = dict(expectedVersion=5,requestId=str(uuid4()),action="BATTLE")
+        self.assertEqual(self.client.post(story,json=cmd).status_code,409)
+        with connect() as db:
+            db.execute("UPDATE game.players SET data=data||%s WHERE id=%s",
+                       (Jsonb(dict(position=dict(column=17,row=9))),self.player))
+        story_loan = self.attach_loan()
+        opened = self.client.post(story,json=cmd)
+        self.assertEqual(opened.status_code,200,opened.text)
+        battle = self.client.get(state).json()["battle"]
+        self.assertEqual(battle["id"],opened.json()["battleId"])
+        self.assertIn("loan:"+story_loan,[u["id"] for u in battle["units"]])
+        credentials = dict(login_name=uuid4().hex, password=uuid4().hex)
+        with connect() as db:
+            visitor = create_account(db, **credentials)
+            db.execute("INSERT INTO game.players(id,channel,data) VALUES (%s,'meadow',%s)",
+                       (visitor,Jsonb(dict(data,name="guest"))))
+        viewer = TestClient(self.client.app)
+        self.addCleanup(viewer.close)
+        auth = viewer.post("/v1/auth/community/login",json=credentials).json()
+        viewer.headers["Authorization"] = "Bearer " + auth["access_token"]
+        watch = dict(requestId=str(uuid4()),expectedVersion=0,battleId=battle["id"],monsterId=battle["monsterId"])
+        join = "/v1/game/spectating/join"
+        location = self.client.get(state).json()["channel"]["id"]
+        with connect() as db:
+            db.execute("UPDATE game.players SET channel=%s WHERE id=%s",("other-channel",visitor))
+        self.assertEqual(viewer.post(join,json=watch).status_code,409)
+        with connect() as db:
+            db.execute("UPDATE game.players SET channel=%s WHERE id=%s",(location,visitor))
+        self.assertIn(battle["id"],[b["battleId"] for b in viewer.get(state).json()["storyBattles"]])
+        self.assertEqual(viewer.post(join,json=watch).json()["state"]["spectating"]["id"],battle["id"])
+        surrender = dict(expectedVersion=0,requestId=str(uuid4()),action=dict(type="SURRENDER",battleId=battle["id"],turnId=1))
+        self.assertEqual(self.client.post("/v1/game/battle/commands",json=surrender).json()["result"],"SURRENDER")
+        self.assertEqual(viewer.get(state).json()["me"]["spectatorResult"]["result"],"SURRENDER")
+        retry = self.client.get(state).json()
+        self.assertEqual(retry["me"]["storyPrologue"]["action"],"BATTLE")
+        self.assertEqual(retry["me"]["coins"],7)
+        with connect() as db:
+            self.assertFalse(db.execute("SELECT 1 FROM game.rewards WHERE player=%s",(self.player,)).fetchone())

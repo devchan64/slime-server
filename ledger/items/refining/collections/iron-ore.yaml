@@ -1,0 +1,11 @@
+managementId: config.refining.collections.iron-ore
+data:
+  version: 2
+  processingMethod: smelting
+  outputs:
+    low:
+      materialId: iron-ingot-low
+      name: 하급 정련 철괴
+      englishName: Low-grade Smelted Iron Ingot
+      # 단위 기준: 제련 후 규격 철괴 한 개 500g. 등급은 순도·선별 차이이며 규격 중량은 같다.
+      weightG: 500

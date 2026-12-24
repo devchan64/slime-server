@@ -1,0 +1,95 @@
+managementId: config.monster-spawns.maps.mist-lake
+data:
+  - id: passive
+    kind: passive
+    disposition: PASSIVE
+    aggroRange: 2
+    placement:
+      type: RANDOM
+      center:
+        column: 7
+        row: 7
+      radius: 5
+      count: 3
+    respawnSeconds: 30
+    movement:
+      mode: ROAM
+      interval: 12
+      radius: 3
+  - id: aggro
+    kind: aggro
+    disposition: AGGRESSIVE
+    aggroRange: 2
+    placement:
+      type: FIXED
+      positions:
+      - column: 9
+        row: 6
+    respawnSeconds: 300
+    movement:
+      mode: ROAM
+      interval: 8
+      radius: 3
+  - id: strong
+    kind: strong
+    disposition: PASSIVE
+    aggroRange: 2
+    placement:
+      type: FIXED
+      positions:
+      - column: 16
+        row: 11
+    respawnSeconds: 300
+    movement:
+      mode: STATIONARY
+      interval: 6
+      radius: 3
+  - id: extra-slimes
+    kind: passive
+    disposition: PASSIVE
+    aggroRange: 2
+    placement:
+      type: RANDOM
+      center:
+        column: 7
+        row: 24
+      radius: 6
+      count: 6
+    respawnSeconds: 30
+    movement:
+      mode: ROAM
+      interval: 12
+      radius: 3
+  - id: extra-beasts
+    kind: aggro
+    disposition: AGGRESSIVE
+    aggroRange: 2
+    placement:
+      type: RANDOM
+      center:
+        column: 23
+        row: 4
+      radius: 5
+      count: 2
+    respawnSeconds: 60
+    movement:
+      mode: ROAM
+      interval: 8
+      radius: 3
+  - id: crab-supply
+    kind: aggro
+    encounterId: crab
+    disposition: AGGRESSIVE
+    aggroRange: 2
+    placement:
+      type: RANDOM
+      center:
+        column: 23
+        row: 4
+      radius: 5
+      count: 3
+    respawnSeconds: 90
+    movement:
+      mode: ROAM
+      interval: 8
+      radius: 3

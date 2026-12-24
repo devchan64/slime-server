@@ -1,0 +1,102 @@
+managementId: config.skillcards
+data:
+  version: 1
+  cards:
+    fire-magic-card:
+      version: 2
+      name: 화염마법 스킬카드
+      englishName: Fire Magic Skill Card
+      grantsSkill: fire_magic
+      literacyRequired: 3
+      basePriceP: 50
+      valueP: 50
+    first-aid-card:
+      version: 2
+      name: 응급처치 스킬카드
+      englishName: First Aid Skill Card
+      grantsSkill: first_aid
+      literacyRequired: 2
+      basePriceP: 40
+      valueP: 40
+    healing-magic-card:
+      version: 2
+      name: 회복마법 스킬카드
+      englishName: Healing Magic Skill Card
+      grantsSkill: healing_magic
+      literacyRequired: 3
+      basePriceP: 50
+      valueP: 50
+    hunting-card:
+      version: 2
+      name: 사냥기술 스킬카드
+      englishName: Hunting Skill Card
+      grantsSkill: hunting
+      literacyRequired: 2
+      basePriceP: 40
+      valueP: 40
+    ice-magic-card:
+      version: 2
+      name: 얼음마법 스킬카드
+      englishName: Ice Magic Skill Card
+      grantsSkill: ice_magic
+      literacyRequired: 3
+      basePriceP: 50
+      valueP: 50
+    mineral-exploration-card:
+      version: 2
+      name: 광물탐색 스킬카드
+      englishName: Mineral Exploration Skill Card
+      grantsSkill: mineral_exploration
+      literacyRequired: 2
+      basePriceP: 40
+      valueP: 40
+    monster-lore-card:
+      version: 2
+      name: 몬스터학 스킬카드
+      englishName: Monster Lore Skill Card
+      grantsSkill: monster_lore
+      literacyRequired: 3
+      basePriceP: 50
+      valueP: 50
+    scouting-card:
+      version: 2
+      name: 정찰 스킬카드
+      englishName: Scouting Skill Card
+      grantsSkill: scouting
+      literacyRequired: 2
+      basePriceP: 40
+      valueP: 40
+    treasure-exploration-card:
+      version: 2
+      name: 보물탐색 스킬카드
+      englishName: Treasure Exploration Skill Card
+      grantsSkill: treasure_exploration
+      literacyRequired: 2
+      basePriceP: 40
+      valueP: 40
+    longsword-card:
+      version: 2
+      name: 롱소드 검술 스킬카드
+      englishName: Longsword Technique Skill Card
+      grantsSkill: longsword_technique
+      literacyRequired: 2
+      basePriceP: 40
+      valueP: 40
+    monster-dissection-card:
+      version: 2
+      name: 몬스터 해부 스킬카드
+      englishName: Monster Dissection Skill Card
+      grantsSkill: monster_dissection
+      literacyRequired: 1
+      basePriceP: 50
+      valueP: 50
+      purchaseFacilityIds:
+      - iseulon-bookshop
+    escort-tactics-card:
+      version: 2
+      name: 호위 전술 스킬카드
+      englishName: Escort Tactics Skill Card
+      grantsSkill: escort_tactics
+      literacyRequired: 3
+      basePriceP: 50
+      valueP: 50

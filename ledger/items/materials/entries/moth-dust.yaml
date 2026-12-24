@@ -1,0 +1,11 @@
+managementId: config.materials.moth-dust
+data:
+  name: 나방 인분
+  englishName: Moth Dust
+  description: 나방 인분 제작 재료.
+  valueP: 2
+  # 기본 단위 보완: 색소용 비늘가루의 소량 봉투를 20g으로 정의한다.
+  weightG: 20
+  sources:
+  - monster_drop
+  processingStage: raw

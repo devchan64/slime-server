@@ -1,0 +1,8 @@
+managementId: config.events.timed-policy
+data:
+  version: 1
+  randomTimeZone: Asia/Seoul
+  randomExposurePercent: 30
+  randomDeliverySeconds: 86400
+  seasonGraceSeconds: 86400
+  seasonSchedules: []

@@ -1,0 +1,9 @@
+managementId: config.monsters.drops.ridge-boar
+data:
+  humanoid: false
+  coins: 0
+  materials:
+  - materialId: boar-bristle
+    chanceBasisPoints: 6000
+    minimum: 1
+    maximum: 2

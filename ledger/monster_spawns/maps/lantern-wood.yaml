@@ -1,0 +1,55 @@
+managementId: config.monster-spawns.maps.lantern-wood
+data:
+- id: lantern-wood-slime-fixed
+  kind: passive
+  encounterId: passive
+  disposition: PASSIVE
+  aggroRange: 2
+  placement:
+    type: FIXED
+    positions:
+    - column: 14
+      row: 14
+    - column: 18
+      row: 14
+    - column: 14
+      row: 18
+  respawnSeconds: 30
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 3
+- id: lantern-wood-wild
+  kind: passive
+  encounterId: moth
+  disposition: PASSIVE
+  aggroRange: 2
+  placement:
+    type: RANDOM
+    count: 3
+    center:
+      column: 8
+      row: 8
+    radius: 5
+  respawnSeconds: 90
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 3
+- id: lantern-wood-secondary
+  kind: aggro
+  encounterId: aggro
+  disposition: AGGRESSIVE
+  aggroRange: 2
+  placement:
+    type: RANDOM
+    count: 2
+    center:
+      column: 23
+      row: 24
+    radius: 5
+  respawnSeconds: 90
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 3

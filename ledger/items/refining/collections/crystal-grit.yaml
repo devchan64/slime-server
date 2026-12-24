@@ -1,0 +1,23 @@
+managementId: config.refining.collections.crystal-grit
+data:
+  version: 2
+  outputs:
+    low:
+      materialId: refined-crystal-low
+      name: 하급 정제 결정
+      englishName: Low-grade Refined Crystal
+      # 단위 기준: 불순물을 제거한 규격 결정 한 단위 100g. 등급은 순도·선별 차이이며 규격 중량은 같다.
+      weightG: 100
+    medium:
+      materialId: refined-crystal-medium
+      name: 중급 정제 결정
+      englishName: Mid-grade Refined Crystal
+      # 단위 기준: 불순물을 제거한 규격 결정 한 단위 100g. 등급은 순도·선별 차이이며 규격 중량은 같다.
+      weightG: 100
+    high:
+      materialId: refined-crystal-high
+      name: 상급 정제 결정
+      englishName: High-grade Refined Crystal
+      # 단위 기준: 불순물을 제거한 규격 결정 한 단위 100g. 등급은 순도·선별 차이이며 규격 중량은 같다.
+      weightG: 100
+  processingMethod: refining

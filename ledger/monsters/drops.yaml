@@ -1,0 +1,20 @@
+managementId: config.monsters.drops
+data:
+  version: 2
+  includes:
+    species:
+      slime: drop_species/slime.yaml
+      beast: drop_species/beast.yaml
+      giant: drop_species/giant.yaml
+      ash-fox: drop_species/ash-fox.yaml
+      crystal-lizard: drop_species/crystal-lizard.yaml
+      field-rabbit: drop_species/field-rabbit.yaml
+      lantern-moth: drop_species/lantern-moth.yaml
+      reed-crawler: drop_species/reed-crawler.yaml
+      ridge-boar: drop_species/ridge-boar.yaml
+      stone-crab: drop_species/stone-crab.yaml
+      moss-turtle: drop_species/moss-turtle.yaml
+      mist-frog: drop_species/mist-frog.yaml
+      sand-scorpion: drop_species/sand-scorpion.yaml
+      ember-hedgehog: drop_species/ember-hedgehog.yaml
+      crystal-bat: drop_species/crystal-bat.yaml

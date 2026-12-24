@@ -1,0 +1,6 @@
+managementId: config.npcs.stonewarm-smith
+data:
+  version: 1
+  name: 무겸
+  cityId: stonewarm
+  facilityId: stonewarm-workshop

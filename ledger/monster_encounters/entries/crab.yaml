@@ -1,0 +1,5 @@
+managementId: config.monster-encounters.crab
+data:
+  speciesId: stone-crab
+  sizeClass: small
+  enemyCount: 1

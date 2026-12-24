@@ -1,0 +1,9 @@
+managementId: config.refining.cities
+data:
+  version: 2
+  cities:
+    iseulon: small
+    reedhaven: medium
+    stonewarm: large
+    grainstead: medium
+    saltford: small

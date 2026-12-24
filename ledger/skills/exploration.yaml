@@ -1,0 +1,20 @@
+managementId: config.skills.exploration-policy
+data:
+  version: 1
+  fpCost: 2
+  literacyRequired: 2
+  minimumUseLevel: 1
+  maximumRange: 7
+  baseSuccessPercent: 50
+  levelSuccessBonus: 5
+  maximumSuccessPercent: 95
+  failureCooldownSeconds: 30
+  successCooldownSeconds: 86400
+  rewards:
+    mineral:
+      skillId: mineral_exploration
+      materialId: iron-ore
+      quantity: 1
+    treasure:
+      skillId: treasure_exploration
+      moneyP: 5

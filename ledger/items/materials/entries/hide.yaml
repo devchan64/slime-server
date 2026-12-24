@@ -1,0 +1,11 @@
+managementId: config.materials.hide
+data:
+  name: 질긴 가죽
+  englishName: Tough Hide
+  description: 덤불송곳니의 질긴 가죽 재료.
+  valueP: 8
+  # 기본 단위 보완: 한 마리 전체 가죽 대신 무두질용 가죽 조각 한 장을 500g으로 정의한다.
+  weightG: 500
+  sources:
+  - monster_drop
+  processingStage: raw

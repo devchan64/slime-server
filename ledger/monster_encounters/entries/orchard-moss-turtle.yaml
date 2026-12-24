@@ -1,0 +1,5 @@
+managementId: config.monster-encounters.orchard-moss-turtle
+data:
+  speciesId: moss-turtle
+  sizeClass: medium
+  enemyCount: 1

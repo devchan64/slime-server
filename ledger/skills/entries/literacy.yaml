@@ -1,0 +1,9 @@
+managementId: config.skills.entries.literacy
+data:
+  name: 문해
+  icon: ▱
+  description: 읽고 쓰는 능숙함
+  initial: true
+  english:
+    name: "Literacy"
+    description: "Proficiency in reading and writing."

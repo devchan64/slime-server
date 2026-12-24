@@ -1,0 +1,36 @@
+managementId: config.cities.index
+data:
+  version: 1
+  includes:
+    cities:
+      iseulon: cities/iseulon.yaml
+      reedhaven: cities/reedhaven.yaml
+      stonewarm: cities/stonewarm.yaml
+      grainstead: cities/grainstead.yaml
+      saltford: cities/saltford.yaml
+    facilities:
+      iseulon-guild: facilities/iseulon-guild.yaml
+      iseulon-bookshop: facilities/iseulon-bookshop.yaml
+      iseulon-inn: facilities/iseulon-inn.yaml
+      iseulon-workshop: facilities/iseulon-workshop.yaml
+      iseulon-market: facilities/iseulon-market.yaml
+      reedhaven-guild: facilities/reedhaven-guild.yaml
+      reedhaven-bookshop: facilities/reedhaven-bookshop.yaml
+      reedhaven-inn: facilities/reedhaven-inn.yaml
+      reedhaven-workshop: facilities/reedhaven-workshop.yaml
+      reedhaven-market: facilities/reedhaven-market.yaml
+      stonewarm-guild: facilities/stonewarm-guild.yaml
+      stonewarm-bookshop: facilities/stonewarm-bookshop.yaml
+      stonewarm-inn: facilities/stonewarm-inn.yaml
+      stonewarm-workshop: facilities/stonewarm-workshop.yaml
+      stonewarm-market: facilities/stonewarm-market.yaml
+      grainstead-guild: facilities/grainstead-guild.yaml
+      grainstead-bookshop: facilities/grainstead-bookshop.yaml
+      grainstead-inn: facilities/grainstead-inn.yaml
+      grainstead-workshop: facilities/grainstead-workshop.yaml
+      grainstead-market: facilities/grainstead-market.yaml
+      saltford-guild: facilities/saltford-guild.yaml
+      saltford-bookshop: facilities/saltford-bookshop.yaml
+      saltford-inn: facilities/saltford-inn.yaml
+      saltford-workshop: facilities/saltford-workshop.yaml
+      saltford-market: facilities/saltford-market.yaml

@@ -1,0 +1,16 @@
+managementId: config.achievements.general-hunt-lantern-moth-10
+data:
+  scope: GENERAL
+  repeat: ONCE
+  name: 등불나방 10마리 사냥
+  englishName: 'Lantern Moth: 10 Hunts'
+  revision: 1
+  cp: 1
+  sp: 1
+  checklist:
+    hunt_total:
+      description: 등불나방 10마리 실제 처치
+      englishDescription: Defeat 10 Lantern Moth monsters.
+      event: species_hunt
+      eventId: lantern-moth
+      target: 10

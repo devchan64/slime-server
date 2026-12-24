@@ -1,0 +1,55 @@
+managementId: config.monster-spawns.maps.reed-crossing
+data:
+- id: reed-crossing-slime-fixed
+  kind: passive
+  encounterId: passive
+  disposition: PASSIVE
+  aggroRange: 2
+  placement:
+    type: FIXED
+    positions:
+    - column: 14
+      row: 14
+    - column: 18
+      row: 14
+    - column: 14
+      row: 18
+  respawnSeconds: 30
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 3
+- id: reed-crossing-wild
+  kind: passive
+  encounterId: crawler
+  disposition: PASSIVE
+  aggroRange: 2
+  placement:
+    type: RANDOM
+    count: 3
+    center:
+      column: 13
+      row: 7
+    radius: 5
+  respawnSeconds: 90
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 3
+- id: reed-crossing-secondary
+  kind: aggro
+  encounterId: crab
+  disposition: AGGRESSIVE
+  aggroRange: 2
+  placement:
+    type: RANDOM
+    count: 2
+    center:
+      column: 20
+      row: 24
+    radius: 5
+  respawnSeconds: 90
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 3

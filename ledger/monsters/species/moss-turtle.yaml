@@ -1,0 +1,14 @@
+managementId: config.monsters.species.moss-turtle
+data:
+  name: 이끼등거북
+  englishName: Mossback Turtle
+  hp: 34
+  defense: 6
+  body: 2
+  supportLevel: 0
+  attackPercent: 45
+  speed: 2
+  move: 1
+  range:
+  - 1
+  - 1

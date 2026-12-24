@@ -1,0 +1,18 @@
+managementId: config.equipment.item.iron-longsword
+data:
+  version: 4
+  name: 철 롱소드
+  englishName: Iron Longsword
+  description: 돌온재 공방에서 만드는 철 롱소드. 두 손으로 잡아 사용한다. 자루의 제작자 각인으로 공방을 구분한다.
+  category: longsword
+  slot: main_hand
+  referencePriceP: 90
+  maxDurability: 80
+  weightG: 1400
+  recipe:
+  - materialId: iron-ingot-low
+    quantity: 4
+  craftSeconds: 600
+  statBonus:
+    attackFlat: 2
+    defenseFlat: 0

@@ -1,0 +1,10 @@
+managementId: config.materials.iron-ore
+data:
+  name: 철광석
+  englishName: Iron Ore
+  description: 철광석 제작 재료.
+  valueP: 4
+  # 기본 단위 보완: 운반 가능한 광석 한 조각을 500g으로 정의한다.
+  weightG: 500
+  sources: []
+  processingStage: raw

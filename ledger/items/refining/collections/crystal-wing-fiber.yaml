@@ -1,0 +1,13 @@
+managementId: config.refining.collections.crystal-wing-fiber
+data:
+  version: 2
+  processingMethod: refining
+  outputs:
+    low:
+      materialId: crystal-essence-low
+      name: 하급 수정 정수
+      englishName: Low-grade Crystal Essence
+      # 단위 기준: 속성 정수 공통 규격인 농축 추출물 20g. 등급은 순도·선별 차이이며 규격 중량은 같다.
+      weightG: 20
+      materialKind: essence
+      essenceAttribute: crystal

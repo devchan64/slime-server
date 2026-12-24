@@ -1,0 +1,11 @@
+managementId: config.materials.crystal-wing-fiber
+data:
+  name: 수정 날개섬유
+  englishName: Crystal Wing Fiber
+  description: 수정날개박쥐에게서 얻는 수집품. 수정날개 장화 제작에 사용한다.
+  valueP: 7
+  # 기본 단위 보완: 날개에서 분리한 건조 섬유 묶음으로 일반 섬유와 같은 50g을 사용한다.
+  weightG: 50
+  sources:
+  - monster_drop
+  processingStage: raw

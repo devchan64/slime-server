@@ -1,0 +1,29 @@
+managementId: config.main-events.main-trade-route-shared-supplies
+data:
+  eventId: main-trade-route-shared-supplies
+  version: 1
+  type: main
+  title: 물길 너머의 생활
+  storylineId: three-town-trade-route
+  sequence: 2
+  previousEventId: main-trade-route-first-delivery
+  giverNpcId: iseulon-grocer
+  receiverNpcId: reedhaven-archivist
+  objective:
+    type: deliver_items
+    items:
+    - itemId: protein-jelly
+      quantity: 2
+  reward:
+    moneyP: 5
+  dialogue:
+    offer: 갈대나루의 서린이 식재료를 기다려요. 등록된 길을 따라 전달해 주세요.
+    progress: 먼 길의 물건일수록 출처를 정확히 남겨야 해요.
+    complete: 옛 장부와 지금 쓰는 길 이름이 다르군요. 다온과 함께 확인해 보겠어요.
+  english:
+    title: Life Beyond the Waterway
+    dialogue:
+      offer: Seorin in Reedhaven is waiting for food supplies. Follow the registered route
+        to deliver them.
+      progress: The farther goods travel, the more carefully we must record their origin.
+      complete: The old ledger uses different route names. I will check them with Daon.

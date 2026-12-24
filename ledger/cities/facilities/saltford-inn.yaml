@@ -1,0 +1,6 @@
+managementId: config.facilities.saltford-inn
+data:
+  version: 1
+  name: 여관
+  cityId: saltford
+  kind: inn

@@ -1,0 +1,18 @@
+managementId: config.equipment.item.leather-vest
+data:
+  version: 2
+  name: 가죽 조끼
+  englishName: Leather Vest
+  description: 가공한 가죽 조각을 겹쳐 꿰맨 짧은 조끼. 어깨가 열려 있어 초보 여행자의 움직임을 가리지 않는다.
+  category: armor
+  slot: body
+  referencePriceP: 55
+  maxDurability: 60
+  weightG: 1800
+  recipe:
+  - materialId: tanned-leather-low
+    quantity: 4
+  craftSeconds: 600
+  statBonus:
+    attackFlat: 0
+    defenseFlat: 1

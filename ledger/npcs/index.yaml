@@ -1,0 +1,11 @@
+managementId: config.npcs.index
+data:
+  version: 1
+  includes:
+    npcs:
+      iseulon-grocer: entries/iseulon-grocer.yaml
+      iseulon-registrar: entries/iseulon-registrar.yaml
+      reedhaven-archivist: entries/reedhaven-archivist.yaml
+      reedhaven-steward: entries/reedhaven-steward.yaml
+      stonewarm-factor: entries/stonewarm-factor.yaml
+      stonewarm-smith: entries/stonewarm-smith.yaml

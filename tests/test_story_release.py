@@ -1,0 +1,79 @@
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import TestCase
+
+from app.map_asset_source import read_verified_map_source_document
+from app.story_engine import (StoryPlaybackState, advance_story_playback, project_story_step,
+                              start_story_playback)
+from app.story_release import load_release, read_image
+
+
+class StoryReleaseTests(TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.doc, cls.graphs = load_release()
+
+    def test_replay_to_release_end(self):
+        for option in (0, -1):
+            for scene, graph in self.graphs.items():
+                state = start_story_playback(graph, scene, facts={"openingPending": True})
+                for _ in range(200):
+                    checkpoint = json.loads(json.dumps(state.save_story_checkpoint()))
+                    state = StoryPlaybackState.restore_story_checkpoint(graph, checkpoint)
+                    if state.completed:
+                        break
+                    view = project_story_step(graph, state)
+                    self.assertNotIn("next", view)
+                    step = graph.steps[state.step_id]
+                    event = {"WAIT_INPUT": "continue", "WAIT_ANIMATION": "shown",
+                             "WAIT_BATTLE": "battle"}.get(view["status"], "approved")
+                    value = None
+                    if step["op"] == "choice":
+                        event, value = "choice", step["options"][option]["id"]
+                    if event == "battle":
+                        value = "victory"
+                    state = advance_story_playback(graph, state, request_id=state.current_request_id,
+                                                   event=event, value=value)
+                self.assertTrue(state.completed, scene)
+        self.assertEqual(len(self.graphs), 34)
+        final = self.graphs["CS-GARAM-SC0033"]
+        self.assertNotIn("step-08", final.steps)
+        self.assertNotIn("step-09", final.steps)
+        self.assertIsNone(final.steps["end"]["nextScene"])
+
+    def test_checkpoint_and_duplicate_event(self):
+        graph = self.graphs["opening"]
+        initial = start_story_playback(graph, "demo", facts={"openingPending": True})
+        later = advance_story_playback(graph, initial, request_id=initial.current_request_id, event="shown")
+        self.assertEqual(advance_story_playback(graph, later, request_id=initial.current_request_id,
+                                                event="shown"), later)
+        with self.assertRaises(ValueError):
+            StoryPlaybackState.restore_story_checkpoint(self.graphs["CS-GARAM-SC0001"],
+                                                        later.save_story_checkpoint())
+
+    def test_asset_mismatch(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            key, entry = next(iter(self.doc["assets"].items()))
+            image = root / entry["path"]
+            image.parent.mkdir(parents=True)
+            image.write_bytes(b"mismatch")
+            with self.assertRaisesRegex(ValueError, "해시"):
+                read_image(self.doc, key, root)
+            path = root / "map_names/meadow.yaml"
+            path.parent.mkdir()
+            path.write_text("data: {}")
+            with self.assertRaisesRegex(ValueError, "해시"):
+                read_verified_map_source_document("map_names/meadow.yaml", root)
+            with self.assertRaises(ValueError):
+                read_verified_map_source_document("../meadow.yaml", root)
+
+    def test_unreleased_link(self):
+        with TemporaryDirectory() as folder:
+            doc = json.loads(json.dumps(self.doc))
+            doc["scenes"]["CS-GARAM-SC0033"]["script"]["steps"][-1]["nextScene"] = "hidden"
+            path = Path(folder) / "invalid.json"
+            path.write_text(json.dumps(doc))
+            with self.assertRaises(ValueError):
+                load_release(path)

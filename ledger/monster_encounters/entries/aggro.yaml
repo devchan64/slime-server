@@ -1,0 +1,5 @@
+managementId: config.monster-encounters.aggro
+data:
+  speciesId: beast
+  sizeClass: medium
+  enemyCount: 2

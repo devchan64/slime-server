@@ -1,0 +1,9 @@
+managementId: config.monsters.drops.field-rabbit
+data:
+  humanoid: false
+  coins: 0
+  materials:
+  - materialId: rabbit-fiber
+    chanceBasisPoints: 6500
+    minimum: 1
+    maximum: 2

@@ -1,0 +1,36 @@
+managementId: config.monster-spawns.maps.granary-flats
+data:
+- id: granary-flats-rabbits
+  kind: passive
+  encounterId: rabbit
+  disposition: PASSIVE
+  aggroRange: 2
+  placement:
+    type: RANDOM
+    count: 3
+    center:
+      column: 12
+      row: 7
+    radius: 4
+  respawnSeconds: 90
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 3
+- id: granary-flats-slimes
+  kind: passive
+  encounterId: passive
+  disposition: PASSIVE
+  aggroRange: 2
+  placement:
+    type: RANDOM
+    count: 2
+    center:
+      column: 18
+      row: 25
+    radius: 4
+  respawnSeconds: 30
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 3

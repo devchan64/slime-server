@@ -1,0 +1,14 @@
+managementId: config.consumables.index
+data:
+  version: 3
+  includes:
+    consumables:
+      clean-bandage: clean-bandage.yaml
+      cooling-wrap: cooling-wrap.yaml
+      gel-ration: gel-ration.yaml
+      herb-poultice: herb-poultice.yaml
+      salt-broth: salt-broth.yaml
+      trail-biscuit: trail-biscuit.yaml
+      trail-chalk: trail-chalk.yaml
+      scent-sachet: scent-sachet.yaml
+      moth-lamp: moth-lamp.yaml

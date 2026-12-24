@@ -1,0 +1,10 @@
+managementId: config.materials.herb
+data:
+  name: 약초
+  englishName: Herb
+  description: 약초 제작 재료.
+  valueP: 2
+  # 기본 단위 보완: 추출용 생약초 한 묶음을 50g으로 정의한다.
+  weightG: 50
+  sources: []
+  processingStage: raw

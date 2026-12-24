@@ -1,0 +1,72 @@
+managementId: config.monster-spawns.maps.root-trail
+data:
+- id: root-trail-slime-fixed
+  kind: passive
+  encounterId: passive
+  disposition: PASSIVE
+  aggroRange: 2
+  placement:
+    type: FIXED
+    positions:
+    - column: 14
+      row: 14
+    - column: 18
+      row: 14
+    - column: 14
+      row: 18
+  respawnSeconds: 30
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 3
+- id: root-trail-wild
+  kind: aggro
+  encounterId: aggro
+  disposition: AGGRESSIVE
+  aggroRange: 2
+  placement:
+    type: RANDOM
+    count: 3
+    center:
+      column: 8
+      row: 8
+    radius: 5
+  respawnSeconds: 90
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 3
+- id: root-trail-secondary
+  kind: strong
+  encounterId: strong
+  disposition: AGGRESSIVE
+  aggroRange: 2
+  placement:
+    type: RANDOM
+    count: 2
+    center:
+      column: 23
+      row: 24
+    radius: 5
+  respawnSeconds: 90
+  movement:
+    mode: STATIONARY
+    interval: 12
+    radius: 3
+- id: root-trail-giant-sword-keeper
+  kind: aggro
+  encounterId: giant-sword-keeper
+  disposition: PASSIVE
+  aggroRange: 2
+  placement:
+    type: RANDOM
+    count: 1
+    center:
+      column: 8
+      row: 8
+    radius: 5
+  respawnSeconds: 240
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 3

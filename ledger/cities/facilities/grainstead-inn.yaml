@@ -1,0 +1,6 @@
+managementId: config.facilities.grainstead-inn
+data:
+  version: 1
+  name: 여관
+  cityId: grainstead
+  kind: inn

@@ -1,0 +1,18 @@
+managementId: config.equipment.item.training-longsword
+data:
+  version: 3
+  name: 연습용 롱소드
+  englishName: Training Longsword
+  description: 둥근 끝과 넓은 손잡이를 가진 이슬온 연습용 롱소드. 칼날 대신 손과 발의 순서를 익히는 도구다.
+  category: longsword
+  slot: main_hand
+  referencePriceP: 25
+  maxDurability: 30
+  weightG: 900
+  recipe:
+  - materialId: processed-lumber-low
+    quantity: 3
+  craftSeconds: 600
+  statBonus:
+    attackFlat: 0
+    defenseFlat: 0

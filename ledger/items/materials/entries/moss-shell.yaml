@@ -1,0 +1,11 @@
+managementId: config.materials.moss-shell
+data:
+  name: 이끼 등딱지
+  englishName: Moss Shell
+  description: 이끼등거북에게서 얻는 가공용 수집품.
+  valueP: 6
+  # 기본 단위 보완: 기존 등딱지와 같은 가공용 껍질 조각 단위 300g을 사용한다.
+  weightG: 300
+  sources:
+  - monster_drop
+  processingStage: raw

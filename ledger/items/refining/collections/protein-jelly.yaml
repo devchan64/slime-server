@@ -1,0 +1,11 @@
+managementId: config.refining.collections.protein-jelly
+data:
+  version: 2
+  outputs:
+    low:
+      materialId: gelatin-low
+      name: 하급 정제 젤라틴
+      englishName: Low-grade Refined Gelatin
+      # 단위 기준: 농축·탈수한 젤라틴 규격 덩어리 100g. 등급은 순도·선별 차이이며 규격 중량은 같다.
+      weightG: 100
+  processingMethod: refining

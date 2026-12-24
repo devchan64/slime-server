@@ -1,0 +1,77 @@
+from types import SimpleNamespace
+from unittest import TestCase, skipUnless
+
+from app.map_asset_source import MAP_ASSET_ROOT_DIRECTORY
+from app.postgres_game_field import can_step, loaded_fields
+from app.postgres_game_maps import INITIAL_MAPS
+from app.postgres_game_story import act, advance, release, view
+
+
+class TravelTests(TestCase):
+    @skipUnless(MAP_ASSET_ROOT_DIRECTORY.is_dir(), "공개 맵 에셋 필요")
+    def test_routes(self):
+        maps = loaded_fields()
+        visited = {"meadow"}
+        for _ in maps:
+            visited |= {
+                g["target"]
+                for name in visited
+                for g in maps[name]["connections"]
+                if g["target"] in INITIAL_MAPS
+            }
+        self.assertEqual(visited, INITIAL_MAPS)
+        reachable = {}
+        for name, field in maps.items():
+            first = field["connections"][0]
+            queue = [(first["column"], first["row"])]
+            cells = set(queue)
+            for x, y in queue:
+                for a, b in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)):
+                    if (a, b) not in cells and can_step(
+                        field, {"column": x, "row": y}, {"column": a, "row": b}
+                    ):
+                        cells.add((a, b))
+                        queue.append((a, b))
+            for gate in field["connections"]:
+                self.assertIn((gate["column"], gate["row"]), cells, (name, gate["id"]))
+            reachable[name] = cells
+        for scene, record in release()[0]["scenes"].items():
+            bindings = record.get("bindings", {})
+            targets = list(bindings.get("positions", {}).values())
+            targets.extend(r["position"] for r in bindings.get("regions", {}).values())
+            targets.extend(
+                dict(e["encounterPosition"], mapId=e["mapId"])
+                for e in bindings.get("encounters", {}).values()
+            )
+            for pos in targets:
+                self.assertIn(pos["mapId"], visited)
+                self.assertIn((pos["column"], pos["row"]), reachable[pos["mapId"]], (scene, pos))
+
+    def test_story_steps(self):
+        for option in (0, -1):
+            data = {"achievementSeasonId": "initial"}
+            seen = set()
+            for _ in range(800):
+                step = view(data)
+                seen.add(step["sceneId"])
+                if step["status"] == "COMPLETED":
+                    break
+                pos = (step["region"] or {}).get("position", {"mapId": "meadow", "column": 1, "row": 1})
+                data["position"] = {"column": pos["column"], "row": pos["row"]}
+                action = step.get("action")
+                if step["op"] == "choice":
+                    action = step["options"][option]["id"]
+                if step["op"] == "inspect":
+                    action = next(t["id"] for t in step["targets"] if t["id"] not in step["findings"])
+                if action == "BATTLE":
+                    advance(data, "battle", "victory")
+                    continue
+                act(
+                    None,
+                    {"data": data},
+                    {"name": pos["mapId"]},
+                    SimpleNamespace(action=action, stepRequestId=step["requestId"]),
+                    0,
+                )
+            self.assertEqual(step["status"], "COMPLETED")
+            self.assertEqual(seen, set(release()[1]))

@@ -1,0 +1,6 @@
+managementId: config.monster-encounters.giant-ember-reader
+data:
+  speciesId: giant
+  sizeClass: large
+  enemyCount: 1
+  skillVariantId: giant-ember-reader

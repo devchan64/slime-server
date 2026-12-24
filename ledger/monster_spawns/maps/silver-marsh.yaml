@@ -1,0 +1,87 @@
+managementId: config.monster-spawns.maps.silver-marsh
+data:
+- id: silver-marsh-slime-fixed
+  kind: passive
+  encounterId: passive
+  disposition: PASSIVE
+  aggroRange: 2
+  placement:
+    type: FIXED
+    positions:
+    - column: 14
+      row: 14
+    - column: 18
+      row: 14
+    - column: 14
+      row: 18
+  respawnSeconds: 30
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 3
+- id: silver-marsh-wild
+  kind: passive
+  encounterId: crawler
+  disposition: PASSIVE
+  aggroRange: 2
+  placement:
+    type: RANDOM
+    count: 3
+    center: &id001
+      column: 8
+      row: 10
+    radius: 5
+  respawnSeconds: 90
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 3
+- id: silver-marsh-secondary
+  kind: aggro
+  encounterId: crab
+  disposition: AGGRESSIVE
+  aggroRange: 2
+  placement:
+    type: RANDOM
+    count: 2
+    center:
+      column: 21
+      row: 24
+    radius: 5
+  respawnSeconds: 90
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 3
+- id: silver-marsh-giant-frost-reader
+  kind: passive
+  encounterId: giant-frost-reader
+  disposition: PASSIVE
+  aggroRange: 2
+  placement:
+    type: RANDOM
+    count: 1
+    center:
+      column: 8
+      row: 10
+    radius: 5
+  respawnSeconds: 240
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 3
+- id: silver-marsh-mist-frog
+  kind: passive
+  encounterId: mist-frog
+  disposition: PASSIVE
+  aggroRange: 2
+  placement:
+    type: RANDOM
+    count: 2
+    center: *id001
+    radius: 5
+  respawnSeconds: 90
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 3

@@ -1,0 +1,11 @@
+managementId: config.refining.collections.salt
+data:
+  version: 2
+  processingMethod: refining
+  outputs:
+    low:
+      materialId: purified-salt-low
+      name: 하급 정제 소금
+      englishName: Low-grade Purified Salt
+      # 단위 기준: 정제·건조한 소금 한 봉 50g. 등급은 순도·선별 차이이며 규격 중량은 같다.
+      weightG: 50

@@ -1,0 +1,198 @@
+"""방문한 NPC, 플레이어 소유권과 저장 버전을 한 트랜잭션에서 검사한다."""
+from contextlib import contextmanager
+from typing import Annotated, Literal
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Query, Request, Response
+from pydantic import Field
+
+from app.channel_jobs import database_time
+from app.db import connect
+from app.postgres_game_achievements import prepare
+from app.postgres_game_city import facilities, visit
+from app.postgres_game_costumes import policy
+from app.postgres_game_encounter import publish
+from app.postgres_game_items import Version
+from app.postgres_game_players import access_token, lock_roster, snapshot
+from app.rule_errors import require, RuleError
+from .content import NPC_DEFINITION_CATALOG
+from .guild_training import GUILD_TRAINING_DEFINITION, process_guild_training
+from .main_event_catalog import localize_main_event_text
+from .main_event_progress import process_main_event
+from .main_event_views import project_event_journal
+from .npc_event_views import project_npc_main_events
+from .quest_limits import count_accepted_quests, QUEST_ACCEPTANCE_POLICY
+from .refining_mission_records import read_refining_mission_records
+from .timed_event_service import persist_current_timed_offers, project_timed_event_entry
+from .timed_event_records import read_timed_event_records, TimedEventProgress
+from .timed_event_progress import process_timed_event_action
+
+
+def no_cache(response: Response):
+    response.headers["Cache-Control"] = "no-store"
+
+
+router = APIRouter(prefix="/v1/game", dependencies=[Depends(no_cache)])
+Token = Annotated[str, Depends(access_token)]
+Lang = Literal["ko", "en"]
+Action = Literal["accept", "complete"]
+
+
+class Event(Version):
+    npcId: str = Field(pattern=r"^[a-z][a-z0-9-]*$", max_length=100)
+
+
+@contextmanager
+def locked(token, timed=False):
+    with connect() as db:
+        session, player, _ = lock_roster(db, token)
+        data = player["data"]
+        if timed:
+            require(data.get("playMode") == "WORLD_STORY" and policy()[0]["serviceStatus"] == "OPEN",
+                    "INVALID_STATE", "기간 의뢰는 오픈월드에서만 이용할 수 있습니다.", 403)
+        try:
+            yield db, session, player, database_time(db)
+        except ValueError as exc:
+            raise RuleError("QUEST_ACTION_REJECTED", "의뢰 조건과 위치, 의뢰 기한 및 재료를 확인하세요.") from exc
+
+
+def npc_visit(db, fields, player, key):
+    npc = NPC_DEFINITION_CATALOG.npcs.get(key)
+    require(npc, "QUEST_ACTION_REJECTED", "등록된 NPC를 확인하세요.", 404)
+    visit(db, fields, player, npc.facilityId, facilities()[npc.facilityId]["kind"])
+    return npc
+
+
+def capacity(player, now):
+    return dict(acceptedCount=count_accepted_quests(player["data"], player["id"], current_server_timestamp=now),
+                maximumAcceptedCount=QUEST_ACCEPTANCE_POLICY.maximumAcceptedCount)
+
+
+def city_names(fields, city):
+    require(city in fields, "WORLD_UNAVAILABLE", "도시 맵을 확인하세요.", 503)
+    return fields[city]["worldV2"]["nameTranslations"]
+
+
+@router.get("/main-events")
+def journal(token: Token, includeCapacity: bool = False, language: Lang = "ko"):
+    with locked(token) as (_, _, player, now):
+        rows = project_event_journal(player["data"], player["id"])
+        for entry in rows:
+            entry["title"] = localize_main_event_text(entry["eventId"], entry["title"], language, "title")
+        return dict(serverTime=now, playerVersion=player["data"]["version"], entries=rows,
+                    **(capacity(player, now) if includeCapacity else {}))
+
+
+@router.get("/npcs/{npc}/main-events")
+def main_list(npc: str, token: Token, request: Request, includeDestination: bool = False, language: Lang = "ko"):
+    fields = request.app.state.fields
+    with locked(token) as (db, _, player, now):
+        npc_visit(db, fields, player, npc)
+        result = project_npc_main_events(player["data"], player["id"], npc, now)
+        for entry in result["entries"]:
+            if includeDestination:
+                receiver = NPC_DEFINITION_CATALOG.npcs[entry["receiverNpcId"]]
+                entry["destination"] = dict(npcId=entry["receiverNpcId"], name=receiver.name,
+                    cityId=receiver.cityId, facilityId=receiver.facilityId,
+                    cityNameTranslations=city_names(fields, receiver.cityId))
+            stage = {"COMPLETED": "complete", "ACCEPTED": "progress"}.get(entry["status"], "offer")
+            for field, key in (("title", "title"), ("dialogue", stage)):
+                entry[field] = localize_main_event_text(entry["eventId"], entry[field], language, key)
+        return dict(serverTime=now, playerVersion=player["data"]["version"], **result)
+
+
+@router.get("/timed-events")
+def timed_journal(request: Request, token: Token, offset: int = Query(0, ge=0), language: Lang = "ko"):
+    return timed_list(None, request, token, offset, language)
+
+
+@router.get("/npcs/{npc}/timed-events")
+def timed_list(npc: str, request: Request, token: Token, offset: int = Query(0, ge=0), language: Lang = "ko"):
+    fields = request.app.state.fields
+    with locked(token, True) as (db, _, player, now):
+        summary = None
+        if npc:
+            spec = npc_visit(db, fields, player, npc)
+            persist_current_timed_offers(db, player, npc, now)
+            now = database_time(db)
+            summary = dict(id=npc, name=spec.name, cityId=spec.cityId, facilityId=spec.facilityId)
+        data, pid = player["data"], player["id"]
+        offers, progress = read_timed_event_records(data, pid)
+        rows = [o for key, o in offers.items() if (key in progress or npc and o.startsAt <= now < o.endsAt)
+                and (npc is None or npc in (o.definitionSnapshot.giverNpcId, o.definitionSnapshot.receiverNpcId))]
+        rows.sort(key=lambda o: (o.startsAt, o.offerId), reverse=True)
+        end = offset + 50
+        entries = [project_timed_event_entry(fields, data, pid, o, progress.get(o.offerId), now, npc, language)
+                   for o in rows[offset:end]]
+        return dict(serverTime=now, playerVersion=data["version"], npc=summary, entries=entries,
+                    nextOffset=end if end < len(rows) else None, **capacity(player, now))
+
+
+def update(key, action, body, token, fields, timed=False, language="ko"):
+    with locked(token, timed) as (db, session, player, now):
+        npc = npc_visit(db, fields, player, body.npcId)
+        data, pid = player["data"], player["id"]
+        prepare(data)
+        before = data["version"]
+        citizens = data.get("citizenships", [])
+        if timed:
+            row = process_timed_event_action(data, pid, key, body.npcId, action, now)
+            progress = TimedEventProgress.model_validate(row)
+            entry = project_timed_event_entry(fields, data, pid, progress.offerSnapshot, progress, now, body.npcId, language)
+        else:
+            if key == GUILD_TRAINING_DEFINITION.eventId:
+                process_guild_training(data, pid, npc.facilityId, body.npcId, citizens, now,
+                                       complete_training_requested=action == "complete")
+            else:
+                process_main_event(data, pid, key, body.npcId, citizens, now, complete_event_requested=action == "complete")
+            entry = next(r for r in project_event_journal(data, pid) if r["eventId"] == key)
+        if data["version"] != before:
+            require(body.expectedVersion == before, "STATE_CHANGED", "플레이어 버전을 확인하세요.")
+            data.update(version=before, lastUserActivityAt=now)
+            publish(db, session, player, now)
+        return dict(entry=entry, state=snapshot(db, session, player))
+
+
+@router.post("/main-events/{key}/{action}")
+def main_action(key: str, action: Action, body: Event, request: Request, token: Token):
+    return update(key, action, body, token, request.app.state.fields)
+
+
+@router.post("/timed-events/{key}/{action}")
+def timed_action(key: str, action: Action, body: Event, request: Request, token: Token, language: Lang = "ko"):
+    return update(key, action, body, token, request.app.state.fields, True, language)
+
+
+@router.get("/refining-missions")
+def missions(request: Request, token: Token, offset: int = Query(0, ge=0)):
+    with locked(token) as (_, _, player, now):
+        fields = request.app.state.fields
+        data = player["data"]
+        records = read_refining_mission_records(data, player["id"])
+        rows = sorted(records.values(), key=lambda r: (-r["acceptedAt"], r["requestId"]))
+        entries = rows[offset:offset+50]
+        destinations = {}
+        for row in entries:
+            spec = row["quote"]["definitionSnapshot"]
+            receiver = NPC_DEFINITION_CATALOG.npcs[spec["receiverNpcId"]]
+            destinations[row["requestId"]] = dict(refiningCityNameTranslations=city_names(fields, spec["cityId"]),
+                receiverName=receiver.name, receiverCityNameTranslations=city_names(fields, receiver.cityId))
+        return dict(playerVersion=data["version"], serverTime=now, entries=entries, destinations=destinations,
+                    nextOffset=offset+50 if len(rows) > offset+50 else None)
+
+
+@router.post("/refining-missions/{rid}/cancel")
+def cancel(rid: UUID, body: Version, token: Token):
+    with locked(token) as (db, session, player, now):
+        data = player["data"]
+        require(data["mode"] == "FIELD" and not data.get("battleId") and not player["active"],
+                "INVALID_STATE", "필드에서 임무를 취소하세요.")
+        row = read_refining_mission_records(data, player["id"]).get(str(rid))
+        require(row, "QUEST_ACTION_REJECTED", "정제 임무를 찾을 수 없습니다.", 404)
+        if row["status"] != "CANCELLED":
+            require(row["status"] == "ACTIVE" and now >= row["acceptedAt"], "QUEST_ACTION_REJECTED", "진행 중인 임무를 확인하세요.")
+            require(body.expectedVersion == data["version"], "STATE_CHANGED", "플레이어 버전을 확인하세요.")
+            row.update(status="CANCELLED", cancelledAt=now)
+            data["lastUserActivityAt"] = now
+            publish(db, session, player, now)
+        return dict(receipt=row, state=snapshot(db, session, player))

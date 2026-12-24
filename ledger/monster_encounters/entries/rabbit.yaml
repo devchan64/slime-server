@@ -1,0 +1,5 @@
+managementId: config.monster-encounters.rabbit
+data:
+  speciesId: field-rabbit
+  sizeClass: small
+  enemyCount: 1

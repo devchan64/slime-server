@@ -1,0 +1,7 @@
+managementId: config.economy.crafting-material-substitution
+data:
+  version: 1
+  priceSource: guild_purchase
+  numerator: 3
+  denominator: 2
+  rounding: ceil

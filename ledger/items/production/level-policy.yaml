@@ -1,0 +1,12 @@
+managementId: config.production.level-policy
+data:
+  version: 1
+  gradeScores:
+    low: 1
+    medium: 2
+    high: 3
+  secondLevelThreshold:
+    numerator: 3
+    denominator: 2
+  maximumProducedLevel: 2
+  rounding: exact_fraction

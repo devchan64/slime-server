@@ -1,0 +1,9 @@
+managementId: config.monsters.drops.ash-fox
+data:
+  humanoid: false
+  coins: 0
+  materials:
+  - materialId: ember-ash
+    chanceBasisPoints: 6500
+    minimum: 1
+    maximum: 2

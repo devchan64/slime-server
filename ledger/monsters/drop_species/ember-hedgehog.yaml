@@ -1,0 +1,9 @@
+managementId: config.monsters.drops.ember-hedgehog
+data:
+  humanoid: false
+  coins: 0
+  materials:
+  - materialId: ember-spine
+    chanceBasisPoints: 6500
+    minimum: 1
+    maximum: 2

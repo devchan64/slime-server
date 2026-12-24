@@ -1,0 +1,6 @@
+managementId: config.npcs.reedhaven-archivist
+data:
+  version: 1
+  name: 서린
+  cityId: reedhaven
+  facilityId: reedhaven-bookshop

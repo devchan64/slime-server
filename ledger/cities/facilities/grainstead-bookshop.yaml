@@ -1,0 +1,6 @@
+managementId: config.facilities.grainstead-bookshop
+data:
+  version: 1
+  name: 서점
+  cityId: grainstead
+  kind: bookshop

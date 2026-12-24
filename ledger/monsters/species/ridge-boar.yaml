@@ -1,0 +1,14 @@
+managementId: config.monsters.species.ridge-boar
+data:
+  name: 등성이 멧돼지
+  englishName: Ridge Boar
+  hp: 32
+  defense: 3
+  body: 2
+  supportLevel: 0
+  attackPercent: 70
+  speed: 6
+  move: 3
+  range:
+  - 1
+  - 1

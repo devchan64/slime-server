@@ -1,0 +1,6 @@
+managementId: config.npcs.iseulon-grocer
+data:
+  version: 1
+  name: 모라
+  cityId: iseulon
+  facilityId: iseulon-market

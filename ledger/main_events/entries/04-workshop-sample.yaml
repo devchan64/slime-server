@@ -1,0 +1,31 @@
+managementId: config.main-events.main-trade-route-workshop-sample
+data:
+  eventId: main-trade-route-workshop-sample
+  version: 1
+  type: main
+  title: 공방의 기준
+  storylineId: three-town-trade-route
+  sequence: 4
+  previousEventId: main-trade-route-reed-sample
+  giverNpcId: reedhaven-steward
+  receiverNpcId: stonewarm-smith
+  objective:
+    type: deliver_items
+    items:
+    - itemId: reed-fiber
+      quantity: 2
+  reward:
+    moneyP: 7
+  dialogue:
+    offer: 돌온재 무겸에게 섬유 두 개를 전달해 주세요. 쓰임새와 품질을 물어 두었어요.
+    progress: 장비 제작 계약은 이 납품과 별개입니다. 완성 장비를 지급하는 의뢰는 아니에요.
+    complete: 재료만 맞아도 충분하지 않아요. 말리고 다듬는 시간을 약속에 넣어야 합니다.
+  english:
+    title: Workshop Standards
+    dialogue:
+      offer: Take two bundles of fiber to Mugyeom in Stonewarm. I have asked about their
+        uses and quality.
+      progress: Equipment crafting is a separate contract. This delivery does not award
+        finished equipment.
+      complete: The right materials alone are not enough. We must allow time for drying
+        and finishing.

@@ -1,0 +1,14 @@
+managementId: config.monsters.species.sand-scorpion
+data:
+  name: 모래집게전갈
+  englishName: Sand Pincer Scorpion
+  hp: 28
+  defense: 4
+  body: 2
+  supportLevel: 0
+  attackPercent: 65
+  speed: 5
+  move: 2
+  range:
+  - 1
+  - 1

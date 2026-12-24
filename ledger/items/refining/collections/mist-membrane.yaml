@@ -1,0 +1,13 @@
+managementId: config.refining.collections.mist-membrane
+data:
+  version: 2
+  processingMethod: refining
+  outputs:
+    low:
+      materialId: water-essence-low
+      name: 하급 물의 정수
+      englishName: Low-grade Water Essence
+      # 단위 기준: 속성 정수는 농축 추출물 규격 한 단위 20g. 등급은 순도·선별 차이이며 규격 중량은 같다.
+      weightG: 20
+      materialKind: essence
+      essenceAttribute: water

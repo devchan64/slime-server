@@ -1,0 +1,5 @@
+managementId: config.events.quest-policy
+data:
+  version: 1
+  cityDeliveryFpCost: 0
+  maximumAcceptedCount: 5

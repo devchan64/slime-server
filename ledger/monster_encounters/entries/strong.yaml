@@ -1,0 +1,5 @@
+managementId: config.monster-encounters.strong
+data:
+  speciesId: giant
+  sizeClass: large
+  enemyCount: 4

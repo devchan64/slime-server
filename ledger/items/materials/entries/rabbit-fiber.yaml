@@ -1,0 +1,11 @@
+managementId: config.materials.rabbit-fiber
+data:
+  name: 토끼 섬유
+  englishName: Rabbit Fiber
+  description: 토끼 섬유 제작 재료.
+  valueP: 1
+  # 기본 단위 보완: 건조 섬유 한 묶음을 50g으로 정의한다.
+  weightG: 50
+  sources:
+  - monster_drop
+  processingStage: raw

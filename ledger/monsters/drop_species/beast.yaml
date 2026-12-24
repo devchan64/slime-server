@@ -1,0 +1,9 @@
+managementId: config.monsters.drops.beast
+data:
+  humanoid: false
+  coins: 0
+  materials:
+  - materialId: hide
+    chanceBasisPoints: 6000
+    minimum: 1
+    maximum: 2

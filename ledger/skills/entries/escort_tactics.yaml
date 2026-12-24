@@ -1,0 +1,9 @@
+managementId: config.skills.entries.escort-tactics
+data:
+  name: 호위 전술
+  icon: ◈
+  description: 동료 대신 방어력 두 배로 공격을 받거나, 방어를 지휘하고 자리를 바꿉니다.
+  initial: false
+  english:
+    name: Escort Tactics
+    description: Intercept attacks with double defense, direct an ally to guard, or exchange places.

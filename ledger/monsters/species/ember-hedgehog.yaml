@@ -1,0 +1,14 @@
+managementId: config.monsters.species.ember-hedgehog
+data:
+  name: 불씨고슴도치
+  englishName: Ember Hedgehog
+  hp: 26
+  defense: 4
+  body: 2
+  supportLevel: 0
+  attackPercent: 55
+  speed: 4
+  move: 2
+  range:
+  - 1
+  - 1

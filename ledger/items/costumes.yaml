@@ -1,0 +1,18 @@
+managementId: config.costumes
+data:
+  version: 1
+  defaultCostumeId: default
+  costumes:
+    default:
+      version: 1
+      valueP: 25
+      designId: default
+      designVersion: 1
+      ageVerificationRequired: false
+      minimumRequiredAge: null
+      nameTranslations:
+        ko: 기본 모험가 의상
+        en: Standard adventurer outfit
+      descriptionTranslations:
+        ko: 흰색 반팔 티셔츠와 회색 반바지, 하얀색 운동화를 착용한 기본 캐릭터 디자인입니다.
+        en: The default character design wears a white short-sleeved T-shirt, gray shorts, and white sneakers.

@@ -1,0 +1,5 @@
+managementId: config.monster-encounters.moss-turtle
+data:
+  speciesId: moss-turtle
+  sizeClass: small
+  enemyCount: 1

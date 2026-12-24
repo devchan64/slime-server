@@ -1,0 +1,18 @@
+x-fields: &fields
+  volumes:
+    - type: bind
+      source: ${SLIME_MAP_ASSET_ROOT:?}
+      target: /srv/maps
+      read_only: true
+      bind:
+        create_host_path: false
+services:
+  api:
+    <<: *fields
+    environment:
+      SLIME_MAP_ASSET_ROOT: /srv/maps
+      SLIME_REALTIME_ORIGINS: ${SLIME_REALTIME_ORIGINS:-}
+  worker:
+    <<: *fields
+    environment:
+      SLIME_MAP_ASSET_ROOT: /srv/maps

@@ -1,0 +1,14 @@
+managementId: config.monsters.species.crystal-bat
+data:
+  name: 수정날개박쥐
+  englishName: Crystalwing Bat
+  hp: 22
+  defense: 2
+  body: 2
+  supportLevel: 0
+  attackPercent: 60
+  speed: 9
+  move: 4
+  range:
+  - 1
+  - 1

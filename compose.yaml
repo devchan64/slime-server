@@ -9,6 +9,9 @@ x-runtime: &runtime
 
 services:
   api:
+    environment:
+      APP_ENV: ${APP_ENV:-local}
+      SLIME_SECURITY_MODE:
     <<: *runtime
     ports:
       - "127.0.0.1:${SLIME_API_PORT:-18080}:18080"

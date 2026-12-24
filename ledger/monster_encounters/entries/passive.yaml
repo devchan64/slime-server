@@ -1,0 +1,5 @@
+managementId: config.monster-encounters.passive
+data:
+  speciesId: slime
+  sizeClass: small
+  enemyCount: 2

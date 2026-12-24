@@ -1,0 +1,17 @@
+managementId: config.consumables.cooling-wrap
+data:
+  name: 냉각 덮개
+  englishName: Cooling Wrap
+  description: 식은 물을 머금은 휴식용 덮개
+  valueP: 18
+  # 기본 단위 보완: 섬유와 남은 냉각수를 포함한 젖은 찜질포 한 개를 200g으로 둔다.
+  weightG: 200
+  stackLimit: 20
+  effect: restore_hp
+  restorationHp: 5
+  recipe:
+  - materialId: reed-thread-low
+    quantity: 2
+  - materialId: clean-water
+    quantity: 2
+  craftSeconds: 45

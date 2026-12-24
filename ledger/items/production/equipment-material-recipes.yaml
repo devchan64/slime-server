@@ -1,0 +1,31 @@
+managementId: config.production.equipment-material-recipes
+data:
+  version: 1
+  items:
+    reed-cloak:
+      version: 3
+      slots:
+      - materialId: woven-cloth
+        quantity: 2
+        contributionWeight: 3
+        source: production_batch
+      - materialId: reed-thread-low
+        allowedMaterialIds: [rabbit-thread-low, reed-thread-low]
+        quantity: 1
+        contributionWeight: 1
+        source: refined_material
+    iron-longsword:
+      version: 5
+      slots:
+      - materialId: iron-ingot-low
+        quantity: 4
+        contributionWeight: 3
+        source: refined_material
+      - materialId: processed-lumber-low
+        quantity: 1
+        contributionWeight: 1
+        source: refined_material
+      - materialId: leather-cord
+        quantity: 1
+        contributionWeight: 1
+        source: production_batch

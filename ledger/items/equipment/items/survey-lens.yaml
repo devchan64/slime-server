@@ -1,0 +1,18 @@
+managementId: config.equipment.item.survey-lens
+data:
+  version: 2
+  name: 관찰 렌즈
+  englishName: Survey Lens
+  description: 결정 가루를 가공해 끼운 작은 관찰 렌즈. 금속 테두리와 접이식 손잡이를 갖는다.
+  category: tool
+  slot: tool
+  referencePriceP: 75
+  maxDurability: 40
+  weightG: 180
+  recipe:
+  - materialId: refined-crystal-low
+    quantity: 4
+  craftSeconds: 600
+  statBonus:
+    attackFlat: 0
+    defenseFlat: 0

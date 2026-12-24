@@ -1,0 +1,11 @@
+managementId: config.refining.collections.reed-fiber
+data:
+  version: 2
+  outputs:
+    low:
+      materialId: reed-thread-low
+      name: 하급 갈대 섬유실
+      englishName: Low-grade Reed Thread
+      # 단위 기준: 토끼 실과 같은 제작 단위의 건조 실타래 50g. 등급은 순도·선별 차이이며 규격 중량은 같다.
+      weightG: 50
+  processingMethod: refining

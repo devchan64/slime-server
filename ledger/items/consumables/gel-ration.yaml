@@ -1,0 +1,21 @@
+managementId: config.consumables.gel-ration
+data:
+  name: 젤 곡물식
+  englishName: Gel Ration
+  description: 이슬온 시장의 가열한 푸딩 맛의 익힌 단백질젤리와 곡물 식량
+  valueP: 12
+  # 기본 단위 보완: 정제 젤과 곡물을 가공한 1회분 식량을 150g으로 둔다.
+  weightG: 150
+  stackLimit: 20
+  effect: restore_hp
+  restorationHp: 3
+  recipe:
+  - materialId: gelatin-low
+    quantity: 2
+  - materialId: grain-flour-low
+    quantity: 1
+  craftSeconds: 90
+  productionRecipeVersion: 1
+  productionQualityWeights:
+    gelatin-low: 3
+    grain-flour-low: 1

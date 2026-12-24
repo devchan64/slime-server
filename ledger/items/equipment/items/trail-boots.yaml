@@ -1,0 +1,18 @@
+managementId: config.equipment.item.trail-boots
+data:
+  version: 2
+  name: 여행 장화
+  englishName: Trail Boots
+  description: 발목을 감싸고 밑창을 여러 겹 덧댄 가죽 장화. 흙이 묻어도 큰 실루엣이 드러난다.
+  category: boots
+  slot: feet
+  referencePriceP: 40
+  maxDurability: 50
+  weightG: 1200
+  recipe:
+  - materialId: tanned-leather-low
+    quantity: 3
+  craftSeconds: 600
+  statBonus:
+    attackFlat: 0
+    defenseFlat: 0

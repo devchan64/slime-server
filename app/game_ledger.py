@@ -1,0 +1,42 @@
+"""공개 게임 원장을 관리 ID로 읽고 문서 간 참조를 검증한다."""
+from pathlib import Path
+
+from app.config_documents import read_managed_yaml_document
+
+DEFAULT_LEDGER = Path(__file__).resolve().parents[1] / "ledger"
+
+
+def load_game_ledger(root=DEFAULT_LEDGER):
+    root = Path(root)
+    documents = {}
+    paths = set()
+    references = []
+    for path in sorted(root.rglob("*.yaml")):
+        if path.is_symlink() or not path.resolve().is_relative_to(root.resolve()):
+            raise ValueError(f"원장 경로 이탈 {path}")
+        identifier, data = read_managed_yaml_document(path)
+        if identifier in documents:
+            raise ValueError(f"중복 관리 ID {identifier}")
+        documents[identifier] = data
+        paths.add(path)
+        if isinstance(data, dict) and "includes" in data:
+            groups = data["includes"]
+            if not isinstance(groups, dict):
+                raise ValueError(f"잘못된 includes {path}")
+            for group in groups.values():
+                if not isinstance(group, dict):
+                    raise ValueError(f"잘못된 참조 목록 {path}")
+                for ref in group.values():
+                    if not isinstance(ref, str) or Path(ref).is_absolute() or ".." in Path(ref).parts:
+                        raise ValueError(f"잘못된 참조 경로 {path}")
+                    references.append((path, ref))
+    if not documents:
+        raise ValueError(f"빈 원장 {root}")
+    for source, ref in references:
+        if source.parent / ref not in paths:
+            raise ValueError(f"참조 문서 누락 {source} → {ref}")
+    return documents
+
+
+if __name__ == "__main__":
+    print(f"게임 원장 {len(load_game_ledger())}개 검증 완료")

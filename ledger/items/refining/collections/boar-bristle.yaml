@@ -1,0 +1,17 @@
+managementId: config.refining.collections.boar-bristle
+data:
+  version: 2
+  outputs:
+    low:
+      materialId: bristle-thread-low
+      name: 하급 강모 섬유
+      englishName: Low-grade Bristle Fiber
+      # 단위 기준: 정렬·결속한 건조 강모실 한 묶음 50g. 등급은 순도·선별 차이이며 규격 중량은 같다.
+      weightG: 50
+    medium:
+      materialId: bristle-thread-medium
+      name: 중급 강모 섬유
+      englishName: Mid-grade Bristle Fiber
+      # 단위 기준: 정렬·결속한 건조 강모실 한 묶음 50g. 등급은 순도·선별 차이이며 규격 중량은 같다.
+      weightG: 50
+  processingMethod: refining

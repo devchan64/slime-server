@@ -2,6 +2,54 @@
 
 공개 샘플 월드에서 계정을 만들고 이동·전투·탐사를 할 수 있다. `app/`의 API가 로그인과 플레이어별 권한을 확인하고 worker가 탐사 보상을 정산한다. 두 프로세스는 같은 SQLite 파일을 사용한다. `slime_core/`에는 공통 게임 규칙이 있다.
 
+## 게임 데이터
+
+SQLite 샘플은 계속 `config/community-*.yaml`을 사용한다. `ledger/`에는 도시, 아이템, 몬스터, 스킬 등 게임 원장의 이관본이 있다. 아직 SQLite 샘플에 이 데이터를 자동 적용하지 않는다.
+
+저장소 루트에서 `python -m app.game_ledger`로 관리 ID 중복과 includes 파일 참조를 검증한다. Docker 이미지도 빌드 중 같은 검사를 실행한다. 플레이 규칙 간의 의미 검증과 PostgreSQL 서버 기동은 별도 검증 대상이다.
+
+```python
+from app.game_ledger import load_game_ledger
+
+documents = load_game_ledger()
+cities = documents["config.cities.index"]["includes"]["cities"]
+```
+
+## 게임 데이터 발행
+
+공개 게임 데이터의 배포 입력은 이 저장소가 관리한다. `deploy/game-ledger.json`에 승인한 상대 경로와 관리 ID만 등록한다. 새 문서를 추가할 때는 공개 범위와 본문을 검토한 뒤 목록도 변경한다. 후원·미리보기·운영 자료는 이 목록에 넣지 않는다.
+
+```bash
+python -m app.content_release
+python -m app.content_release --publish
+```
+
+첫 명령은 원장 목록, 관리 ID, 참조, 샘플 설정과 스토리 연결을 검사하고 경로별 SHA-256으로 콘텐츠 지문을 계산한다. 두 번째 명령은 원장, 승인 목록, 샘플 설정, 스토리 실행본과 맵 잠금을 `.local/releases/<지문>.zip`에 저장한다. 기존 파일의 내용이 다르면 덮어쓰지 않는다. ZIP은 데이터 보관용이다. 이미지 빌드는 동일한 저장소 입력을 검증하며 ZIP을 자동 배포하지 않는다.
+
+전환 기간에는 편집 DB를 가리키는 별도 DB 환경 변수와 읽기 전용 계정으로 `python -m app.content_release --check-db --publish`를 실행할 수 있다. 현재 카탈로그가 지정한 버전의 원장 본문과 관리 ID를 대조한다. 미발행 초안이나 스토리의 작성 원고는 검사 대상에서 제외한다. 실행 서버에는 편집 DB 연결이 필요하지 않다. DB 편집·종료 발행이 전환될 때까지 원장 사본을 직접 수정하지 않는다.
+
+## 스토리 실행본과 맵 잠금
+
+`story/garam-main.json`은 오프닝부터 가람편 33번 장면의 선택 응답까지 재생할 수 있는 서버 실행 데이터다. 마지막 장면은 저장 단계 인덱스 6에서 선택한 응답을 표시하고 종료한다. 이후 단계와 장면, 미리보기 및 리허설은 포함하지 않는다. 실행본은 발행 입력에서 생성한 사본이며 직접 편집하지 않는다.
+
+`app.story_release.load_release()`는 장면 정의와 컴파일된 그래프를 반환한다. `app.story_engine`은 현재 화면 투영, 선택, 저장 위치 복원과 중복 요청 처리를 담당한다. 전투 결과와 이동·상호작용 승인은 게임 서버가 판정한 이벤트만 전달한다. 이 실행본은 SQLite와 PostgreSQL 커뮤니티 샘플의 플레이 진행을 자동으로 변경하지 않는다.
+
+`map-data.lock.yaml`은 맵 원본에 대한 소비자 잠금이다. 맵과 삽화 원본은 에셋 저장소에서 관리한다. 첫 명령은 서버 파일만으로 실행된다. 두 번째 명령에는 원본이 있는 저장소의 루트를 지정한다.
+
+```bash
+python -m app.story_release
+python -m app.story_release --assets ../slime-assets
+```
+
+PostgreSQL 게임 이미지는 빌드 중에 장면 연결과 잠금 참조를 검증한다. 원본 검사는 아래처럼 필요한 디렉터리만 읽기 전용으로 마운트한다.
+
+```bash
+docker run --rm --network none \
+  -v "$PWD/../slime-assets/assets/maps:/data/assets/maps:ro" \
+  -v "$PWD/../slime-assets/assets/story/illustrations:/data/assets/story/illustrations:ro" \
+  slime-postgres-game:local python -m app.story_release --assets /data
+```
+
 ## 빠른 시작
 
 서버만 실행하려면 이 저장소와 Docker Compose 또는 Python 3.12 환경을 준비한다. 웹에서 플레이하려면 같은 상위 디렉터리에 `slime-frontend/`와 `slime-assets/`도 둔다. 공식 자격 증명은 필요 없다. 아래 두 실행 방법 중 하나를 선택한다. 계정 생성 시 비밀번호는 12~256자로 입력한다.
@@ -36,6 +84,110 @@ python3 -m uvicorn app.community_api:create_community_api --factory --host 127.0
 export SLIME_DATABASE_PATH="$PWD/.local/community.sqlite3"
 .venv/bin/python -m app.community_worker
 ```
+
+## PostgreSQL 공통 스키마
+
+기본 API와 worker는 SQLite 샘플을 사용한다. PostgreSQL 17에서 게임 테이블 54개, 자체 운영 인증 테이블 2개와 별도 적용 이력 `game_meta.migrations`를 준비할 수 있다. 마이그레이션에는 계정 발급, 운영 권한 부여, 월드 생성, 게임 규칙에 따른 플레이어 상태 보정이 포함되지 않는다. 기존 서비스의 전체 준비 상태를 나타내는 `game.schema_version`은 기록하지 않는다.
+
+### 격리 검사
+
+가상환경을 활성화하고 Docker를 실행한 상태에서 다음 명령을 사용한다. 검사 스크립트는 임시 PostgreSQL 컨테이너를 만들고 종료 시 제거한다.
+
+```bash
+python -m pip install -r requirements-postgres-test.txt
+bash scripts/test_postgres.sh
+```
+
+### 마이그레이션 실행
+
+빈 개발 DB 또는 복구 가능한 복제본에서 먼저 실행한다. 기존 DB에서는 API와 worker 쓰기를 중단하고 백업을 확보한다. 이전 캐릭터 열과 저장본을 플레이어 형식으로 바꾸며 기존 열을 제거할 수 있다. 전환 이후에는 이전 형식을 쓰는 프로세스를 다시 연결하지 않는다.
+
+DB 소유자 또는 필요한 DDL 권한이 있는 마이그레이션 전용 계정으로 실행한다. 환경 변수에 접속 대상과 비밀번호 파일 경로를 명시한다.
+
+```bash
+export DB_HOST=127.0.0.1 DB_PORT=15432 DB_NAME=slime_test DB_USER=slime
+export DB_PASSWORD_FILE=/path/to/database_password
+python -m app.db
+```
+
+Docker로는 `docker build --target postgres-migrate -t slime-postgres-migrate .`로 별도 이미지를 만든다. 실행 시 컨테이너에서 접근 가능한 DB 주소와 위 환경 변수를 전달하고 UID 10001이 읽을 수 있는 비밀번호 파일을 읽기 전용으로 마운트한다.
+
+`app/migrations/`의 SQL은 번호 순서로 한 트랜잭션에서 실행한다. 저장본 충돌이나 적용 이력 불일치가 발생하면 중단한다. 적용한 파일은 수정하지 않고 새 SQL 파일을 추가해 `app.db.MIGRATIONS`에 등록한다. 재실행 시 적용 건수가 0이면 이력과 파일이 일치한다. 이는 테이블의 수동 변경까지 검사하지 않는다.
+
+## PostgreSQL 자체 운영 인증
+
+`python -m app.db`는 아직 적용하지 않은 SQL을 005까지 실행한다. 004는 자체 인증을, 005는 계정별 의상 보관을 추가한다. 계정 생성은 서버 관리자 CLI에서 수행한다. 기존 외부 인증 계정과 동일한 로그인 이름을 입력해도 별도 계정 ID가 발급된다. 외부 토큰 검증과 개발자용 로그인은 이 API에 포함하지 않는다.
+
+마이그레이션 계정의 DB 환경 변수로 아래 명령을 실행한다. `slime_auth`는 DB 관리자가 미리 만든 별도의 LOGIN 역할이어야 한다. 기존 권한을 회수하지 않으므로 게임 DB 소유자나 관리자 역할을 재사용하지 않는다.
+
+```bash
+python -m pip install -r requirements.txt -r requirements-postgres.txt
+python -m app.postgres_accounts --grant slime_auth
+python -m app.postgres_accounts --create visitor
+```
+
+인증 API를 실행할 때는 DB 계정과 비밀번호 파일을 전환한다.
+
+```bash
+export DB_USER=slime_auth DB_PASSWORD_FILE=/path/to/auth_database_password
+python -m uvicorn app.postgres_auth_api:create_auth_api --factory --host 127.0.0.1 --port 18082
+```
+
+Docker 이미지는 `docker build --target postgres-auth -t slime-postgres-auth .`로 만든다. 위 DB 설정과 읽기 전용 비밀번호 파일을 전달한다. 컨테이너 내부 포트는 18080이다.
+
+| POST 경로 | 요청 | 결과 |
+|---|---|---|
+| `/v1/auth/community/login` | JSON 필드 `login_name`, `password` | 계정 ID, 접속 토큰, 유효 기간 3600초 |
+| `/v1/auth/session` | Authorization 헤더의 Bearer 토큰 | 계정 ID와 세션 세대 |
+| `/v1/auth/logout` | Authorization 헤더의 Bearer 토큰 | 세션 폐기 후 HTTP 204 |
+
+계정마다 최신 세션 하나만 유지한다. 재로그인, 차단 또는 비밀번호 변경으로 이전 세션은 무효화된다. 로그인은 게임 플레이어를 생성하지 않는다. 계정 세대와 플레이어 세대는 별도로 관리한다. 게임 작업에서 선택된 플레이어의 소유권을 확인하려면 게임 테이블 조회 권한이 있는 연결에서 `require_player`를 호출한다. 인증 전용 역할에는 게임 테이블 접근 권한을 부여하지 않는다.
+
+## PostgreSQL 공개 게임 API와 worker
+
+`postgres-game` 이미지는 자체 인증 API와 공개 샘플 월드를 함께 제공한다. SQLite 샘플과 같은 HTTP 경로를 사용한다. 플레이어와 전투, 탐사 명령은 PostgreSQL에 저장한다. 맵과 전투 설정은 이미지에 포함된 `config/community-*.yaml`에서 읽는다. 게임 원장을 사용하는 채널은 아래 게임 월드 절차로 초기화한다.
+
+### DB 준비
+
+앞의 PostgreSQL 마이그레이션을 적용한 별도 게임 DB에서 실행한다. DB 관리자가 권한 없는 LOGIN 역할 두 개를 만든 뒤 마이그레이션 계정으로 다음 명령을 실행한다. 이미 만든 플레이어 계정이 있으면 계정 생성은 생략한다.
+
+```bash
+python -m app.game_roles --api sample_api --worker sample_worker
+python -m app.postgres_accounts --create visitor
+```
+
+API 역할은 인증과 월드 작업을 함께 수행한다. worker에는 인증 테이블 접근을 부여하지 않는다. 기존 권한을 회수하지 않으므로 전용 역할을 사용한다. 비밀번호 파일은 각 컨테이너의 UID 10001이 읽을 수 있게 준비한다.
+
+### 실행
+
+`DB_HOST`에는 컨테이너에서 접근 가능한 PostgreSQL 주소를 지정한다. Compose 구성은 외부 DB를 사용한다.
+
+```bash
+export DB_HOST=db.example.org DB_PORT=5432 DB_NAME=slime_test
+export GAME_API_USER=sample_api GAME_WORKER_USER=sample_worker
+export GAME_API_PASSWORD_FILE=/path/to/api_password
+export GAME_WORKER_PASSWORD_FILE=/path/to/worker_password
+docker compose -f compose.postgres.yaml build api
+docker compose -f compose.postgres.yaml up -d --no-build --wait
+docker compose -f compose.postgres.yaml ps
+```
+
+기존 설치에도 `python -m app.game_roles --api sample_api --worker sample_worker`를 다시 적용해 worker 상태 테이블 권한을 추가한다. 이 작업은 이미지 교체 전에 마친다. API와 worker는 같은 콘텐츠 입력으로 빌드한다. worker는 약 2초마다 지문과 로더 버전을 기록한다. `GET /readyz`는 최근 10초 내 일치하는 공개 worker가 있고 다른 버전의 공개 worker가 없을 때 HTTP 200을 반환한다. DB 접속 실패, worker 부재 또는 버전 혼재 시 503을 반환한다. 준비 상태는 배포 확인용이며 게임 요청을 직접 차단하지 않는다.
+
+기본 접속 주소는 `http://127.0.0.1:18083`이다. 계정으로 로그인하고 `GET /v1/community/world`를 호출하면 전용 채널과 플레이어가 생성된다. 채널의 저장 설정이 배포 설정과 다르거나 기존 플레이어 형식이 다르면 요청을 거부한다. 기존 채널을 유지한 채 새 샘플 설정을 시험하려면 별도 DB를 사용한다.
+
+탐사 응답을 받지 못하면 같은 requestId와 revision으로 재요청한다. worker는 작업 소유권과 채널 버전을 확인한 뒤 보상과 영수증을 함께 커밋한다. 처리 도중 종료된 작업은 선점 기한이 지난 뒤 다른 worker가 인수할 수 있다. 정산 전에는 이동과 공격을 거부한다.
+
+## 배포 모드와 선택 기능
+
+| API 환경 | 추가 HTTP 보호 기본값 |
+|---|---|
+| APP_ENV 미지정, local, dev | off |
+| service, prod | on |
+
+`SLIME_SECURITY_MODE=on` 또는 `off`를 명시하면 기본값을 재정의한다. 추가 보호를 켜면 해당 모듈이 설치된 배포 이미지가 필요하다. 모듈이 없거나 옵션을 잘못 입력하면 기동을 중단한다. 기본 인증, 세션 만료, 소유권과 게임 권한 검사는 항상 적용한다. 추가 HTTP 보호는 API에만 적용한다.
+
+공개 이미지와 기본 Compose 설정은 외부 후원 서비스를 요구하지 않는다. PostgreSQL 게임 API에서 로그인 후 `GET /v1/sponsorship/status`를 호출하면 활성화 여부만 반환한다. 배포 시 연동 모듈과 서비스 주소를 함께 제공한 경우에만 준비 상태를 확인한다. 연동이 없거나 검사에 실패하면 `enabled`가 false이며 게임 플레이는 계속된다. 서비스 비밀 파일과 배포 전용 코드는 공개 이미지에 넣지 않는다.
 
 ## 웹 클라이언트와 저장 확인
 
@@ -85,10 +237,302 @@ Docker에서는 설정을 편집한 뒤 `docker compose restart api`로 다시 �
 
 이 저장소의 코드를 이용해 비영리 커뮤니티 서버를 운영하고, 그 운영에 필요한 코드를 수정할 수 있다. 비영리 운영자는 별도 허가 없이 후원을 받을 수 있다. 수정판을 배포하거나 다른 이용자에게 서비스할 때의 소스 게시 의무는 [SLIME 비영리 소프트웨어 라이선스](LICENSE)를 따른다.
 
-프로젝트 팀은 서버 변경을 비공개 저장소에서 개발·검증한 뒤, 공개 샘플만으로 동작을 확인한 안정판을 이 저장소에 게시한다.
+공통 실행 코드와 공개 게임 데이터는 이 저장소에서 함께 관리한다.
 
 ## 모델과 생성 에셋의 이용 조건
 
 위 비영리 운영 허용은 이 프로젝트의 서버 코드에 관한 안내이다. SLIME 제작 도구에서 사용하는 AI 모델에는 각 배포자의 이용 조건이 적용된다. 모델을 내려받거나 실행·수정·재배포하는 사용자는 자신이 사용하는 기본 모델·체크포인트·LoRA별로 정확한 버전의 라이선스 원문을 직접 확인하고 준수해야 한다. 외부 생성 API를 사용했다면 생성 당시의 서비스 약관도 확인한다.
 
 게임에 생성 이미지·음원 등을 포함할 때는 해당 에셋의 출처와 이용 조건을 확인한다. 모델 가중치의 재배포 허용 여부, 생성물의 게임 내 사용·재배포 허용 여부, 출처 표시와 동봉할 고지는 각각 확인할 항목이다. 확인한 조건은 해당 모델 또는 에셋의 배포 안내에 기록한다.
+
+### PostgreSQL 기존 계정과 저장 슬롯
+
+기존 DB의 **격리 복제본**에서 스키마 이관을 완료하고 이전 서버와 worker의 쓰기가 중지된 상태에서 사용한다. 기존 설치에도 관리자가 `python -m app.game_roles --api sample_api --worker sample_worker`를 다시 실행해 API에 캐릭터와 저장 슬롯 권한을 부여한다.
+
+기존 외부 계정에 자체 운영 로그인 수단을 추가하려면 관리자가 사용자 본인과 계정 소유권을 별도로 확인한 뒤 DB 관리 권한으로 다음 명령을 실행한다. 이 작업으로 외부 인증 없이 로그인할 수 있게 되므로 외부 인증이 강제되는 환경에서는 사용하지 않는다.
+
+```sh
+python -m app.postgres_accounts --create visitor --existing "$ISSUER" "$SUBJECT_UUID" "$OWNER_ID"
+```
+
+세 값이 같은 계정에 속해야 한다. 비밀번호는 대화형으로 입력한다. 기존 로그인 이름이나 이미 연결된 계정은 덮어쓰지 않는다. 기존 외부 토큰은 자체 운영 세션으로 승계하지 않는다.
+
+- `POST /v1/auth/community/login`과 `POST /v1/auth/session`은 계정 ID를 반환한다. 게임 API의 `GET /v1/auth/me`는 선택된 플레이어 ID와 자체 운영 세션 세대를 반환한다.
+- 게임 채널을 초기화한 뒤 새 계정으로 `POST /v2/players/me`에 `nickname`, UUID `requestId`, `expectedVersion: 0`을 전송한다. 시작 장비와 시민권 등은 `deploy/initial-player.json`을 따른다. 커뮤니티 샘플에 사용한 계정과 분리한다.
+- `POST /v1/world/enter`에 새 요청 UUID와 생성 결과의 버전을 보낸다. 입장 시 한국 날짜 기준 하루 한 번 FP를 200 지급한다. `GET /v1/game/state`로 현재 상태를 확인한다. 채널별 기본 정원은 100명이며 `SLIME_CHANNEL_CAPACITY`로 설정한다. `SLIME_RESPAWN_MULTIPLIER`의 기본값은 1이다. 2 이상의 정수를 지정하면 접속 인원에 따라 리젠 속도가 정원에서 해당 배율까지 선형으로 증가한다. 자리를 예약한 미접속 전투 참가자는 속도 계산에서 제외한다.
+- `POST /v2/players/me/attributes`의 `attribute`로 능력치에 CP를 배분하고 `POST /v2/players/me/skills`의 `skill`로 보유 스킬에 SP를 사용한다. 양쪽 모두 새 `requestId`와 최신 `expectedVersion`이 필요하다.
+- `GET /v2/players/me`는 기존 플레이어의 ID와 닉네임만 반환한다. 월드 상태는 `GET /v1/game/state`에서 조회한다.
+- `GET /v2/players/me/story-characters`에서 기존 캐릭터를 조회한다. 같은 경로에 `fromPlayerId`, `generation`, `seasonId`, `mode="SEASON"`을 POST하면 활동 중이 아닌 기존 시즌 캐릭터 간 선택을 변경한다. 변경 후 목록과 슬롯을 다시 조회한다. 추가 시즌 캐릭터 생성과 전용 월드 전환은 지원하지 않는다.
+- `GET /v2/players/me/save-slots` 또는 `GET /v1/game/save-slots`에서 현재 시즌의 저장본과 복구 신청을 조회한다. 수동 저장은 같은 경로 아래 `PUT /manual1` 또는 `PUT /manual2`로 요청한다. 본문의 `expectedRevision`은 빈 슬롯이면 null, 갱신이면 조회한 UUID다. 이전 시즌 슬롯은 보존한다.
+- `POST /{slot_name}/restore-requests`에 조회한 `expectedRevision`을 보내면 해당 시점의 저장본을 검토용으로 고정한다. auto 슬롯도 신청할 수 있다. 신청으로 현재 플레이어와 자산을 변경하지 않는다. 자동 저장 생성과 승인 후 실제 복구는 별도 기능이다.
+
+기존 플레이어를 커뮤니티 샘플 월드 형식으로 변환하지 않는다. SQLite 샘플은 위 절차가 필요 없다.
+
+### 게임 원장으로 PostgreSQL 기본 채널 초기화
+
+SQLite와 PostgreSQL 커뮤니티 샘플에는 이 단계가 필요 없다. 기존 게임 월드를 준비할 때는 서버와 같은 버전의 `map-data.lock.yaml`에 일치하는 `slime-assets/assets/maps` 디렉터리를 준비한다. Docker에서는 초기화 컨테이너에 읽기 전용으로 마운트하고 `SLIME_MAP_ASSET_ROOT`에 컨테이너 내부 경로를 지정한다.
+
+저장소 루트에서 아래 명령으로 DB 접속 없이 잠금 목록, 원장, 필드 배치와 도시 목록을 검증한다.
+
+```sh
+export SLIME_MAP_ASSET_ROOT="$PWD/../slime-assets/assets/maps"
+python -m app.postgres_game_world
+```
+
+DB 스키마 적용 후 기존 서버의 쓰기가 중지된 격리 복제본이나 새 DB에서 관리 역할로 실행한다. 기존 설치에도 API 역할의 채널 주소 조회 권한을 추가한다. 역할명은 설치 환경에 맞게 지정한다.
+
+```sh
+python -m app.game_roles --api sample_api --worker sample_worker
+python -m app.postgres_game_world --initialize
+```
+
+기본 채널 ID는 맵 ID와 같다. 신규 필드에는 고정·무작위 몬스터를 배치하고 도시는 비워 둔다. 기존 채널의 진행 상태, 몬스터 인스턴스와 주소를 보존한다. 주소가 없으면 사용하지 않는 a열 주소를 배정한다. 기존 맵 연결이 충돌하면 이번 초기화 트랜잭션을 취소한다. 원장 변경을 기존 월드에 재적용하는 명령이 아니다.
+
+게임 API에서 자체 운영 토큰을 사용해 `GET /v1/game/state`를 호출하면 선택된 기존 캐릭터의 기본 상태와 현재 채널 주소, 필드에서 보이는 몬스터 요약을 조회할 수 있다. 맵을 연결한 경우 현재 맵과 서버 시각을 상태에 포함한다. 샘플 계정은 기존 `/v1/community/world`를 사용한다.
+
+### PostgreSQL 게임 월드 실행과 재시작 검사
+
+공개 샘플과 게임 월드는 같은 서버 이미지에서 서로 다른 경로를 사용한다. 게임 월드에 들어갈 계정은 샘플 채널에 먼저 입장시키지 않는다. 새 DB라면 위의 DB 접속 설정과 LOGIN 역할을 준비한 후 관리 역할로 다음을 실행한다. 기존 DB라면 백업을 복원한 격리 복제본에서 먼저 검증한다.
+
+```bash
+export SLIME_STORY_ASSET_ROOT="$PWD/../slime-assets"
+export SLIME_MAP_ASSET_ROOT="$SLIME_STORY_ASSET_ROOT/assets/maps"
+python -m app.content_release
+python -m app.game_ledger
+python -m app.db
+python -m app.game_roles --api sample_api --worker sample_worker
+python -m app.postgres_game_world --initialize
+python -m app.postgres_accounts --create adventurer
+```
+
+위의 게임 API·worker 환경 변수와 비밀번호 파일을 설정한다. 브라우저 클라이언트가 사용할 실제 출처를 `SLIME_REALTIME_ORIGINS`에 지정한다. 맵은 API와 worker에, 가람편 삽화는 API에 읽기 전용으로 연결한다.
+
+```bash
+docker compose -f compose.postgres.yaml -f compose.fields.yaml -f compose.story.yaml up -d --build --wait
+```
+
+1. `GET /healthz`로 API 응답을, `GET /readyz`로 worker의 콘텐츠 일치 여부와 최근 상태 보고를 확인한다.
+2. `POST /v1/auth/community/login`에 `login_name`과 `password`를 보내고 이후 요청에 `Authorization: Bearer <access_token>`을 사용한다.
+3. 최초 한 번 `POST /v2/players/me`에 UUID 형식의 `requestId`, `expectedVersion=0`, `nickname`을 보낸다. 시작 위치·시민권·장비·기본 의상은 `deploy/initial-player.json`에서 읽는다.
+4. `POST /v1/world/enter`에 새 `requestId`와 생성 응답의 `version`을 `expectedVersion`으로 보낸다. 이후 플레이어 명령은 최신 `state.me.version`을 기준으로 보낸다. 응답이 유실된 같은 명령의 재시도에는 원래 ID와 본문을 사용한다.
+5. 재접속 후 `GET /v1/game/state`로 캐릭터 위치, 버전, 가방, 전투 결과를 확인한다. `GET /v2/maps/world`는 전체 맵 목록을 제공한다.
+
+독립 검사에서는 임시 DB와 임의 포트를 사용한다. 저장소 루트에서 다음 명령을 실행하면 역할 생성부터 신규 계정의 입장, 이동, 공방 수령, 맵 전환, 전투, 재시작과 worker 중단 감지까지 확인하고 검사 프로젝트를 제거한다.
+
+```bash
+docker build --target postgres-game -t slime-postgres-game:local .
+bash scripts/test_game_restart.sh
+```
+
+worker는 만료된 소포·보상·대화와 접속 티켓을 정리하고 파티의 준비 기한을 검사한다. 실시간 이벤트는 10분이 지난 연속 구간부터 정리한다. 재연결에 필요한 기록이 없으면 최신 상태를 다시 전송한다. 기존 설치에서는 API와 worker를 갱신하기 전에 `python -m app.game_roles --api sample_api --worker sample_worker`를 다시 실행한다.
+
+### 도시와 의뢰
+
+- 도시 시설은 해당 입구에서 이용한다. 길드 매입가와 시민권 비용은 견적을 받은 뒤 결제한다. 서점의 스킬 카드는 구매 후 사용해야 기술을 배운다.
+- `GET /v1/game/npcs/{npcId}/main-events`로 의뢰를 확인하고 `POST /v1/game/main-events/{eventId}/accept`와 `/complete`에 방문한 `npcId`와 `expectedVersion`을 보낸다. `GET /v1/game/main-events?includeCapacity=true`에서 수락 건수와 상한을 확인한다.
+- `GET /v1/game/refining-missions`에서 정제 임무를 확인한다. 진행 중인 임무 취소는 일반 제작 계약과 구분한다. 기간 의뢰와 전용 의상은 오픈월드 개방 조건을 적용한다.
+- 필드 휴식과 안전 도시의 자동 회복은 접속 및 활동 기한까지만 정산한다. 응급처치, 정찰과 자원 탐색은 도시와 안전지대 밖에서 사용한다.
+
+### 기존 필드의 이동과 실시간 연결
+
+기존 서버와 동시에 같은 DB에 쓰지 않는다. 먼저 기본 채널 초기화를 마치고 기존 설치에도 `python -m app.game_roles --api sample_api --worker sample_worker`를 다시 적용한다. 기본 Compose 설정에는 필드 이동과 배회가 꺼져 있다. DB와 역할 환경 변수를 준비한 뒤 아래와 같이 두 프로세스에 같은 맵 디렉터리를 읽기 전용으로 연결한다.
+
+```sh
+export SLIME_MAP_ASSET_ROOT="$(cd ../slime-assets/assets/maps && pwd)"
+export SLIME_REALTIME_ORIGINS=http://localhost:5173
+docker compose -f compose.postgres.yaml -f compose.fields.yaml up --build -d
+```
+
+브라우저 접속을 허용할 실제 Origin을 쉼표로 구분해 지정한다. 기본값은 Origin 헤더가 없는 클라이언트만 허용한다. 맵을 명시한 경우 잠금 검증 실패 시 기동을 중단한다. API와 worker의 필드 활성화 여부가 다르면 준비 상태 검사에 실패한다.
+
+- 기존 서버 세션이 종료된 `FIELD` 캐릭터로 `GET /v1/game/state`를 조회한다. `POST /v1/game/moves` 본문에는 새 UUID인 `requestId`, `me.version` 값인 `expectedVersion`, 목적지 `position` 객체의 정수 `column`과 `row`를 넣는다. 재시도할 때 같은 본문을 보낸다. 성공 응답에는 새 플레이어 버전과 이벤트 순번이 들어 있다.
+- 한 번에 상하좌우 한 칸을 이동한다. 최소 간격은 0.25초다. 지형, 높이, 교량, 통행 차단과 FP 비용을 검사한다. 도시에서는 이동 FP를 차감하지 않는다. worker는 이전 세션이 비활성인 필드 캐릭터가 저장된 채널을 약 2초마다 확인해 배회 몬스터를 이동시킨다. 접속자가 없어도 해당 채널은 처리된다.
+- 인증 후 `POST /v1/realtime/tickets`로 30초짜리 일회용 티켓을 받는다. 새 티켓을 발급하면 같은 플레이어의 이전 미사용 티켓은 만료된다. WebSocket `/v1/realtime` 연결 후 5초 안에 첫 JSON 메시지로 `{"protocolVersion":2,"ticket":"발급값"}`을 보낸다. URL에 티켓을 넣지 않는다.
+- 재접속 시 첫 메시지에 직전 상태의 `generation`, `epoch`, `cursor`를 묶어 `resume`으로 추가할 수 있다. 검증된 이동 이벤트가 1~32건이면 `resumed` 다음에 `state`를 보낸다. 순번 누락, 세대 변경, 채널 갱신 등으로 복원할 수 없으면 최신 `snapshot`을 보낸다. 세션 종료 시 연결을 닫는다. ACK 저장은 지원하지 않는다.
+
+### 필드 1인 전투
+
+위 필드 설정을 사용한다. 기존 설치에는 관리자가 `python -m app.game_roles --api sample_api --worker sample_worker`를 다시 적용한다. API에 채널 상태 갱신과 보상·사냥 원장 추가 권한이 필요하다. 기존 서버와 동시에 같은 DB를 사용하지 않는다.
+
+전투 전에 `POST /v1/game/battle/loadout`에 `requestId`, `expectedVersion`(`me.version`), `skillIds`를 보낸다. `me.skills`에서 보유한 스킬을 `me.battleSkillSlotLimit` 이내로 중복 없이 지정한다. 예를 들어 불 마법을 보유했다면 `["fire_magic"]`을 지정한다. 빈 배열은 장착을 해제한다. 저장 결과는 `me.battleSkillLoadout`에서 확인한다.
+
+1. `GET /v1/game/state`에서 현재 플레이어 버전과 몬스터 ID를 확인한다. 안전구간 밖의 1인 캐릭터로 인접한 몬스터를 선택하고 `POST /v1/game/encounters/reserve`에 `requestId`(새 UUID), `expectedVersion`(`me.version`), `monsterId`를 보낸다. 이동 직후 공격적인 몬스터의 감지 범위에 들어오면 가장 가까운 대상부터 자동으로 조우한다.
+2. 1인 조우는 즉시 전투로 진입한다. 상태의 `battle`에 전투 맵, 유닛과 현재 턴이 들어 있다. `POST /v1/game/battle/commands`에는 새 `requestId`, `expectedVersion`(`battle.version`), `action`을 보낸다. 행동마다 `action.battleId`에 `battle.id`, `action.turnId`에 `battle.turnId`를 넣는다.
+3. `action.type`은 목적지 이동 `MOVE`(`position`), 인접 적 기본 공격 `ATTACK`(`targetId`), 방어 `GUARD`, 턴 종료 `END_TURN`, 항복 `SURRENDER`를 지원한다. 이동은 도착 칸마다 기본 1 AP와 지형 추가 비용을, 기본 공격은 3 AP를 쓴다. 스킬은 `type`을 `SKILL`로 지정하고 `battle.battleSkillActions`의 키를 `actionId`에, 대상 유닛 ID를 `targetId`에 넣는다. 예를 들어 `fire_bolt`는 4 AP를 쓴다. 장비와 사거리는 시전 시 다시 검사한다.
+   기본적으로 한 행동 뒤 동료와 적이 행동한다. 이동·공격·스킬에 `action.endTurn=false`를 지정하면 AP가 남고 적이 살아 있는 동안 같은 턴에 행동을 이어간다. 이때도 매번 새 `battle.version`을 사용한다. 새 전장에서는 다음 턴에 최대 AP의 절반(소수점 버림)을 회복한다. 같은 명령을 재시도할 때는 요청 ID와 본문을 유지한다.
+4. 종료 후 `lastResult`에서 결과와 획득량을 조회한다. 처치한 개체별로 사냥 기록과 전리품을 정산한다. 항복 시 획득 재료 손실과 체력 감소 가능성이 있다. 패배 시 안전구간으로 귀환하고 worker가 분 단위로 HP를 회복한다. 최대 HP의 절반 이상 회복하면 이동과 조우가 가능하다.
+5. worker가 원장 대기 시간이 지난 개체를 새 인스턴스 ID로 재배치한다. 이 경로는 새 1인 전투에서 발생한 리스폰만 처리한다. 재접속 시 진행 중인 1인 전투를 이어갈 수 있다. 접속 종료만으로 자동 항복하지 않는다.
+
+#### 기존 온라인 파티의 필드 전투
+
+관리자는 실제 역할 이름을 사용해 `python -m app.game_roles --api sample_api --worker sample_worker`를 다시 적용한다. API가 참가자의 실시간 접속 여부를 확인할 수 있어야 한다. API와 worker는 함께 갱신한다.
+
+1. 같은 채널의 기존 파티원이 모두 실시간 연결을 유지하고 안전구간 밖에서 몬스터 3칸 이내에 모인다. 대여 편성과 함께 사용할 수 없다. 파티장이 인접한 몬스터에 `POST /v1/game/encounters/reserve`를 요청한다.
+2. 2명 이상이면 `GET /v1/game/state`의 `reservation`에 예약이 표시된다. 파티장은 자동 동의한다. 나머지 참가자는 15초 안에 `POST /v1/game/encounters/ready`에 새 `requestId`, `expectedVersion`(`me.version`), `reservationId`를 보낸다. 취소는 같은 본문 형식으로 `POST /v1/game/encounters/cancel`을 사용한다.
+3. 전원 동의 시 `PREPARING` 전투에 들어간다. 파티장을 포함한 전원이 30초 안에 전투 명령 `READY`를 보낸다. 각 명령은 최신 `battle.version`과 `turnId`를 사용한다. 예약 또는 준비 시간이 지나면 worker가 보상 없이 필드로 돌려보낸다.
+4. `ACTIVE` 상태에서 `currentActorId`의 캐릭터가 행동한다. 생존한 파티원들이 순서대로 턴을 마치면 몬스터가 행동한다. 파티 전투에서는 한 턴 자동 행동인 `AUTO_TURN`을 지원한다. `AUTO_PLAY`는 1인 전투에서만 사용한다. 항복은 모든 참가자의 동의가 필요하다. 전리품은 참가자 ID 순서로 순환 분배한다.
+
+#### 전투 이동과 지형 비용
+
+새 필드·스토리 전투에서는 `ledger/movement/terrain-costs.yaml`의 AP 비용과 전장 지형을 시작 시점에 저장한다. 지형 비용이 없는 기존 전투는 인접 한 칸 이동과 턴마다 AP를 모두 회복하는 방식을 유지한다.
+
+- `battle.movementOptions`에서 목적지별 `minimumApCost`, `expectedApCost`, `maximumApCost`를 확인한다. `MOVE`의 `position`에 목적지를 보내면 현재 AP만큼의 걸음 수 안에서 예상 비용이 가장 낮은 경로를 선택한다.
+- 칸마다 진입 직전에 기본 비용을 확인하고 지형에 따라 추가 비용을 추첨한다. 기본 비용을 낼 수 없으면 멈춘다. 마지막 칸에서 추가 비용으로 AP가 음수가 되면 다음 턴 회복량에서 상쇄된다. `battle.lastMovement`에 플레이어의 마지막 요청 위치, 중도 정지 여부와 칸별 차감 결과가 표시된다.
+- 자동 접근은 플레이어와 대여 동료의 경우 최대 비용을, 몬스터는 예상 비용을 기준으로 경로를 고른다. 교량 상판에는 도로 비용을 적용하고 교량 옆에서 상판으로 진입할 수 없다.
+- 대형·초대형 유닛은 시작 위치와 이동 가능 여부를 2×2칸으로 검사한다. 쓰러진 유닛은 이동을 막지 않는다.
+
+#### 몬스터 자동 행동
+
+새 필드 전투는 `ledger/monsters/skills.yaml`의 종별 스킬을 사용한다. 조우에 `skillVariantId`가 있으면 `ledger/monsters/skill-variants.yaml`의 능력치, 스킬과 무기를 적용한다. 전투가 시작된 뒤에는 저장한 구성을 유지한다. 기존 전투와 등록되지 않은 외부 샘플 종은 기존 단일 행동을 유지한다.
+
+- 몬스터는 매 턴 AP를 회복하고 이동·공격·스킬을 반복한다. 이동에는 지형별 AP, 기본 공격에는 3 AP를 쓰며 스킬 비용은 행동 원장을 따른다. `battle.units`에서 `ap`, `maxAp`, 변형의 `monsterVariantId`를 확인할 수 있다.
+- 체력이 절반 이하인 자신이나 동료를 회복할 수 있으면 실제 회복량이 큰 행동을 우선한다. 공격할 때는 사거리까지 예상 이동 비용이 가장 낮은 대상을 고른다. 최대 피해가 대상의 남은 체력 이하인 공격 중 가장 강한 것을 선택하고, 모두 초과하면 AP 비용을 최소화한다.
+- 장검 변형은 무기가 파손되면 맨손 공격으로 전환한다. 장비 상태는 해당 전투에만 적용된다.
+- API와 worker는 같은 버전으로 갱신한다. 이번 변경에 추가 DB 권한은 필요하지 않다.
+
+#### 특수 스킬 판정
+
+- 밀치기(`longsword_push_kick`)는 인접한 적을 공격 방향으로 밀어낸다. 같은 체급은 3칸이며 공격자가 한 체급 클 때마다 1칸 늘고 작을 때마다 1칸 줄어든다. 이동 중 경계, 통과할 수 없는 높이 차, 장애물이나 생존 유닛에 막히면 그 앞에서 멈춘다. 대형과 초대형은 2×2칸을 점유하는 것으로 검사한다. 밀려난 유닛의 이동 AP는 소모하지 않는다.
+- 호위자가 대신 맞으면 호위자의 방어력을 해당 공격에 한해 두 배로 계산한다. 밀치기 방향은 원래 목표 기준이며 호위자의 위치에서 이동을 시작한다. 호위자와 보호 대상이 떨어지거나 한쪽이 쓰러지면 보호가 풀린다.
+- 견제 베기(`longsword_harassing_cut`)로 피해를 받고 살아남은 AP 사용 유닛은 다음 턴에 AP를 2 적게 회복한다. 반복 적용해도 누적되지 않는다. AP가 없는 이전 전투의 몬스터에는 적용되지 않는다.
+- 포식의 일격은 실제로 잃은 HP를 0.01 단위로 계산해 흡수량을 정한다. 큰 궤적 베기와 집중 화염은 지정한 한 대상만 공격한다.
+
+#### 플레이어 자동전투
+
+전투 전 `POST /v1/game/battle/automatic-pattern`에 새 `requestId`, `expectedVersion`(`me.version`), `pattern`을 보낸다. 저장 결과는 `me.automaticPattern`으로 확인한다. `pattern`에 `null`을 보내면 기본 행동으로 돌아간다.
+
+다음은 불 마법을 장착한 캐릭터의 `pattern` 예시다.
+
+```json
+{
+  "version": 1,
+  "rules": [
+    {"condition": "SELF_HP", "hpPercent": 40, "action": "SKILL", "actionId": "fire_bolt"},
+    {"condition": "ALWAYS", "action": "ATTACK"},
+    {"condition": "ALWAYS", "action": "APPROACH"},
+    {"condition": "ALWAYS", "action": "END_TURN"}
+  ]
+}
+```
+
+규칙은 1~10개이며 마지막은 항상 `ALWAYS`와 `END_TURN`이다. `SELF_HP`는 자신, `ALLY_HP`는 자신을 포함한 생존 아군 중 하나의 체력이 `hpPercent`(1~100) 이하이면 성립한다. 스킬은 등록 시 레벨과 장착 여부를 확인한다. 행동마다 처음부터 조건을 평가하고 사용할 수 없는 행동은 건너뛴다.
+
+전투 명령의 `action`에는 `type`을 `AUTO_TURN`으로 지정하고 `battleId`, `turnId`만 함께 보낸다. 수동 행동 후 남은 AP로도 실행할 수 있다. 패턴이 없으면 가까운 적에게 접근하고 기본 공격한다. 경로가 막히면 턴을 종료한다. 한 요청은 현재 턴까지만 처리하며 여러 행동을 해도 전투 버전은 한 번 증가한다. 다음 턴은 새 명령을 기다린다.
+
+#### 지속 자동전투
+
+기존 설치는 관리자가 실제 역할 이름으로 `python -m app.game_roles --api sample_api --worker sample_worker`를 다시 실행한다. 이 명령은 유효한 실시간 연결만 조회하는 `game.live_auto_connections` 뷰를 만들고 worker에 전투 정산과 이벤트 저장 권한을 부여한다. API와 worker는 함께 갱신한다.
+
+1. `/v1/realtime` 연결에서 첫 상태를 수신한다. 전투 중 `POST /v1/game/battle/commands`에 현재 전투 버전과 새 요청 ID를 사용하고, `action`에 `type="AUTO_PLAY"`, `enabled=true`, `battleId`, `turnId`를 넣는다.
+2. worker가 한 번에 한 행동씩 처리한다. 다음 행동은 이동 후 0.33초, 그 외에는 0.45초가 지난 뒤부터 처리할 수 있다. 실제 시각은 worker 실행 주기에 따라 달라진다. 매 행동마다 전투 버전과 이벤트 커서가 증가하며 다음 턴에도 자동으로 진행한다.
+3. 수동 조작으로 돌아가려면 최신 전투 버전과 턴으로 `enabled=false`를 보낸다. 자동전투 중에도 항복할 수 있다. `battle.units[0].automaticPlay`가 참일 때만 지속 자동전투가 활성화된다.
+4. 실시간 연결 종료, 세션 교체 또는 만료 시 worker가 다음 행동 전에 자동전투를 중단한다. 비정상 종료로 연결 종료 통지를 받지 못하면 마지막 연결 갱신 후 최대 5초 동안 연결이 유효하다. 재접속 후 직접 다시 켜야 한다.
+
+이 전투는 공개 필드용 기본 턴 규칙을 사용한다. 기존 전투 형식 변환, 접속 종료 후 무인 플레이, 방어구 마모는 지원하지 않는다. 기존 서버에서 진행 중인 전투는 전환 전에 기존 서버에서 마쳐야 한다.
+
+### 가방과 공개 필드 공방
+
+기존 PostgreSQL 설치는 관리자가 `python -m app.game_roles --api sample_api --worker sample_worker`를 다시 실행해 API 역할에 제작 계약과 장비 이력 권한을 부여한다. DB 스키마 추가는 없다. 기존 서버의 쓰기가 중지된 환경에서 사용한다.
+
+`GET /v1/game/equipment?includeRefining=true`로 선택된 캐릭터의 재료·정제 재료·소모품, 무게, 장비와 장착 슬롯을 조회한다. 장비는 50개씩 반환한다. 다음 페이지에는 `nextCursor`를 `after`에 넣는다. `GET /v1/game/equipment/{instanceId}/history`는 본인 장비의 최근 이력 50건을 반환한다.
+
+공개 공방 경로는 `/v1/game/workshops/community`다. 이 공방은 위치 제한 없이 열린 채널의 기존 `FIELD` 캐릭터에게 기본 레시피를 제공한다. 기존 도시별 시설 이용 조건이나 등급 제한을 적용하지 않으므로 공식 경제를 운영하는 DB에 그대로 연결하지 않는다. 기존 도시의 미수령 계약은 처리하지 않는다.
+
+| 작업 | 공방 경로 뒤에 붙이는 요청 |
+|---|---|
+| 품목 조회 | `GET /refining-catalog`, `GET /catalog` |
+| 정제 견적 | `GET /refining-quote?collectionId=timber&grade=low&quantity=3` |
+| 제작 견적 | `GET /quote?kind=craft&targetId=training-longsword` |
+| 회복식 견적 | `GET /quote?kind=consumable&targetId=gel-ration&quantity=1` |
+| 수리 견적 | `GET /quote?kind=repair&targetId={instanceId}` |
+| 계약 생성·미수령 목록 | `POST` 또는 `GET`으로 `/refining-contracts` 또는 `/contracts` 호출 |
+| 수령 | `POST /refining-contracts/{contractId}/claim`, `POST /contracts/{contractId}/claim` |
+
+1. 견적 요청에 사용한 인자에 새 UUID인 `requestId`, 응답의 `quoteToken`, `playerVersion`을 넣은 `expectedVersion`을 추가해 JSON으로 계약을 생성한다. 수리는 장비를 해제하고 `expectedInstanceVersion`에 견적의 `instanceVersion`을 넣는다.
+2. 계약 시 비용과 재료가 차감된다. 계약 생성 후 취소는 지원하지 않는다. 접속을 종료해도 시간이 흐른다. 서버 시각이 `readyAt`에 도달하면 최신 플레이어 `expectedVersion`을 보내 수령한다. 정제 외에는 `kind`도 보낸다. 재시도 시 원래 요청 본문을 유지한다.
+3. `POST /v1/game/equipment/loadout`에 새 `requestId`, 플레이어 `expectedVersion`, `slot`, `instanceId`, `expectedInstanceVersion`을 보낸다. 해제할 때 마지막 두 값은 null이다. 장비 수치는 다음 전투에 반영한다. 기본 공격 후 주 무기가 마모될 수 있으며 내구도가 0이 되면 다음 행동부터 보너스가 사라진다.
+4. `POST /v1/game/consumables/use`에 새 `requestId`, 플레이어 `expectedVersion`, `itemId`를 보내 회복용 소모품을 사용한다. 체력이 가득 찬 경우에는 차감하지 않는다.
+
+도시 공방은 중간재와 소모품을 생산 배치별로 관리한다. 가방의 `production-batch:<batchId>`를 `itemId`로 사용하면 해당 배치의 회복량이나 개인 표식 유지 시간이 적용된다. 응급처치에는 붕대의 `batchId`를 보낸다.
+
+### 가람편·맵 전환·도시 입장
+
+기본 채널을 초기화한 뒤 관리자가 `python -m app.game_roles --api sample_api --worker sample_worker`를 다시 실행한다. API는 맵 전환 시 플레이어의 채널과 이벤트 세대(epoch)를 함께 변경한다. 필드 설정과 동일한 DB 환경에서 다음과 같이 삽화 폴더만 추가로 읽기 전용 연결한다.
+
+```sh
+export SLIME_MAP_ASSET_ROOT="$(cd ../slime-assets/assets/maps && pwd)"
+export SLIME_STORY_ASSET_ROOT="$(cd ../slime-assets && pwd)"
+docker compose -f compose.postgres.yaml -f compose.fields.yaml -f compose.story.yaml up --build -d
+```
+
+**맵 이동**
+
+1. `GET /v1/maps/current`에서 현재 맵의 지형, 통행 차단 칸, 연결 목록, 경비센터와 도시 시설 입구를 확인한다. 필드에서는 기존 이동 명령으로 게이트 위까지 이동한다.
+2. 도시 진입에는 본인 명의의 유효한 시민권 또는 여행자증명서가 필요하다. 경비센터 칸에서 `GET /v1/game/guard-centers/{guard}/traveler-permit-quote`로 발급 비용을 확인한다. 같은 경비센터의 `POST /v1/game/guard-centers/{guard}/traveler-permit-purchases`에 새 UUID인 `requestId`, 현재 `me.version`인 `expectedVersion`, 견적의 `policyVersion`, `priceP`, `expiresAt`을 넣은 `quotedExpiresAt`을 보낸다. 현재는 코인 결제만 지원한다.
+3. `POST /v1/maps/transitions`에 새 `requestId`, 최신 `expectedVersion`, 현재 게이트의 `connectionId`를 보낸다. 가람편 `initial` 시즌의 허용 맵 18곳으로 범위를 제한한다. 이동 후 도착 맵의 기본 채널과 반대편 게이트에서 시작하며 실시간 연결은 새 스냅샷을 받는다. 도시에서도 `POST /v1/game/moves`를 사용한다.
+
+**이야기 진행**
+
+- `GET /v1/game/story/opening`에서 오프닝 삽화 순서를 확인한다. 삽화 요청은 발행본에 있는 ID만 허용하며 파일 해시가 맞지 않으면 전송하지 않는다.
+- `GET /v1/game/state`의 `me.storyPrologue`에서 현재 단계와 목표 위치를 확인한다. `POST /v1/game/story/prologue`에 새 UUID인 `requestId`, `expectedVersion`, 현재 단계의 `requestId`를 옮긴 `stepRequestId`, `action`을 보낸다. 선택과 조사 단계는 각각 `options`와 `targets`의 ID를 행동으로 사용한다. 다른 단계는 응답에 표시된 행동을 보낸다.
+- 전투 행동은 서버에서 별도 1인 전투를 시작한다. 이후 기존 전투 명령을 사용한다. 서버가 승패와 항복 결과에 따라 이야기 단계를 변경한다. 일반 사냥 보상은 지급하지 않는다.
+- 공개 실행본의 진행 상태는 플레이어 데이터의 `garamPlayback`에 저장한다. 기존 `storyPrologue` 저장값은 자동 변환하지 않으며 공개 체크포인트가 없으면 오프닝부터 시작한다. 발행본과 체크포인트가 맞지 않으면 진행을 차단한다.
+
+현재 범위에는 도시별 상점·길드·공방 서비스, 신규 시민권 구매, 물물교환, 채널 혼잡도에 따른 자동 분산, 스토리 동료 AI와 업적·보상 정산이 포함되지 않는다.
+
+### PostgreSQL 맵·전투 채팅
+
+기존 설치는 관리자가 `python -m app.game_roles --api sample_api --worker sample_worker`를 실제 역할 이름으로 다시 실행한다. API와 worker를 함께 갱신한다. 브라우저에서 연결할 때는 `SLIME_REALTIME_ORIGINS`에 허용할 출처를 쉼표로 구분해 지정한다.
+
+1. 공개 샘플 월드에 입장하거나 기존 필드 캐릭터를 선택하고 인증 헤더로 `POST /v1/chat/tickets`를 호출한다. 티켓은 30초 동안 한 번만 쓸 수 있다.
+2. `/v1/chat/realtime` WebSocket에 연결한 뒤 5초 안에 `{"protocolVersion":2,"ticket":"발급받은 값"}`을 전송한다. 30초보다 짧은 간격으로 `{"type":"heartbeat"}`를 보낸다. 방이 바뀌면 티켓을 새로 발급받는다.
+3. `POST /v1/game/messages`에 UUID인 `requestId`, 샘플의 `revision` 또는 필드의 `me.version`을 담은 `expectedVersion`, 1~200자의 `text`를 보낸다. 전송 간격은 2초다. 응답이 유실되면 같은 요청을 그대로 재전송한다. 채팅은 게임 진행 버전을 변경하지 않는다.
+
+맵 채널과 개인 전투의 대화는 분리된다. 방별로 최대 200건을 저장하며 최근 24시간 중 사용자 메시지 최대 50건을 전송한다. worker가 1분마다 만료된 대화를 배치로 정리한다. 외부 연동이 없으면 기본 인증과 방 참가 검사를 거쳐 채팅할 수 있다.
+
+### 개인 전투 관전과 공동 채팅
+
+같은 채널의 필드 캐릭터는 `GET /v1/game/state`에서 전투 중인 몬스터의 `spectatableBattleId` 또는 `storyBattles` 목록을 확인한다. API와 worker는 함께 갱신한다.
+
+| 경로 | 사용 방법 |
+|---|---|
+| `POST /v1/game/spectating/join` | `requestId`(UUID), `expectedVersion`(현재 `me.version`), `battleId`, `monsterId`를 보낸다. |
+| `POST /v1/game/spectating/leave` | 입장과 같은 형식에서 `monsterId`를 빼고 새 요청 ID와 최신 버전을 사용한다. |
+| `POST /v1/game/spectating/messages` | 퇴장 요청 형식에 `text`를 추가한다. 일반 채팅과 2초 전송 간격을 공유한다. |
+| `GET /v1/game/spectating/{battle_id}/messages` | 진행 중인 전투의 참가자와 해당 전투를 관전 중인 캐릭터만 공동 대화의 최근 24시간 내 최대 50건을 읽을 수 있다. |
+
+관전 화면은 `spectating`에서 유닛 위치와 최근 행동을 읽는다. 공동 대화는 `spectatorChatRevision`이 바뀔 때 별도로 조회한다. 게임 상태에는 대화 본문을 포함하지 않는다. 전투가 끝나면 공동 대화를 삭제하고 관전자에게 `me.spectatorResult`로 결과를 전달한다. 결과 확인 후 퇴장 요청으로 닫는다. 채널을 이동하거나 직접 전투에 들어가면 관전이 해제된다.
+
+관전자의 `skills.monster_lore`가 1 이상이면 몬스터의 체력 단계만 표시한다. 최대 체력의 절반을 초과하면 `HIGH`, 절반 이하면 `LOW`, 0이면 `DEFEATED`다. 인간형 상대와 최대 체력 기록이 없는 기존 전투에서는 단계를 생략한다. 스토리 인물은 저장된 번역 이름과 인간형 외형을 사용한다. 기존 캐릭터에 저장된 관전 결과도 같은 퇴장 API로 닫을 수 있다.
+
+### PostgreSQL 기존 파티와 대여 편성 관리
+
+기존 설치는 관리자 계정으로 `python -m app.game_roles --api sample_api --worker sample_worker`를 실제 역할 이름에 맞춰 다시 실행하고 API와 worker를 함께 갱신한다. 기존 월드 프로세스를 종료한 뒤 사용한다.
+
+- `POST /v1/game/party/commands`에 UUID인 `requestId`, 현재 `me.version`인 `expectedVersion`, `action`을 보낸다. `LEAVE`로 탈퇴하면 남은 첫 파티원이 파티장을 승계한다. 파티장은 `KICK`과 `targetId`로 다른 구성원을 추방하거나 `DISBAND`로 해산할 수 있다. 전투·정산 중에는 변경할 수 없다.
+- 파티 구성 변경 시 관련 조우 예약과 기존 초대를 정리한다. `party`에는 파티 ID, 파티장, 구성원 ID가 들어간다. `members`는 같은 채널에서 위치가 확인된 해당 파티원의 공개 정보다. 다른 명령과 충돌해 `PARTY_LOCKED`가 반환되면 상태를 다시 확인한다.
+- 온라인 파티의 `CREATE`, `INVITE`, `ACCEPT`는 기존 서버 정책에 따라 HTTP 409와 `ONLINE_PARTY_UNAVAILABLE`을 반환한다. 길드 대여 편성과 전투 참가 자격 조회를 제공한다. 참가 가능한 대여 동료는 전투 시작 시 자동 배치된다.
+- `POST /v1/game/borrowed-party/{loanId}/remove`에 `requestId`와 `expectedVersion`을 보낸다. 선택한 캐릭터의 `me.borrowedPartyLoanIds`에서 해당 대여만 빼고 계약 만료 시각은 유지한다. `GET /v1/game/borrowed-party-results/{requestId}`로 같은 캐릭터의 처리 결과를 확인한다. 전송 결과가 불확실할 때는 요청 ID와 본문을 그대로 재사용한다.
+
+### 길드 모집과 대여 계약
+
+PostgreSQL 필드 캐릭터의 현지 시민권과 도시 에셋이 필요하다. 기존 설치는 관리자 계정에서 실제 역할 이름에 맞춰 `python -m app.game_roles --api sample_api --worker sample_worker`를 실행한다. API에는 모집 등록과 계약 생성·조회 권한을 부여한다. 공개 샘플 월드와 SQLite 기동 절차는 그대로 유지한다.
+
+1. 현지 시민권을 가진 캐릭터로 해당 도시 길드 출입구에 선다. 여행 허가증만으로는 모집할 수 없다. 시설 ID는 도시 배치의 `facilityId`를 사용한다.
+2. 후보로 등록할 때는 `POST /v1/game/guilds/{facility}/registration`에 `registered`와 현재 캐릭터의 `expectedVersion`을 보낸다. 등록 해제는 현장을 떠난 뒤에도 가능하다. 내 등록 목록은 `GET /v1/game/guild-recruitments`에서 조회한다.
+3. 차용자는 `GET /v2/game/guilds/{facility}/party-candidates`에서 등록 후보와 길드 기본 후보를 확인한다. 다음 페이지는 `after`에 `nextCursor`를 넣어 요청한다. 길드 기본 후보는 첫 페이지에만 표시된다.
+4. `POST /v2/game/guilds/{facility}/party-members`에 후보의 `playerId`, 새 UUID인 `requestId`, `expectedVersion`을 보낸다. 응답 유실 시 같은 본문을 재전송하거나 편성 결과 API에서 영수증을 조회한다. 편성에서 제외한 뒤 유효 기간 내에 다시 등록하면 기존 계약을 사용한다.
+5. `GET /v2/players/me/loans`에서 계약과 체력 상태를, `GET /v1/game/borrowed-party/participation`에서 편성된 대여 인원의 참가 가능 여부와 제외 사유를 확인한다. 목록 조회는 체력 원본을 갱신하지 않는다.
+
+현재 공개 원장 기준으로 파티는 본인 포함 4명, 플레이어별 동시 차용자는 3명까지다. 대여 기간은 7일이다. 시작 잔고를 제외하고 시즌 조정을 반영한 누적 CP를 사용하며, 계약 당시 후보의 CP가 현재 파티장 CP의 80~120% 범위에 있어야 한다. 만료, 다른 전투 참가, 회복 대기, 성장 기록 누락 또는 CP 범위 초과 시 참가 대상에서 제외한다.
+
+### 대여 동료 전투와 미접속 처리
+
+기존 PostgreSQL 설치에서는 관리자가 실제 역할 이름으로 `python -m app.game_roles --api sample_api --worker sample_worker`를 다시 실행하고 API와 worker를 함께 갱신한다. 대여 계약 상태 갱신, 정원 반환 기록, 보상 분배와 보관함 만료 처리에 필요한 권한을 부여한다.
+
+- 필드 조우, 이동 중 자동 조우, 스토리 전투를 시작할 때 편성된 계약의 참가 자격을 다시 검사한다. `battle.units`에는 참전한 동료가, `battle.excludedSupporters`에는 제외된 동료와 사유가 표시된다. 시작 칸이 부족하면 전투를 시작하지 않는다.
+- 플레이어가 턴을 끝내면 살아 있는 대여 동료들이 편성 순서로 행동한다. 기본 행동은 가까운 적에게 접근하거나 공격하는 것이다. 등록된 패턴은 자신·아군의 체력 조건과 공격, 접근, 턴 종료 규칙을 순서대로 적용한다. 패턴이 있는 동료는 장비 중량을 반영한 행동력(`ap`, `maxAp`) 안에서 공격·회복·보호·자리 교대 등을 수행한다. 레벨, 장착 무기, 내구도, 사거리 조건을 충족하지 못하거나 현재 턴 엔진이 지원하지 않는 스킬은 건너뛴다.
+- 대여 동료의 체력과 주 무기 내구도는 전투 종료 시 해당 계약에 저장한다. 원본 캐릭터와 계약 시작 시점의 사본은 유지한다. 전투 중 계약이 만료돼도 시작한 전투는 정산한다. 미접속 중에는 전투와 별도 휴식 상태에 있지 않은 유효 계약의 체력을 분 단위로 회복한다.
+- 전투 시작 때 참전한 대여 동료마다 10면 주사위 한 면을 배정한다. 정산할 재료 한 개마다 한 번 굴려 해당 동료의 소유 계정이나 길드에 지급하고 나머지는 플레이어가 받는다. 코인은 분배하지 않는다. 결과는 `rewardDistribution`에서 확인한다.
+- 계정 보상은 7일간 보관한다. `GET /v1/accounts/me/rewards`로 목록을 조회하고 다음 페이지는 `after`에 보상 ID를 지정한다. `POST /v1/accounts/me/rewards/{rid}/claim`으로 개별 수령하거나 `POST /v1/accounts/me/rewards/claim-all`로 일괄 수령한다.
+- 기존 편성을 공개 서버에서 처음 확인하거나 새로 편성하면 접속 기록을 시작한다. 캐릭터를 확인하는 인증 요청과 실시간 상태 동기화가 기록을 갱신한다. 마지막 기록에서 30초의 연결 유예와 24시간이 지나면 worker가 매분 최대 100명씩 처리한다. 재접속 때도 기한을 확인한다. 유효 계약은 만료 시각을 앞당겨 정원을 반환하고 `game.party_loan_releases`에 원래 만료 시각을 남긴다. 편성 해제 사유는 `me.lastPartyDisband`에서 확인한다.

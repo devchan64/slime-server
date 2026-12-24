@@ -1,0 +1,5 @@
+managementId: config.monster-encounters.entries.lizard
+data:
+  speciesId: crystal-lizard
+  sizeClass: medium
+  enemyCount: 1

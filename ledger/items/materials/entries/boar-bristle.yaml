@@ -1,0 +1,11 @@
+managementId: config.materials.boar-bristle
+data:
+  name: 멧돼지 강모
+  englishName: Boar Bristle
+  description: 멧돼지 강모 제작 재료.
+  valueP: 5
+  # 기본 단위 보완: 솔 제작용 건조 강모 한 묶음을 50g으로 정의한다.
+  weightG: 50
+  sources:
+  - monster_drop
+  processingStage: raw

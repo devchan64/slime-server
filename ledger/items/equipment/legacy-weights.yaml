@@ -1,0 +1,76 @@
+managementId: config.equipment.legacy-weights
+data:
+  version: 1
+  entries:
+  - definitionId: crystal-wing-boots
+    definitionVersion: 2
+    weightG: 700
+    sourceCommit: 9d05b971bbc596aeb02f23d5afb8316731139fc4
+  - definitionId: crystal-wing-boots
+    definitionVersion: 1
+    weightG: 700
+    sourceCommit: 8268b764e9b0943b3b6429efb57e8311268e7602
+  - definitionId: iron-sword
+    definitionVersion: 2
+    weightG: 1400
+    sourceCommit: 9d05b971bbc596aeb02f23d5afb8316731139fc4
+  - definitionId: iron-sword
+    definitionVersion: 1
+    weightG: 1400
+    sourceCommit: 2a133d2a9f746861367d1f59c0a02d2785ed215f
+  - definitionId: leather-vest
+    definitionVersion: 2
+    weightG: 1800
+    sourceCommit: 4e4f857c08f9fc2fe3405435d503136a65a8e779
+  - definitionId: leather-vest
+    definitionVersion: 1
+    weightG: 1800
+    sourceCommit: 2a133d2a9f746861367d1f59c0a02d2785ed215f
+  - definitionId: mist-membrane-cloak
+    definitionVersion: 2
+    weightG: 700
+    sourceCommit: 9d05b971bbc596aeb02f23d5afb8316731139fc4
+  - definitionId: mist-membrane-cloak
+    definitionVersion: 1
+    weightG: 700
+    sourceCommit: 8268b764e9b0943b3b6429efb57e8311268e7602
+  - definitionId: reed-cloak
+    definitionVersion: 2
+    weightG: 600
+    sourceCommit: 132bead56c407ffb1cd00c15454b17f766c0efbf
+  - definitionId: reed-cloak
+    definitionVersion: 1
+    weightG: 600
+    sourceCommit: 2a133d2a9f746861367d1f59c0a02d2785ed215f
+  - definitionId: sand-chitin-vest
+    definitionVersion: 2
+    weightG: 1800
+    sourceCommit: 9d05b971bbc596aeb02f23d5afb8316731139fc4
+  - definitionId: sand-chitin-vest
+    definitionVersion: 1
+    weightG: 1800
+    sourceCommit: 8268b764e9b0943b3b6429efb57e8311268e7602
+  - definitionId: survey-lens
+    definitionVersion: 2
+    weightG: 180
+    sourceCommit: 132bead56c407ffb1cd00c15454b17f766c0efbf
+  - definitionId: survey-lens
+    definitionVersion: 1
+    weightG: 180
+    sourceCommit: 2a133d2a9f746861367d1f59c0a02d2785ed215f
+  - definitionId: trail-boots
+    definitionVersion: 2
+    weightG: 1200
+    sourceCommit: 132bead56c407ffb1cd00c15454b17f766c0efbf
+  - definitionId: trail-boots
+    definitionVersion: 1
+    weightG: 1200
+    sourceCommit: 2a133d2a9f746861367d1f59c0a02d2785ed215f
+  - definitionId: training-sword
+    definitionVersion: 2
+    weightG: 900
+    sourceCommit: 132bead56c407ffb1cd00c15454b17f766c0efbf
+  - definitionId: training-sword
+    definitionVersion: 1
+    weightG: 900
+    sourceCommit: 2a133d2a9f746861367d1f59c0a02d2785ed215f

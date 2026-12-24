@@ -1,0 +1,9 @@
+managementId: config.skills.entries.scouting
+data:
+  name: 정찰
+  icon: ◈
+  description: 대상을 실제 정찰해 위험 여부와 무리 편성을 확인하는 스킬입니다.
+  initial: false
+  english:
+    name: Scouting
+    description: Scout a target to assess danger and group composition.

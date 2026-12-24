@@ -8,18 +8,14 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.runtime_options import configure_official_protection
+from app.login_credentials import LoginCredentials
 from app.community_accounts import (
     authenticate_player_session, issue_player_session, migrate_account_tables, open_community_database,
 )
 from app.community_encounter import attack_encounter, load_encounter, read_encounter
 from app.community_world import enter_world, migrate_world_tables, move_in_world, submit_exploration
 from app.world_table import load_community_map, load_community_world_table
-
-
-class LoginCredentials(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    login_name: str = Field(min_length=1, max_length=80)
-    password: str = Field(min_length=1, max_length=256)
 
 
 class ExplorationRequest(BaseModel):
@@ -55,6 +51,7 @@ def create_community_api():
         yield
 
     application = FastAPI(lifespan=lifespan)
+    configure_official_protection(application)
 
     def current_player(authorization: str = Header(default="")):
         scheme, _, token = authorization.partition(" ")

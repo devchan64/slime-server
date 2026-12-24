@@ -1,0 +1,14 @@
+managementId: config.monsters.species.slime
+data:
+  name: 슬라임
+  englishName: Slime
+  body: 1
+  supportLevel: 0
+  attackPercent: 25
+  hp: 12
+  defense: 1
+  speed: 4
+  move: 2
+  range:
+  - 1
+  - 1

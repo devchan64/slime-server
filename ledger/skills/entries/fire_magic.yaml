@@ -1,0 +1,10 @@
+managementId: config.skills.entries.fire-magic
+data:
+  name: 화염마법
+  icon: ♨
+  description: 영성으로 화염을 일으키고 지성으로 열과 범위를 제어하는 마법입니다. 실제 시전 효과와 비용은 별도 전투 규격을 따릅니다.
+  initial: false
+  english:
+    name: Fire Magic
+    description: Use spiritual aptitude to produce flame and intellect to control
+      heat and area. Casting effects and costs follow the combat specification.

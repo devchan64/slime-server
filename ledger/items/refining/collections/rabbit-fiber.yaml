@@ -1,0 +1,11 @@
+managementId: config.refining.collections.rabbit-fiber
+data:
+  version: 2
+  outputs:
+    low:
+      materialId: rabbit-thread-low
+      name: 하급 토끼 섬유실
+      englishName: Low-grade Rabbit Thread
+      # 단위 기준: 세척·방적한 건조 실타래 50g. 등급은 순도·선별 차이이며 규격 중량은 같다.
+      weightG: 50
+  processingMethod: refining

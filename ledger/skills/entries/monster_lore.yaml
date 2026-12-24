@@ -1,0 +1,9 @@
+managementId: config.skills.entries.monster-lore
+data:
+  name: 몬스터학
+  icon: ◈
+  description: 전투 중 몬스터의 체력 손상을 관찰합니다. 1레벨부터 생존 중 체력 상태를 2단계로 구분합니다.
+  initial: false
+  english:
+    name: "Monster Lore"
+    description: "Observe monster injuries in battle. From level 1, living monsters have two visible health bands."

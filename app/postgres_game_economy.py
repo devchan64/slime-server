@@ -1,0 +1,227 @@
+"""도시별 시민권 가격과 길드 매입. 가격 기준은 한국 시각 매일 04시다."""
+import calendar
+from datetime import datetime, timedelta
+from functools import lru_cache
+from uuid import uuid4
+from zoneinfo import ZoneInfo
+
+import yaml
+from psycopg.types.json import Jsonb
+
+from app.channel_jobs import database_time
+from app.content_release import collect
+from app.postgres_game_city import facilities
+from app.postgres_game_inventory import catalog, debit
+from app.postgres_game_production import policies, group, names
+from app.rule_errors import require
+
+SEOUL = ZoneInfo("Asia/Seoul")
+SNAPSHOT_LOCK = 73916
+
+
+def window(now):
+    current = datetime.fromtimestamp(now, SEOUL)
+    start = current.replace(hour=4, minute=0, second=0, microsecond=0)
+    if current < start:
+        start -= timedelta(days=1)
+    return start.timestamp(), (start + timedelta(days=1)).timestamp()
+
+
+def expiry(now):
+    issue = datetime.fromtimestamp(now, SEOUL)
+    day = min(issue.day, calendar.monthrange(issue.year + 1, issue.month)[1])
+    return issue.replace(year=issue.year + 1, day=day).timestamp()
+
+
+def rates(counts):
+    total = sum(counts.values())
+    if not total:
+        return dict.fromkeys(counts, 20000)
+    return {city: max(10000, min(30000, (40000 * count * len(counts) + total) // (2 * total)))
+            for city, count in counts.items()}
+
+
+def refresh_prices(db):
+    db.execute("SELECT pg_advisory_xact_lock(%s)", (SNAPSHOT_LOCK,))
+    now = database_time(db)
+    start, end = window(now)
+    if db.execute("SELECT 1 FROM game.city_tax_snapshots WHERE starts_at=%s", (start,)).fetchone():
+        return
+    counts = {f["cityId"]: 0 for f in facilities().values() if f["kind"] == "guild"}
+    rows = db.execute("""SELECT r->>'cityId' AS city, count(DISTINCT p.id) AS n
+        FROM game.players p CROSS JOIN LATERAL jsonb_array_elements(p.data->'citizenships') r
+        WHERE r->>'source'='purchase' AND r->>'playerId'=p.id
+        AND (r->>'startsAt')::double precision<=%s AND (r->>'expiresAt')::double precision>%s
+        GROUP BY r->>'cityId'""", (start, start))
+    for row in rows:
+        if row["city"] in counts:
+            counts[row["city"]] = row["n"]
+    db.execute("""INSERT INTO game.city_tax_snapshots
+        (starts_at,expires_at,observed_at,policy_version,city_counts,city_rates) VALUES (%s,%s,%s,4,%s,%s)""",
+        (start, end, now, Jsonb(counts), Jsonb(rates(counts))))
+
+
+@lru_cache(maxsize=1)
+def citizenship_policy():
+    return yaml.safe_load(collect()["ledger/economy/citizenship-prices.yaml"])["data"]
+
+
+def city_rate(db, city, now):
+    start, end = window(now)
+    row = db.execute("SELECT * FROM game.city_tax_snapshots WHERE starts_at=%s AND expires_at=%s AND policy_version=4",
+                     (start, end)).fetchone()
+    require(row and row["city_rates"] == rates(row["city_counts"]) and city in row["city_rates"],
+            "TRANSACTION_UNAVAILABLE", "도시 가격 집계를 확인하세요.", 503)
+    return row["city_rates"][city]
+
+
+def quote(db, city, now):
+    _, end = window(now)
+    policy = citizenship_policy()
+    price = (policy["issuanceBasePriceP"] * city_rate(db, city, now) + 5000) // 10000
+    return dict(policyVersion=policy["version"], cityId=city, priceP=price, serverTime=now,
+                expiresAt=min(now + policy["quoteSeconds"], end))
+
+
+def purchase(db, player, facility, body):
+    db.execute("SELECT pg_advisory_xact_lock(%s)", (SNAPSHOT_LOCK,))
+    now = database_time(db)
+    city = facilities()[facility]["cityId"]
+    q = quote(db, city, now)
+    require(now < body.quotedExpiresAt <= q["expiresAt"], "CITIZENSHIP_QUOTE_EXPIRED", "견적을 갱신하세요.")
+    require((body.policyVersion, body.priceP) == (q["policyVersion"], q["priceP"]),
+            "STATE_CHANGED", "시민권 가격을 확인하세요.")
+    data = player["data"]
+    records = data.setdefault("citizenships", [])
+    require(not any(r["cityId"] == city and r["startsAt"] <= now < r["expiresAt"] for r in records),
+            "CITIZENSHIP_ALREADY_VALID", "이미 유효한 시민권이 있습니다.")
+    require(data["coins"] >= body.priceP, "CITIZENSHIP_MONEY_REQUIRED", "발급 비용이 부족합니다.")
+    rid = str(body.requestId)
+    previous = data.setdefault("citizenshipPurchases", {})
+    require(rid not in previous, "IDEMPOTENCY_CONFLICT", "이미 사용한 발급 요청입니다.")
+    record = dict(playerId=player["id"], cityId=city, source="purchase", startsAt=now, expiresAt=expiry(now))
+    receipt = dict(requestId=rid, facilityId=facility, cityId=city, policyVersion=body.policyVersion,
+                   priceP=body.priceP, issuedAt=now, citizenship=record)
+    previous[rid] = dict(facilityId=facility, policyVersion=body.policyVersion, priceP=body.priceP,
+                         quotedExpiresAt=body.quotedExpiresAt, receipt=receipt)
+    records.append(record)
+    data["coins"] -= body.priceP
+    return receipt
+
+
+def sale_quote(key, count):
+    policy = policies()["guild-material-prices"]
+    limit = policy["maximumQuantity"]
+    if group(key) == "refinedMaterials":
+        policy = policies()["refined-material-prices"]
+    unit = policy["prices"].get(key)
+    require(unit and 1 <= count <= limit, "GUILD_SALE_REJECTED", "매입 품목과 거래 수량을 확인하세요.")
+    return dict(policyVersion=policy["version"], materialId=key, quantity=count, unitPriceP=unit,
+                totalPriceP=unit * count, maximumQuantity=limit)
+
+
+def materials(data):
+    policy = policies()["guild-material-prices"]
+    items = []
+    for stock in ("materials", "refinedMaterials"):
+        for key, count in data.get(stock, {}).items():
+            if count > 0 and key in catalog()[stock]:
+                items.append(dict(materialId=key, quantity=count, nameTranslations=names(catalog()[stock][key]),
+                                  unitPriceP=sale_quote(key, 1)["unitPriceP"]))
+    return dict(playerVersion=data["version"], policyVersion=policy["version"],
+                maximumQuantity=policy["maximumQuantity"], items=sorted(items, key=lambda r: r["materialId"]))
+
+
+def sell(db, player, facility, body, now, digest):
+    q = sale_quote(body.materialId, body.quantity)
+    require(q["policyVersion"] == body.policyVersion and q["unitPriceP"] == body.unitPriceP,
+            "STATE_CHANGED", "매입가를 확인하세요.")
+    data = player["data"]
+    debit(data, group(body.materialId), body.materialId, body.quantity)
+    data["coins"] += q["totalPriceP"]
+    rid = str(body.requestId)
+    receipt = dict(saleId=str(uuid4()), requestId=rid, facilityId=facility, completedAt=now, **q)
+    row = db.execute("""INSERT INTO game.guild_material_sales
+        (id,owner_player_id,request_id,request_hash,receipt,created_at) VALUES (%s,%s,%s,%s,%s,%s)
+        ON CONFLICT (owner_player_id,request_id) DO NOTHING RETURNING id""",
+        (receipt["saleId"], player["id"], rid, digest, Jsonb(receipt), now)).fetchone()
+    require(row, "IDEMPOTENCY_CONFLICT", "이미 처리된 판매 요청입니다.")
+    return receipt
+
+
+def barter(data, payment, price):
+    require(data["coins"] >= payment.cashP, "INSUFFICIENT_COINS", "현금이 부족합니다.")
+    total = payment.cashP
+    for key, count in payment.materials.items():
+        stock = group(key)
+        require(key in catalog()[stock] and data.get(stock, {}).get(key, 0) >= count,
+                "INSUFFICIENT_ITEMS", "납부 재료를 확인하세요.")
+        value = (catalog()[stock][key]["valueP"] if stock == "materials"
+                 else policies()["refined-material-prices"]["prices"][key])
+        total += value * count
+    require(total >= price, "INVALID_STATE", "현금과 재료의 합산 가치가 부족합니다.")
+    return payment.model_dump()
+
+
+@lru_cache(maxsize=1)
+def cards():
+    return yaml.safe_load(collect()["ledger/items/skillcards.yaml"])["data"]["cards"]
+
+
+def card_info(data, key, spec):
+    return dict(cardId=key, definitionVersion=spec["version"], nameTranslations=names(spec),
+                grantsSkill=spec["grantsSkill"], literacyRequired=spec["literacyRequired"],
+                learned=spec["grantsSkill"] in data["skills"])
+
+
+def bookshop(db, player, facility, now):
+    city = facilities()[facility]["cityId"]
+    data = player["data"]
+    require(any(r["playerId"] == player["id"] and r["cityId"] == city and r["source"] in ("initial", "purchase")
+                and r["startsAt"] <= now < r["expiresAt"] for r in data.get("citizenships", [])),
+            "BOOKSHOP_ACCESS_REQUIRED", "현지 시민권을 확인하세요.")
+    rate = city_rate(db, city, now)
+    return [dict(card_info(data, key, spec), owned=key in data.get("skillCards", {}),
+                 priceP=(rate * spec["basePriceP"] + 5000) // 10000)
+            for key, spec in cards().items() if not spec.get("purchaseFacilityIds") or facility in spec["purchaseFacilityIds"]]
+
+
+def card_list(data):
+    return dict(playerVersion=data["version"], cards=[
+        dict(card_info(data, key, row["definitionSnapshot"]), currentLiteracy=data["skills"].get("literacy", 0),
+             acquiredAt=row["acquiredAt"], source=row["source"], storage="ACCOUNT", expiresAt=None)
+        for key, row in data.get("skillCards", {}).items()])
+
+
+def card_command(db, player, body, key, facility, now):
+    data = player["data"]
+    rid = str(body.requestId)
+    receipts = data.setdefault("skillCardReceipts", {})
+    require(rid not in receipts, "IDEMPOTENCY_CONFLICT", "이미 처리한 카드 요청입니다.")
+    owned = data.setdefault("skillCards", {})
+    command = dict(kind="purchase" if facility else "use", cardId=key)
+    if facility:
+        entry = next((e for e in bookshop(db, player, facility, now) if e["cardId"] == key), None)
+        require(entry, "SKILL_CARD_NOT_SOLD", "이 서점에서 판매하지 않는 스킬카드입니다.")
+        require(not entry["learned"], "SKILL_ALREADY_LEARNED", "이미 습득한 스킬입니다.")
+        require(not entry["owned"], "SKILL_CARD_ALREADY_OWNED", "이미 보관 중인 스킬카드입니다.")
+        require((entry["definitionVersion"], entry["priceP"]) == (body.definitionVersion, body.priceP),
+                "STATE_CHANGED", "스킬카드 가격과 버전을 확인하세요.")
+        require(data["coins"] >= body.priceP, "SKILL_CARD_MONEY_REQUIRED", "잔액이 부족합니다.")
+        command.update(facilityId=facility, definitionVersion=body.definitionVersion, priceP=body.priceP)
+        owned[key] = dict(source="purchase", sourceId=rid, acquiredAt=now, definitionSnapshot=cards()[key])
+        data["coins"] -= body.priceP
+        result = dict(cardId=key, priceP=body.priceP, storage="ACCOUNT", expiresAt=None)
+    else:
+        require(key in owned, "SKILL_CARD_NOT_OWNED", "보유한 스킬카드를 선택하세요.")
+        spec = owned[key]["definitionSnapshot"]
+        skill = spec["grantsSkill"]
+        require(skill not in data["skills"], "SKILL_ALREADY_LEARNED", "이미 습득한 스킬입니다.")
+        require(data["skills"].get("literacy", 0) >= spec["literacyRequired"],
+                "SKILL_CARD_LITERACY_REQUIRED", "문해 레벨이 부족합니다.")
+        del owned[key]
+        data["skills"][skill] = 0
+        data.setdefault("skillGrowthBaselines", {})[skill] = 0
+        result = dict(cardId=key, skillId=skill, level=0)
+    receipts[rid] = dict(requestId=rid, command=command, result=result, completedAt=now)
+    return receipts[rid]

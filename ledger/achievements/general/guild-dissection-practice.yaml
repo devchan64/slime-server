@@ -1,0 +1,17 @@
+managementId: config.achievements.general.guild-dissection-practice
+data:
+  scope: GENERAL
+  name: 온전한 재료를 다루는 첫 수업
+  englishName: The First Lesson in Handling Materials
+  revision: 1
+  cp: 0
+  sp: 0
+  skills: []
+  completionRecordOnly: true
+  checklist:
+    complete_guild_lesson:
+      description: 하린에게 단백질젤리를 전달하여 해부 입문 수업 완료
+      englishDescription: Complete Harin's introductory dissection lesson by delivering protein jelly.
+      event: event_completed
+      eventId: main-guild-dissection-practice
+      target: 1

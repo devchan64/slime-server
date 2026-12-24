@@ -1,0 +1,16 @@
+managementId: config.achievements.general-hunt-sand-scorpion
+data:
+  scope: GENERAL
+  repeat: ONCE
+  name: 모래집게전갈 첫 사냥
+  englishName: First Sand Pincer Scorpion Hunt
+  revision: 1
+  cp: 1
+  sp: 1
+  checklist:
+    hunt_once:
+      description: 모래집게전갈 한 마리 실제 처치
+      englishDescription: Defeat one Sand Pincer Scorpion.
+      event: species_hunt
+      eventId: sand-scorpion
+      target: 1

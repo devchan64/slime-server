@@ -1,0 +1,35 @@
+managementId: config.monster-spawns.index
+data:
+  version: 1
+  includes:
+    maps:
+      meadow: maps/meadow.yaml
+      grove: maps/grove.yaml
+      mist-lake: maps/mist-lake.yaml
+      wind-hills: maps/wind-hills.yaml
+      ash-edge: maps/ash-edge.yaml
+      boar-ridge: maps/boar-ridge.yaml
+      broken-quarry: maps/broken-quarry.yaml
+      cinder-path: maps/cinder-path.yaml
+      clover-bank: maps/clover-bank.yaml
+      crystal-cut: maps/crystal-cut.yaml
+      dawn-overlook: maps/dawn-overlook.yaml
+      dry-creek: maps/dry-creek.yaml
+      lantern-wood: maps/lantern-wood.yaml
+      moss-clearing: maps/moss-clearing.yaml
+      old-orchard: maps/old-orchard.yaml
+      pebble-shore: maps/pebble-shore.yaml
+      reed-crossing: maps/reed-crossing.yaml
+      root-trail: maps/root-trail.yaml
+      silver-marsh: maps/silver-marsh.yaml
+      windrow-road: maps/windrow-road.yaml
+      granary-flats: maps/granary-flats.yaml
+      mill-ridge: maps/mill-ridge.yaml
+      brine-bank: maps/brine-bank.yaml
+      salt-flat: maps/salt-flat.yaml
+      old-boundary-gate: maps/old-boundary-gate.yaml
+  deferredMaps:
+  - windrow-road
+  - mill-ridge
+  - brine-bank
+  - salt-flat

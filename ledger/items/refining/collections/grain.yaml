@@ -1,0 +1,11 @@
+managementId: config.refining.collections.grain
+data:
+  version: 2
+  processingMethod: refining
+  outputs:
+    low:
+      materialId: grain-flour-low
+      name: 하급 정제 곡물가루
+      englishName: Low-grade Grain Flour
+      # 단위 기준: 제분한 곡물가루 규격 한 봉 100g. 등급은 순도·선별 차이이며 규격 중량은 같다.
+      weightG: 100

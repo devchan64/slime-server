@@ -1,0 +1,11 @@
+managementId: config.materials.reed-fiber
+data:
+  name: 갈대 섬유
+  englishName: Reed Fiber
+  description: 갈대 섬유 제작 재료.
+  valueP: 1
+  # 기본 단위 보완: 토끼 섬유와 교환 가능한 제작 단위에 맞춰 건조 섬유 묶음을 50g으로 통일한다.
+  weightG: 50
+  sources:
+  - monster_drop
+  processingStage: raw

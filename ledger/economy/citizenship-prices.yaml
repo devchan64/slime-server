@@ -1,0 +1,5 @@
+managementId: config.economy.citizenship-prices
+data:
+  version: 3
+  issuanceBasePriceP: 100
+  quoteSeconds: 60

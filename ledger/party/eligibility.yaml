@@ -1,0 +1,8 @@
+managementId: config.party.eligibility
+data:
+  version: 1
+  toleranceBasisPoints: 2000
+  maximumPartyMembers: 4
+  maximumBorrowers: 3
+  loanDurationDays: 7
+  loanComparison: snapshot

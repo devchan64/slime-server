@@ -1,0 +1,5 @@
+managementId: config.monster-encounters.boar
+data:
+  speciesId: ridge-boar
+  sizeClass: medium
+  enemyCount: 1

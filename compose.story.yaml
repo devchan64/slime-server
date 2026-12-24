@@ -1,0 +1,11 @@
+services:
+  api:
+    environment:
+      SLIME_STORY_ASSET_ROOT: /srv/story-source
+    volumes:
+      - type: bind
+        source: ${SLIME_STORY_ASSET_ROOT:?}/assets/story/illustrations
+        target: /srv/story-source/assets/story/illustrations
+        read_only: true
+        bind:
+          create_host_path: false

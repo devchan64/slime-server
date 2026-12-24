@@ -1,0 +1,14 @@
+managementId: config.monsters.species.reed-crawler
+data:
+  name: 갈대등벌레
+  englishName: Reed Crawler
+  hp: 20
+  defense: 2
+  body: 1
+  supportLevel: 0
+  attackPercent: 45
+  speed: 3
+  move: 2
+  range:
+  - 1
+  - 1

@@ -1,0 +1,55 @@
+managementId: config.monster-spawns.maps.dawn-overlook
+data:
+- id: dawn-overlook-slime-fixed
+  kind: passive
+  encounterId: passive
+  disposition: PASSIVE
+  aggroRange: 2
+  placement:
+    type: FIXED
+    positions:
+    - column: 14
+      row: 11
+    - column: 18
+      row: 11
+    - column: 14
+      row: 15
+  respawnSeconds: 30
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 3
+- id: dawn-overlook-wild
+  kind: aggro
+  encounterId: boar
+  disposition: AGGRESSIVE
+  aggroRange: 2
+  placement:
+    type: RANDOM
+    count: 3
+    center:
+      column: 7
+      row: 8
+    radius: 5
+  respawnSeconds: 90
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 3
+- id: dawn-overlook-secondary
+  kind: aggro
+  encounterId: fox
+  disposition: AGGRESSIVE
+  aggroRange: 2
+  placement:
+    type: RANDOM
+    count: 2
+    center:
+      column: 25
+      row: 11
+    radius: 5
+  respawnSeconds: 90
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 3

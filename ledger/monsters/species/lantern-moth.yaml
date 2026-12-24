@@ -1,0 +1,14 @@
+managementId: config.monsters.species.lantern-moth
+data:
+  name: 등불나방
+  englishName: Lantern Moth
+  hp: 16
+  defense: 1
+  body: 1
+  supportLevel: 0
+  attackPercent: 40
+  speed: 6
+  move: 3
+  range:
+  - 1
+  - 1

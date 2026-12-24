@@ -1,0 +1,53 @@
+managementId: config.monster-spawns.maps.wind-hills
+data:
+- id: wind-hills-slimes
+  kind: passive
+  encounterId: passive
+  disposition: PASSIVE
+  aggroRange: 2
+  placement:
+    type: RANDOM
+    center:
+      column: 7
+      row: 5
+    radius: 4
+    count: 3
+  respawnSeconds: 30
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 3
+- id: wind-hills-boars
+  kind: aggro
+  encounterId: boar
+  disposition: AGGRESSIVE
+  aggroRange: 2
+  placement:
+    type: RANDOM
+    center:
+      column: 24
+      row: 8
+    radius: 4
+    count: 3
+  respawnSeconds: 90
+  movement:
+    mode: ROAM
+    interval: 8
+    radius: 3
+- id: wind-hills-rabbits
+  kind: passive
+  encounterId: rabbit
+  disposition: PASSIVE
+  aggroRange: 2
+  placement:
+    type: RANDOM
+    center:
+      column: 7
+      row: 24
+    radius: 4
+    count: 2
+  respawnSeconds: 90
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 3

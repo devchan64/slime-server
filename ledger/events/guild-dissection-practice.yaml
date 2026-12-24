@@ -1,0 +1,5 @@
+managementId: config.events.guild-dissection-practice
+data:
+  version: 1
+  eventId: main-guild-dissection-practice
+  achievementId: general-guild-dissection-practice

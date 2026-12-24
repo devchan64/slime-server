@@ -1,0 +1,11 @@
+managementId: config.materials.crystal-grit
+data:
+  name: 결정 가루
+  englishName: Crystal Grit
+  description: 결정 가루 제작 재료.
+  valueP: 10
+  # 기본 단위 보완: 결정 가루 한 봉을 100g으로 통일한다.
+  weightG: 100
+  sources:
+  - monster_drop
+  processingStage: raw

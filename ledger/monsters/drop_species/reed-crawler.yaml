@@ -1,0 +1,9 @@
+managementId: config.monsters.drops.reed-crawler
+data:
+  humanoid: false
+  coins: 0
+  materials:
+  - materialId: reed-fiber
+    chanceBasisPoints: 7500
+    minimum: 1
+    maximum: 2

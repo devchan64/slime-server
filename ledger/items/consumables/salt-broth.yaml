@@ -1,0 +1,17 @@
+managementId: config.consumables.salt-broth
+data:
+  name: 따뜻한 소금국
+  englishName: Warm Salt Broth
+  description: 여행자를 위한 묽은 국물
+  valueP: 8
+  # 기본 단위 보완: 물 두 단위 기반의 1회분 국물을 200g으로 둔다. 증발·용질은 기본 단위에 포함한다.
+  weightG: 200
+  stackLimit: 20
+  effect: restore_hp
+  restorationHp: 2
+  recipe:
+  - materialId: purified-salt-low
+    quantity: 1
+  - materialId: clean-water
+    quantity: 2
+  craftSeconds: 60

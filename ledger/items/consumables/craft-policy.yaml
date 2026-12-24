@@ -1,0 +1,9 @@
+managementId: config.consumables.craft-policy
+data:
+  version: 2
+  feePercentOfReferencePrice: 10
+  minimumFeeP: 1
+  claim: manual
+  progressWhileOffline: true
+  cancellationAfterContract: false
+  itemIds: [clean-bandage, cooling-wrap, gel-ration, herb-poultice, salt-broth, trail-biscuit, trail-chalk, scent-sachet, moth-lamp]

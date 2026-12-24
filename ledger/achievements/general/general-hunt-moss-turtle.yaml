@@ -1,0 +1,16 @@
+managementId: config.achievements.general-hunt-moss-turtle
+data:
+  scope: GENERAL
+  repeat: ONCE
+  name: 이끼등거북 첫 사냥
+  englishName: First Mossback Turtle Hunt
+  revision: 1
+  cp: 1
+  sp: 1
+  checklist:
+    hunt_once:
+      description: 이끼등거북 한 마리 실제 처치
+      englishDescription: Defeat one Mossback Turtle.
+      event: species_hunt
+      eventId: moss-turtle
+      target: 1

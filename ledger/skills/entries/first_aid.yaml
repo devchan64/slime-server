@@ -1,0 +1,9 @@
+managementId: config.skills.entries.first-aid
+data:
+  name: 응급처치
+  icon: ◈
+  description: 비전투 상태에서 붕대로 부상을 처치하는 스킬입니다.
+  initial: false
+  english:
+    name: First Aid
+    description: Treat injuries with bandages outside battle.

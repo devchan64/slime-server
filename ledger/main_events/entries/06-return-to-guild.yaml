@@ -1,0 +1,30 @@
+managementId: config.main-events.main-trade-route-return-to-guild
+data:
+  eventId: main-trade-route-return-to-guild
+  version: 1
+  type: main
+  title: 다시 잇는 약속
+  storylineId: three-town-trade-route
+  sequence: 6
+  previousEventId: main-trade-route-packing-trial
+  giverNpcId: stonewarm-factor
+  receiverNpcId: iseulon-registrar
+  objective:
+    type: deliver_items
+    items:
+    - itemId: reed-fiber
+      quantity: 1
+  reward:
+    moneyP: 8
+  dialogue:
+    offer: 하린에게 섬유 견본 하나를 전달해 주세요. 도시마다 같은 품질을 설명하도록 합의했어요.
+    progress: 돌아가서 길드 접수원에게 직접 전달해 주세요.
+    complete: 길의 이름과 품질, 납기를 맞추는 첫 걸음이 끝났어요. 다음 이야기는 이 기록에서 이어집니다.
+  english:
+    title: Renewing Our Promise
+    dialogue:
+      offer: Take one fiber sample to Harin. We have agreed to describe quality consistently
+        across the towns.
+      progress: Return to the guild and deliver it to the registrar in person.
+      complete: Our first step toward matching route names, quality, and delivery times
+        is complete. The next story will build on this record.

@@ -1,0 +1,9 @@
+managementId: config.equipment.repair
+data:
+  version: 1
+  maximumLoss: 1
+  missingPointsPerP: 5
+  minimumCostP: 1
+  minimumMaximumBeforeRepair: 2
+  durationSeconds: 60
+  claim: manual

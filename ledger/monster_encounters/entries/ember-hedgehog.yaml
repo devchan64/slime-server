@@ -1,0 +1,5 @@
+managementId: config.monster-encounters.ember-hedgehog
+data:
+  speciesId: ember-hedgehog
+  sizeClass: small
+  enemyCount: 1

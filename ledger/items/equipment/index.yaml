@@ -1,0 +1,15 @@
+managementId: config.equipment.index
+data:
+  version: 1
+  closedSupplyItemIds: []
+  includes:
+    items:
+      iron-longsword: items/iron-longsword.yaml
+      leather-vest: items/leather-vest.yaml
+      reed-cloak: items/reed-cloak.yaml
+      survey-lens: items/survey-lens.yaml
+      trail-boots: items/trail-boots.yaml
+      training-longsword: items/training-longsword.yaml
+      mist-membrane-cloak: items/mist-membrane-cloak.yaml
+      sand-chitin-vest: items/sand-chitin-vest.yaml
+      crystal-wing-boots: items/crystal-wing-boots.yaml

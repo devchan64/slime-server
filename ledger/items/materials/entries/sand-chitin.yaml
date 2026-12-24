@@ -1,0 +1,11 @@
+managementId: config.materials.sand-chitin
+data:
+  name: 모래 키틴질
+  englishName: Sand Chitin
+  description: 모래집게전갈에게서 얻는 수집품. 모래껍질 조끼 제작에 사용한다.
+  valueP: 6
+  # 기본 단위 보완: 갑각 조각의 공통 운반 단위 300g을 적용한다.
+  weightG: 300
+  sources:
+  - monster_drop
+  processingStage: raw

@@ -1,0 +1,14 @@
+managementId: config.monsters.species.field-rabbit
+data:
+  name: 들토끼
+  englishName: Field Rabbit
+  hp: 14
+  defense: 1
+  body: 1
+  supportLevel: 0
+  attackPercent: 30
+  speed: 7
+  move: 3
+  range:
+  - 1
+  - 1

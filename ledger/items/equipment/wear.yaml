@@ -1,0 +1,5 @@
+managementId: config.equipment.wear
+data:
+  version: 2
+  chanceBasisPoints: 1000
+  loss: 1

@@ -1,0 +1,31 @@
+managementId: config.main-events.main-trade-route-reed-sample
+data:
+  eventId: main-trade-route-reed-sample
+  version: 1
+  type: main
+  title: 장부와 갈대
+  storylineId: three-town-trade-route
+  sequence: 3
+  previousEventId: main-trade-route-shared-supplies
+  giverNpcId: reedhaven-archivist
+  receiverNpcId: reedhaven-steward
+  objective:
+    type: deliver_items
+    items:
+    - itemId: reed-fiber
+      quantity: 2
+  reward:
+    moneyP: 6
+  dialogue:
+    offer: 다온에게 갈대 섬유 두 개를 전해 주세요. 납품에 쓰는 재료 설명을 맞추려 합니다.
+    progress: 섬유와 기록을 대조하되 몬스터의 위험도를 여기서 단정하지는 않아요.
+    complete: 이 재료를 부르는 이름부터 달랐군요. 공방과도 기준을 맞춰야겠어요.
+  english:
+    title: Ledgers and Reeds
+    dialogue:
+      offer: Take two bundles of reed fiber to Daon. We want consistent descriptions of
+        the materials we deliver.
+      progress: We compare the fiber with our records, without drawing conclusions about
+        monster danger here.
+      complete: Even the names for this material differ. We should agree on standards
+        with the workshop too.

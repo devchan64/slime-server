@@ -1,0 +1,8 @@
+managementId: config.skills.first-aid-policy
+data:
+  version: 1
+  minimumUseLevel: 1
+  literacyRequired: 2
+  restorationHp: 5
+  consumableId: clean-bandage
+  consumedOnSuccess: 1

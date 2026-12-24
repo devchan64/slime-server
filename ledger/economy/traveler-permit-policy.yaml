@@ -1,0 +1,7 @@
+managementId: config.economy.traveler-permit-policy
+data:
+  version: 1
+  valueP: 5
+  issuancePriceP: 5
+  validitySeconds: 604800
+  quoteSeconds: 60

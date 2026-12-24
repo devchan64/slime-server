@@ -1,0 +1,10 @@
+managementId: config.materials.clean-water
+data:
+  name: 정제수
+  englishName: Clean Water
+  description: 정제수 제작 재료.
+  valueP: 1
+  # 기본 단위 보완: 보조 재료 한 단위는 정제수 100mL이며 물의 밀도 1g/mL를 적용한다.
+  weightG: 100
+  sources: []
+  processingStage: processed

@@ -1,0 +1,50 @@
+managementId: config.production.material-recipes
+data:
+  version: 2
+  policy:
+    version: 1
+    feePercentOfReferencePrice: 10
+    minimumFeeP: 1
+    claim: manual
+    progressWhileOffline: true
+    cancellationAfterContract: false
+  items:
+    woven-cloth:
+      version: 2
+      name: 표준 직물
+      englishName: Woven Cloth
+      valueP: 6
+      # 후속 제작에 사용하는 표준 한 단위의 건조 중량(g). 부산물·공정수는 제외한다.
+      weightG: 100
+      craftSeconds: 60
+      slotId: fiber
+      defaultMaterialId: rabbit-thread-low
+      allowedMaterialIds: [rabbit-thread-low, reed-thread-low]
+      requiredQuantity: 2
+      contributionWeight: 1
+    fiber-cord:
+      version: 2
+      name: 표준 섬유끈
+      englishName: Fiber Cord
+      valueP: 6
+      # 후속 제작에 사용하는 표준 한 단위의 건조 중량(g). 부산물·공정수는 제외한다.
+      weightG: 50
+      craftSeconds: 30
+      slotId: fiber
+      defaultMaterialId: rabbit-thread-low
+      allowedMaterialIds: [rabbit-thread-low, reed-thread-low]
+      requiredQuantity: 2
+      contributionWeight: 1
+    leather-cord:
+      version: 2
+      name: 표준 가죽끈
+      englishName: Leather Cord
+      valueP: 17
+      # 후속 제작에 사용하는 표준 한 단위의 건조 중량(g). 부산물·공정수는 제외한다.
+      weightG: 100
+      craftSeconds: 45
+      slotId: leather
+      defaultMaterialId: tanned-leather-low
+      allowedMaterialIds: [tanned-leather-low, tanned-leather-medium, tanned-leather-high]
+      requiredQuantity: 1
+      contributionWeight: 1

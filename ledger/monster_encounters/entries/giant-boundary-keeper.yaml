@@ -1,0 +1,6 @@
+managementId: config.monster-encounters.giant-boundary-keeper
+data:
+  speciesId: giant
+  sizeClass: large
+  enemyCount: 1
+  skillVariantId: giant-boundary-keeper

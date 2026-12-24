@@ -1,0 +1,14 @@
+managementId: config.monsters.species.ash-fox
+data:
+  name: 잿빛여우
+  englishName: Ash Fox
+  hp: 30
+  defense: 2
+  body: 2
+  supportLevel: 0
+  attackPercent: 80
+  speed: 9
+  move: 4
+  range:
+  - 1
+  - 1

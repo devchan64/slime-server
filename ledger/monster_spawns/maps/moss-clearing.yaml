@@ -1,0 +1,70 @@
+managementId: config.monster-spawns.maps.moss-clearing
+data:
+- id: moss-clearing-slime-fixed
+  kind: passive
+  encounterId: passive
+  disposition: PASSIVE
+  aggroRange: 2
+  placement:
+    type: FIXED
+    positions:
+    - column: 14
+      row: 14
+    - column: 18
+      row: 14
+    - column: 14
+      row: 18
+  respawnSeconds: 30
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 3
+- id: moss-clearing-wild
+  kind: strong
+  encounterId: strong
+  disposition: AGGRESSIVE
+  aggroRange: 2
+  placement:
+    type: RANDOM
+    count: 3
+    center: &id001
+      column: 7
+      row: 8
+    radius: 5
+  respawnSeconds: 90
+  movement:
+    mode: STATIONARY
+    interval: 12
+    radius: 3
+- id: moss-clearing-secondary
+  kind: passive
+  encounterId: moth
+  disposition: PASSIVE
+  aggroRange: 2
+  placement:
+    type: RANDOM
+    count: 2
+    center:
+      column: 23
+      row: 24
+    radius: 5
+  respawnSeconds: 90
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 3
+- id: moss-clearing-moss-turtle
+  kind: passive
+  encounterId: moss-turtle
+  disposition: PASSIVE
+  aggroRange: 2
+  placement:
+    type: RANDOM
+    count: 2
+    center: *id001
+    radius: 5
+  respawnSeconds: 90
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 3

@@ -1,0 +1,16 @@
+managementId: config.achievements.general-hunt-stone-crab
+data:
+  scope: GENERAL
+  repeat: ONCE
+  name: 돌껍질게 첫 사냥
+  englishName: First Stone Crab Hunt
+  revision: 1
+  cp: 1
+  sp: 1
+  checklist:
+    hunt_once:
+      description: 돌껍질게 한 마리 실제 처치
+      englishDescription: Defeat one Stone Crab.
+      event: species_hunt
+      eventId: stone-crab
+      target: 1

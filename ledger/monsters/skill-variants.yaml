@@ -1,0 +1,71 @@
+managementId: config.monsters.skill-variants
+data:
+  version: 1
+  variants:
+    giant-sword-keeper:
+      name: 고목 검지기
+      englishName: Treant Sword Keeper
+      baseSpecies: giant
+      attributes:
+        body: 8
+        intellect: 3
+        spirit: 3
+      skills:
+        physical_activity: 3
+        longsword_technique: 7
+      feedingAnatomy: false
+      weaponDefinitionId: iron-longsword
+    giant-boundary-keeper:
+      name: 고목 경계지기
+      englishName: Treant Boundary Keeper
+      baseSpecies: giant
+      attributes:
+        body: 9
+        intellect: 3
+        spirit: 3
+      skills:
+        physical_activity: 4
+        longsword_technique: 7
+      feedingAnatomy: false
+      weaponDefinitionId: iron-longsword
+    giant-ember-reader:
+      name: 잿불 기억꾼
+      englishName: Ember Rememberer
+      baseSpecies: giant
+      attributes:
+        body: 5
+        intellect: 5
+        spirit: 6
+      skills:
+        physical_activity: 1
+        fire_magic: 7
+        healing_magic: 1
+      feedingAnatomy: false
+      weaponDefinitionId: null
+    giant-frost-reader:
+      name: 서리 기억꾼
+      englishName: Frost Rememberer
+      baseSpecies: giant
+      attributes:
+        body: 6
+        intellect: 5
+        spirit: 6
+      skills:
+        physical_activity: 1
+        ice_magic: 7
+        healing_magic: 4
+      feedingAnatomy: false
+      weaponDefinitionId: null
+    beast-elder:
+      name: 늙은 덤불송곳니
+      englishName: Elder Bramblefang
+      baseSpecies: beast
+      attributes:
+        body: 10
+        intellect: 2
+        spirit: 1
+      skills:
+        physical_activity: 5
+        hunting: 7
+      feedingAnatomy: true
+      weaponDefinitionId: null

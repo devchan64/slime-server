@@ -1,0 +1,6 @@
+managementId: config.facilities.stonewarm-market
+data:
+  version: 1
+  name: 시장
+  cityId: stonewarm
+  kind: market

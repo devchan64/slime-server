@@ -1,0 +1,129 @@
+"""대여 계약의 전투 시작 및 종료를 전투 명령과 같은 트랜잭션으로 처리한다."""
+
+from psycopg.types.json import Jsonb
+
+from app.postgres_game_combat import player_stats
+from app.rule_errors import require, RuleError
+from slime_core.battle_spawn_positions import select_battle_positions
+from slime_core.player_precision import read_attribute_hundredths
+from slime_core.health_precision import read_health_hundredths, write_health_hundredths
+
+
+def deploy(db, player, battle, now, fields):
+    from app.postgres_game_movement import fit_spawns
+    deploy_party(db, player, battle, now, fields)
+    fit_spawns(battle)
+
+
+def deploy_party(db, player, battle, now, fields):
+    from app.postgres_game_tactics import capture_tactics
+
+    data = player["data"]
+    hero = battle["units"][0]
+    hero["equipment"] = data.get("equipmentLoadout") or {"slots": {}}
+    hero["maxHp"] = 5 + read_attribute_hundredths(data, "body") * 5 // 100
+    hero["hpOffset"] = (-read_health_hundredths(data)) % 100
+    capture_tactics(hero, data)
+    if data.get("automaticPattern"):
+        from app.postgres_game_tactics import AutomaticBattlePattern
+        hero["automaticPattern"] = AutomaticBattlePattern.model_validate(data["automaticPattern"]).model_dump()
+    if not data.get("borrowedPartyLoanIds"):
+        return
+    from app.postgres_game_guild import project_formation
+
+    selected, excluded = project_formation(db, player, now, fields)
+    battle["excludedSupporters"] = excluded
+    if not selected:
+        return
+    from app.postgres_game_rewards import reward_snapshot
+
+    battle["partyRewardSnapshot"] = reward_snapshot(battle, [r[0] for r in selected]).model_dump(mode="json")
+    hero, *enemies = battle["units"]
+    hero["name"] = player["data"]["name"]
+    try:
+        positions = select_battle_positions(battle["battlefield"], 1 + len(selected), len(enemies))
+    except ValueError as error:
+        raise RuleError("PARTY_FORMATION_INVALID", "전투 시작 칸과 편성 인원을 확인하세요.") from error
+    hero["position"] = positions["ally"][0]
+    for unit, pos in zip(enemies, positions["enemy"], strict=True):
+        unit["position"] = pos
+    allies = []
+    for (loan, health, member), pos in zip(selected, positions["ally"][1:], strict=True):
+        equipment = loan["equipment_state"] or loan["snapshot"].get(
+            "equipmentLoadout", {"version": 1, "slots": {}}
+        )
+        stats = dict(loan["snapshot"], equipmentLoadout=equipment)
+        attack, defense = player_stats(stats)
+        exact = read_health_hundredths(health)
+        owner = "loan:" + loan["id"]
+        allies.append(
+            dict(
+                id=owner,
+                owner=owner,
+                side="ally",
+                name=member["name"],
+                sourceKind=member["sourceKind"],
+                position=pos,
+                hp=(exact + 99) // 100,
+                hpOffset=(-exact) % 100,
+                maxHp=5 + read_attribute_hundredths(stats, "body") * 5 // 100,
+                automaticPattern=stats.get("automaticPattern"),
+                attack=attack,
+                defense=defense,
+                range=[1, 1],
+                equipment=equipment,
+                baseStats=dict(
+                    attributes=stats["attributes"],
+                    skills=stats.get("skills", {}),
+                    **{
+                        k: stats[k]
+                        for k in ("attributePrecisionPolicyVersion", "attributeFractionHundredths")
+                        if k in stats
+                    },
+                ),
+            )
+        )
+        capture_tactics(allies[-1], stats)
+        health = dict(health, battleId=battle["id"], mode="IN_BATTLE", version=health.get("version", 0) + 1)
+        for key in ("fieldRestStartedAt", "fieldRestSettledAt"):
+            health.pop(key, None)
+        changed = db.execute(
+            """UPDATE game.player_loans SET health_state=%s WHERE id=%s AND borrower_account_id=%s
+            AND expires_at>%s AND health_state->>'battleId' IS NULL""",
+            (Jsonb(health), loan["id"], player["id"], now),
+        )
+        require(changed.rowcount == 1, "STATE_CHANGED", "대여 계약이 변경되었습니다.")
+    battle["units"] = [hero, *allies, *enemies]
+
+
+def settle_support(db, player, battle, now):
+    for unit in battle["units"]:
+        if unit["side"] != "ally" or unit["id"] == player["id"]:
+            continue
+        require(
+            unit.get("owner") == unit["id"] and unit["id"].startswith("loan:"),
+            "INVALID_BATTLE",
+            "대여 소유자를 확인하세요.",
+        )
+        lid = unit["id"][5:]
+        row = db.execute(
+            """SELECT health_state FROM game.player_loans WHERE id=%s AND borrower_account_id=%s
+            AND health_state->>'battleId'=%s FOR UPDATE""",
+            (lid, player["id"], battle["id"]),
+        ).fetchone()
+        require(row, "INVALID_BATTLE", "대여 계약과 전투가 일치하지 않습니다.")
+        health = row["health_state"]
+        exact = max(0, unit["hp"] * 100 - unit["hpOffset"])
+        write_health_hundredths(health, exact, 5 + read_attribute_hundredths(health, "body") * 5 // 100)
+        health.update(
+            battleId=None,
+            mode="FIELD",
+            version=health["version"] + 1,
+            healthRecoveryPending=not exact,
+            healthBattleEndedAt=now,
+            lastSettledBattleId=battle["id"],
+        )
+        db.execute(
+            "UPDATE game.player_loans SET health_state=%s,equipment_state=%s WHERE id=%s",
+            (Jsonb(health), Jsonb(unit["equipment"]), lid),
+        )

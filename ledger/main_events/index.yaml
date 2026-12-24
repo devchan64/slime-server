@@ -1,0 +1,12 @@
+managementId: config.main-events.index
+data:
+  version: 1
+  includes:
+    events:
+      main-trade-route-first-delivery: entries/01-first-delivery.yaml
+      main-guild-dissection-practice: entries/01-guild-dissection-practice.yaml
+      main-trade-route-shared-supplies: entries/02-shared-supplies.yaml
+      main-trade-route-reed-sample: entries/03-reed-sample.yaml
+      main-trade-route-workshop-sample: entries/04-workshop-sample.yaml
+      main-trade-route-packing-trial: entries/05-packing-trial.yaml
+      main-trade-route-return-to-guild: entries/06-return-to-guild.yaml

@@ -1,0 +1,6 @@
+managementId: config.facilities.saltford-bookshop
+data:
+  version: 1
+  name: 서점
+  cityId: saltford
+  kind: bookshop

@@ -6,7 +6,7 @@ import yaml
 MANAGED_DOCUMENT_ID_PATTERN=re.compile(r'[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*\Z')
 
 
-class UniqueMappingYamlLoader(yaml.SafeLoader):
+class UniqueMappingYamlLoader(getattr(yaml, 'CSafeLoader', yaml.SafeLoader)):
     def construct_mapping(self,node,deep=False):
         current_mapping_record={}
         for current_key_node,current_value_node in node.value:

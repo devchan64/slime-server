@@ -1,0 +1,6 @@
+managementId: config.facilities.stonewarm-inn
+data:
+  version: 1
+  name: 여관
+  cityId: stonewarm
+  kind: inn

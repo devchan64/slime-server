@@ -1,0 +1,11 @@
+managementId: config.skills.entries.healing-magic
+data:
+  name: 회복마법
+  icon: ✚
+  description: 영성을 바탕으로 생체 손상을 회복하는 마법입니다. 부활·FP·AP·CP·SP 회복을 뜻하지 않으며 실제 시전 효과와 비용은
+    별도 전투 규격을 따릅니다.
+  initial: false
+  english:
+    name: Healing Magic
+    description: Use spiritual aptitude to repair living tissue. Does not grant resurrection
+      or restore FP, AP, CP, or SP. Casting effects and costs follow the combat specification.

@@ -1,0 +1,21 @@
+managementId: config.refining.policy
+data:
+  version: 1
+  depositMultiplier: 2
+  gradeRules:
+    low:
+      inputQuantity: 2
+      costP: 1
+      durationSeconds: 30
+    medium:
+      inputQuantity: 5
+      costP: 3
+      durationSeconds: 90
+    high:
+      inputQuantity: 10
+      costP: 8
+      durationSeconds: 240
+  cityGrades:
+    small: [low]
+    medium: [low, medium]
+    large: [low, medium, high]

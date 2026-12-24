@@ -1,0 +1,10 @@
+managementId: config.materials.salt
+data:
+  name: 소금
+  englishName: Salt
+  description: 소금 제작 재료.
+  valueP: 1
+  # 기본 단위 보완: 정제용 소금 한 봉을 50g으로 정의한다.
+  weightG: 50
+  sources: []
+  processingStage: raw

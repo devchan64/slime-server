@@ -1,0 +1,26 @@
+managementId: config.monster-encounters.index
+data:
+  version: 1
+  includes:
+    encounters:
+      passive: entries/passive.yaml
+      aggro: entries/aggro.yaml
+      strong: entries/strong.yaml
+      rabbit: entries/rabbit.yaml
+      moth: entries/moth.yaml
+      crawler: entries/crawler.yaml
+      crab: entries/crab.yaml
+      boar: entries/boar.yaml
+      fox: entries/fox.yaml
+      lizard: entries/lizard.yaml
+      giant-sword-keeper: entries/giant-sword-keeper.yaml
+      giant-boundary-keeper: entries/giant-boundary-keeper.yaml
+      giant-ember-reader: entries/giant-ember-reader.yaml
+      giant-frost-reader: entries/giant-frost-reader.yaml
+      beast-elder: entries/beast-elder.yaml
+      moss-turtle: entries/moss-turtle.yaml
+      orchard-moss-turtle: entries/orchard-moss-turtle.yaml
+      mist-frog: entries/mist-frog.yaml
+      sand-scorpion: entries/sand-scorpion.yaml
+      ember-hedgehog: entries/ember-hedgehog.yaml
+      crystal-bat: entries/crystal-bat.yaml

@@ -1,0 +1,9 @@
+managementId: config.skills.entries.science
+data:
+  name: 과학
+  icon: ⚗
+  description: 과학 스킬. 구체적인 습득 조건과 효과는 후속 설계 대상입니다.
+  initial: false
+  english:
+    name: "Science"
+    description: "Science skill. Acquisition requirements and effects are not yet defined."

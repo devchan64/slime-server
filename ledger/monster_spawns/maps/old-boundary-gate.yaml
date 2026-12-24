@@ -1,0 +1,72 @@
+managementId: config.monster-spawns.maps.old-boundary-gate
+data:
+- id: old-boundary-gate-slime-fixed
+  kind: passive
+  encounterId: passive
+  disposition: PASSIVE
+  aggroRange: 2
+  placement:
+    type: FIXED
+    positions:
+    - column: 14
+      row: 14
+    - column: 18
+      row: 14
+    - column: 14
+      row: 18
+  respawnSeconds: 30
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 3
+- id: old-boundary-gate-wild
+  kind: strong
+  encounterId: strong
+  disposition: AGGRESSIVE
+  aggroRange: 2
+  placement:
+    type: RANDOM
+    count: 3
+    center:
+      column: 8
+      row: 8
+    radius: 5
+  respawnSeconds: 90
+  movement:
+    mode: STATIONARY
+    interval: 12
+    radius: 3
+- id: old-boundary-gate-secondary
+  kind: aggro
+  encounterId: aggro
+  disposition: AGGRESSIVE
+  aggroRange: 2
+  placement:
+    type: RANDOM
+    count: 2
+    center:
+      column: 24
+      row: 24
+    radius: 5
+  respawnSeconds: 90
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 3
+- id: old-boundary-gate-giant-greatsword-keeper
+  kind: strong
+  encounterId: giant-boundary-keeper
+  disposition: PASSIVE
+  aggroRange: 2
+  placement:
+    type: RANDOM
+    count: 1
+    center:
+      column: 8
+      row: 8
+    radius: 5
+  respawnSeconds: 240
+  movement:
+    mode: STATIONARY
+    interval: 12
+    radius: 3

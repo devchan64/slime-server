@@ -1,0 +1,30 @@
+managementId: config.main-events.main-trade-route-first-delivery
+data:
+  eventId: main-trade-route-first-delivery
+  version: 1
+  type: main
+  title: 첫 납품
+  storylineId: three-town-trade-route
+  sequence: 1
+  previousEventId: null
+  giverNpcId: iseulon-registrar
+  receiverNpcId: iseulon-grocer
+  objective:
+    type: deliver_items
+    items:
+    - itemId: protein-jelly
+      quantity: 2
+  reward:
+    moneyP: 4
+  dialogue:
+    offer: 슬라임에서 얻은 단백질젤리 두 개를 모라에게 전해 주세요. 온전한 재료가 필요해요.
+    progress: 젤리는 익히면 푸딩 같은 맛이 나요. 출처와 수량부터 함께 확인해요.
+    complete: 작은 약속을 지켰군요. 다음 의뢰는 제가 소개하겠어요.
+  english:
+    title: First Delivery
+    dialogue:
+      offer: Please take two portions of protein jelly from slimes to Mora. We need intact
+        materials.
+      progress: The jelly tastes like pudding when cooked. Let us check its origin and
+        quantity first.
+      complete: You kept your promise. I will introduce your next task.

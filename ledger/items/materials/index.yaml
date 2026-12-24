@@ -1,0 +1,25 @@
+managementId: config.materials.index
+data:
+  version: 1
+  includes:
+    materials:
+      boar-bristle: entries/boar-bristle.yaml
+      clean-water: entries/clean-water.yaml
+      crab-shell: entries/crab-shell.yaml
+      crystal-grit: entries/crystal-grit.yaml
+      ember-ash: entries/ember-ash.yaml
+      grain: entries/grain.yaml
+      herb: entries/herb.yaml
+      hide: entries/hide.yaml
+      iron-ore: entries/iron-ore.yaml
+      moth-dust: entries/moth-dust.yaml
+      protein-jelly: entries/protein-jelly.yaml
+      rabbit-fiber: entries/rabbit-fiber.yaml
+      reed-fiber: entries/reed-fiber.yaml
+      salt: entries/salt.yaml
+      timber: entries/timber.yaml
+      moss-shell: entries/moss-shell.yaml
+      mist-membrane: entries/mist-membrane.yaml
+      sand-chitin: entries/sand-chitin.yaml
+      ember-spine: entries/ember-spine.yaml
+      crystal-wing-fiber: entries/crystal-wing-fiber.yaml

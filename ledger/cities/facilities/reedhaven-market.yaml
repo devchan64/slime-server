@@ -1,0 +1,6 @@
+managementId: config.facilities.reedhaven-market
+data:
+  version: 1
+  name: 시장
+  cityId: reedhaven
+  kind: market

@@ -1,0 +1,17 @@
+managementId: config.refining.collections.ember-ash
+data:
+  version: 2
+  outputs:
+    low:
+      materialId: ash-pigment-low
+      name: 하급 재 안료
+      englishName: Low-grade Ash Pigment
+      # 단위 기준: 체질·농축한 재 안료 한 봉 20g. 등급은 순도·선별 차이이며 규격 중량은 같다.
+      weightG: 20
+    medium:
+      materialId: ash-pigment-medium
+      name: 중급 재 안료
+      englishName: Mid-grade Ash Pigment
+      # 단위 기준: 체질·농축한 재 안료 한 봉 20g. 등급은 순도·선별 차이이며 규격 중량은 같다.
+      weightG: 20
+  processingMethod: refining

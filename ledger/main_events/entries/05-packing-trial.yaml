@@ -1,0 +1,29 @@
+managementId: config.main-events.main-trade-route-packing-trial
+data:
+  eventId: main-trade-route-packing-trial
+  version: 1
+  type: main
+  title: 납기를 지키는 포장
+  storylineId: three-town-trade-route
+  sequence: 5
+  previousEventId: main-trade-route-workshop-sample
+  giverNpcId: stonewarm-smith
+  receiverNpcId: stonewarm-factor
+  objective:
+    type: deliver_items
+    items:
+    - itemId: hide
+      quantity: 1
+  reward:
+    moneyP: 6
+  dialogue:
+    offer: 로엔에게 질긴 가죽 하나를 전달해 주세요. 운송 중 재료를 보호하는 견본입니다.
+    progress: 가격만 낮추다 물건이 상하면 점포의 약속도 무너집니다.
+    complete: 품질 기준과 필요한 시간을 함께 적겠습니다. 세 도시에 같은 설명이 전달되어야겠군요.
+  english:
+    title: Packing for Timely Delivery
+    dialogue:
+      offer: Take one tough hide to Roen. It is a sample for protecting materials in transit.
+      progress: If cutting prices leaves the goods damaged, the shop cannot keep its promises.
+      complete: I will record both the quality standards and the time needed. All three
+        towns should receive the same explanation.

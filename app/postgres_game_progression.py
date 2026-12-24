@@ -1,0 +1,101 @@
+"""성장 비용과 잔고 처리. 저장과 버전 증가는 명령 발행 시 한 번만 수행한다."""
+from app.rule_errors import require
+from app.postgres_game_inventory import catalog
+from slime_core.player_precision import capture_attribute_precision
+
+GROWTH_COST_DIVISOR = 4
+
+
+def growth_cost(count):
+    """1~20단계는 1~100, 이후에도 같은 제곱식으로 증가한다."""
+    if type(count) is not int or count < 0:
+        raise ValueError("성장 횟수는 0 이상의 정수여야 합니다.")
+    step = count + 1
+    return max(step, step * step // GROWTH_COST_DIVISOR)
+
+
+ATTRIBUTES = ("body", "intellect", "spirit")
+
+def validate_cp(data):
+    if any(type(data[k]) is not int or data[k] < 0 for k in ("cp", "cpGeneral", "cpSeasonal")):
+        raise ValueError("일반·시즌 CP 잔고는 0 이상의 정수여야 합니다.")
+    if data["cp"] != data["cpGeneral"] + data["cpSeasonal"]:
+        raise ValueError("CP 합계가 일반·시즌 잔고와 일치하지 않습니다.")
+
+
+def grant_cp(data, amount, scope):
+    validate_cp(data)
+    if type(amount) is not int or amount <= 0 or scope not in ("GENERAL", "SEASONAL"):
+        raise ValueError("CP 지급량 또는 분류가 올바르지 않습니다.")
+    data["cpGeneral" if scope == "GENERAL" else "cpSeasonal"] += amount
+    data["cp"] += amount
+
+
+def spend_cp(data, amount):
+    validate_cp(data)
+    if type(amount) is not int or amount <= 0:
+        raise ValueError("CP 소비량은 양의 정수여야 합니다.")
+    require(data["cp"] >= amount, "INSUFFICIENT_CP", "CP가 부족합니다.")
+    seasonal = min(data["cpSeasonal"], amount)
+    data["cpSeasonal"] -= seasonal
+    data["cpGeneral"] -= amount - seasonal
+    data["cp"] -= amount
+    return dict(general=amount-seasonal, seasonal=seasonal)
+
+
+def allocate(data, attribute):
+    require(attribute in ATTRIBUTES, "INVALID_ATTRIBUTE", "분배할 능력치를 선택하세요.")
+    _grow(data, "attributes", attribute)
+
+
+def grow_skill(data, skill):
+    require(skill in catalog()["skillIndex"]["includes"]["skills"] and skill in data["skills"], "INVALID_SKILL", "성장시킬 스킬을 선택하세요.")
+    _grow(data, "skills", skill)
+
+
+def growth_count(data, category, skill=None):
+    """CP는 합산, 스킬 지정 시에는 해당 스킬의 성장 횟수만 반환한다."""
+    require(category in ("attributes", "skills"), "INVALID_PROGRESSION", "성장 분류가 올바르지 않습니다.")
+    capture_attribute_precision(data)
+    attributes = list(data["attributes"].values())
+    require(all(type(level) is int and level >= 1 for level in attributes),
+            "INVALID_PROGRESSION", "성장 저장 상태가 올바르지 않습니다.")
+    if category == "attributes":
+        # 기존 저장본은 전 능력치를 1로 시작했다.
+        current_attribute_baselines = data.get("attributeGrowthBaselines", dict.fromkeys(ATTRIBUTES, 1))
+        require(isinstance(current_attribute_baselines, dict) and current_attribute_baselines.keys() == data["attributes"].keys()
+                and all(type(current_start_level) is int and 1 <= current_start_level <= data["attributes"][current_attribute_name]
+                        for current_attribute_name, current_start_level in current_attribute_baselines.items()),
+                "INVALID_PROGRESSION", "시작 능력치가 올바르지 않습니다.")
+        return sum(attributes) - sum(current_attribute_baselines.values())
+    require(skill is None or skill in data["skills"], "INVALID_SKILL", "보유 스킬을 선택하세요.")
+    total = 0
+    for key, level in data["skills"].items():
+        # 직전 저장 계약은 모든 스킬을 1레벨로 지급했다.
+        baseline = data.get("skillGrowthBaselines", {}).get(key, 1)
+        require(type(baseline) is int and baseline >= 0
+                and type(level) is int and level >= baseline,
+                "INVALID_PROGRESSION", "성장 저장 상태가 올바르지 않습니다.")
+        if skill is None or key == skill:
+            total += level - baseline
+    return total
+
+
+def _grow(data, category, key):
+    require(data["name"] is not None, "PLAYER_REQUIRED", "먼저 플레이어를 생성하세요.")
+    require(data["mode"] in ("LOBBY", "FIELD") and not data.get("battleId"),
+            "INVALID_STATE", "탐색 중 또는 로비에서 CP를 분배하세요.")
+    validate_cp(data)
+    count = growth_count(data, category, key if category == "skills" else None)
+    currency = "sp" if category == "skills" else "cp"
+    balance = data[currency]
+    require(type(balance) is int and balance >= 0, "INVALID_PROGRESSION", "성장 저장 상태가 올바르지 않습니다.")
+    code = "INSUFFICIENT_SP" if currency == "sp" else "INSUFFICIENT_CP"
+    message = "SP가 부족합니다." if currency == "sp" else "CP가 부족합니다."
+    cost = growth_cost(count)
+    require(balance >= cost, code, message)
+    if currency == "sp":
+        data["sp"] -= cost
+    else:
+        spend_cp(data, cost)
+    data[category][key] += 1

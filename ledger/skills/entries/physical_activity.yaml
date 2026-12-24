@@ -1,0 +1,9 @@
+managementId: config.skills.entries.physical-activity
+data:
+  name: 신체활동
+  icon: ◇
+  description: 걷기·달리기·뛰기·주먹질·발차기 · 레벨 1부터 일반 공격 스킬 포함
+  initial: true
+  english:
+    name: "Physical Activity"
+    description: "Walking, running, jumping, punching and kicking. Includes the basic attack skill from level 1."

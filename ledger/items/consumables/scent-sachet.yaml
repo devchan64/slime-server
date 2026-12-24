@@ -1,0 +1,17 @@
+managementId: config.consumables.scent-sachet
+data:
+  name: 향초 주머니
+  englishName: Scent Sachet
+  description: 향기로운 약초를 담은 길찾기 표식
+  valueP: 20
+  # 기본 단위 보완: 건조 약초 향낭 한 개를 붕대와 같은 소형 단위 50g으로 둔다.
+  weightG: 50
+  stackLimit: 20
+  effect: place_route_marker
+  validSeconds: 180
+  recipe:
+  - materialId: herb-extract-low
+    quantity: 2
+  - materialId: rabbit-thread-low
+    quantity: 1
+  craftSeconds: 60

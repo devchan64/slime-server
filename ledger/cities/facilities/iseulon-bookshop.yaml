@@ -1,0 +1,6 @@
+managementId: config.facilities.iseulon-bookshop
+data:
+  version: 1
+  name: 서점
+  cityId: iseulon
+  kind: bookshop

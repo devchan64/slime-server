@@ -1,0 +1,6 @@
+managementId: config.facilities.grainstead-workshop
+data:
+  version: 1
+  name: 대장간·공방
+  cityId: grainstead
+  kind: workshop

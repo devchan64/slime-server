@@ -1,0 +1,11 @@
+managementId: config.refining.collections.moss-shell
+data:
+  version: 2
+  processingMethod: refining
+  outputs:
+    low:
+      materialId: moss-plate-low
+      name: 하급 정제 이끼 갑각판
+      englishName: Low-grade Moss Plate
+      # 단위 기준: 일반 갑각판과 같은 규격의 이끼 갑각판 300g. 등급은 순도·선별 차이이며 규격 중량은 같다.
+      weightG: 300

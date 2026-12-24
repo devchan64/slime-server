@@ -1,0 +1,93 @@
+managementId: config.monsters.skills
+data:
+  version: 1
+  profiles:
+    slime:
+      spirit: 1
+      feedingAnatomy: false
+      skills:
+        physical_activity: 1
+    field-rabbit:
+      spirit: 1
+      feedingAnatomy: false
+      skills:
+        physical_activity: 2
+        hunting: 1
+    beast:
+      spirit: 1
+      feedingAnatomy: true
+      skills:
+        physical_activity: 4
+        hunting: 5
+    giant:
+      spirit: 4
+      feedingAnatomy: false
+      skills:
+        physical_activity: 3
+        healing_magic: 2
+    ash-fox:
+      spirit: 1
+      feedingAnatomy: true
+      skills:
+        physical_activity: 4
+        hunting: 4
+    crystal-lizard:
+      spirit: 1
+      feedingAnatomy: false
+      skills:
+        physical_activity: 3
+        hunting: 4
+    lantern-moth:
+      spirit: 1
+      feedingAnatomy: false
+      skills:
+        physical_activity: 3
+        hunting: 1
+    reed-crawler:
+      spirit: 1
+      feedingAnatomy: false
+      skills:
+        physical_activity: 2
+        hunting: 2
+    ridge-boar:
+      spirit: 1
+      feedingAnatomy: false
+      skills:
+        physical_activity: 4
+        hunting: 3
+    stone-crab:
+      spirit: 1
+      feedingAnatomy: false
+      skills:
+        physical_activity: 3
+        hunting: 3
+    moss-turtle:
+      spirit: 1
+      feedingAnatomy: false
+      skills:
+        physical_activity: 2
+        hunting: 1
+    mist-frog:
+      spirit: 1
+      feedingAnatomy: false
+      skills:
+        physical_activity: 2
+        hunting: 1
+    sand-scorpion:
+      spirit: 1
+      feedingAnatomy: false
+      skills:
+        physical_activity: 2
+        hunting: 1
+    ember-hedgehog:
+      spirit: 1
+      feedingAnatomy: false
+      skills:
+        physical_activity: 2
+        hunting: 1
+    crystal-bat:
+      spirit: 1
+      feedingAnatomy: false
+      skills:
+        physical_activity: 2
+        hunting: 1

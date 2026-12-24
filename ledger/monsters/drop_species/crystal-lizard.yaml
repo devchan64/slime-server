@@ -1,0 +1,9 @@
+managementId: config.monsters.drops.crystal-lizard
+data:
+  humanoid: false
+  coins: 0
+  materials:
+  - materialId: crystal-grit
+    chanceBasisPoints: 4500
+    minimum: 1
+    maximum: 2

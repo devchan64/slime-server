@@ -1,0 +1,292 @@
+managementId: config.skills.actions
+data:
+  version: 2
+  implementationStatus: server_ready
+  actions:
+    longsword_cut:
+      name: 베기
+      skillId: longsword_technique
+      requiredLevel: 1
+      apCost: 3
+      effect: physical_damage
+      powerBasisPoints: 11000
+      drainBasisPoints: 0
+      requiredEquipment: longsword
+      requiresFeedingAnatomy: false
+      status: confirmed
+      minimumRange: 1
+      maximumRange: 1
+    longsword_push_kick:
+      name: 밀치기
+      skillId: longsword_technique
+      requiredLevel: 3
+      apCost: 4
+      effect: physical_damage
+      powerBasisPoints: 8000
+      drainBasisPoints: 0
+      requiredEquipment: longsword
+      requiresFeedingAnatomy: false
+      status: confirmed
+      minimumRange: 1
+      maximumRange: 1
+    longsword_sweep:
+      name: 큰 궤적 베기
+      skillId: longsword_technique
+      requiredLevel: 3
+      apCost: 6
+      effect: physical_damage
+      powerBasisPoints: 20000
+      drainBasisPoints: 0
+      requiredEquipment: longsword
+      requiresFeedingAnatomy: false
+      status: confirmed
+      minimumRange: 1
+      maximumRange: 1
+    longsword_crushing_cut:
+      name: 분쇄 베기
+      skillId: longsword_technique
+      requiredLevel: 6
+      apCost: 10
+      effect: physical_damage
+      powerBasisPoints: 32500
+      drainBasisPoints: 0
+      requiredEquipment: longsword
+      requiresFeedingAnatomy: false
+      status: confirmed
+      minimumRange: 1
+      maximumRange: 1
+    longsword_harassing_cut:
+      name: 견제 베기
+      skillId: longsword_technique
+      requiredLevel: 8
+      apCost: 6
+      effect: physical_damage
+      powerBasisPoints: 11000
+      drainBasisPoints: 0
+      requiredEquipment: longsword
+      requiresFeedingAnatomy: false
+      status: confirmed
+      minimumRange: 1
+      maximumRange: 1
+    longsword_gap_thrust:
+      name: 틈새 찌르기
+      skillId: longsword_technique
+      requiredLevel: 12
+      apCost: 7
+      effect: physical_damage
+      powerBasisPoints: 16000
+      defenseBasisPoints: 5000
+      drainBasisPoints: 0
+      requiredEquipment: longsword
+      requiresFeedingAnatomy: false
+      status: confirmed
+      minimumRange: 1
+      maximumRange: 1
+    longsword_strong_strike:
+      name: 강격
+      skillId: longsword_technique
+      requiredLevel: 16
+      apCost: 10
+      effect: physical_damage
+      powerBasisPoints: 32500
+      drainBasisPoints: 0
+      requiredEquipment: longsword
+      requiresFeedingAnatomy: false
+      status: confirmed
+      minimumRange: 1
+      maximumRange: 1
+    hunting_strike:
+      name: 먹이 제압
+      skillId: hunting
+      requiredLevel: 1
+      apCost: 3
+      effect: physical_damage
+      powerBasisPoints: 10000
+      drainBasisPoints: 0
+      requiredEquipment: null
+      requiresFeedingAnatomy: false
+      status: confirmed
+      minimumRange: 1
+      maximumRange: 1
+    hunting_ambush:
+      name: 매복 급습
+      skillId: hunting
+      requiredLevel: 4
+      apCost: 6
+      effect: physical_damage
+      powerBasisPoints: 18000
+      drainBasisPoints: 0
+      requiredEquipment: null
+      requiresFeedingAnatomy: false
+      status: confirmed
+      minimumRange: 1
+      maximumRange: 1
+    hunting_draining_bite:
+      name: 포식의 일격
+      skillId: hunting
+      requiredLevel: 7
+      apCost: 10
+      effect: physical_drain
+      powerBasisPoints: 22000
+      drainBasisPoints: 2500
+      requiredEquipment: null
+      requiresFeedingAnatomy: true
+      status: confirmed
+      minimumRange: 1
+      maximumRange: 1
+    fire_bolt:
+      name: 불씨 탄
+      skillId: fire_magic
+      requiredLevel: 1
+      apCost: 4
+      effect: magic_damage
+      powerBasisPoints: 10000
+      drainBasisPoints: 0
+      requiredEquipment: null
+      requiresFeedingAnatomy: false
+      status: confirmed
+      minimumRange: 1
+      maximumRange: 2
+    fire_lance:
+      name: 화염 창
+      skillId: fire_magic
+      requiredLevel: 4
+      apCost: 7
+      effect: magic_damage
+      powerBasisPoints: 20000
+      drainBasisPoints: 0
+      requiredEquipment: null
+      requiresFeedingAnatomy: false
+      status: confirmed
+      minimumRange: 1
+      maximumRange: 2
+    fire_burst:
+      name: 집중 화염
+      skillId: fire_magic
+      requiredLevel: 7
+      apCost: 11
+      effect: magic_damage
+      powerBasisPoints: 30000
+      drainBasisPoints: 0
+      requiredEquipment: null
+      requiresFeedingAnatomy: false
+      status: confirmed
+      minimumRange: 1
+      maximumRange: 2
+    ice_shard:
+      name: 얼음 파편
+      skillId: ice_magic
+      requiredLevel: 1
+      apCost: 4
+      effect: magic_damage
+      powerBasisPoints: 8000
+      drainBasisPoints: 0
+      requiredEquipment: null
+      requiresFeedingAnatomy: false
+      status: confirmed
+      minimumRange: 1
+      maximumRange: 3
+    ice_lance:
+      name: 빙결 창
+      skillId: ice_magic
+      requiredLevel: 4
+      apCost: 7
+      effect: magic_damage
+      powerBasisPoints: 16000
+      drainBasisPoints: 0
+      requiredEquipment: null
+      requiresFeedingAnatomy: false
+      status: confirmed
+      minimumRange: 1
+      maximumRange: 3
+    ice_piercer:
+      name: 관통 고드름
+      skillId: ice_magic
+      requiredLevel: 7
+      apCost: 11
+      effect: magic_damage
+      powerBasisPoints: 24000
+      drainBasisPoints: 0
+      requiredEquipment: null
+      requiresFeedingAnatomy: false
+      status: confirmed
+      minimumRange: 1
+      maximumRange: 3
+    healing_weave:
+      name: 상처 엮기
+      skillId: healing_magic
+      requiredLevel: 1
+      apCost: 4
+      effect: healing
+      powerBasisPoints: 20000
+      drainBasisPoints: 0
+      requiredEquipment: null
+      requiresFeedingAnatomy: false
+      status: confirmed
+      minimumRange: 0
+      maximumRange: 2
+    healing_mend:
+      name: 상처 봉합
+      skillId: healing_magic
+      requiredLevel: 4
+      apCost: 7
+      effect: healing
+      powerBasisPoints: 40000
+      drainBasisPoints: 0
+      requiredEquipment: null
+      requiresFeedingAnatomy: false
+      status: confirmed
+      minimumRange: 0
+      maximumRange: 2
+    healing_restore:
+      name: 생명 회복
+      skillId: healing_magic
+      requiredLevel: 7
+      apCost: 11
+      effect: healing
+      powerBasisPoints: 60000
+      drainBasisPoints: 0
+      requiredEquipment: null
+      requiresFeedingAnatomy: false
+      status: confirmed
+      minimumRange: 0
+      maximumRange: 2
+    escort_protect:
+      name: 보호
+      skillId: escort_tactics
+      requiredLevel: 1
+      apCost: 2
+      effect: protect
+      powerBasisPoints: 10000
+      drainBasisPoints: 0
+      requiredEquipment: null
+      requiresFeedingAnatomy: false
+      status: confirmed
+      minimumRange: 1
+      maximumRange: 1
+    escort_rally_guard:
+      name: 방어 지휘
+      skillId: escort_tactics
+      requiredLevel: 4
+      apCost: 2
+      effect: rally_guard
+      powerBasisPoints: 10000
+      drainBasisPoints: 0
+      requiredEquipment: null
+      requiresFeedingAnatomy: false
+      status: confirmed
+      minimumRange: 1
+      maximumRange: 2
+    escort_swap_positions:
+      name: 자리 교대
+      skillId: escort_tactics
+      requiredLevel: 7
+      apCost: 3
+      effect: swap_positions
+      powerBasisPoints: 10000
+      drainBasisPoints: 0
+      requiredEquipment: null
+      requiresFeedingAnatomy: false
+      status: confirmed
+      minimumRange: 1
+      maximumRange: 1

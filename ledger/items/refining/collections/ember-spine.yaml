@@ -1,0 +1,13 @@
+managementId: config.refining.collections.ember-spine
+data:
+  version: 2
+  processingMethod: refining
+  outputs:
+    low:
+      materialId: fire-essence-low
+      name: 하급 불의 정수
+      englishName: Low-grade Fire Essence
+      # 단위 기준: 속성 정수 공통 규격인 농축 추출물 20g. 등급은 순도·선별 차이이며 규격 중량은 같다.
+      weightG: 20
+      materialKind: essence
+      essenceAttribute: fire

@@ -1,0 +1,5 @@
+managementId: config.monster-encounters.sand-scorpion
+data:
+  speciesId: sand-scorpion
+  sizeClass: small
+  enemyCount: 1

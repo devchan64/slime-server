@@ -1,0 +1,11 @@
+managementId: config.refining.collections.sand-chitin
+data:
+  version: 2
+  processingMethod: refining
+  outputs:
+    low:
+      materialId: chitin-plate-low
+      name: 하급 정제 키틴판
+      englishName: Low-grade Chitin Plate
+      # 단위 기준: 갑각판과 같은 규격의 키틴판 300g. 등급은 순도·선별 차이이며 규격 중량은 같다.
+      weightG: 300

@@ -1,0 +1,24 @@
+managementId: config.refining.catalog
+data:
+  version: 3
+  includes:
+    collections:
+      protein-jelly: collections/protein-jelly.yaml
+      rabbit-fiber: collections/rabbit-fiber.yaml
+      reed-fiber: collections/reed-fiber.yaml
+      moth-dust: collections/moth-dust.yaml
+      boar-bristle: collections/boar-bristle.yaml
+      crab-shell: collections/crab-shell.yaml
+      ember-ash: collections/ember-ash.yaml
+      hide: collections/hide.yaml
+      timber: collections/timber.yaml
+      crystal-grit: collections/crystal-grit.yaml
+      moss-shell: collections/moss-shell.yaml
+      mist-membrane: collections/mist-membrane.yaml
+      sand-chitin: collections/sand-chitin.yaml
+      ember-spine: collections/ember-spine.yaml
+      crystal-wing-fiber: collections/crystal-wing-fiber.yaml
+      iron-ore: collections/iron-ore.yaml
+      grain: collections/grain.yaml
+      herb: collections/herb.yaml
+      salt: collections/salt.yaml

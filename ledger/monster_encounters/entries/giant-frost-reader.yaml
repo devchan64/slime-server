@@ -1,0 +1,6 @@
+managementId: config.monster-encounters.giant-frost-reader
+data:
+  speciesId: giant
+  sizeClass: large
+  enemyCount: 1
+  skillVariantId: giant-frost-reader

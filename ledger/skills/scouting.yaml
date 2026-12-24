@@ -1,0 +1,25 @@
+managementId: config.skills.scouting-policy
+data:
+  version: 1
+  minimumUseLevel: 1
+  literacyRequired: 2
+  fpCost: 1
+  validSeconds: 60
+  resultScope: self
+  riskComparisonScope: party
+  resetRepeatOn: [map_exit, success, respawn]
+  countBandMinimums: [1, 2, 4, 7, 11]
+  success:
+    basePercent: 40
+    levelBonusPercent: 20
+    distancePenaltyPercent: 15
+    repeatBonusPercent: 10
+    repeatDistancePenaltyPercent: 2
+    maximumPercent: 95
+  ranges:
+    - minimumLevel: 1
+      tiles: 3
+    - minimumLevel: 3
+      tiles: 5
+    - minimumLevel: 5
+      tiles: 7

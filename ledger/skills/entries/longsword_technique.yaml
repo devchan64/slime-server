@@ -1,0 +1,10 @@
+managementId: config.skills.entries.longsword-technique
+data:
+  name: 롱소드 검술
+  icon: ⚔
+  description: 롱소드의 무게와 긴 궤적을 제어하는 전투 기술입니다. 롱소드 장착이 필요하며 전용 행동의 수치와 비용은 별도 전투 규격을
+    따릅니다.
+  initial: true
+  english:
+    name: Longsword Technique
+    description: Control the weight and reach of a longsword. Requires a longsword; action effects and costs follow the combat specification.

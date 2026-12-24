@@ -1,0 +1,7 @@
+managementId: config.equipment.action-points
+data:
+  version: 1
+  weightGramsPerAp: 10000
+  minimumEffectiveAp: 0
+  rounding: floor_total_weight
+  scope: equipped_unique_instances

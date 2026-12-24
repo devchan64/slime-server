@@ -1,0 +1,25 @@
+managementId: config.economy.guild-material-prices
+data:
+  version: 2
+  maximumQuantity: 100
+  prices:
+    protein-jelly: 1
+    grain: 1
+    clean-water: 1
+    salt: 1
+    herb: 2
+    rabbit-fiber: 1
+    reed-fiber: 1
+    timber: 6
+    boar-bristle: 5
+    moth-dust: 2
+    hide: 8
+    crab-shell: 5
+    iron-ore: 4
+    ember-ash: 4
+    crystal-grit: 10
+    moss-shell: 6
+    mist-membrane: 4
+    sand-chitin: 6
+    ember-spine: 5
+    crystal-wing-fiber: 7

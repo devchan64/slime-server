@@ -1,0 +1,45 @@
+x-game: &game
+  build:
+    context: .
+    target: postgres-game
+  image: slime-postgres-game:local
+  environment: &db
+    DB_HOST: ${DB_HOST:?}
+    SLIME_CHANNEL_CAPACITY: ${SLIME_CHANNEL_CAPACITY:-100}
+    SLIME_RESPAWN_MULTIPLIER: ${SLIME_RESPAWN_MULTIPLIER:-1}
+    DB_PORT: ${DB_PORT:-5432}
+    DB_NAME: ${DB_NAME:?}
+    DB_PASSWORD_FILE: /run/secrets/password
+services:
+  api:
+    <<: *game
+    environment:
+      <<: *db
+      DB_USER: ${GAME_API_USER:?}
+      APP_ENV: ${APP_ENV:-local}
+      SLIME_SECURITY_MODE:
+    secrets:
+      - source: api_password
+        target: password
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as h; h.build_opener(h.ProxyHandler({})).open('http://127.0.0.1:18080/readyz', timeout=3).close()"]
+      interval: 5s
+      timeout: 4s
+      retries: 3
+      start_period: 10s
+    ports:
+      - "127.0.0.1:${SLIME_API_PORT:-18083}:18080"
+  worker:
+    <<: *game
+    command: ["python", "-m", "app.postgres_worker"]
+    environment:
+      <<: *db
+      DB_USER: ${GAME_WORKER_USER:?}
+    secrets:
+      - source: worker_password
+        target: password
+secrets:
+  api_password:
+    file: ${GAME_API_PASSWORD_FILE:?}
+  worker_password:
+    file: ${GAME_WORKER_PASSWORD_FILE:?}

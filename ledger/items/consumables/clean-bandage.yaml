@@ -1,0 +1,16 @@
+managementId: config.consumables.clean-bandage
+data:
+  name: 깨끗한 붕대
+  englishName: Clean Bandage
+  description: 응급처치에 사용하는 깨끗한 섬유
+  valueP: 10
+  # 기본 단위 보완: 물은 세척 공정에 사용되므로 완제품은 건조 붕대 한 묶음 50g으로 둔다.
+  weightG: 50
+  stackLimit: 20
+  effect: first_aid_reagent
+  recipe:
+  - materialId: reed-thread-low
+    quantity: 2
+  - materialId: clean-water
+    quantity: 1
+  craftSeconds: 30

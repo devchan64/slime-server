@@ -1,0 +1,6 @@
+managementId: config.npcs.stonewarm-factor
+data:
+  version: 1
+  name: 로엔
+  cityId: stonewarm
+  facilityId: stonewarm-market

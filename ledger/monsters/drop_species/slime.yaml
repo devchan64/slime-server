@@ -1,0 +1,9 @@
+managementId: config.monsters.drops.slime
+data:
+  humanoid: false
+  coins: 0
+  materials:
+  - materialId: protein-jelly
+    chanceBasisPoints: 7000
+    minimum: 1
+    maximum: 1

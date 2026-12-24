@@ -1,0 +1,9 @@
+managementId: config.monsters.drops.stone-crab
+data:
+  humanoid: false
+  coins: 0
+  materials:
+  - materialId: crab-shell
+    chanceBasisPoints: 5500
+    minimum: 1
+    maximum: 2

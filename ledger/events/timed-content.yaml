@@ -1,0 +1,52 @@
+managementId: config.events.timed-content
+data:
+  version: 1
+  events:
+    random-packing-shortfall:
+      eventId: random-packing-shortfall
+      version: 1
+      type: random
+      title: 모자란 포장재
+      giverNpcId: stonewarm-factor
+      receiverNpcId: stonewarm-smith
+      objective:
+        type: deliver_items
+        items:
+        - itemId: hide
+          quantity: 1
+      reward:
+        moneyP: 5
+      dialogue:
+        offer: 운송 계약에 쓸 포장재가 모자랍니다. 질긴 가죽 하나를 무겸에게 전해 주세요.
+        progress: 질긴 가죽 하나를 무겸에게 전달해 주세요.
+        complete: 포장재를 받았습니다. 운송 준비를 마칠 수 있겠군요.
+      english:
+        title: A Shortage of Packing Materials
+        dialogue:
+          offer: We need packing materials for a shipment. Please bring one Tough Hide to Mugyeom.
+          progress: Please deliver one Tough Hide to Mugyeom.
+          complete: The packing material has arrived. We can finish preparing the shipment.
+    season-waterway-samples:
+      eventId: season-waterway-samples
+      version: 1
+      type: season
+      title: 물길을 맞추는 주간
+      giverNpcId: reedhaven-steward
+      receiverNpcId: reedhaven-archivist
+      objective:
+        type: deliver_items
+        items:
+        - itemId: reed-fiber
+          quantity: 2
+      reward:
+        moneyP: 6
+      dialogue:
+        offer: 물길 이름과 납품 견본을 맞추고 있습니다. 갈대 섬유 두 개를 서린에게 전해 주세요.
+        progress: 서린이 갈대 섬유 두 개를 기다리고 있습니다.
+        complete: 견본을 받았습니다. 물길 기록과 납품 품질을 함께 정리하겠습니다.
+      english:
+        title: Waterway Sample Week
+        dialogue:
+          offer: We are matching waterway names with delivery samples. Please bring two Reed Fibers to Seorin.
+          progress: Seorin is waiting for two Reed Fibers.
+          complete: The samples have arrived. We will use them to update our waterway and delivery records.

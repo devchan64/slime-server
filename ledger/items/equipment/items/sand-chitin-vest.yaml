@@ -1,0 +1,19 @@
+managementId: config.equipment.item.sand-chitin-vest
+data:
+  version: 2
+  name: 모래껍질 조끼
+  englishName: Sand Chitin Vest
+  description: 모래 키틴질를 가공해 만든 지역 장비. 특수 상태이상이나 이동 보너스 없이 방어력을 보완한다.
+  category: armor
+  slot: body
+  referencePriceP: 90
+  maxDurability: 50
+  weightG: 1800
+  recipe:
+  - materialId: chitin-plate-low
+    quantity: 4
+  recipeMaterialPolicy: standard
+  craftSeconds: 600
+  statBonus:
+    attackFlat: 0
+    defenseFlat: 1

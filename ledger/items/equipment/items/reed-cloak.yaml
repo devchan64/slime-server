@@ -1,0 +1,18 @@
+managementId: config.equipment.item.reed-cloak
+data:
+  version: 2
+  name: 갈대섬유 망토
+  englishName: Reed Fiber Cloak
+  description: 말린 갈대섬유를 엮은 회녹색 망토. 갈대나루 점포마다 가장자리 무늬가 다르다.
+  category: cloak
+  slot: back
+  referencePriceP: 35
+  maxDurability: 40
+  weightG: 600
+  recipe:
+  - materialId: reed-thread-low
+    quantity: 5
+  craftSeconds: 600
+  statBonus:
+    attackFlat: 0
+    defenseFlat: 0

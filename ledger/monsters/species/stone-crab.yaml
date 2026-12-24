@@ -1,0 +1,14 @@
+managementId: config.monsters.species.stone-crab
+data:
+  name: 돌껍질게
+  englishName: Stone Crab
+  hp: 28
+  defense: 5
+  body: 2
+  supportLevel: 0
+  attackPercent: 55
+  speed: 4
+  move: 2
+  range:
+  - 1
+  - 1

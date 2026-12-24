@@ -1,0 +1,16 @@
+managementId: config.achievements.general-hunt-ember-hedgehog-10
+data:
+  scope: GENERAL
+  repeat: ONCE
+  name: 불씨고슴도치 10마리 사냥
+  englishName: 'Ember Hedgehog: 10 Hunts'
+  revision: 1
+  cp: 1
+  sp: 1
+  checklist:
+    hunt_total:
+      description: 불씨고슴도치 10마리 실제 처치
+      englishDescription: Defeat 10 Ember Hedgehog monsters.
+      event: species_hunt
+      eventId: ember-hedgehog
+      target: 10

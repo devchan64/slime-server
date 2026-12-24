@@ -1,0 +1,11 @@
+managementId: config.materials.crab-shell
+data:
+  name: 게 껍질
+  englishName: Crab Shell
+  description: 게 껍질 제작 재료.
+  valueP: 5
+  # 기본 단위 보완: 통껍질이 아닌 가공용 등딱지 조각 한 묶음을 300g으로 둔다.
+  weightG: 300
+  sources:
+  - monster_drop
+  processingStage: raw

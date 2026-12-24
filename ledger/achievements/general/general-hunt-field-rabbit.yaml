@@ -1,0 +1,16 @@
+managementId: config.achievements.general-hunt-field-rabbit
+data:
+  scope: GENERAL
+  repeat: ONCE
+  name: 들토끼 첫 사냥
+  englishName: First Field Rabbit Hunt
+  revision: 1
+  cp: 1
+  sp: 1
+  checklist:
+    hunt_once:
+      description: 들토끼 한 마리 실제 처치
+      englishDescription: Defeat one Field Rabbit.
+      event: species_hunt
+      eventId: field-rabbit
+      target: 1

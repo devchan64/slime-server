@@ -1,0 +1,8 @@
+managementId: config.skills.scouting-risk-policy
+data:
+  version: 2
+  comparisonBasis: combat_growth_csp
+  attributeIds: [body, intellect, spirit]
+  skillIds: [physical_activity, longsword_technique, hunting, fire_magic, ice_magic, healing_magic]
+  ratioDenominator: 100
+  gradeBoundaries: [75, 125, 200]

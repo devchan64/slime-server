@@ -1,0 +1,17 @@
+managementId: config.refining.collections.moth-dust
+data:
+  version: 2
+  outputs:
+    low:
+      materialId: moth-pigment-low
+      name: 하급 나방 안료
+      englishName: Low-grade Moth Pigment
+      # 단위 기준: 불순물을 분리한 농축 안료 한 봉 20g. 등급은 순도·선별 차이이며 규격 중량은 같다.
+      weightG: 20
+    medium:
+      materialId: moth-pigment-medium
+      name: 중급 나방 안료
+      englishName: Mid-grade Moth Pigment
+      # 단위 기준: 불순물을 분리한 농축 안료 한 봉 20g. 등급은 순도·선별 차이이며 규격 중량은 같다.
+      weightG: 20
+  processingMethod: refining

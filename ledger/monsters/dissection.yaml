@@ -1,0 +1,47 @@
+managementId: config.monsters.dissection
+data:
+  version: 2
+  skillId: monster_dissection
+  difficultyBySpecies:
+    slime: 0
+    field-rabbit: 1
+    beast: 2
+    ridge-boar: 2
+    reed-crawler: 1
+    stone-crab: 2
+    lantern-moth: 3
+    ash-fox: 3
+    giant: 2
+    crystal-lizard: 3
+    moss-turtle: 2
+    mist-frog: 1
+    sand-scorpion: 2
+    ember-hedgehog: 2
+    crystal-bat: 3
+  efficiencyBasisPointsByDifficulty:
+    '0':
+    - 10000
+    '1':
+    - 2500
+    - 4000
+    - 5500
+    - 7000
+    - 8500
+    - 10000
+    '2':
+    - 2500
+    - 2500
+    - 4000
+    - 5500
+    - 7000
+    - 8500
+    - 10000
+    '3':
+    - 2500
+    - 2500
+    - 2500
+    - 4000
+    - 5500
+    - 7000
+    - 8500
+    - 10000

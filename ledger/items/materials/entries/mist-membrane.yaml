@@ -1,0 +1,11 @@
+managementId: config.materials.mist-membrane
+data:
+  name: 물안개 막
+  englishName: Mist Membrane
+  description: 물안개개구리에게서 얻는 수집품. 물안개 망토 제작에 사용한다.
+  valueP: 4
+  # 기본 단위 보완: 분리한 습윤 막 한 장을 100g으로 정의한다.
+  weightG: 100
+  sources:
+  - monster_drop
+  processingStage: raw

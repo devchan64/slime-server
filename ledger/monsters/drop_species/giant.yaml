@@ -1,0 +1,9 @@
+managementId: config.monsters.drops.giant
+data:
+  humanoid: false
+  coins: 0
+  materials:
+  - materialId: timber
+    chanceBasisPoints: 8000
+    minimum: 1
+    maximum: 2

@@ -1,0 +1,9 @@
+managementId: config.monsters.drops.lantern-moth
+data:
+  humanoid: false
+  coins: 0
+  materials:
+  - materialId: moth-dust
+    chanceBasisPoints: 5000
+    minimum: 1
+    maximum: 2

@@ -1,0 +1,10 @@
+managementId: config.materials.protein-jelly
+data:
+  name: 단백질젤리
+  englishName: Protein Jelly
+  description: 익혀 먹으면 푸딩 맛이 나는 슬라임의 드롭 재료.
+  valueP: 1
+  weightG: 100
+  sources:
+  - monster_drop
+  processingStage: raw
