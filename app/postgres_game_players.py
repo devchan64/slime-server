@@ -5,6 +5,9 @@ from fastapi import APIRouter, Depends, Header
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.db import connect
+from app.postgres_game_points import FP_MAX
+from slime_core.health_precision import read_health_hundredths
+from slime_core.player_precision import read_attribute_hundredths
 from app.postgres_game_inventory import bag
 from app.postgres_game_loan_presence import touch_borrower
 from app.postgres_game_story import view as story_view
@@ -154,6 +157,12 @@ def snapshot(db, session, player):
     if view:
         labels = field["worldV2"]["nameTranslations"]
         view.update(name=labels["ko"], nameTranslations=labels)
+    if "fp" in data:
+        me["fpMax"] = FP_MAX
+    if "hp" in data and "body" in data.get("attributes", {}):
+        maximum = 5 + read_attribute_hundredths(data, "body") * 5 // 100
+        health = read_health_hundredths(data)
+        me.update(maxHp=maximum, healthDepleted=health <= 0, healthFull=health >= maximum * 100)
     me.update(lastMapId=data.get("lastMapId", map_id), lastPosition=data.get("lastPosition", data.get("position")),
               xp=data.get("xp", 0), cpGeneral=data.get("cpGeneral", data.get("cp", 0)),
               cpSeasonal=data.get("cpSeasonal", 0), requiresStartSpawn=data.get("requiresStartSpawn", False),

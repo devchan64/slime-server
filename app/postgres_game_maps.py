@@ -72,6 +72,8 @@ def town_map(name, layout, properties):
         "cells": cells,
         "edges": set(),
         "tiles": layout["terrainRows"],
+        "codes": dict(d="dry-soil-branches", s="stone", g="grass", p="paving", w="water",
+                      h="shallow-water", q="deep-water", r="reed-bed", v="gravel", b="boulder"),
         "connections": layout["connections"],
         "facilities": facilities,
         "spawn": {"startPoint": layout["startPoint"], "safeRadius": width + height},
@@ -123,6 +125,7 @@ def link_maps(maps, cities, policy):
             guardCenters=guards,
             facilities=field.get("facilities", []),
             terrainRows=field["tiles"],
+            terrainCodes=field["codes"],
             **field["spawn"],
         )
     for field in maps.values():
