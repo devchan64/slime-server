@@ -93,6 +93,29 @@ def create_monsters(name, groups, encounters, terrain, spawn, cells, sizes=None,
     return monsters
 
 
+def field_visuals(terrain, tiles, properties):
+    """이동 판정과 같은 잠금 원장에서 공개 필드의 표시 정보를 구성한다."""
+    view = {key: terrain[key] for key in (
+        "terrainMovementVersion", "elevations", "bridges", "ambientTint", "terrainEffects",
+    ) if key in terrain}
+    view.update({key: tiles[key] for key in (
+        "cliffTextureKey", "cliffOverrides", "groundOverrides", "groundDecals",
+    ) if key in tiles})
+    objects = []
+    for obj in tiles.get("objects", []):
+        tower = obj["kind"] == "ward-tower"
+        key = "ward-tower-v1" if tower else obj.get("textureKey")
+        shared = properties.get(key, {})
+        record = obj | shared
+        if not tower and shared:
+            record.setdefault("billboardBlocksMovement", False)
+            if shared.get("billboardAnchorMode") in ("tile-bottom-center", "tile-intersection"):
+                record["billboardPlacementAnchor"] = "top" if shared["anchorY"] < .5 else "bottom"
+        objects.append(record)
+    view["objects"] = objects
+    return view
+
+
 def load_worlds(fields_out=None):
     files = collect()
 
@@ -157,6 +180,7 @@ def load_worlds(fields_out=None):
                             x, y = point(obj["position"])
                             edges.add(frozenset(((x+1, y), (x+1, y+1))))
                     fields_out[name] = dict(name=name, terrain=terrain, tiles=tiles["rows"], codes=codes, cells=cells,
+                                            visuals=field_visuals(terrain, tiles, properties),
                                             connections=connections, spawn_cells=spawn_cells,
                                             edges=edges, spawn=spawn, sizes=sizes, slots=slots,
                                             arenas=arenas[name], species=species, drops=drops, lock=snapshot[1],
@@ -166,6 +190,9 @@ def load_worlds(fields_out=None):
                                 monsters=monsters, parties={}, invitations=[], reservations={}, messages=[])
         if fields_out is not None:
             link_maps(fields_out, towns, ledger("economy/traveler-permit-policy.yaml"))
+            for name in fields:
+                field = fields_out[name]
+                field["view"].update(field.pop("visuals"))
             attach_world_catalog(fields_out, asset)
     return worlds
 

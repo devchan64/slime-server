@@ -2046,6 +2046,16 @@ class GameTests(TestCase):
         me = command("/v1/world/enter", me["version"])
         self.assertEqual(me["mode"], "FIELD")
         self.assertEqual(me["storyPrologue"]["sceneId"], "opening")
+        meadow = self.client.get("/v1/game/state").json()["map"]
+        self.assertEqual(meadow["id"], "meadow")
+        self.assertEqual(meadow["terrainMovementVersion"], 2)
+        self.assertEqual(len(meadow["elevations"]), meadow["rows"])
+        self.assertTrue(all(len(row) == meadow["columns"] for row in meadow["elevations"]))
+        self.assertGreater(max(map(max, meadow["elevations"])), 0)
+        self.assertTrue(meadow["cliffOverrides"])
+        self.assertTrue(any(obj["kind"] == "ward-tower" for obj in meadow["objects"]))
+        self.assertTrue(any("billboardPlacementAnchor" in obj and "displayHeight" in obj
+                            for obj in meadow["objects"]))
         seen = set()
         for _ in range(24):
             step = me["storyPrologue"]
