@@ -55,6 +55,26 @@ class AutomaticBattlePattern(BaseModel):
         return self
 
 
+GUILD_THRUST = "spear_thrust"
+
+
+def equip_guild_novice(unit):
+    """길드에서 빌린 초보자 전용이다. 플레이어의 습득 목록에는 넣지 않는다."""
+    action = dict(name="창 찌르기", skillId="spearmanship", requiredLevel=1, apCost=3,
+                  effect="physical_damage", minimumRange=1, maximumRange=2,
+                  powerBasisPoints=10000, adjacentPowerBasisPoints=5000,
+                  defenseBasisPoints=10000, drainBasisPoints=0, status="confirmed",
+                  requiredEquipment=None, requiresFeedingAnatomy=False)
+    unit.update(basicAttackAvailable=False, range=[1, 2], battleSkillActions={GUILD_THRUST: action})
+    unit.pop("automaticPattern", None)
+
+
+def guild_spear(unit):
+    return (unit.get("sourceKind") == "GUILD" and unit.get("side") == "ally"
+            and unit["id"].startswith("loan:") and unit.get("owner") == unit["id"]
+            and GUILD_THRUST in unit.get("battleSkillActions", {}))
+
+
 def capture_tactics(unit, data):
     rules = catalog()
     attrs = data["attributes"]
@@ -129,6 +149,8 @@ def hit_target(battle, target):
 
 def skill_choice(battle, actor, rule):
     action = actor.get("battleSkillActions", {}).get(rule.get("actionId"))
+    if rule.get("actionId") == GUILD_THRUST and not guild_spear(actor):
+        return None
     if not action or actor["ap"] < action["apCost"]:
         return None
     required = action["requiredEquipment"]
@@ -215,8 +237,11 @@ def recover_ap(unit, battle=None):
             unit["ap"] = max(0, unit["maxAp"] - penalty)
 
 
-def skill_damage(actor, action, target, multiplier):
+def skill_damage(actor, action, target, multiplier, *, intended=None):
     scale = action["powerBasisPoints"]
+    if (guild_spear(actor) and action == actor["battleSkillActions"][GUILD_THRUST]
+            and distance(point(actor["position"]), point((intended or target)["position"])) == 1):
+        scale = action["adjacentPowerBasisPoints"]
     power = (
         1000 + 2 * actor["spiritHundredths"] if action["effect"] == "magic_damage" else actor["attack"] * 100
     )
@@ -245,7 +270,7 @@ def execute_skill(battle, actor, action, target, action_id):
         return
     intended = target
     target, multiplier = hit_target(battle, intended)
-    maximum = skill_damage(actor, action, target, multiplier)
+    maximum = skill_damage(actor, action, target, multiplier, intended=intended)
     loss = min(exact_hp(target), roll_attack_damage(battle, maximum) * 100)
     heal(target, -loss)
     if action["drainBasisPoints"]:

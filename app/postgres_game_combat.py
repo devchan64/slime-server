@@ -8,7 +8,7 @@ from app.battle_damage import initialize_damage_random, roll_attack_damage
 from app.map_asset_source import open_verified_map_read_snapshot, read_verified_map_source_document
 from app.postgres_game_inventory import catalog
 from app.postgres_game_monsters import equip_monster, decide
-from app.postgres_game_tactics import skill_choice, execute_skill, exact_hp, hit_target, recover_ap, release_broken_links
+from app.postgres_game_tactics import GUILD_THRUST, guild_spear, skill_choice, execute_skill, exact_hp, hit_target, recover_ap, release_broken_links
 from app.postgres_game_world import point, distance
 from app.rule_errors import require
 from slime_core.battle_spawn_positions import select_battle_positions
@@ -187,7 +187,7 @@ def strike(battle, source, target, guard=False, defense_multiplier=1):
     return damage
 
 
-def record_action(battle, actor, action, target=None):
+def record_action(battle, actor, action, target=None, *, motion="melee"):
     sequence = battle.get("actionCount", 0)
     entry = dict(actorIndex=actor, action=action, turnId=battle["turnId"])
     if target is not None:
@@ -195,7 +195,7 @@ def record_action(battle, actor, action, target=None):
             sequence=sequence,
             actorIndex=actor,
             targetIndex=target,
-            motion="melee",
+            motion=motion,
             hitTimes=[],
             outcomes=["hit"],
         )
@@ -224,6 +224,9 @@ def automatic_action(battle, actor, target):
     reachable = in_range(actor, actor["position"], target)
     pattern = actor.get("automaticPattern")
     ap = actor.get("ap", 3)
+    if guild_spear(actor):
+        choice = skill_choice(battle, actor, dict(actionId=GUILD_THRUST))
+        return choice or ("APPROACH" if not reachable and ap else "END_TURN")
     if not pattern:
         return ("ATTACK" if reachable else "APPROACH") if ap >= (3 if reachable else 1) else "END_TURN"
     require(
@@ -300,7 +303,8 @@ def automatic_turn(battle, actor, targets, guard=False):
     if isinstance(choice, tuple):
         key, skill, recipient = choice
         recipient = execute_skill(battle, actor, skill, recipient, key) or recipient
-        record_action(battle, index, "SKILL", battle["units"].index(recipient))
+        record_action(battle, index, "SKILL", battle["units"].index(recipient),
+                      motion="thrust" if key == GUILD_THRUST else "melee")
         if skill["skillId"] == "longsword_technique":
             wear_support_weapon(battle, actor)
         return 0

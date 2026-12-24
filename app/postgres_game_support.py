@@ -16,7 +16,7 @@ def deploy(db, player, battle, now, fields):
 
 
 def deploy_party(db, player, battle, now, fields):
-    from app.postgres_game_tactics import capture_tactics
+    from app.postgres_game_tactics import capture_tactics, equip_guild_novice
 
     data = player["data"]
     hero = battle["units"][0]
@@ -29,7 +29,7 @@ def deploy_party(db, player, battle, now, fields):
         hero["automaticPattern"] = AutomaticBattlePattern.model_validate(data["automaticPattern"]).model_dump()
     if not data.get("borrowedPartyLoanIds"):
         return
-    from app.postgres_game_guild import project_formation
+    from app.postgres_game_guild import NOVICE, project_formation
 
     selected, excluded = project_formation(db, player, now, fields)
     battle["excludedSupporters"] = excluded
@@ -84,6 +84,8 @@ def deploy_party(db, player, battle, now, fields):
             )
         )
         capture_tactics(allies[-1], stats)
+        if loan["source_player_id"] == NOVICE and member["sourceKind"] == "GUILD":
+            equip_guild_novice(allies[-1])
         health = dict(health, battleId=battle["id"], mode="IN_BATTLE", version=health.get("version", 0) + 1)
         for key in ("fieldRestStartedAt", "fieldRestSettledAt"):
             health.pop(key, None)
