@@ -60,6 +60,7 @@ class GameTests(TestCase):
             override.start()
             self.addCleanup(override.stop)
         self.client = TestClient(create_game_api())
+        self.client.app.state.fields = self.client.app.state.fields.copy()
         self.addCleanup(self.client.close)
         self.login()
 
