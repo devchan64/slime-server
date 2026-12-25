@@ -6413,8 +6413,8 @@
       "pictures": {
         "reed-landing": {
           "kind": "scene",
-          "alt": "주인공이 지도 위 귀환 지점을 오른손 엄지로 짚는다. 수로를 따라 중계소와 정문 경비가 보인다.",
-          "asset": "cs-garam-ep01-art-017-v1"
+          "alt": "주인공이 지도 위 귀환 지점을 오른손 엄지로 짚는다. 지도 너머로 갈대가 우거진 수로와 물길을 따라 이어지는 흙길이 보인다.",
+          "asset": "cs-garam-ep01-art-017-main"
         },
         "relay-side-door": {
           "kind": "scene",
@@ -10737,9 +10737,9 @@
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-014-main.webp",
       "sha256": "03fe2c777a1a985120916859d4a83638d72c8800d98152707043acba673b62bf"
     },
-    "cs-garam-ep01-art-017-v1": {
-      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-017-v1.webp",
-      "sha256": "e9eaeca46b52f58da1217dde9f880a7719e556118224e684233de95c8a089431"
+    "cs-garam-ep01-art-017-main": {
+      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-017-main.webp",
+      "sha256": "5a09a150c325bab746f3c596be86bf2278297922a89413a1dc655d94f9f6ca44"
     },
     "cs-garam-ep01-art-024-main": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-024-main.webp",
