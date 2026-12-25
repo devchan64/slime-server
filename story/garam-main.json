@@ -5689,7 +5689,7 @@
         "art-015": {
           "kind": "scene",
           "alt": "급한 물살이 젖은 장화의 발목에 부딪혀 양옆으로 갈라진다.",
-          "asset": "cs-garam-ep01-art-015-v1"
+          "asset": "cs-garam-ep01-art-015-main"
         },
         "art-018": {
           "kind": "scene",
@@ -10692,9 +10692,9 @@
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-100-main.webp",
       "sha256": "59688b677293c7cfc2b96430ce0885f954ecba34ebf21578990aa81afe011514"
     },
-    "cs-garam-ep01-art-015-v1": {
-      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-015-v1.webp",
-      "sha256": "4c05bbffd2e40705eaedbbe0675af069d32649f4eaa2f08de870b2b1ef9ba7d0"
+    "cs-garam-ep01-art-015-main": {
+      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-015-main.webp",
+      "sha256": "82f60568973effa288f2b930bd3e8ad5f1e11ce76f11354d0b01f9d03aa5ae4a"
     },
     "cs-garam-ep01-art-018-v1": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-018-v1.webp",
