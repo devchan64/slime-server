@@ -11,7 +11,7 @@ from slime_core.health_precision import read_health_hundredths
 
 from app.channel_jobs import database_time
 from app.db import connect
-from app.postgres_game_battle_view import story_opponent_appearance
+from app.postgres_game_battle_view import enemy_name_fields, story_opponent_appearance
 from app.postgres_game_combat import FORMAT
 from app.rule_errors import require
 
@@ -71,12 +71,7 @@ def public_view(battle, name, viewer):
             elif unit.get("appearance"):
                 display["monsterTypeId"] = unit["appearance"]
                 display["appearance"] = "human" if human else unit["appearance"]
-            if unit.get("nameTranslations"):
-                display["nameTranslations"] = {
-                    lang: unit["nameTranslations"][lang]
-                    for lang in ("ko", "en")
-                    if lang in unit["nameTranslations"]
-                }
+            display.update(enemy_name_fields(unit))
             maximum = unit.get("maxHp")
             if not human and type(lore) is int and lore > 0 and type(maximum) is int and maximum > 0:
                 hp = read_health_hundredths(unit)

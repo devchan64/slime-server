@@ -7,6 +7,38 @@ from app.postgres_game_world import distance, point
 from slime_core.combat import resolve_hit_damage
 
 
+ALLY = "ally"
+HUMAN = "human"
+
+
+def enemy_name_fields(unit):
+    """대본의 고유 이름을 우선하고 종 ID만 남은 저장 전투는 공개 원장에서 복원한다."""
+    from app.postgres_game_monsters import profiles
+
+    species = unit.get("monsterTypeId") or unit.get("appearance")
+    names = unit.get("nameTranslations")
+    if not isinstance(names, dict):
+        names = {}
+    spec = {}
+    if species and not unit.get("storyOpponent") and unit.get("appearance") != HUMAN:
+        spec = profiles()[2].get(species, {})
+    ko = names.get("ko")
+    en = names.get("en")
+    if not isinstance(ko, str) or not ko.strip():
+        ko = spec.get("name")
+    if not isinstance(en, str) or not en.strip():
+        en = spec.get("englishName")
+    if not ko and not en:
+        return {}
+    name = ko or unit.get("name") or en
+    return dict(name=name, nameTranslations=dict(ko=name, en=en or name))
+
+
+def battle_turn_order(units):
+    """아군과 적이 각 진영의 저장 순서로 행동한다. 연출 인덱스가 참조하는 units는 유지한다."""
+    return [unit["id"] for unit in sorted(units, key=lambda unit: unit["side"] != ALLY)]
+
+
 def story_opponent_appearance(unit):
     """이전 전투는 시트 ID를 appearance에 저장했다."""
     appearance = dict(appearance="human", sizeClass=unit.get("sizeClass") or "medium")
@@ -214,12 +246,13 @@ def add_client_fields(view, battle, viewer, player_name):
     board = battle["battlefield"]
     index = battle.get("actorIndex", 0)
     actor = battle["units"][index]
+    order = battle_turn_order(battle["units"])
     log = action_log(battle)
     actions = {entry["action"] for entry in log if entry["turnId"] == battle["turnId"]
                and entry["unitId"] == actor["id"]}
     view.update(field=client_field(board), blocked=board.get("blocked", []), log=log,
-                participants=battle["participants"], order=[u["id"] for u in battle["units"]],
-                index=index, round=battle.get("round", battle["turnId"]),
+                participants=battle["participants"], order=order,
+                index=order.index(actor["id"]), round=battle.get("round", battle["turnId"]),
                 deadline=battle.get("deadline"), absoluteDeadline=battle.get("absoluteDeadline"),
                 moved="MOVE" in actions, acted=bool(actions & {"ATTACK", "SKILL"}),
                 tactics=player_tactics(battle, actor, viewer, view.get("movementOptions", [])))
@@ -229,17 +262,17 @@ def add_client_fields(view, battle, viewer, player_name):
         if key in battle:
             view[key] = battle[key]
     for unit, raw in zip(view["units"], battle["units"], strict=True):
-        ally = raw["side"] == "ally"
+        ally = raw["side"] == ALLY
         if ally and raw.get("storyCompanion"):
             unit.update(display_fields(raw))
         if not ally and raw.get("storyOpponent"):
             unit.update(story_opponent_appearance(raw))
-            if raw.get("nameTranslations"):
-                unit["nameTranslations"] = {k: v for k, v in raw["nameTranslations"].items() if k in ("ko", "en")}
         name = player_name if raw["id"] == viewer else None
         unit.update(name=raw.get("name") or name or ("아군" if ally else raw.get("appearance") or "적"),
                     owner=raw.get("owner", raw["id"] if ally else None),
                     guard=bool(raw.get("guard")), maxHp=raw.get("maxHp", max(1, raw["hp"])))
+        if not ally:
+            unit.update(enemy_name_fields(raw))
         for key in ("storyOpponent", "protectingId", "protectedById", "facing", "basicAttackAvailable"):
             if key in raw:
                 unit[key] = raw[key]

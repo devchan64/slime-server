@@ -8,7 +8,7 @@ from app.db import connect
 from app.postgres_game_points import FP_MAX
 from slime_core.health_precision import read_health_hundredths
 from slime_core.player_precision import read_attribute_hundredths
-from app.postgres_game_inventory import bag
+from app.postgres_game_inventory import bag, catalog
 from app.postgres_game_loan_presence import touch_borrower
 from app.postgres_game_story import view as story_view
 from app.postgres_game_combat import FORMAT, public_battle
@@ -137,6 +137,45 @@ def state(token=Depends(access_token)):
         return snapshot(db, session, player)
 
 
+def material_label(*values):
+    """마지막 후보는 비어 있지 않은 재료 ID 또는 검증된 이름이다."""
+    return next(value.strip() for value in values if isinstance(value, str) and value.strip())
+
+
+def report_materials(entries, *, distribution=False):
+    """저장한 수량과 분배 이력은 유지하고 응답 사본에만 재료명을 붙인다."""
+    rows = []
+    for item in entries or []:
+        if not isinstance(item, dict):
+            continue
+        key = item.get("materialId")
+        if not isinstance(key, str) or not key.strip() or "quantity" not in item:
+            continue
+        spec = catalog()["materials"].get(key, {})
+        saved = item.get("nameTranslations")
+        if not isinstance(saved, dict):
+            saved = {}
+        ko = material_label(spec.get("name"), saved.get("ko"), item.get("name"), saved.get("en"), key)
+        en = material_label(spec.get("englishName"), saved.get("en"), ko)
+        row = dict(materialId=key, quantity=item["quantity"], name=ko, nameTranslations=dict(ko=ko, en=en))
+        if distribution:
+            row.update(mineQuantity=item.get("mineQuantity", 0), recipients=item.get("recipients") or [],
+                       allocations=item.get("allocations") or [])
+        rows.append(row)
+    return rows
+
+
+def report_loot(last):
+    result = dict(materials=report_materials(last.get("materials")))
+    if "lostMaterials" in last:
+        result["lostMaterials"] = report_materials(last["lostMaterials"])
+    distribution = last.get("rewardDistribution")
+    if isinstance(distribution, dict):
+        result["rewardDistribution"] = dict(distribution, materials=report_materials(
+            distribution.get("materials"), distribution=True))
+    return result
+
+
 def snapshot(db, session, player):
     from app.postgres_game_achievements import skill_definitions
 
@@ -223,11 +262,7 @@ def snapshot(db, session, player):
             finished = db.execute("SELECT data FROM game.battles WHERE id=%s", (last["battleId"],)).fetchone()
             if finished and isinstance(finished["data"], dict) and finished["data"].get("format") == FORMAT:
                 restore_result(result, finished["data"], player["id"])
-        if "rewardDistribution" in last:
-            result["rewardDistribution"] = last["rewardDistribution"]
-        result["materials"] = [dict(materialId=item["materialId"], quantity=item["quantity"])
-                               for item in last.get("materials", []) if isinstance(item, dict)
-                               and "materialId" in item and "quantity" in item]
+        result.update(report_loot(last))
     visible = [project_field_monster(m) for m in world["monsters"]
                if m["state"] != "COOLDOWN"] if data.get("mode") == "FIELD" else []
     room = "battle:" + battle["id"] if battle else "map:" + player["channel"]

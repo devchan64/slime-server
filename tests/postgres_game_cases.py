@@ -1297,7 +1297,8 @@ class GameTests(TestCase):
         self.assertEqual(final["targetId"], final["presentationHits"][0]["targetId"])
         self.assertNotIn("targetHp", final)
         self.assertEqual(state["lastResult"], state["me"]["lastResult"])
-        self.assertEqual(state["lastResult"]["materials"],[dict(materialId="timber",quantity=1)])
+        self.assertEqual(state["lastResult"]["materials"],[dict(materialId="timber",quantity=1,
+                         name="마른 목질", nameTranslations=dict(ko="마른 목질", en="Dry Wood"))])
         with connect() as db:
             self.assertEqual(db.execute("SELECT count(*) AS n FROM game.account_rewards WHERE owner_id=%s",
                                         (supporter,)).fetchone()["n"],1)
@@ -1369,7 +1370,8 @@ class GameTests(TestCase):
             self.assertEqual(win.json()["result"],"WIN")
             self.assertEqual(self.client.post(path,json=body).json(),win.json())
         result=self.client.get("/v1/game/state").json()["lastResult"]
-        self.assertEqual(result["materials"],[dict(materialId="timber",quantity=1)])
+        self.assertEqual(result["materials"],[dict(materialId="timber",quantity=1,
+                         name="마른 목질", nameTranslations=dict(ko="마른 목질", en="Dry Wood"))])
         self.assertEqual(result["rewardDistribution"]["materials"][0]["mineQuantity"],1)
         self.assertNotIn(supporter,str(result))
         with connect() as db:

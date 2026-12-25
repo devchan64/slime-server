@@ -24,6 +24,40 @@ class BattleViewTests(TestCase):
                           units=[self.actor, enemy], battlefield=board,
                           movementRandom=dict(seed="private", counter=0))
 
+    def test_monster_names_for_player_and_spectator(self):
+        from app.postgres_game_spectating import public_view
+
+        enemy = self.saved["units"][1]
+        for species, ko, en in (("stone-crab", "돌껍질게", "Stone Crab"), ("slime", "슬라임", "Slime")):
+            enemy.update(appearance=species)
+            before = deepcopy(self.saved)
+            for view in (public_battle(self.saved), public_view(self.saved, "가람", {})):
+                self.assertEqual(view["units"][1]["name"], ko)
+                self.assertEqual(view["units"][1]["nameTranslations"], dict(ko=ko, en=en))
+            self.assertEqual(self.saved, before)
+        enemy.update(nameTranslations=dict(ko="특별한 슬라임"))
+        self.assertEqual(public_battle(self.saved)["units"][1]["nameTranslations"],
+                         dict(ko="특별한 슬라임", en="Slime"))
+        enemy.update(appearance="external", name="외부 샘플", nameTranslations={})
+        self.assertEqual(public_battle(self.saved)["units"][1]["name"], "외부 샘플")
+
+    def test_turn_order_does_not_renumber_saved_actions(self):
+        from app.story_companions import companion_unit
+
+        units = self.saved["units"]
+        units.append(companion_unit("raon", dict(column=0, row=1), "defender"))
+        units.append(companion_unit("mire", dict(column=1, row=1), "attacker"))
+        record_action(self.saved, 2, "ATTACK", 1, damage=3)
+        before = deepcopy(self.saved)
+        view = public_battle(self.saved, "hero")
+        self.assertEqual(view["order"], ["hero", "story:raon", "story:mire", "enemy"])
+        self.assertEqual([u["id"] for u in view["units"]], [u["id"] for u in units])
+        self.assertEqual((view["log"][0]["unitId"], view["log"][0]["targetId"]), ("story:raon", "enemy"))
+        self.assertEqual(self.saved, before)
+        self.saved["actorIndex"] = 1
+        view = public_battle(self.saved, "hero")
+        self.assertEqual(view["order"][view["index"]], "enemy")
+
     def test_resume_twice_without_mutating_saved_battle(self):
         before = deepcopy(self.saved)
         view = public_battle(self.saved, "hero", "가람")
@@ -162,3 +196,29 @@ class BattleViewTests(TestCase):
         self.assertNotIn("storySceneId", view)
         self.assertNotIn("rulesVersion", view)
         self.assertEqual(len(view["tactics"]["moves"]), 2)
+
+
+class BattleLootTests(TestCase):
+    def test_report_restores_names_without_changing_settlement(self):
+        from app.postgres_game_players import report_loot
+
+        entry = dict(materialId="timber", quantity=1)
+        shared = dict(entry, quantity=2, mineQuantity=1, recipients=[dict(id="participant-1", quantity=1)],
+                      allocations=[dict(itemSequence=1, diceFace=2, recipientId="participant-1")])
+        last = dict(materials=[entry], rewardDistribution=dict(materials=[shared]))
+        original = deepcopy(last)
+        expected = dict(name="마른 목질", nameTranslations=dict(ko="마른 목질", en="Dry Wood"))
+        report = report_loot(last)
+        self.assertEqual(report["materials"], [dict(entry, **expected)])
+        self.assertEqual(report["rewardDistribution"]["materials"], [dict(shared, **expected)])
+        self.assertEqual(last, original)
+
+    def test_old_loot_and_missing_catalog_entries(self):
+        from app.postgres_game_players import report_loot
+
+        self.assertEqual(report_loot({}), dict(materials=[]))
+        last = dict(materials=[None, {}, dict(materialId="retired", quantity=2, nameTranslations=dict(ko="옛 재료"))],
+                    lostMaterials=[dict(materialId="unknown", quantity=1)])
+        report = report_loot(last)
+        self.assertEqual(report["materials"][0]["nameTranslations"], dict(ko="옛 재료", en="옛 재료"))
+        self.assertEqual(report["lostMaterials"][0]["nameTranslations"], dict(ko="unknown", en="unknown"))
