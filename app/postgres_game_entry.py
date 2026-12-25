@@ -17,6 +17,7 @@ from app.channel_addresses import normalize_channel_address
 from app.channel_jobs import database_time
 from app.content_release import collect
 from app.db import connect
+from app.postgres_game_maps import safe_start_position
 from app.postgres_game_encounter import Cell, Command, Reserve, publish
 from app.postgres_game_inventory import catalog, history, refresh
 from app.postgres_game_players import access_token, lock_session, selected_roster
@@ -133,6 +134,19 @@ def create(db, pid, body, fields, now):
     return player
 
 
+ENTER_WORLD = "enter"
+
+
+def recover_tower_position(data, field):
+    """기존 결계탑 중심 저장만 복구하고 정상 위치와 도시 시작점은 보존한다."""
+    if field.get("town") or data.get("position") != field["spawn"]["startPoint"]:
+        return
+    start = data["position"]
+    if (start["column"], start["row"]) not in field["cells"]:
+        position = safe_start_position(field)
+        data.update(position=position, lastPosition=position.copy())
+
+
 def transition(db,player,kind,body,fields,now):
     data = player["data"]
     require(not player["active"] and not data.get("battleId"),"PLAYER_BUSY","전투나 기존 접속을 확인하세요.")
@@ -185,10 +199,12 @@ def transition(db,player,kind,body,fields,now):
             require(admitted(player,name,now,fields),"CITY_ENTRY_PERMIT_REQUIRED","도시 입장 자격을 확인하세요.")
         check_seat(db, destination, now)
         if data["mode"]=="LOBBY" and not data.pop("initialSpawnPending",False):
-            data["position"]=fields[name]["spawn"]["startPoint"].copy()
+            data["position"]=safe_start_position(fields[name])
         data.update(mode="FIELD",requiresStartSpawn=False,lastPosition=data["position"].copy(),lastMapId=name)
         player.update(channel=destination,head=0,epoch=player["epoch"]+1)
         db.execute("UPDATE game.players SET channel=%s,epoch=epoch+1,head=0 WHERE id=%s",(destination,player["id"]))
+    if kind == ENTER_WORLD:
+        recover_tower_position(data, fields[name])
     daily_points(data,now)
 
 
@@ -261,7 +277,7 @@ def world_handler(kind):
     return handle
 
 
-for name in ("enter","away","resume"):
+for name in (ENTER_WORLD,"away","resume"):
     router.add_api_route("/v1/world/"+name,world_handler(name),methods=["POST"],name=name)
 
 

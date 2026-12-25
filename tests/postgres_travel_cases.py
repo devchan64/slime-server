@@ -4,11 +4,45 @@ from unittest import TestCase, skipUnless
 
 from app.map_asset_source import MAP_ASSET_ROOT_DIRECTORY
 from app.postgres_game_field import can_step, loaded_fields
-from app.postgres_game_maps import INITIAL_MAPS
+from app.postgres_game_maps import INITIAL_MAPS, safe_start_position
 from app.postgres_game_story import act, advance, release, view
 
 
 class TravelTests(TestCase):
+    def test_saved_tower_position(self):
+        from app.postgres_game_entry import recover_tower_position
+        tower = dict(column=3, row=4)
+        field = dict(spawn=dict(startPoint=tower), cells={(3, 5), (4, 4)})
+        data = dict(position=tower.copy(), fp=75)
+        recover_tower_position(data, field)
+        self.assertEqual(data, dict(position=dict(column=3, row=5), lastPosition=dict(column=3, row=5), fp=75))
+        data["position"] = dict(column=4, row=4)
+        recover_tower_position(data, field)
+        self.assertEqual(data["position"], dict(column=4, row=4))
+
+    def test_blocked_tower_start(self):
+        field = dict(spawn=dict(startPoint=dict(column=3, row=4)), cells={(4, 4)})
+        self.assertEqual(safe_start_position(field), dict(column=4, row=4))
+        field["cells"].clear()
+        with self.assertRaises(RuleError):
+            safe_start_position(field)
+
+    @skipUnless(MAP_ASSET_ROOT_DIRECTORY.is_dir(), "공개 맵 에셋 필요")
+    def test_start_has_walkable_exit(self):
+        for name, field in loaded_fields().items():
+            with self.subTest(name=name):
+                start = safe_start_position(field)
+                center = field["spawn"]["startPoint"]
+                if field.get("town"):
+                    self.assertEqual(start, center)
+                else:
+                    self.assertNotEqual(start, center)
+                x, y = start["column"], start["row"]
+                self.assertIn((x, y), field["cells"])
+                self.assertTrue(any(can_step(field, start, dict(column=x+dx, row=y+dy))
+                                    for dx, dy in ((0,1), (1,0), (0,-1), (-1,0))))
+
+
     @skipUnless(MAP_ASSET_ROOT_DIRECTORY.is_dir(), "공개 맵 에셋 필요")
     def test_field_movement_cost_contract(self):
         fields = loaded_fields()

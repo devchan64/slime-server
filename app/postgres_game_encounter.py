@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.channel_jobs import database_time
 from app.db import connect
+from app.postgres_game_maps import safe_start_position
 from app.postgres_game_battle_view import attach_final_action
 from app.postgres_game_combat import FORMAT, clear_previous_guard, eligible, loot, player_stats, player_auto_step, start, turn
 from app.postgres_game_tactics import AutomaticBattlePattern, capture_tactics
@@ -123,11 +124,7 @@ def grant_result(db, player, field, monster, battle, outcome, result, now):
     if outcome == "SURRENDER" and read_health_hundredths(data) > 100 and secrets.randbelow(100) < 20:
         write_health_hundredths(data, 100, data["hp"])
     if outcome == "LOSE" or read_health_hundredths(data) <= 0:
-        x, y = point(field["spawn"]["startPoint"])
-        cell = next(((x+dx, y+dy) for dx, dy in ((0,1),(1,0),(0,-1),(-1,0))
-                     if (x+dx, y+dy) in field["cells"]), None)
-        require(cell, "WORLD_UNAVAILABLE", "안전 귀환 위치가 없습니다.")
-        pos = dict(column=cell[0], row=cell[1])
+        pos = safe_start_position(field)
         data.update(position=pos, lastPosition=pos, healthRecoveryPending=True, soloRecoveryAt=now)
     attach_final_action(result, battle, outcome)
     data.update(mode="FIELD", battleId=None, lastResult=result, lastResultVersion=2, healthBattleEndedAt=now)

@@ -1,6 +1,24 @@
 """잠금 에셋으로 필드·도시의 이동 가능 위치와 양방향 연결을 구성한다."""
 
+from app.rule_errors import RuleError
 from app.waypoints import waypoint_arrival
+
+WORLD_UNAVAILABLE = "WORLD_UNAVAILABLE"
+TOWER_NEIGHBORS = ((0, 1), (1, 0), (0, -1), (-1, 0))
+
+
+def safe_start_position(field):
+    """도시는 지정 시작점, 야외는 결계탑에 인접한 통행 가능 칸을 사용한다."""
+    start = field["spawn"]["startPoint"]
+    if field.get("town"):
+        return start.copy()
+    for dx, dy in TOWER_NEIGHBORS:
+        column, row = start["column"] + dx, start["row"] + dy
+        if (column, row) in field["cells"]:
+            return dict(column=column, row=row)
+    raise RuleError(WORLD_UNAVAILABLE, "안전 귀환 위치가 없습니다.")
+
+
 
 # 가람편 공개 실행본의 initial 시즌 이동 범위
 INITIAL_MAPS = frozenset(
