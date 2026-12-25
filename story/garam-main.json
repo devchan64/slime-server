@@ -5965,6 +5965,7 @@
             },
             {
               "op": "say",
+              "picture": "art-020",
               "actor": "주인공",
               "text": "잠깐만요. 제가 아까 말을 잘랐어요. 수레가 돌아 나간 데부터 한 번만 더 짚어 주시겠어요?"
             },
@@ -6092,7 +6093,7 @@
         "indoor-ford": {
           "kind": "scene",
           "alt": "책장 앞에 선 담당자가 지도를 짚고 주인공이 종이를 그쪽으로 돌린다.",
-          "asset": "cs-garam-ep01-art-021-v1"
+          "asset": "cs-garam-ep01-art-021-main"
         },
         "bookshop-records": {
           "kind": "scene",
@@ -10700,9 +10701,9 @@
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-018-main.webp",
       "sha256": "cca041f8c6206457a32967b65b507c1ea6328b796b749f8e3c306d53b36bc7a0"
     },
-    "cs-garam-ep01-art-021-v1": {
-      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-021-v1.webp",
-      "sha256": "4825d43d4ec92ef188d8a6f6fdbb9d589de3304ba5d680a0201bbdecebab0508"
+    "cs-garam-ep01-art-021-main": {
+      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-021-main.webp",
+      "sha256": "0c84c6c7c0bae304b82c11ee5d097a1432ebe767e5cf165d16a9bc5386b9f477"
     },
     "cs-garam-ep01-art-101-v1": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-101-v1.webp",
