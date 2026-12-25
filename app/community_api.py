@@ -79,8 +79,8 @@ def create_community_api():
 
     def player_world(database, player_id):
         state = enter_world(database, player_id, application.state.world, application.state.surface)
-        state["encounter"] = read_encounter(database, player_id, application.state.encounter)
-        return state
+        encounter = read_encounter(database, player_id, application.state.encounter)
+        return {**state, "encounter": encounter}
 
     @application.post("/v1/community/attack")
     def attack(command: RevisionRequest, player_id: str = Depends(current_player)):
