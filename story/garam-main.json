@@ -6671,7 +6671,7 @@
         "mire-listens": {
           "kind": "scene",
           "alt": "감금실 바닥에 앉은 다미가 열린 문 옆에서 주인공에게 말을 건넨다. 미레는 주인공 뒤에서 몸을 숙인다.",
-          "asset": "cs-garam-ep01-art-026-v1"
+          "asset": "cs-garam-ep01-art-026-main"
         },
         "art-025": {
           "kind": "scene",
@@ -10765,9 +10765,9 @@
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-025-main.webp",
       "sha256": "79c80d9d23e8452011097811a62344fe1a6087d360714ae545b9ba7ae4b37e7f"
     },
-    "cs-garam-ep01-art-026-v1": {
-      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-026-v1.webp",
-      "sha256": "d3abdb241252be9eb083a683eb3aa481ebd47e38e091b8dc233e9ec6de62f02b"
+    "cs-garam-ep01-art-026-main": {
+      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-026-main.webp",
+      "sha256": "0bed562ad729023ef8bb1b46b490861e7a84c3241f2fabe12a00e3de09906d3d"
     },
     "cs-garam-ep01-art-108-v1": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-108-v1.webp",
