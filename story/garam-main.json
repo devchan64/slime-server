@@ -6681,7 +6681,7 @@
         "dami-call": {
           "kind": "scene",
           "alt": "다미가 열린 문을 바라보며 이든의 이름을 부르다 말을 멈춘다.",
-          "asset": "cs-garam-ep01-art-108-v1"
+          "asset": "cs-garam-ep01-art-108-main"
         },
         "art-027": {
           "kind": "scene",
@@ -10769,9 +10769,9 @@
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-026-main.webp",
       "sha256": "0bed562ad729023ef8bb1b46b490861e7a84c3241f2fabe12a00e3de09906d3d"
     },
-    "cs-garam-ep01-art-108-v1": {
-      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-108-v1.webp",
-      "sha256": "4f2b042eb941b970a11839b9b37f04af6d75bfabf3bc1bd83c4057b01176e4de"
+    "cs-garam-ep01-art-108-main": {
+      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-108-main.webp",
+      "sha256": "0a1fe95accf703bffa2df6c82faf65ab83556af51863e46457f3d09ce82d9ed4"
     },
     "cs-garam-ep01-art-027-main": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-027-main.webp",
