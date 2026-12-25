@@ -4658,7 +4658,7 @@
         "report-page": {
           "kind": "scene",
           "alt": "주인공이 한 손으로 종이 모서리를 누르고 다른 손으로 글줄을 따라 읽는다. 하린은 맞은편에서 기다린다.",
-          "asset": "cs-garam-ep01-art-094-v1"
+          "asset": "cs-garam-ep01-art-094-main"
         },
         "empty-cloth": {
           "kind": "scene",
@@ -10625,9 +10625,9 @@
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-093-main.webp",
       "sha256": "375e997a8f15cb6cd48e1d9d913816bd6df173b025928aa2f3a8bf9912f66bd0"
     },
-    "cs-garam-ep01-art-094-v1": {
-      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-094-v1.webp",
-      "sha256": "01e37d5e2ceae54b9c734af73276a39f46de9c09c11a0a56b57aacd1ef8a0980"
+    "cs-garam-ep01-art-094-main": {
+      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-094-main.webp",
+      "sha256": "a5a68eee6478abbee70ab5ff9f8c357d589146451fdddc5ae9331c8cbfaf5942"
     },
     "cs-garam-ep01-art-095-v1": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-095-v1.webp",
