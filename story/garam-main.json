@@ -6428,8 +6428,8 @@
         },
         "relay-signal": {
           "kind": "scene",
-          "alt": "미레가 옆문 너머 석벽에 귀를 댄다. 라온은 담장 위를 가리키고 주인공은 수로를 가리킨다.",
-          "asset": "cs-garam-ep01-art-106-v1"
+          "alt": "미레가 닫힌 옆문 곁 석벽에 뺨을 댄다. 주인공은 장갑 낀 손바닥으로 벽의 진동을 확인하고 라온은 뒤에서 통로를 살핀다.",
+          "asset": "cs-garam-ep01-art-106-main"
         },
         "relay-guard": {
           "kind": "scene",
@@ -10749,9 +10749,9 @@
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-105-main.webp",
       "sha256": "0714ab7a013983006a3c9b06646a9bcc0853785a314ad93deb4880378c136fb3"
     },
-    "cs-garam-ep01-art-106-v1": {
-      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-106-v1.webp",
-      "sha256": "30834e86e749f1397cb0aca20133cc49ef71ea5c4bb8c3d3b2a40a497169f12b"
+    "cs-garam-ep01-art-106-main": {
+      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-106-main.webp",
+      "sha256": "b320124f02f42e9f3a08a9a3037ca2e5c7587feab31a55a8d438cc837447cb81"
     },
     "cs-garam-ep01-art-107-v1": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-107-v1.webp",
