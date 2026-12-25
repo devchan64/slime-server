@@ -20,23 +20,21 @@ EXPOSE 18080
 CMD ["python", "-m", "uvicorn", "app.postgres_auth_api:create_auth_api", "--factory", "--host", "0.0.0.0", "--port", "18080"]
 
 FROM postgres-auth AS postgres-game
-COPY --chmod=644 app/story_companions.py app/story_depot.py app/depot-main.json app/story_live.py ./app/
-COPY --chmod=644 app/map_asset_source.py app/story_release.py app/config_documents.py ./app/
+# 게임 이미지의 최상위 Python 모듈은 .dockerignore의 명시적 허용 목록으로 제한한다.
+COPY --chmod=644 app/*.py ./app/
+COPY --chmod=644 app/depot-main.json ./app/
 COPY app/story_engine/*.py ./app/story_engine/
 COPY app/postgres_game_events/*.py ./app/postgres_game_events/
 COPY story/garam-main.json ./story/
 COPY map-data.lock.yaml .
 RUN python -m app.story_release
-COPY --chmod=644 app/game_extensions.py app/channel_jobs.py app/battle_damage.py app/battle_preparation_deadlines.py app/postgres_game*.py app/waypoints.py app/field_monster_view.py app/player_save_slots.py app/longsword_identifiers.py app/postgres_worker.py app/game_roles.py ./app/
-COPY --chmod=644 app/channel_addresses.py app/config_documents.py app/community_*.py app/world_table.py ./app/
 COPY slime_core/ ./slime_core/
 COPY --chmod=644 slime_core/*.py ./slime_core/
 COPY config/ ./config/
 COPY ledger/ ./ledger/
 COPY deploy/game-ledger.json deploy/initial-player.json deploy/world-series.json ./deploy/
-COPY --chmod=644 app/game_config.py app/game_ledger.py app/content_release.py app/worker_release_status.py ./app/
 RUN python -m app.content_release
-RUN python -c "from app.postgres_game_api import create_game_api"
+RUN python -c "from app.postgres_game_api import create_game_api; from app.postgres_worker import run; from app import story_confirmations, story_continuation"
 CMD ["python", "-m", "uvicorn", "app.postgres_game_api:create_game_api", "--factory", "--host", "0.0.0.0", "--port", "18080"]
 
 FROM base AS community

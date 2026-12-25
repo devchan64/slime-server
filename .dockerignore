@@ -54,7 +54,10 @@ ledger/**
 !slime_core/battle_footprint.py
 !app/map_asset_source.py
 !app/story_release.py
+!app/dev_story.py
 !app/story_companions.py
+!app/story_confirmations.py
+!app/story_continuation.py
 !app/story_depot.py
 !app/depot-main.json
 !app/story_live.py
