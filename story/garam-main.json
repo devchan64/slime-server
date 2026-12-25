@@ -5679,7 +5679,7 @@
         "ford-corner": {
           "kind": "scene",
           "alt": "주인공이 장갑 낀 왼손으로 지도를 누르고 라온이 바람에 들린 모서리를 잡아 준다.",
-          "asset": "cs-garam-ep01-art-098-v1"
+          "asset": "cs-garam-ep01-art-098-main"
         },
         "landing-survey": {
           "kind": "scene",
@@ -10684,9 +10684,9 @@
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-099-v1.webp",
       "sha256": "65974fdbf8fe640470d70b3775c10d875c848c33244ec9067b6ee88dcdf57519"
     },
-    "cs-garam-ep01-art-098-v1": {
-      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-098-v1.webp",
-      "sha256": "da2e1345f782d3a18342563567e500a3c358bf531803c44f17057ac287087cf9"
+    "cs-garam-ep01-art-098-main": {
+      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-098-main.webp",
+      "sha256": "2f6e835c6208064d1fb8b963d3815a9a17a9561b7b70979d9b88b78d5d4e040d"
     },
     "cs-garam-ep01-art-100-v1": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-100-v1.webp",
