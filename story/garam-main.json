@@ -6439,7 +6439,7 @@
         "art-023": {
           "kind": "scene",
           "alt": "미레가 손등을 손가락 마디로 두드리고 두 사람이 숨을 죽인다.",
-          "asset": "cs-garam-ep01-art-023-v1"
+          "asset": "cs-garam-ep01-art-023-main"
         },
         "art-025": {
           "kind": "scene",
@@ -10757,9 +10757,9 @@
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-107-v1.webp",
       "sha256": "634008a56980f3c59c2323a0ce0ac5228addb79648dedbae8e7bcd2ae2b1927f"
     },
-    "cs-garam-ep01-art-023-v1": {
-      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-023-v1.webp",
-      "sha256": "ece16d25ee9da2da65a4d013d80cb62a356cc0e664f7cdbe349555a7336f2905"
+    "cs-garam-ep01-art-023-main": {
+      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-023-main.webp",
+      "sha256": "b0412f26e5dc967b28fff5b143b835a2c7900f8c01ac4e36bbca7fec040c5a3c"
     },
     "cs-garam-ep01-art-025-v1": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-025-v1.webp",
