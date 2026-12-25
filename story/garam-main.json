@@ -6132,7 +6132,7 @@
         "ford-map": {
           "kind": "scene",
           "alt": "수레가 갈림길에서 왼쪽 옛 수로 쪽으로 꺾이고 뒤로 두 줄의 바퀴 자국이 휘어 이어진다.",
-          "asset": "cs-garam-ep01-art-014-v1"
+          "asset": "cs-garam-ep01-art-014-main"
         }
       }
     },
@@ -10732,9 +10732,9 @@
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-020-v1.webp",
       "sha256": "8143bdafac7be2dcb65c3ff780a6833507345616e2fd921059bed1e49b7b4322"
     },
-    "cs-garam-ep01-art-014-v1": {
-      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-014-v1.webp",
-      "sha256": "3fb59ed7d2db582e6e13971e9e637af9e25c224e0e4def802581ccd4b96e80a1"
+    "cs-garam-ep01-art-014-main": {
+      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-014-main.webp",
+      "sha256": "03fe2c777a1a985120916859d4a83638d72c8800d98152707043acba673b62bf"
     },
     "cs-garam-ep01-art-017-v1": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-017-v1.webp",
