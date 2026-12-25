@@ -84,6 +84,10 @@ class SpectatorProjectionTests(TestCase):
 
         for level in (0, -1, True, "1"):
             self.assertNotIn("healthBand", view(level))
+        self.assertNotIn("sizeClass", view(0))
+        enemy.update(sizeClass="large", monsterTypeId="beast")
+        self.assertEqual(view(0)["sizeClass"], "large")
+        self.assertEqual(view(0)["monsterTypeId"], "beast")
         self.assertEqual(view(1)["healthBand"], "LOW")
         enemy.update(healthPrecisionPolicyVersion=1, hpFractionHundredths=1)
         self.assertEqual(view(1)["healthBand"], "HIGH")

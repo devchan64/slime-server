@@ -22,8 +22,13 @@ class StoryProjectionTests(TestCase):
     def test_garam_objectives_and_encounters(self):
         data = {"achievementSeasonId": "initial"}
         completed, battles = [], []
+        entry_verified = False
         for _ in range(1000):
             step = view(data)
+            if step.get("beatIndex") == 0 and step["sceneId"] == "CS-GARAM-SC0027":
+                entry_verified = True
+                self.assertEqual(step["region"]["label"], "보호 면담 현장에 도착한다")
+                self.assertEqual(step["region"]["position"]["mapId"], "stonewarm")
             if step["status"] == "COMPLETED":
                 break
             event = {"WAIT_INPUT": "continue", "WAIT_ANIMATION": "shown",
@@ -64,6 +69,7 @@ class StoryProjectionTests(TestCase):
                 completed.append(step["sceneId"])
             advance(data, event, value)
         self.assertEqual(step["status"], "COMPLETED")
+        self.assertTrue(entry_verified)
         self.assertEqual(len(completed), 34)
         self.assertEqual(len(battles), 10)
 

@@ -23,6 +23,8 @@ from app.story_release import SPEAKERS, portraits, story_root
 from slime_core.battle_spawn_positions import select_battle_positions
 from slime_core.health_precision import read_health_hundredths
 
+ENTRY_LABEL = "entryLabel"
+ENTRY_REGION = "entryRegion"
 STORY_POSITION = "STORY_POSITION"
 release = LiveRelease()
 
@@ -64,7 +66,7 @@ def current(data, snapshot=None):
     return scene, graph, state, doc["scenes"][scene].get("bindings", {})
 
 
-def required_region(step, state, bindings):
+def required_region(step, state, bindings, header):
     regions = bindings.get("regions", {})
     if step["op"] == "arrive":
         return regions[step["region"]]
@@ -74,7 +76,7 @@ def required_region(step, state, bindings):
     if "at" in step:
         return {"position": bindings["positions"][step["at"]]}
     if not state.sequence:
-        return regions.get("entry")
+        return regions.get(header.get(ENTRY_REGION, "entry"))
     return None
 
 
@@ -172,7 +174,11 @@ def view(data, fields=None):
     result.update(sceneId=scene, stepId=state.step_id, title=graph.header.get("title"))
     if state.completed:
         return result
-    result["region"] = required_region(step, state, bindings)
+    region = required_region(step, state, bindings, graph.header)
+    # 위치별 안내를 우선하고 공용 원장의 지역 객체에는 장면 문구를 쓰지 않는다.
+    if region and not state.sequence and not region.get("label") and graph.header.get(ENTRY_LABEL):
+        region = dict(region, label=graph.header[ENTRY_LABEL])
+    result["region"] = region
     result["beatIndex"] = state.sequence
     stage = project_stage(graph, state, bindings, data.get("lastMapId"))
     if stage:

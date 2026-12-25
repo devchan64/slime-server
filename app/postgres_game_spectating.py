@@ -13,6 +13,7 @@ from app.channel_jobs import database_time
 from app.db import connect
 from app.postgres_game_battle_view import enemy_name_fields, story_opponent_appearance
 from app.postgres_game_combat import FORMAT
+from app.postgres_game_movement import SIZE_RANK
 from app.rule_errors import require
 
 
@@ -69,7 +70,9 @@ def public_view(battle, name, viewer):
             if unit.get("storyOpponent"):
                 display.update(story_opponent_appearance(unit))
             elif unit.get("appearance"):
-                display["monsterTypeId"] = unit["appearance"]
+                display["monsterTypeId"] = unit.get("monsterTypeId") or unit["appearance"]
+                if unit.get("sizeClass") in SIZE_RANK:
+                    display["sizeClass"] = unit["sizeClass"]
                 display["appearance"] = "human" if human else unit["appearance"]
             display.update(enemy_name_fields(unit))
             maximum = unit.get("maxHp")
