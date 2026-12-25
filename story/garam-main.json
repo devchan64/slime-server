@@ -6696,7 +6696,7 @@
         "dami-threshold": {
           "kind": "scene",
           "alt": "다미가 오른쪽 발목을 감싼 채 문지방을 손가락으로 짚고 미레가 그 손끝을 바라본다.",
-          "asset": "cs-garam-ep01-art-109-v1"
+          "asset": "cs-garam-ep01-art-109-main"
         },
         "art-029": {
           "kind": "scene",
@@ -10781,9 +10781,9 @@
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-028-main.webp",
       "sha256": "1fc14924d5838ffb684e9274df9aeaafe1457aa6cac35e0a013520a547ea0abb"
     },
-    "cs-garam-ep01-art-109-v1": {
-      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-109-v1.webp",
-      "sha256": "4531737c479035389a71fa3cdbd109b6683287657619c4d2ebedac6f9afa894c"
+    "cs-garam-ep01-art-109-main": {
+      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-109-main.webp",
+      "sha256": "baa61127b2ca12e20436c48bfc1371061e51a2f5caaf3af533f37f0637b64bc2"
     },
     "cs-garam-ep01-art-029-main": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-029-main.webp",
