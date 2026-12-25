@@ -457,23 +457,29 @@ class GameTests(TestCase):
             self.assertEqual(db.execute("SELECT count(*) AS n FROM game.equipment_history WHERE owner_player_id=%s",
                                         (self.player,)).fetchone()["n"],1)
 
-        cmd("/v2/players/me/attributes",5,attribute="body")
+        cmd("/v1/game/rest/start",5)
+        resting = state()["me"]["fieldRest"]
+        self.assertTrue(resting["active"])
+        cmd("/v2/players/me/attributes",6,attribute="body")
         self.assertEqual(state()["me"]["cp"],9)
         self.assertEqual(state()["me"]["attributes"]["body"],2)
         url="/v2/players/me/skills"
-        body=dict(requestId=str(uuid4()),expectedVersion=6,skill="literacy")
+        body=dict(requestId=str(uuid4()),expectedVersion=7,skill="literacy")
         self.assertEqual(self.client.post(url,json=body).status_code,409)
         with connect() as db:
             db.execute("""UPDATE game.players SET data=jsonb_set(data,'{sp}','1') WHERE id=%s""",(self.player,))
-        cmd(url,6,skill="literacy")
+        cmd(url,7,skill="literacy")
         self.assertEqual(state()["me"]["skills"]["literacy"],2)
+        after_growth = state()["me"]
+        self.assertIn("literacy", after_growth["skillDefinitions"])
+        for key in ("active", "startedAt", "nextRecoveryAt"):
+            self.assertEqual(after_growth["fieldRest"][key], resting[key])
         self.assertEqual(state()["me"]["sp"],0)
-        cmd("/v2/players/me/skill-loadout",7,skills=["longsword_technique"])
-        cmd("/v2/players/me/automatic-pattern",8,pattern=None)
+        cmd("/v2/players/me/skill-loadout",8,skills=["longsword_technique"])
+        cmd("/v2/players/me/automatic-pattern",9,pattern=None)
         self.assertEqual(self.client.get("/v2/players/me/automatic-pattern").json(),
-                         dict(playerVersion=9,pattern=None))
+                         dict(playerVersion=10,pattern=None))
 
-        cmd("/v1/game/rest/start",9)
         self.assertTrue(state()["me"]["fieldRest"]["active"])
         with connect() as db:
             data=db.execute("SELECT data FROM game.players WHERE id=%s",(self.player,)).fetchone()["data"]

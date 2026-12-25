@@ -138,6 +138,8 @@ def state(token=Depends(access_token)):
 
 
 def snapshot(db, session, player):
+    from app.postgres_game_achievements import skill_definitions
+
     row = db.execute("""SELECT d.address,d.map_definition_id,c.data
         FROM game.channels c JOIN game.channel_directory d ON d.channel_id=c.id
         WHERE c.id=%s AND c.data->>'mapDefinitionId'=d.map_definition_id""",
@@ -185,6 +187,8 @@ def snapshot(db, session, player):
         ) / 100
     me.update(automaticPattern=data.get("automaticPattern"), skills=data.get("skills", {}), battleSkillLoadout=data.get("battleSkillLoadout", []),
               battleSkillSlotLimit=catalog()["skillIndex"]["loadoutLimit"])
+    definitions = skill_definitions()
+    me.update(skillDefinitions={key: definitions[key] for key in me["skills"] if key in definitions})
     me.update(id=player["id"], nickname=data["name"], bag=bag(data), storyPrologue=story_view(data))
     if data.get("achievementSeasonId") == "initial":
         me["protagonistNames"] = (dict(ko=data["name"], en=data["name"]) if data.get("openWorldOnly")

@@ -1,4 +1,5 @@
 from types import SimpleNamespace
+from app.rule_errors import RuleError
 from unittest import TestCase, skipUnless
 
 from app.map_asset_source import MAP_ASSET_ROOT_DIRECTORY
@@ -58,6 +59,11 @@ class TravelTests(TestCase):
                     break
                 pos = (step["region"] or {}).get("position", {"mapId": "meadow", "column": 1, "row": 1})
                 data["position"] = {"column": pos["column"], "row": pos["row"]}
+                data["lastMapId"] = pos["mapId"]
+                step = view(data)
+                if step.get("eventMaze"):
+                    self.walk_depot(data, step)
+                    step = view(data)
                 action = step.get("action")
                 if step["op"] == "choice":
                     action = step["options"][option]["id"]
@@ -75,6 +81,28 @@ class TravelTests(TestCase):
                 )
             self.assertEqual(step["status"], "COMPLETED")
             self.assertEqual(seen, set(release()[1]))
+
+
+    def walk_depot(self, data, step):
+        paths = {
+            (9, "step-03"): "ENNEESSEENN", (9, "step-09"): "EE", (9, "step-10"): "EE",
+            (10, "step-01"): "WWSS", (10, "step-04"): "NNWWSSWWNNTSSEENNEESS",
+            (11, "step-01"): "EE", (11, "step-05"): "WW",
+            (12, "step-01"): "NNWW", (12, "step-04"): "EESS", (12, "step-07"): "EEEEE",
+        }
+        def submit(action):
+            act(None, {"data": data}, {"name": "meadow"},
+                SimpleNamespace(action=action, stepRequestId=step["requestId"]), 0)
+
+        with self.assertRaises(RuleError):
+            submit(step["action"])
+        for direction in paths[int(step["sceneId"][-2:]), step["stepId"]]:
+            maze = view(data)["eventMaze"]
+            action = maze["pickupAction"] if direction == "T" else maze["moves"][direction]
+            submit(action)
+            with self.assertRaises(RuleError):
+                submit(action)
+        self.assertNotIn("eventMaze", view(data))
 
 
 class GateProjectionTests(TestCase):

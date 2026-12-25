@@ -11,6 +11,7 @@ from app.postgres_game_combat import FORMAT, arena, player_stats
 from app.postgres_game_inventory import catalog
 from app.postgres_game_support import deploy
 from app.rule_errors import require
+from app import story_depot
 from app.story_engine import (
     StoryPlaybackState,
     advance_story_playback,
@@ -22,6 +23,7 @@ from app.story_release import SPEAKERS, portraits, story_root
 from slime_core.battle_spawn_positions import select_battle_positions
 from slime_core.health_precision import read_health_hundredths
 
+STORY_POSITION = "STORY_POSITION"
 release = LiveRelease()
 
 
@@ -218,6 +220,7 @@ def view(data):
         result["action"] = {"WAIT_INPUT": "CONTINUE", "WAIT_ANIMATION": "SHOWN"}.get(
             result["status"], "CONFIRM"
         )
+    story_depot.project(result, data, scene, state.step_id)
     return result
 
 
@@ -237,6 +240,7 @@ def advance(data, event, value=None):
     if state.completed and step.get("nextScene"):
         scene = step["nextScene"]
         state = start_story_playback(release()[1][scene], scene)
+    saved.pop(story_depot.MAZE, None)
     saved.update(sceneId=scene, checkpoint=state.save_story_checkpoint(), findings={})
 
 
@@ -336,10 +340,15 @@ def act(db, player, field, body, now, fields=None):
         cells = region.get("cells", [{"column": pos["column"], "row": pos["row"]}])
         require(
             field["name"] == pos["mapId"] and data["position"] in cells,
-            "STORY_POSITION",
+            STORY_POSITION,
             "목표 지점에 도착하세요.",
         )
     action = body.action
+    if story_depot.MAZE in projected:
+        story_depot.move(data, projected[story_depot.MAZE], action)
+        return {}
+    if (scene, state.step_id) in story_depot.ROUTES:
+        require(data.get("lastMapId") == field["name"], STORY_POSITION, "창고 입구를 확인하세요.")
     if step["op"] == "choice":
         require(action in {o["id"] for o in step["options"]}, "INVALID_CHOICE", "선택지를 확인하세요.")
         advance(data, "choice", action)
