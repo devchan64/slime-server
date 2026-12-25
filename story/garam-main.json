@@ -6419,7 +6419,7 @@
         "relay-side-door": {
           "kind": "scene",
           "alt": "큰길 쪽 경비와 수로를 따라 옆문으로 이어진 돌길.",
-          "asset": "cs-garam-ep01-art-024-v1"
+          "asset": "cs-garam-ep01-art-024-main"
         },
         "relay-stop": {
           "kind": "scene",
@@ -10741,9 +10741,9 @@
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-017-v1.webp",
       "sha256": "e9eaeca46b52f58da1217dde9f880a7719e556118224e684233de95c8a089431"
     },
-    "cs-garam-ep01-art-024-v1": {
-      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-024-v1.webp",
-      "sha256": "7a110be346740160b99d33cd05af67537f105de2549817161199de707aabbee0"
+    "cs-garam-ep01-art-024-main": {
+      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-024-main.webp",
+      "sha256": "6972998bec35dc97d3f5241823a9df83b141f9f1ca4fc34b824c784c5973278c"
     },
     "cs-garam-ep01-art-105-v1": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-105-v1.webp",
