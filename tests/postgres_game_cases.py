@@ -2241,6 +2241,8 @@ class GameTests(TestCase):
         maps = {}
         worlds = load_worlds(maps)
         self.client.app.state.fields = maps
+        # 현재 맵과 플레이어 상태가 개발 환경 변수와 무관하게 같은 도시 원본을 읽어야 한다.
+        self.enterContext(patch("app.postgres_game_field.runtime_fields", return_value=maps))
         data = dict(mode="FIELD",name="visitor",achievementSeasonId="initial",version=0,coins=12,
                     position=dict(column=16,row=1),attributes=dict(body=10),hp=55,fp=20,fpUpdatedAt=0,fpLoginDate=None)
         with connect() as db:
