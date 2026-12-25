@@ -20,6 +20,9 @@ def matches_story_condition(current_condition_expression, confirmed_story_facts)
                                     for child in current_condition_expression[condition_group_type])
 
 
+FINISH_INSPECTION = "FINISH_INSPECTION"
+
+
 @dataclass(frozen=True)
 class StoryPlaybackState:
     execution_id: str

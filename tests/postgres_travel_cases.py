@@ -119,7 +119,7 @@ class TravelTests(TestCase):
                 action = step.get("action")
                 if step["op"] == "choice":
                     action = step["options"][option]["id"]
-                if step["op"] == "inspect":
+                if step["op"] == "inspect" and not action:
                     action = next(t["id"] for t in step["targets"] if t["id"] not in step["findings"])
                 if action == "BATTLE":
                     advance(data, "battle", "victory")

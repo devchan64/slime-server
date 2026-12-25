@@ -18,11 +18,18 @@ from app.story_engine import (
     start_story_playback,
 )
 from app.story_continuation import restore_progress
+from app.story_engine.player import FINISH_INSPECTION
 from app.story_live import LiveRelease
 from app.story_release import SPEAKERS, portraits, story_root
 from slime_core.battle_spawn_positions import select_battle_positions
 from slime_core.health_precision import read_health_hundredths
 
+INSPECT = "inspect"
+COLLECTED = "collected"
+INVALID_TARGET = "INVALID_TARGET"
+APPROVED = "approved"
+EVIDENCE = "evidence"
+FINDINGS = "findings"
 FIXED_BATTLEFIELD = "battlefieldId"
 ENTRY_LABEL = "entryLabel"
 ENTRY_REGION = "entryRegion"
@@ -161,6 +168,20 @@ def story_combat_power(data):
     return maximum + 2 * attack + 3 * defense + 2 * unit["maxAp"]
 
 
+def ordered_findings(step, findings):
+    """조사 순서와 DB의 키 정렬에 관계없이 원장의 대상 순서대로 확인한 단서만 반환한다."""
+    return {key: findings[key] for key in step["targets"] if key in findings}
+
+
+def collected_findings(saved, scene, graph):
+    evidence = saved.get(EVIDENCE, {})
+    result = {}
+    for key, step in graph.steps.items():
+        if step["op"] == INSPECT:
+            result.update(ordered_findings(step, evidence.get(f"{scene}/{key}", {})))
+    return result
+
+
 def view(data, fields=None):
     if data.get("achievementSeasonId") != "initial":
         return None
@@ -207,9 +228,14 @@ def view(data, fields=None):
         previous = data.get("garamPlayback", {}).get("lastObjective")
         if previous and previous["sceneId"] == scene:
             result["objective"] = previous["text"]
-    if op == "inspect":
+    if step.get("findingsView") == COLLECTED:
+        result[FINDINGS] = collected_findings(data["garamPlayback"], scene, graph)
+    if op == INSPECT:
         result["targets"] = [{"id": k, "label": bindings["inspections"][k]["label"]} for k in step["targets"]]
-        result["findings"] = data["garamPlayback"].get("findings", {})
+        findings = ordered_findings(step, data["garamPlayback"].get(FINDINGS, {}))
+        result[FINDINGS] = findings
+        if len(findings) == len(step["targets"]):
+            result["action"] = FINISH_INSPECTION
     elif op == "interact":
         result["action"] = step["action"]
     elif op == "battle":
@@ -383,16 +409,18 @@ def act(db, player, field, body, now, fields=None):
     if step["op"] == "choice":
         require(action in {o["id"] for o in step["options"]}, "INVALID_CHOICE", "선택지를 확인하세요.")
         advance(data, "choice", action)
-    elif step["op"] == "inspect":
-        findings = data["garamPlayback"].setdefault("findings", {})
-        require(
-            action in step["targets"] and action not in findings, "INVALID_TARGET", "조사 대상을 확인하세요."
-        )
-        findings[action] = bindings["inspections"][action]["finding"]
-        if len(findings) == len(step["targets"]):
-            data["garamPlayback"].setdefault("evidence", {})[scene + "/" + step["id"]] = findings
-            advance(data, "approved")
-        return {"finding": findings[action]}
+    elif step["op"] == INSPECT:
+        saved = data["garamPlayback"]
+        findings = projected[FINDINGS]
+        if action == FINISH_INSPECTION:
+            require(projected.get("action") == FINISH_INSPECTION, INVALID_TARGET, "모든 단서를 먼저 조사하세요.")
+            advance(data, APPROVED)
+            saved.setdefault(EVIDENCE, {})[f"{scene}/{step['id']}"] = findings
+            return {}
+        require(action in step["targets"] and action not in findings, INVALID_TARGET, "조사 대상을 확인하세요.")
+        finding = bindings["inspections"][action]["finding"]
+        saved[FINDINGS] = {**findings, action: finding}
+        return {"finding": finding}
     else:
         require(action == projected["action"], "INVALID_ACTION", "현재 단계에 허용된 행동이 아닙니다.")
         if step["op"] == "battle":

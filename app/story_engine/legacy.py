@@ -3,7 +3,7 @@ from functools import lru_cache
 import json
 
 from .compiler import compile_story_scene
-from .player import StoryPlaybackState, advance_story_playback
+from .player import FINISH_INSPECTION, StoryPlaybackState, advance_story_playback
 
 
 def compile_legacy_beats(current_scene_identifier, current_scene_beats):
@@ -89,7 +89,7 @@ def advance_legacy_cursor(current_scene_progress, current_scene_beats, requested
         current_input_event = 'choice'
     elif current_operation_name == 'say' and requested_story_action == 'CONTINUE':
         current_input_event = 'continue'
-    elif requested_story_action == {'arrive': 'ARRIVE', 'inspect': 'FINISH_INSPECTION',
+    elif requested_story_action == {'arrive': 'ARRIVE', 'inspect': FINISH_INSPECTION,
                                     'interact': current_step_data.get('action')}.get(current_operation_name):
         current_input_event = 'approved'
     else:
