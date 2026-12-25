@@ -6118,7 +6118,7 @@
         "mire-map": {
           "kind": "scene",
           "alt": "라온이 자리를 내주자 미레가 지도를 당겨 살핀다.",
-          "asset": "cs-garam-ep01-art-022-v1"
+          "asset": "cs-garam-ep01-art-022-main"
         },
         "art-019": {
           "kind": "scene",
@@ -10721,9 +10721,9 @@
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-104-main.webp",
       "sha256": "e612b69f3d64389f80b5230c01c277a5bd8a9c76615333e73eda40f8f670a371"
     },
-    "cs-garam-ep01-art-022-v1": {
-      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-022-v1.webp",
-      "sha256": "99e22d25e6bc837e7a35bc8324410232a3c9f2f5f46f99e562c70326c817c9b7"
+    "cs-garam-ep01-art-022-main": {
+      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-022-main.webp",
+      "sha256": "009d75956a80a9967dd4c87758a18fd68e7e2ad091c92094f8d4fefa344652c3"
     },
     "cs-garam-ep01-art-019-main": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-019-main.webp",
