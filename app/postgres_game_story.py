@@ -173,11 +173,6 @@ def view(data, fields=None):
     if state.completed:
         return result
     result["region"] = required_region(step, state, bindings)
-    if result["region"] and fields:
-        destination = fields.get(result["region"]["position"]["mapId"], {})
-        names = destination.get("worldV2", {}).get("nameTranslations")
-        if names:
-            result["region"] = dict(result["region"], mapNameTranslations=names)
     result["beatIndex"] = state.sequence
     stage = project_stage(graph, state, bindings, data.get("lastMapId"))
     if stage:
@@ -228,6 +223,12 @@ def view(data, fields=None):
             result["status"], "CONFIRM"
         )
     story_depot.project(result, data, scene, state.step_id)
+    # 창고 미로가 목적지를 입구로 바꾼 뒤 최종 맵의 번역명을 붙인다.
+    if result["region"] and fields:
+        destination = fields.get(result["region"]["position"]["mapId"], {})
+        names = destination.get("worldV2", {}).get("nameTranslations")
+        if names:
+            result["region"] = dict(result["region"], mapNameTranslations=names)
     return result
 
 

@@ -64,6 +64,12 @@ class TravelTests(TestCase):
                 if step.get("eventMaze"):
                     self.walk_depot(data, step)
                     step = view(data)
+                if step.get("action") == "TAKE_COMPASS":
+                    names = {"ko": "이슬 초원", "en": "Dew Meadow"}
+                    fields = {"meadow": {"worldV2": {"nameTranslations": names}}}
+                    region = view(data, fields)["region"]
+                    self.assertEqual(region["position"], {"mapId": "meadow", "column": 23, "row": 15})
+                    self.assertEqual(region["mapNameTranslations"], names)
                 action = step.get("action")
                 if step["op"] == "choice":
                     action = step["options"][option]["id"]
