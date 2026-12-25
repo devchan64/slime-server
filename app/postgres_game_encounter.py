@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.channel_jobs import database_time
 from app.db import connect
+from app.postgres_game_battle_view import attach_final_action
 from app.postgres_game_combat import FORMAT, clear_previous_guard, eligible, loot, player_stats, player_auto_step, start, turn
 from app.postgres_game_tactics import AutomaticBattlePattern, capture_tactics
 from app.postgres_game_inventory import catalog, wear_weapon
@@ -128,7 +129,8 @@ def grant_result(db, player, field, monster, battle, outcome, result, now):
         require(cell, "WORLD_UNAVAILABLE", "안전 귀환 위치가 없습니다.")
         pos = dict(column=cell[0], row=cell[1])
         data.update(position=pos, lastPosition=pos, healthRecoveryPending=True, soloRecoveryAt=now)
-    data.update(mode="FIELD", battleId=None, lastResult=result, healthBattleEndedAt=now)
+    attach_final_action(result, battle, outcome)
+    data.update(mode="FIELD", battleId=None, lastResult=result, lastResultVersion=2, healthBattleEndedAt=now)
 
 
 def settle(db, player, field, world, battle, outcome, now):

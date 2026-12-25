@@ -4,6 +4,8 @@ from uuid import uuid4
 
 from psycopg.types.json import Jsonb
 
+from app.postgres_game_battle_view import attach_final_action, story_opponent_appearance
+
 from app.battle_damage import initialize_damage_random
 from app.postgres_game_combat import FORMAT, arena, player_stats
 from app.postgres_game_inventory import catalog
@@ -140,13 +142,23 @@ def view(data):
     if step["op"] == "show":
         result["url"] = image_url(step["asset"], doc)
     op = step["op"]
+    if op == "complete":
+        result["releaseEnd"] = not step.get("nextScene")
+        previous = data.get("garamPlayback", {}).get("lastObjective")
+        if previous and previous["sceneId"] == scene:
+            result["objective"] = previous["text"]
     if op == "inspect":
         result["targets"] = [{"id": k, "label": bindings["inspections"][k]["label"]} for k in step["targets"]]
         result["findings"] = data["garamPlayback"].get("findings", {})
     elif op == "interact":
         result["action"] = step["action"]
     elif op == "battle":
+        encounter = bindings["encounters"][step["encounter"]]
         result["action"] = "BATTLE"
+        if "recommendedPower" in encounter:
+            result["recommendedPower"] = encounter["recommendedPower"]
+        if encounter.get("label"):
+            result["label"] = encounter["label"]
     elif op == "choice":
         pass
     else:
@@ -163,6 +175,8 @@ def advance(data, event, value=None):
     state = advance_story_playback(
         graph, state, request_id=state.current_request_id, event=event, value=value
     )
+    if step.get("objective"):
+        saved["lastObjective"] = {"sceneId": scene, "text": step["objective"]}
     if event == "choice":
         saved.setdefault("choices", {})[scene + "/" + step["id"]] = value
     if state.completed and scene not in saved.setdefault("completedScenes", []):
@@ -214,7 +228,7 @@ def begin_battle(db, player, field, scene, state, encounter, now, fields):
             from app.postgres_game_monsters import equip_monster
             equip_monster(opponent, enemy["battleActor"])
         else:
-            opponent["storyOpponent"] = True
+            opponent.update(story_opponent_appearance(opponent), storyOpponent=True)
             opponent["nameTranslations"] = {k: enemy[k] for k in ("ko", "en") if k in enemy}
             opponent["name"] = enemy.get("ko") or "상대"
     bid = str(uuid4())
@@ -313,8 +327,11 @@ def finish_story_battle(data, battle, outcome, now):
         position=pos,
         lastPosition=pos,
         healthBattleEndedAt=now,
-        lastResult={"battleId": battle["id"], "result": outcome, "xp": 0, "coins": 0, "materials": []},
+        lastResultVersion=2,
+        lastResult={"battleId": battle["id"], "storySceneId": scene, "result": outcome,
+                    "xp": 0, "coins": 0, "materials": []},
     )
+    attach_final_action(data["lastResult"], battle, outcome)
     if outcome == "LOSE":
         data.update(healthRecoveryPending=True, soloRecoveryAt=now)
     battle.update(status="FINISHED", result=outcome, finishedAt=now)

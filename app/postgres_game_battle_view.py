@@ -1,0 +1,246 @@
+"""저장 전투를 변경하지 않고 참가자의 전장과 행동 선택지를 구성한다."""
+
+from app.postgres_game_movement import routes
+from app.postgres_game_tactics import hit_target, skill_choice, skill_damage
+from app.postgres_game_world import distance, point
+from slime_core.combat import resolve_hit_damage
+
+
+def story_opponent_appearance(unit):
+    """이전 전투는 시트 ID를 appearance에 저장했다."""
+    appearance = dict(appearance="human", sizeClass=unit.get("sizeClass") or "medium")
+    sheet = unit.get("monsterTypeId") or unit.get("appearance")
+    if sheet and sheet != "human":
+        appearance["monsterTypeId"] = sheet
+    return appearance
+
+
+def client_field(board):
+    field = {key: board[key] for key in (
+        "id", "name", "columns", "rows", "elevations", "terrainMovementVersion",
+        "allySpawns", "enemySpawns", "blocked", "environment", "cells", "ramps",
+    ) if key in board}
+    field.update(version=str(board.get("version", board.get("costVersion", 1))),
+                 renderKind="battle", obstacleLayout="explicit")
+    if "tiles" in board:
+        field["cells"] = [dict(column=x, row=y, terrain=tile)
+                          for y, row in enumerate(board["tiles"]) for x, tile in enumerate(row)]
+    field["bridges"] = []
+    for index, cells in enumerate(board.get("bridges", [])):
+        if isinstance(cells, dict):
+            field["bridges"].append(cells)
+        elif len(cells) >= 2:
+            x, y = point(cells[len(cells)//2])
+            field["bridges"].append(dict(id=f"bridge-{index}", start=cells[0], end=cells[-1],
+                                         elevation=board["elevations"][y][x], material="timber"))
+    return field
+
+
+def action_log(battle):
+    units = battle["units"]
+    result = []
+    for record in battle.get("spectatorActions", []):
+        index = record.get("actorIndex")
+        if type(index) is not int or not 0 <= index < len(units):
+            continue
+        entry = dict(unitId=units[index]["id"], action=record["action"], turnId=record["turnId"])
+        presentation = record.get("presentation", {})
+        target = presentation.get("targetIndex")
+        if type(target) is int and 0 <= target < len(units):
+            entry["targetId"] = units[target]["id"]
+        if "sequence" in presentation:
+            entry["executionId"] = f'{battle["id"]}:{presentation["sequence"]}'
+        for key in ("at", "damage", "actionId", "healing", "targetHp"):
+            if key in record:
+                entry[key] = record[key]
+        if "targetHealthDepleted" in record and "targetId" in entry and "executionId" in entry:
+            hit = dict(id=entry["executionId"] + ":0", targetId=entry["targetId"], outcome="hit",
+                       damage=record["damage"], targetHealthDepleted=record["targetHealthDepleted"])
+            entry.update(presentationVersion=1, presentationHits=[hit])
+        result.append(entry)
+    return result
+
+
+def attach_final_action(result, battle, outcome):
+    """정산 후 전장 대신 전달할 실제 결정타만 선택한다."""
+    if outcome not in ("WIN", "LOSE") or not battle.get("spectatorActions"):
+        return
+    defeated = "enemy" if outcome == "WIN" else "ally"
+    sides = {unit["id"]: unit["side"] for unit in battle.get("units", [])}
+    for action in reversed(action_log(battle)):
+        if (sides.get(action.get("targetId")) == defeated
+                and any(hit["targetHealthDepleted"] for hit in action.get("presentationHits", []))):
+            result["finalAction"] = action
+            return
+
+
+def legacy_final_action(battle, outcome):
+    """종료 시점과 직접 대조 가능한 마지막 타격만 복원한다."""
+    units, records = battle.get("units"), battle.get("spectatorActions")
+    if not isinstance(units, list) or not isinstance(records, list) or not records:
+        return None
+    record = records[-1]
+    if not isinstance(record, dict) or record.get("action") not in ("ATTACK", "SKILL"):
+        return None
+    presentation = record.get("presentation")
+    if not isinstance(presentation, dict) or presentation.get("outcomes") != ["hit"]:
+        return None
+    actor, target = record.get("actorIndex"), presentation.get("targetIndex")
+    if any(type(i) is not int or not 0 <= i < len(units) for i in (actor, target)):
+        return None
+    if presentation.get("actorIndex") != actor or record.get("targetHealthDepleted", True) is not True:
+        return None
+    sequence = presentation.get("sequence")
+    if type(sequence) is not int or sequence < 0 or battle.get("actionCount") != sequence + 1:
+        return None
+    if any(type(record.get(k)) is not int or record[k] <= 0 for k in ("turnId", "damage")):
+        return None
+    source, victim = units[actor], units[target]
+    if not all(isinstance(u, dict) and isinstance(u.get("id"), str) and u["id"] for u in (source, victim)):
+        return None
+    sides = ("ally", "enemy") if outcome == "WIN" else ("enemy", "ally")
+    if (source.get("side"), victim.get("side")) != sides or victim.get("hp") != 0:
+        return None
+    hit = {k: record[k] for k in ("action", "turnId", "actorIndex", "damage", "presentation")}
+    if isinstance(record.get("actionId"), str):
+        hit["actionId"] = record["actionId"]
+    hit["targetHealthDepleted"] = True
+    if victim["side"] == "ally":
+        hit["targetHp"] = 0
+    return action_log(dict(id=battle["id"], units=units, spectatorActions=[hit]))[0]
+
+
+def restore_result(result, battle, player_id):
+    """현재 대본 위치가 아닌 해당 참가자의 종료 전투로 누락 필드만 보완한다."""
+    participants = battle.get("participants")
+    outcome = result.get("result")
+    if (not isinstance(participants, list) or player_id not in participants
+            or battle.get("status") != "FINISHED" or battle.get("id") != result.get("battleId")
+            or outcome not in ("WIN", "LOSE", "SURRENDER") or battle.get("result") != outcome):
+        return
+    scene = battle.get("storySceneId")
+    if result.get("storySceneId", scene) != scene:
+        return
+    if isinstance(scene, str) and scene:
+        result.setdefault("storySceneId", scene)
+    if outcome != "SURRENDER" and "finalAction" not in result:
+        final = legacy_final_action(battle, outcome)
+        if final:
+            result["finalAction"] = final
+
+
+def basic_options(battle, actor, origin):
+    near, far = actor["range"]
+    board = battle["battlefield"]
+    x, y = point(origin)
+    cells = [dict(column=a, row=b)
+             for b in range(max(0, y-far), min(board["rows"], y+far+1))
+             for a in range(max(0, x-far), min(board["columns"], x+far+1))
+             if near <= distance((x, y), (a, b)) <= far]
+    attacks = []
+    for target in battle["units"]:
+        if target["side"] == "enemy" and target["hp"] > 0 and target["position"] in cells:
+            maximum = resolve_hit_damage(actor["attack"], target["defense"], False,
+                                         minimum_damage=1, guard_divisor=2)
+            attacks.append(dict(targetId=target["id"], damage=maximum, apCost=3,
+                                minimumDamage=1 if "damageRandom" in battle else maximum))
+    return cells, attacks
+
+
+def skill_options(battle, actor):
+    result = []
+    for key, skill in actor.get("battleSkillActions", {}).items():
+        targets = []
+        for unit in battle["units"]:
+            if not skill_choice(battle, actor, dict(actionId=key, targetId=unit["id"], condition="ALWAYS")):
+                continue
+            option = dict(targetId=unit["id"])
+            if skill["effect"] in ("physical_damage", "magic_damage", "physical_drain"):
+                actual, multiplier = hit_target(battle, unit)
+                maximum = skill_damage(actor, skill, actual, multiplier, intended=unit)
+                option.update(actualTargetId=actual["id"], damage=maximum,
+                              minimumDamage=1 if "damageRandom" in battle else maximum)
+            elif skill["effect"] == "healing":
+                option["healing"] = actor["spiritHundredths"] * skill["powerBasisPoints"] // 10000
+            else:
+                option["escortEffect"] = skill["effect"]
+            targets.append(option)
+        result.append(dict(actionId=key, skillId=skill["skillId"], name=skill.get("name") or key,
+                           effect=skill["effect"], apCost=skill["apCost"], targets=targets))
+    return result
+
+
+def player_tactics(battle, actor, viewer, options):
+    enabled = (battle["status"] == "ACTIVE" and actor["hp"] > 0
+               and actor["id"] in battle["participants"] and viewer in (None, actor["id"]))
+    tactics = dict(canAct=enabled, moves=[], attacks=[], attackRange=[], skillActions=[])
+    if not enabled:
+        return tactics
+    cells, attacks = basic_options(battle, actor, actor["position"])
+    tactics["attackRange"] = cells
+    if actor.get("ap", 3) >= 3:
+        tactics["attacks"] = attacks
+    else:
+        tactics["attackBlocker"] = "INSUFFICIENT_AP"
+    tactics["skillActions"] = skill_options(battle, actor)
+    if actor.get("ap", 1) <= 0:
+        return tactics
+    costs = {point(item["position"]): item for item in options}
+    limit = actor.get("ap", 1) if "movementRandom" in battle else 1
+    seen = set()
+    for _, dest, path in routes(battle, actor, limit=limit):
+        if not path or point(dest) in seen:
+            continue
+        seen.add(point(dest))
+        move = dict(costs.get(point(dest), {}))
+        move.update(position=dest, path=[dict(column=x, row=y) for x, y in path], cost=len(path))
+        low, high = move.get("minimumApCost", len(path)), move.get("maximumApCost", len(path))
+        move["attackRange"], targets = basic_options(battle, actor, dest)
+        move["attacks"] = []
+        if "ap" in actor:
+            move["apCost"] = len(path) if "expectedApCost" in move else low
+            if low == high:
+                move["apAfter"] = actor["ap"] - low
+            if actor["ap"] >= high + 3:
+                move["attacks"] = targets
+            elif actor["ap"] >= low + 3:
+                move["conditionalAttacks"] = targets
+        tactics["moves"].append(move)
+    return tactics
+
+
+def add_client_fields(view, battle, viewer, player_name):
+    board = battle["battlefield"]
+    index = battle.get("actorIndex", 0)
+    actor = battle["units"][index]
+    log = action_log(battle)
+    actions = {entry["action"] for entry in log if entry["turnId"] == battle["turnId"]
+               and entry["unitId"] == actor["id"]}
+    view.update(field=client_field(board), blocked=board.get("blocked", []), log=log,
+                participants=battle["participants"], order=[u["id"] for u in battle["units"]],
+                index=index, round=battle.get("round", battle["turnId"]),
+                deadline=battle.get("deadline"), absoluteDeadline=battle.get("absoluteDeadline"),
+                moved="MOVE" in actions, acted=bool(actions & {"ATTACK", "SKILL"}),
+                tactics=player_tactics(battle, actor, viewer, view.get("movementOptions", [])))
+    if "ap" in actor and "maxAp" in actor:
+        view["rulesVersion"] = "1.4.0"
+    for key in ("storySceneId", "apRecoveryPolicyVersion"):
+        if key in battle:
+            view[key] = battle[key]
+    for unit, raw in zip(view["units"], battle["units"], strict=True):
+        ally = raw["side"] == "ally"
+        if not ally and raw.get("storyOpponent"):
+            unit.update(story_opponent_appearance(raw))
+            if raw.get("nameTranslations"):
+                unit["nameTranslations"] = {k: v for k, v in raw["nameTranslations"].items() if k in ("ko", "en")}
+        name = player_name if raw["id"] == viewer else None
+        unit.update(name=raw.get("name") or name or ("아군" if ally else raw.get("appearance") or "적"),
+                    owner=raw.get("owner", raw["id"] if ally else None),
+                    guard=bool(raw.get("guard")), maxHp=raw.get("maxHp", max(1, raw["hp"])))
+        for key in ("storyOpponent", "protectingId", "protectedById", "facing", "basicAttackAvailable"):
+            if key in raw:
+                unit[key] = raw[key]
+        if ally:
+            for key in ("attack", "defense", "speed", "move"):
+                if key in raw:
+                    unit[key] = raw[key]

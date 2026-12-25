@@ -11,6 +11,7 @@ from slime_core.health_precision import read_health_hundredths
 
 from app.channel_jobs import database_time
 from app.db import connect
+from app.postgres_game_battle_view import story_opponent_appearance
 from app.postgres_game_combat import FORMAT
 from app.rule_errors import require
 
@@ -61,7 +62,9 @@ def public_view(battle, name, viewer):
         )
         if not ally:
             human = unit.get("storyOpponent") or unit.get("appearance") == "human"
-            if unit.get("appearance"):
+            if unit.get("storyOpponent"):
+                display.update(story_opponent_appearance(unit))
+            elif unit.get("appearance"):
                 display["monsterTypeId"] = unit["appearance"]
                 display["appearance"] = "human" if human else unit["appearance"]
             if unit.get("nameTranslations"):

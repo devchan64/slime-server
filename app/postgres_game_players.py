@@ -12,6 +12,7 @@ from app.postgres_game_inventory import bag
 from app.postgres_game_loan_presence import touch_borrower
 from app.postgres_game_story import view as story_view
 from app.postgres_game_combat import FORMAT, public_battle
+from app.postgres_game_battle_view import restore_result
 from app.field_monster_view import project_field_monster
 from app.postgres_accounts import authenticate
 from app.postgres_auth_api import bearer
@@ -200,11 +201,17 @@ def snapshot(db, session, player):
         record = db.execute("SELECT data FROM game.battles WHERE id=%s AND channel=%s",
                             (data["battleId"], player["channel"])).fetchone()
         if record and record["data"].get("format") == FORMAT and player["id"] in record["data"]["participants"]:
-            battle = public_battle(record["data"], player["id"])
+            battle = public_battle(record["data"], player["id"], data["name"])
     result = None
     last = data.get("lastResult")
     if isinstance(last, dict):
-        result = {key: last[key] for key in ("battleId", "result", "xp", "coins") if key in last}
+        result = {key: last[key] for key in ("battleId", "storySceneId", "finalAction", "result", "xp", "coins") if key in last}
+        if (data.get("lastResultVersion", 1) == 1 and isinstance(last.get("battleId"), str)
+                and last["battleId"] and ("storySceneId" not in last or "finalAction" not in last)):
+            # 이전 채널에서 끝난 전투도 ID와 참가자로 검증한다. 저장 원본은 변경하지 않는다.
+            finished = db.execute("SELECT data FROM game.battles WHERE id=%s", (last["battleId"],)).fetchone()
+            if finished and isinstance(finished["data"], dict) and finished["data"].get("format") == FORMAT:
+                restore_result(result, finished["data"], player["id"])
         if "rewardDistribution" in last:
             result["rewardDistribution"] = last["rewardDistribution"]
         result["materials"] = [dict(materialId=item["materialId"], quantity=item["quantity"])

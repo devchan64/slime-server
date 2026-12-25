@@ -250,7 +250,7 @@ def skill_damage(actor, action, target, multiplier, *, intended=None):
                                  minimum_damage=1, guard_divisor=2)
 
 
-def execute_skill(battle, actor, action, target, action_id):
+def execute_skill(battle, actor, action, target, action_id, *, hit=None):
     actor["ap"] -= action["apCost"]
     if action["effect"] == "protect":
         actor["protectingId"] = target["id"]
@@ -271,7 +271,10 @@ def execute_skill(battle, actor, action, target, action_id):
     intended = target
     target, multiplier = hit_target(battle, intended)
     maximum = skill_damage(actor, action, target, multiplier, intended=intended)
-    loss = min(exact_hp(target), roll_attack_damage(battle, maximum) * 100)
+    damage = roll_attack_damage(battle, maximum)
+    if hit is not None:
+        hit["damage"] = damage
+    loss = min(exact_hp(target), damage * 100)
     heal(target, -loss)
     if action["drainBasisPoints"]:
         heal(actor, loss * action["drainBasisPoints"] // 10000)

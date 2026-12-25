@@ -411,6 +411,7 @@ docker compose -f compose.postgres.yaml -f compose.fields.yaml up --build -d
 
 1. `GET /v1/game/state`에서 현재 플레이어 버전과 몬스터 ID를 확인한다. 안전구간 밖의 1인 캐릭터로 인접한 몬스터를 선택하고 `POST /v1/game/encounters/reserve`에 `requestId`(새 UUID), `expectedVersion`(`me.version`), `monsterId`를 보낸다. 이동 직후 공격적인 몬스터의 감지 범위에 들어오면 가장 가까운 대상부터 자동으로 조우한다.
 2. 1인 조우는 즉시 전투로 진입한다. 상태의 `battle`에 전투 맵, 유닛과 현재 턴이 들어 있다. `POST /v1/game/battle/commands`에는 새 `requestId`, `expectedVersion`(`battle.version`), `action`을 보낸다. 행동마다 `action.battleId`에 `battle.id`, `action.turnId`에 `battle.turnId`를 넣는다.
+   재접속 시에도 같은 `battle`을 읽는다. `field`는 화면용 지형이고 기존 `battlefield`는 유지한다. `order[index]`가 현재 유닛이며 `tactics`는 본인 턴의 이동 경로, 공격과 스킬 대상을 담는다. `log`에는 저장된 최근 행동 최대 50건이 들어간다. 과거 기록에는 시각과 피해량이 없을 수 있다. 스토리 전투는 `storySceneId`로 구분한다.
 3. `action.type`은 목적지 이동 `MOVE`(`position`), 인접 적 기본 공격 `ATTACK`(`targetId`), 방어 `GUARD`, 턴 종료 `END_TURN`, 항복 `SURRENDER`를 지원한다. 이동은 도착 칸마다 기본 1 AP와 지형 추가 비용을, 기본 공격은 3 AP를 쓴다. 스킬은 `type`을 `SKILL`로 지정하고 `battle.battleSkillActions`의 키를 `actionId`에, 대상 유닛 ID를 `targetId`에 넣는다. 예를 들어 `fire_bolt`는 4 AP를 쓴다. 장비와 사거리는 시전 시 다시 검사한다.
    기본적으로 한 행동 뒤 동료와 적이 행동한다. 이동·공격·스킬에 `action.endTurn=false`를 지정하면 AP가 남고 적이 살아 있는 동안 같은 턴에 행동을 이어간다. 이때도 매번 새 `battle.version`을 사용한다. 새 전장에서는 다음 턴에 최대 AP의 절반(소수점 버림)을 회복한다. 같은 명령을 재시도할 때는 요청 ID와 본문을 유지한다.
 4. 종료 후 `lastResult`에서 결과와 획득량을 조회한다. 처치한 개체별로 사냥 기록과 전리품을 정산한다. 항복 시 획득 재료 손실과 체력 감소 가능성이 있다. 패배 시 안전구간으로 귀환하고 worker가 분 단위로 HP를 회복한다. 최대 HP의 절반 이상 회복하면 이동과 조우가 가능하다.
@@ -554,6 +555,14 @@ docker compose -f compose.postgres.yaml -f compose.fields.yaml -f compose.story.
 | `POST /v1/game/spectating/leave` | 입장과 같은 형식에서 `monsterId`를 빼고 새 요청 ID와 최신 버전을 사용한다. |
 | `POST /v1/game/spectating/messages` | 퇴장 요청 형식에 `text`를 추가한다. 일반 채팅과 2초 전송 간격을 공유한다. |
 | `GET /v1/game/spectating/{battle_id}/messages` | 진행 중인 전투의 참가자와 해당 전투를 관전 중인 캐릭터만 공동 대화의 최근 24시간 내 최대 50건을 읽을 수 있다. |
+
+스토리 전투 종료 시 `lastResult.storySceneId`와 `me.lastResult.storySceneId`는 전투가 시작된 장면을 가리킨다. 일반 전투에서는 이 필드를 생략한다. 이전 결과는 전투 ID·참가자·종료 상태·승패가 일치하는 저장 전투에서만 조회 시 보완한다. 저장 원본과 보상은 변경하지 않는다. 마지막 행동의 순번·대상·피해량과 종료 시 대상의 체력 소진이 확인되지 않으면 과거 결정타를 추정하지 않는다.
+
+승패를 결정한 타격이 기록된 경우 `lastResult.finalAction`은 전투 로그와 동일한 실행 ID와 타격 결과를 전달한다. 클라이언트는 직접 관찰한 같은 전투에서만 마지막 행동을 재생하고 `presentationHits[].targetHealthDepleted`로 퇴장을 표시한다. 도주하거나 타격 기록이 없는 경우 생략한다.
+
+인간형 스토리 적은 `appearance=human`, 기본 `sizeClass=medium`이며 개별 시트는 `monsterTypeId`로 선택한다. 이전 저장 전투의 외형 ID도 참가자와 관전자 응답에서 같은 형식으로 변환한다.
+
+전투 화면은 `battle.field.cells`의 각 칸에서 `{"column":0,"row":0,"terrain":"grass"}`처럼 좌표와 지형을 직접 읽는다. 높이는 `elevations[row][column]`, 통행 제한과 연결은 `blocked`, `ramps`, `bridges`로 확인한다. 기존 저장 전투도 조회 시 같은 형식으로 변환한다.
 
 관전 화면은 `spectating`에서 유닛 위치와 최근 행동을 읽는다. 공동 대화는 `spectatorChatRevision`이 바뀔 때 별도로 조회한다. 게임 상태에는 대화 본문을 포함하지 않는다. 전투가 끝나면 공동 대화를 삭제하고 관전자에게 `me.spectatorResult`로 결과를 전달한다. 결과 확인 후 퇴장 요청으로 닫는다. 채널을 이동하거나 직접 전투에 들어가면 관전이 해제된다.
 

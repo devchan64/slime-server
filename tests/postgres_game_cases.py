@@ -1124,6 +1124,30 @@ class GameTests(TestCase):
             self.assertEqual(opened.status_code,200,opened.text)
         return loan,opened.json()["battleId"]
 
+    def test_resume_with_legacy_battle_frame(self):
+        _, bid = self.open_borrowed_combat(terrain=True)
+        initial = self.client.get("/v1/game/state").json()
+        resume = {key: initial[key] for key in ("epoch", "cursor", "generation")}
+        resume["cursor"] -= 1
+        with connect() as db:
+            db.execute("""UPDATE game.events SET payload=payload #- '{battle,field}' #- '{battle,log}'
+                          WHERE player=%s AND epoch=%s AND seq=%s""",
+                       (self.player, initial["epoch"], initial["cursor"]))
+        move = dict(type="MOVE", battleId=bid, turnId=1, endTurn=False, position=dict(column=2, row=0))
+        response = self.client.post("/v1/game/battle/commands", json=dict(
+            requestId=str(uuid4()), expectedVersion=0, action=move))
+        self.assertEqual(response.status_code, 200, response.text)
+        expected = self.client.get("/v1/game/state").json()["battle"]
+        self.assertEqual(expected["log"][-1]["action"], "MOVE")
+        self.assertTrue(expected["moved"])
+        self.assertEqual(expected["index"], 0)
+        ticket = self.client.post("/v1/realtime/tickets").json()["ticket"]
+        with self.client.websocket_connect("/v1/realtime") as ws:
+            ws.send_json(dict(ticket=ticket, protocolVersion=2, resume=resume))
+            frame = ws.receive_json()
+            self.assertEqual(frame["type"], "snapshot")
+            self.assertEqual(frame["state"]["battle"], expected)
+
     def test_battle_movement_replay(self):
         _,bid=self.open_borrowed_combat(terrain=True)
         state=lambda:self.client.get("/v1/game/state").json()["battle"]
@@ -1260,6 +1284,13 @@ class GameTests(TestCase):
         state=self.client.get("/v1/game/state").json()
         self.assertIsNone(state["battle"])
         self.assertEqual(state["lastResult"]["result"],"WIN")
+        self.assertNotIn("storySceneId", state["lastResult"])
+        final = state["lastResult"]["finalAction"]
+        self.assertTrue(final["executionId"].startswith(bid + ":"))
+        self.assertTrue(final["presentationHits"][0]["targetHealthDepleted"])
+        self.assertEqual(final["targetId"], final["presentationHits"][0]["targetId"])
+        self.assertNotIn("targetHp", final)
+        self.assertEqual(state["lastResult"], state["me"]["lastResult"])
         self.assertEqual(state["lastResult"]["materials"],[dict(materialId="timber",quantity=1)])
         with connect() as db:
             self.assertEqual(db.execute("SELECT count(*) AS n FROM game.account_rewards WHERE owner_id=%s",
@@ -2028,6 +2059,8 @@ class GameTests(TestCase):
         maps = {}
         worlds = load_worlds(maps)
         self.client.app.state.fields = maps
+        # snapshot은 앱 상태와 별도로 맵을 읽는다. 테스트에서 로드한 동일한 판본을 사용한다.
+        self.enterContext(patch("app.postgres_game_field.runtime_fields", return_value=maps))
         with connect() as db:
             channel = "zgaram1"
             db.execute("INSERT INTO game.channels(id,data) VALUES (%s,%s)", (channel, Jsonb(worlds["meadow"])))
@@ -2077,6 +2110,117 @@ class GameTests(TestCase):
         me = command("/v1/game/story/prologue", me["version"], action="HOLD_CARGO", stepRequestId=step["requestId"])
         self.login()
         self.assertEqual(self.client.get("/v1/game/state").json()["me"]["storyPrologue"], me["storyPrologue"])
+
+    def test_story_result_win(self):
+        self.check_story_result("WIN")
+
+    def test_story_result_lose(self):
+        self.check_story_result("LOSE")
+
+    def test_story_result_surrender(self):
+        self.check_story_result("SURRENDER")
+
+    def check_story_result(self, outcome):
+        from app.map_asset_source import MAP_ASSET_ROOT_DIRECTORY
+        from app.postgres_game_world import initialize, load_worlds
+        from app.postgres_game_story import release
+        from app.story_engine import start_story_playback, advance_story_playback
+        from psycopg.types.json import Jsonb
+        if not MAP_ASSET_ROOT_DIRECTORY.is_dir():
+            self.skipTest("공개 맵 에셋 필요")
+        scene = "CS-GARAM-SC0003"
+        graph = release()[1][scene]
+        playback = start_story_playback(graph, scene)
+        while graph.steps[playback.step_id]["op"] != "battle":
+            playback = advance_story_playback(graph, playback, request_id=playback.current_request_id,
+                                               event="continue")
+        maps = {}
+        worlds = load_worlds(maps)
+        self.client.app.state.fields = maps
+        data = dict(mode="FIELD", name="hero", achievementSeasonId="initial", version=0, coins=12,
+                    position=dict(column=17, row=9), attributes=dict(body=10), hp=10, fp=20,
+                    fpUpdatedAt=0, fpLoginDate=None,
+                    garamPlayback=dict(sceneId=scene, checkpoint=playback.save_story_checkpoint()))
+        with connect() as db:
+            initialize(db, worlds)
+            db.execute("INSERT INTO game.players(id,channel,data) VALUES (%s,'meadow',%s)",
+                       (self.player, Jsonb(data)))
+        opened = self.client.post("/v1/game/story/prologue", json=dict(
+            expectedVersion=0, requestId=str(uuid4()), action="BATTLE", stepRequestId=playback.current_request_id))
+        self.assertEqual(opened.status_code, 200, opened.text[:300])
+        bid = opened.json()["battleId"]
+        # 일회용 DB에서 양측이 한 번에 공격 가능한 거리와 체력으로 맞춘다.
+        with connect() as db:
+            battle = db.execute("SELECT data FROM game.battles WHERE id=%s", (bid,)).fetchone()["data"]
+            hero, enemy = battle["units"]
+            enemy.pop("combatSkillPolicy", None)
+            enemy.update(position=dict(column=hero["position"]["column"]+1, row=hero["position"]["row"]),
+                         hp=1, ap=4, attack=20)
+            hero.update(hp=1, ap=4)
+            db.execute("UPDATE game.battles SET data=%s WHERE id=%s", (Jsonb(battle), bid))
+        action = dict(battleId=bid, turnId=1, type={"WIN":"ATTACK", "LOSE":"END_TURN",
+                                                  "SURRENDER":"SURRENDER"}[outcome])
+        if outcome == "WIN":
+            action["targetId"] = enemy["id"]
+        cmd = dict(expectedVersion=0, requestId=str(uuid4()), action=action)
+        url = "/v1/game/battle/commands"
+        with patch("app.postgres_game_combat.roll_attack_damage", return_value=3):
+            response = self.client.post(url, json=cmd)
+        self.assertEqual(response.status_code, 200, response.text[:300])
+        self.assertEqual(response.json()["result"], outcome)
+        self.assertEqual(self.client.post(url, json=cmd).json(), response.json())
+        state = response.json()["state"]
+        result = state["lastResult"]
+        self.assertEqual(result, state["me"]["lastResult"])
+        self.assertEqual((result["battleId"], result["storySceneId"]), (bid, scene))
+        self.assertEqual(state["me"]["mode"], "FIELD")
+        self.assertIsNone(state["battle"])
+        self.assertEqual(state["me"]["storyPrologue"]["action"], "CONTINUE" if outcome=="WIN" else "BATTLE")
+        if outcome == "SURRENDER":
+            self.assertNotIn("finalAction", result)
+        else:
+            hit = result["finalAction"]["presentationHits"][0]
+            self.assertTrue(hit["targetHealthDepleted"])
+            self.assertEqual(hit["targetId"], enemy["id"] if outcome=="WIN" else hero["id"])
+        # 구형 저장본으로 재접속해도 정산과 스토리 전이는 다시 실행하지 않는다.
+        with connect() as db:
+            saved = db.execute("SELECT data FROM game.players WHERE id=%s", (self.player,)).fetchone()["data"]
+            saved.pop("lastResultVersion")
+            saved["lastResult"].pop("storySceneId")
+            saved["lastResult"].pop("finalAction", None)
+            db.execute("UPDATE game.players SET data=%s WHERE id=%s", (Jsonb(saved), self.player))
+            ended = db.execute("SELECT data FROM game.battles WHERE id=%s", (bid,)).fetchone()["data"]
+            for record in ended.get("spectatorActions", []):
+                record.pop("targetHp", None)
+                record.pop("targetHealthDepleted", None)
+            db.execute("UPDATE game.battles SET data=%s WHERE id=%s", (Jsonb(ended), bid))
+        if outcome == "WIN":
+            # 최신 결과 앞에 같은 전투의 구형 정산 이벤트가 있으면 현재 스냅샷으로 복귀한다.
+            resume = {key: state[key] for key in ("epoch", "cursor", "generation")}
+            resume["cursor"] -= 2
+            prior = dict(state, stream="field-1", cursor=state["cursor"]-1, lastResult=saved["lastResult"],
+                         me=dict(state["me"], lastResult=saved["lastResult"]))
+            with connect() as db:
+                updated = db.execute("UPDATE game.events SET payload=%s WHERE player=%s AND epoch=%s AND seq=%s",
+                                     (Jsonb(prior), self.player, prior["epoch"], prior["cursor"]))
+                self.assertEqual(updated.rowcount, 1)
+            ticket = self.client.post("/v1/realtime/tickets").json()["ticket"]
+            with self.client.websocket_connect("/v1/realtime") as ws:
+                ws.send_json(dict(ticket=ticket, protocolVersion=2, resume=resume))
+                frame = ws.receive_json()
+                self.assertEqual(frame["type"], "snapshot")
+                self.assertEqual(frame["state"]["me"]["lastResult"], result)
+        self.login()
+        for _ in range(2):
+            resumed = self.client.get("/v1/game/state").json()
+            self.assertEqual(resumed["me"]["lastResult"], result)
+            self.assertEqual(resumed["lastResult"], result)
+            self.assertEqual(resumed["me"]["storyPrologue"], state["me"]["storyPrologue"])
+            self.assertEqual(resumed["me"]["coins"], 12)
+        with connect() as db:
+            after = db.execute("SELECT data FROM game.players WHERE id=%s", (self.player,)).fetchone()["data"]
+            self.assertEqual(after["lastResult"], saved["lastResult"])
+            self.assertEqual(after["garamPlayback"], saved["garamPlayback"])
 
     def test_travel_and_story(self):
         from app.map_asset_source import MAP_ASSET_ROOT_DIRECTORY
@@ -2174,6 +2318,10 @@ class GameTests(TestCase):
         self.assertEqual(self.client.post("/v1/game/battle/commands",json=surrender).json()["result"],"SURRENDER")
         self.assertEqual(viewer.get(state).json()["me"]["spectatorResult"]["result"],"SURRENDER")
         retry = self.client.get(state).json()
+        self.assertEqual(retry["lastResult"]["storySceneId"], scene)
+        self.assertNotIn("finalAction", retry["lastResult"])
+        self.assertEqual(retry["lastResult"]["battleId"], battle["id"])
+        self.assertEqual(retry["lastResult"], retry["me"]["lastResult"])
         self.assertEqual(retry["me"]["storyPrologue"]["action"],"BATTLE")
         self.assertEqual(retry["me"]["coins"],7)
         with connect() as db:

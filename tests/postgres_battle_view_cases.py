@@ -1,0 +1,164 @@
+"""기존 저장 전투와 새 행동의 참가자 응답 계약."""
+from copy import deepcopy
+import json
+from unittest import TestCase
+from uuid import uuid4
+
+from app.postgres_game_battle_view import action_log, attach_final_action, client_field, restore_result
+from app.postgres_game_combat import public_battle, record_action, turn
+from app.postgres_game_encounter import Action
+from app.postgres_game_movement import path_to
+
+
+class BattleViewTests(TestCase):
+    def setUp(self):
+        self.actor = dict(id="hero", side="ally", position=dict(column=1, row=0),
+                          hp=8, maxHp=10, ap=5, maxAp=5, attack=4, defense=1, range=[1, 1])
+        enemy = dict(id="enemy", side="enemy", position=dict(column=2, row=0),
+                     hp=10, maxHp=10, attack=3, defense=1, range=[1, 1], appearance="slime")
+        board = dict(id="sample", columns=3, rows=2, elevations=[[0]*3]*2, blocked=[],
+                     tiles=[["grass"]*3]*2, apCosts={"grass":dict(baseCost=1, extraCost=0,
+                                                                  extraChanceBasisPoints=0)})
+        self.saved = dict(id=str(uuid4()), status="ACTIVE", participants=["hero"], turnId=4,
+                          version=8, monsterId="story:sample", storySceneId="sample",
+                          units=[self.actor, enemy], battlefield=board,
+                          movementRandom=dict(seed="private", counter=0))
+
+    def test_resume_twice_without_mutating_saved_battle(self):
+        before = deepcopy(self.saved)
+        view = public_battle(self.saved, "hero", "가람")
+        self.assertEqual(view, public_battle(self.saved, "hero", "가람"))
+        self.assertEqual(self.saved, before)
+        self.assertNotIn("private", json.dumps(view))
+        self.assertEqual(view["field"]["id"], view["battlefield"]["id"])
+        self.assertEqual(view["field"]["cells"], [
+            dict(column=x, row=y, terrain="grass") for y in range(2) for x in range(3)
+        ])
+        self.assertEqual(view["storySceneId"], "sample")
+        self.assertEqual(view["units"][0]["name"], "가람")
+        self.assertEqual(view["order"][view["index"]], "hero")
+        self.assertEqual(view["log"], [])
+        self.assertEqual(view["rulesVersion"], "1.4.0")
+        self.assertEqual(view["tactics"]["attacks"][0]["targetId"], "enemy")
+        self.assertTrue(view["tactics"]["moves"])
+        for option in view["tactics"]["moves"]:
+            self.assertEqual(option["path"], path_to(self.saved, self.actor, option["position"]))
+
+    def test_surface_coordinates_and_links(self):
+        board = self.saved["battlefield"]
+        bridge = [dict(column=x, row=0) for x in range(3)]
+        rock = dict(column=2, row=1)
+        board.update(tiles=[["grass", "road", "mud"], ["stone", "grass", "boulder"]],
+                     elevations=[[2, 2, 2], [0, 1, 2]], blocked=[rock], bridges=[bridge],
+                     ramps=[dict(start=dict(column=0, row=1), end=bridge[0])])
+        field = client_field(board)
+        cells = {(c["column"], c["row"]): c["terrain"] for c in field["cells"]}
+        self.assertEqual(cells, {(x, y): tile for y, row in enumerate(board["tiles"])
+                                 for x, tile in enumerate(row)})
+        for key in ("blocked", "ramps", "elevations"):
+            self.assertEqual(field[key], board[key])
+        self.assertEqual(field["bridges"], [
+            dict(id="bridge-0", start=bridge[0], end=bridge[-1], elevation=2, material="timber")
+        ])
+        self.assertEqual(client_field(field), field)
+
+    def test_variable_ap_preview_includes_base_without_guaranteeing_remaining_ap(self):
+        self.saved["battlefield"]["apCosts"]["grass"].update(extraCost=1, extraChanceBasisPoints=500)
+        moves = public_battle(self.saved, "hero")["tactics"]["moves"]
+        self.assertTrue(moves)
+        for move in moves:
+            self.assertEqual(move["apCost"], len(move["path"]))
+            self.assertAlmostEqual(move["expectedApCost"], move["apCost"] * 1.05)
+            self.assertEqual(move["maximumApCost"], move["apCost"] * 2)
+            self.assertNotIn("apAfter", move)
+
+    def test_old_log_and_new_attack(self):
+        self.saved["spectatorActions"] = [dict(actorIndex=1, action="ATTACK", turnId=3,
+                                                presentation=dict(targetIndex=0, sequence=0))]
+        self.saved["actionCount"] = 1
+        action = Action(battleId=self.saved["id"], turnId=4, type="ATTACK", targetId="enemy", endTurn=False)
+        turn(self.saved, action, {"hp": 8})
+        view = public_battle(self.saved, "hero")
+        old, new = view["log"]
+        self.assertNotIn("damage", old)
+        self.assertEqual(old["targetId"], "hero")
+        self.assertEqual((new["unitId"], new["targetId"], new["damage"]), ("hero", "enemy", 3))
+        self.assertTrue(view["acted"])
+        self.assertEqual(view["tactics"]["attackBlocker"], "INSUFFICIENT_AP")
+        self.assertEqual(view["turnId"], 4)
+
+    def test_final_hit_is_frozen_and_never_replayed_on_escape(self):
+        record_action(self.saved, 1, "ATTACK", 0, damage=2)
+        self.actor["hp"] = 0
+        record_action(self.saved, 1, "ATTACK", 0, damage=8)
+        record_action(self.saved, 1, "END_TURN")
+        first, lethal, _ = action_log(self.saved)
+        self.assertFalse(first["presentationHits"][0]["targetHealthDepleted"])
+        self.assertEqual(first["targetHp"], 8)
+        self.assertEqual(lethal["targetHp"], 0)
+        self.assertNotEqual(first["executionId"], lethal["executionId"])
+        self.assertEqual(lethal["presentationVersion"], 1)
+        self.assertEqual(lethal["presentationHits"], [
+            dict(id=lethal["executionId"] + ":0", targetId="hero", outcome="hit",
+                 damage=8, targetHealthDepleted=True)
+        ])
+        for outcome in ("LOSE", "WIN", "SURRENDER"):
+            result = {}
+            attach_final_action(result, self.saved, outcome)
+            self.assertEqual(result, {"finalAction": lethal} if outcome == "LOSE" else {})
+
+    def test_legacy_result_requires_matching_participant_and_finished_battle(self):
+        self.saved.update(status="FINISHED", result="WIN")
+        last = dict(battleId=self.saved["id"], result="WIN")
+        for change in (dict(participants=["other"]), dict(status="ACTIVE"), dict(result="LOSE"),
+                       dict(id="another")):
+            with self.subTest(change=change):
+                result = last.copy()
+                restore_result(result, dict(self.saved, **change), "hero")
+                self.assertEqual(result, last)
+        existing = dict(last, storySceneId="other")
+        restore_result(existing, self.saved, "hero")
+        self.assertEqual(existing["storySceneId"], "other")
+
+    def test_legacy_hit_requires_confirmed_last_attack(self):
+        self.saved.update(status="FINISHED", result="WIN")
+        self.saved["units"][1]["hp"] = 0
+        record_action(self.saved, 0, "ATTACK", 1, damage=4)
+        hit = self.saved["spectatorActions"][0]
+        hit.pop("targetHealthDepleted")
+        last = dict(battleId=self.saved["id"], result="WIN")
+        for change in (dict(damage=None), dict(presentation=None), dict(actorIndex=-1),
+                       dict(targetHealthDepleted=False), dict(action="END_TURN"),
+                       dict(presentation=dict(hit["presentation"], sequence=99)),
+                       dict(presentation=dict(hit["presentation"], targetIndex=99))):
+            with self.subTest(change=change):
+                result = last.copy()
+                restore_result(result, dict(self.saved, spectatorActions=[dict(hit, **change)]), "hero")
+                self.assertEqual(result, dict(last, storySceneId="sample"))
+        original = deepcopy(self.saved)
+        existing = dict(last, finalAction={"executionId": "existing"})
+        restore_result(existing, self.saved, "hero")
+        self.assertEqual(existing["finalAction"], {"executionId": "existing"})
+        self.assertEqual(self.saved, original)
+        self.saved.pop("storySceneId")
+        restore_result(last, self.saved, "hero")
+        self.assertNotIn("storySceneId", last)
+        self.assertEqual(last["finalAction"]["damage"], 4)
+        self.assertNotIn("targetHp", last["finalAction"])
+
+    def test_preparation_and_other_turn(self):
+        self.saved.update(partyId="party", status="PREPARING", ready=[], votes=[], preparationDeadline=200)
+        for status, viewer in (("PREPARING", "hero"), ("ACTIVE", "other")):
+            self.saved["status"] = status
+            view = public_battle(self.saved, viewer)
+            self.assertFalse(view["tactics"]["canAct"])
+            self.assertFalse(view["tactics"]["moves"])
+            self.assertFalse(view["tactics"]["attacks"])
+
+    def test_ordinary_legacy_battle(self):
+        del self.saved["storySceneId"], self.saved["movementRandom"]
+        del self.actor["ap"], self.actor["maxAp"]
+        view = public_battle(self.saved, "hero")
+        self.assertNotIn("storySceneId", view)
+        self.assertNotIn("rulesVersion", view)
+        self.assertEqual(len(view["tactics"]["moves"]), 2)

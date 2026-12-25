@@ -1,5 +1,6 @@
 """공개 원장으로 구성하는 1인 필드 전투. 실행 중인 전투는 시작 시점의 수치를 사용한다."""
 
+from app.postgres_game_battle_view import add_client_fields
 from app.postgres_game_movement import approach, move, surface, initialize_movement, preview
 import secrets
 from uuid import uuid4
@@ -132,7 +133,7 @@ def start(player, field, monster, now):
     return battle
 
 
-def public_battle(battle, viewer=None):
+def public_battle(battle, viewer=None, player_name=None):
     view = {key: battle[key] for key in ("id", "status", "version", "turnId", "monsterId", "battlefield")}
     view["units"] = [
         {
@@ -169,6 +170,7 @@ def public_battle(battle, viewer=None):
     view["battleSkillActions"] = own.get("battleSkillActions", {})
     if "excludedSupporters" in battle:
         view["excludedSupporters"] = battle["excludedSupporters"]
+    add_client_fields(view, battle, viewer, player_name)
     return view
 
 
@@ -187,9 +189,19 @@ def strike(battle, source, target, guard=False, defense_multiplier=1):
     return damage
 
 
-def record_action(battle, actor, action, target=None, *, motion="melee"):
+def record_action(battle, actor, action, target=None, *, motion="melee", damage=None, action_id=None):
     sequence = battle.get("actionCount", 0)
     entry = dict(actorIndex=actor, action=action, turnId=battle["turnId"])
+    if damage is not None:
+        entry["damage"] = damage
+        if target is not None:
+            victim = battle["units"][target]
+            # 이후 턴의 HP로 과거 타격을 사망 처리하지 않는다.
+            entry["targetHealthDepleted"] = victim["hp"] <= 0
+            if victim["side"] == "ally":
+                entry["targetHp"] = victim["hp"]
+    if action_id is not None:
+        entry["actionId"] = action_id
     if target is not None:
         entry["presentation"] = dict(
             sequence=sequence,
@@ -302,9 +314,10 @@ def automatic_turn(battle, actor, targets, guard=False):
         choice = automatic_action(battle, actor, target)
     if isinstance(choice, tuple):
         key, skill, recipient = choice
-        recipient = execute_skill(battle, actor, skill, recipient, key) or recipient
+        hit = {}
+        recipient = execute_skill(battle, actor, skill, recipient, key, hit=hit) or recipient
         record_action(battle, index, "SKILL", battle["units"].index(recipient),
-                      motion="thrust" if key == GUILD_THRUST else "melee")
+                      motion="thrust" if key == GUILD_THRUST else "melee", action_id=key, **hit)
         if skill["skillId"] == "longsword_technique":
             wear_support_weapon(battle, actor)
         return 0
@@ -325,7 +338,7 @@ def automatic_turn(battle, actor, targets, guard=False):
     target, multiplier = hit_target(battle, target)
     victim = battle["units"].index(target)
     damage = strike(battle, actor, target, target.get("guard", False) or (guard and victim == 0), multiplier)
-    record_action(battle, index, "ATTACK", victim)
+    record_action(battle, index, "ATTACK", victim, damage=damage)
     if actor["side"] == "ally":
         wear_support_weapon(battle, actor)
     return damage if victim == 0 else 0
@@ -349,6 +362,7 @@ def turn(battle, action, data):
         hero["guard"] = True
     if action.type == "SURRENDER":
         return "SURRENDER"
+    hit = {}
     cost = {"ATTACK": 3, "MOVE": 1}.get(action.type, 0)
     if "ap" in hero:
         require(not cost or hero["ap"] >= cost, "INSUFFICIENT_AP", "행동력이 부족합니다.")
@@ -360,13 +374,13 @@ def turn(battle, action, data):
                                                  condition="ALWAYS"))
         require(choice, "SKILL_UNAVAILABLE", "장착 스킬, 행동력, 장비와 대상을 확인하세요.")
         _, skill, target = choice
-        target = execute_skill(battle, hero, skill, target, action.actionId) or target
+        target = execute_skill(battle, hero, skill, target, action.actionId, hit=hit) or target
     elif action.type == "ATTACK":
         target = next((u for u in enemies if u["id"] == action.targetId and u["hp"] > 0), None)
         require(
             target and in_range(hero, hero["position"], target), "OUT_OF_RANGE", "공격 대상을 확인하세요."
         )
-        strike(battle, hero, target)
+        hit["damage"] = strike(battle, hero, target)
     elif action.type == "MOVE":
         dest = action.position and action.position.model_dump()
         move(battle, hero, dest)
@@ -381,7 +395,8 @@ def turn(battle, action, data):
         key = skill["skillId"] if action.type == "SKILL" else "physical_activity"
         used[key] = used.get(key, 0) + 1
     victim = battle["units"].index(target) if action.type in ("ATTACK", "SKILL") else None
-    record_action(battle, battle.get("actorIndex", 0), action.type, victim)
+    record_action(battle, battle.get("actorIndex", 0), action.type, victim,
+                  action_id=action.actionId if action.type == "SKILL" else None, **hit)
     if (not getattr(action, "endTurn", True) and action.type in ("MOVE", "ATTACK", "SKILL")
             and hero.get("ap", 0) > 0 and any(u["hp"] for u in enemies)):
         battle["continuingTurn"] = True

@@ -229,6 +229,22 @@ class LoanTacticsTests(TestCase):
         self.assertNotIn("protectingId",guard)
         self.assertEqual(self.battle["spectatorActions"][-1]["presentation"]["targetIndex"],3)
 
+    def test_lethal_skill_keeps_rolled_damage(self):
+        from app.postgres_game_battle_view import attach_final_action
+        self.sword_field()
+        self.battle.update(id="sample", units=[self.actor, self.enemy])
+        self.enemy["hp"] = 1
+        action = SimpleNamespace(type="SKILL", actionId="longsword_push_kick",
+                                 targetId="enemy", turnId=1, endTurn=False)
+        with patch("app.postgres_game_tactics.roll_attack_damage", return_value=5) as roll:
+            self.assertEqual(turn(self.battle, action, dict(hp=20)), "WIN")
+            roll.assert_called_once()
+        result = {}
+        attach_final_action(result, self.battle, "WIN")
+        final = result["finalAction"]
+        self.assertEqual((final["actionId"], final["damage"]), (action.actionId, 5))
+        self.assertNotIn("targetHp", final)
+
     def test_manual_kick_and_follow_up(self):
         self.sword_field()
         self.battle["units"]=[self.actor,self.enemy]

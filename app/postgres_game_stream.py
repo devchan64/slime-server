@@ -100,6 +100,22 @@ def delivery(grant, resume, last_version):
                     or data.get("generation") != generation or data.get("epoch") != epoch
                     or data.get("me", {}).get("id") != pid or data.get("channel") != current["channel"]):
                 return fallback
+            # 마지막 이벤트만 최신 형식이어도 중간의 구형 전투 프레임에서 화면이 멈출 수 있다.
+            # 구형 정산을 먼저 전송하면 같은 전투의 후속 복원 결과가 중복으로 무시된다.
+            latest = current.get("lastResult")
+            recorded = data.get("lastResult")
+            if (latest and isinstance(recorded, dict) and recorded.get("battleId") == latest.get("battleId")
+                    and (recorded != latest or data["me"].get("lastResult") != latest)):
+                return fallback
+            battle = data.get("battle")
+            if battle is not None and (not isinstance(battle, dict) or
+                                       not {"field", "log", "tactics", "order", "index"} <= battle.keys()):
+                return fallback
+            # 구형 중간 프레임의 시트 ID가 외형 분류로 해석되면 전장 배치가 중단된다.
+            if battle and any(unit.get("storyOpponent") and
+                              (unit.get("appearance") != "human" or not unit.get("sizeClass"))
+                              for unit in battle.get("units", [])):
+                return fallback
             frames.append(dict(type="state", state={k: v for k, v in data.items() if k != "stream"}))
         # 재조회 시각만 바뀐 경우에도 마지막 상태와 일치하면 이어 보낸다.
         current = dict(current, serverTime=frames[-1]["state"].get("serverTime"))
