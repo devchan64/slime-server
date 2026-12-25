@@ -5318,7 +5318,7 @@
         "art-011": {
           "kind": "scene",
           "alt": "회상 — 라온이 난간의 끈을 옮기고 주인공이 짐을 내려 앉을 자리를 만든다.",
-          "asset": "cs-garam-ep01-art-011-v1"
+          "asset": "cs-garam-ep01-art-011-main"
         },
         "art-012": {
           "kind": "scene",
@@ -9783,7 +9783,7 @@
         "art-011": {
           "kind": "scene",
           "alt": "회상 — 라온이 난간의 끈을 옮기고 주인공이 짐을 내려 앉을 자리를 만든다.",
-          "asset": "cs-garam-ep01-art-011-v1"
+          "asset": "cs-garam-ep01-art-011-main"
         },
         "art-073": {
           "kind": "scene",
@@ -10668,9 +10668,9 @@
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-013-v1.webp",
       "sha256": "0b40760dcdb7cb0f94f583c37b89089a61338d20da4cea8216437e548afa5594"
     },
-    "cs-garam-ep01-art-011-v1": {
-      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-011-v1.webp",
-      "sha256": "3061eb5a0c70ca74fc5455c7b01a793b351ffeaf46fd20b88b6fc8a3cb3d56f1"
+    "cs-garam-ep01-art-011-main": {
+      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-011-main.webp",
+      "sha256": "190cade6c12d993c45aaec9104c121d69d3e39ff4dbf161d1d6890becd7d0fcc"
     },
     "cs-garam-ep01-art-012-v1": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-012-v1.webp",
