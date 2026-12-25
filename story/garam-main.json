@@ -5323,7 +5323,7 @@
         "art-012": {
           "kind": "scene",
           "alt": "강변 좁은 길에 마지막 짐수레와 나귀가 있다. 라온과 주인공이 뒷바퀴 곁에서 뒤를 돌아본다.",
-          "asset": "cs-garam-ep01-art-012-v1"
+          "asset": "cs-garam-ep01-art-012-main"
         }
       }
     },
@@ -10672,9 +10672,9 @@
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-011-main.webp",
       "sha256": "190cade6c12d993c45aaec9104c121d69d3e39ff4dbf161d1d6890becd7d0fcc"
     },
-    "cs-garam-ep01-art-012-v1": {
-      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-012-v1.webp",
-      "sha256": "cc3c8a28c74ecba262e54cdd85f69ef4553ee967bf0d1d34c1d0b73b566701a9"
+    "cs-garam-ep01-art-012-main": {
+      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-012-main.webp",
+      "sha256": "d546411ec4e579281df63c4946decdc6b0e62bfd41c952dc0c877e2ebe67faa5"
     },
     "cs-garam-ep01-art-016-v1": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-016-v1.webp",
