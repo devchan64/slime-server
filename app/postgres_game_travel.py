@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.postgres_game_documents import PERMIT_ITEM
 from app.postgres_game_economy import barter, group
 from app.postgres_game_inventory import debit
 
@@ -94,7 +95,7 @@ def admitted(player, city, now, maps):
             r["cityId"] == city
             and r["playerId"] == player["id"]
             and r["issuerId"] in issuers
-            and r["itemId"] == "city-traveler-permit"
+            and r["itemId"] == PERMIT_ITEM
             and r["issuedAt"] <= now < r["expiresAt"]
             and r["expiresAt"] == r["issuedAt"] + maps[city]["policy"]["validitySeconds"]
         ):
@@ -125,7 +126,7 @@ def issue(player, field, maps, guard, body, now):
         data["coins"] -= q["priceP"]
     permit = {
         "instanceId": str(uuid4()),
-        "itemId": "city-traveler-permit",
+        "itemId": PERMIT_ITEM,
         "playerId": player["id"],
         "cityId": q["cityId"],
         "issuerId": guard,

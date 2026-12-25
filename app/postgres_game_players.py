@@ -4,6 +4,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, Header
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.postgres_game_documents import citizenship_summary, permit_summary
 from app.db import connect
 from app.postgres_game_points import FP_MAX
 from slime_core.health_precision import read_health_hundredths
@@ -228,7 +229,10 @@ def snapshot(db, session, player):
               battleSkillSlotLimit=catalog()["skillIndex"]["loadoutLimit"])
     definitions = skill_definitions()
     me.update(skillDefinitions={key: definitions[key] for key in me["skills"] if key in definitions})
+    me["citizenshipSummary"] = citizenship_summary(player, fields, now)
+    me["travelerPermitSummary"] = permit_summary(player, fields, now)
     me.update(id=player["id"], nickname=data["name"], bag=bag(data), storyPrologue=story_view(data, fields))
+    me["bag"]["unknownWeightQuantity"] += len(me["travelerPermitSummary"]["records"])
     if data.get("achievementSeasonId") == "initial":
         me["protagonistNames"] = (dict(ko=data["name"], en=data["name"]) if data.get("openWorldOnly")
                                   else dict(ko="가람", en="Garam"))

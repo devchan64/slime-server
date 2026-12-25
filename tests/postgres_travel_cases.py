@@ -130,3 +130,23 @@ class GateProjectionTests(TestCase):
                 self.assertTrue(gate["targetSafeTown"])
                 self.assertEqual(guard["cityId"], gate["target"])
                 self.assertEqual(guard["position"], {k: gate[k] for k in ("column", "row")})
+
+
+class CityDocumentTests(TestCase):
+    def test_owned_documents_at_validity_boundaries(self):
+        from app.postgres_game_documents import citizenship_summary, permit_summary
+
+        fields = {"town": {"worldV2": {"nameTranslations": {"ko": "시험 도시"}}}}
+        citizen = dict(cityId="town", playerId="visitor", startsAt=10, expiresAt=604810, source="initial")
+        permit = dict(cityId="town", playerId="visitor", issuedAt=10, expiresAt=604810,
+                      instanceId="pass", issuerId="gate", itemId="city-traveler-permit")
+        player = dict(id="visitor", data=dict(
+            citizenships=[citizen, dict(citizen, playerId="other")],
+            travelerPermits=[permit, permit, dict(permit, playerId="other", instanceId="other-pass")],
+        ))
+        for now, status in [(9, "PENDING"), (10, "VALID"), (604810, "EXPIRED")]:
+            with self.subTest(now=now):
+                for project in (citizenship_summary, permit_summary):
+                    record, = project(player, fields, now)["records"]
+                    self.assertEqual(record["cityName"], "시험 도시")
+                    self.assertEqual(record["status"], status)

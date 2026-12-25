@@ -2253,7 +2253,9 @@ class GameTests(TestCase):
         move = dict(requestId=str(uuid4()),expectedVersion=0,position=dict(column=16,row=0))
         moved = self.client.post("/v1/game/moves",json=move)
         self.assertEqual(moved.status_code,200,moved.text)
-        self.assertEqual(self.client.post(path,json=dict(gate,expectedVersion=1)).status_code,403)
+        denied = self.client.post(path,json=dict(gate,expectedVersion=1))
+        self.assertEqual(denied.status_code,403)
+        self.assertEqual(denied.json()["code"],"CITY_ENTRY_PERMIT_REQUIRED")
         url = "/v1/game/guard-centers/gate-north-guard-center/traveler-permit-"
         quote = self.client.get(url+"quote").json()
         buy = dict(expectedVersion=1,requestId=str(uuid4()),policyVersion=quote["policyVersion"],
@@ -2271,6 +2273,14 @@ class GameTests(TestCase):
         self.assertEqual(town["channel"]["id"],"iseulon")
         self.assertEqual(town["epoch"],1)
         self.assertEqual(town["me"]["coins"],7)
+        self.assertEqual(town["me"]["citizenshipSummary"], {"records": []})
+        inventory = self.client.get("/v1/game/equipment").json()
+        self.assertEqual(inventory["travelerPermitSummary"], town["me"]["travelerPermitSummary"])
+        permit, = inventory["travelerPermitSummary"]["records"]
+        self.assertEqual(permit["cityId"], "iseulon")
+        self.assertEqual(permit["status"], "VALID")
+        self.assertEqual(inventory["bag"]["unknownWeightQuantity"], 1)
+        self.assertEqual(town["me"]["bag"]["unknownWeightQuantity"], 1)
         self.assertTrue(self.client.get("/v1/maps/current").json()["facilities"])
         back = dict(expectedVersion=3,requestId=str(uuid4()),connectionId="iseulon-to-meadow")
         self.assertEqual(self.client.post(path,json=back).json()["position"],move["position"])

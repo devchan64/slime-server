@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from app.postgres_game_documents import permit_summary
 from app import postgres_game_city as city
 from app import postgres_game_economy as economy
 from app import postgres_game_production as production
@@ -156,13 +157,18 @@ def equipment(token: Token, after: UUID | None = None, includeRefining: bool = F
                               FROM game.equipment_instances WHERE owner_player_id=%s AND retired_at IS NULL""",
             (player["id"],),
         ).fetchone()["total"]
+        from app.postgres_game_field import runtime_fields
+        now = database_time(db)
+        permits = permit_summary(player, runtime_fields(), now)
         summary = bag(player["data"], includeRefining)
         summary["knownWeightG"] += weight
+        summary["unknownWeightQuantity"] += len(permits["records"])
         return {
             "items": [display(r) for r in rows[:50]],
             "slots": {r["equipped_slot"]: display(r) for r in slots},
             "nextCursor": rows[49]["id"] if len(rows) > 50 else None,
-            "serverTime": database_time(db),
+            "serverTime": now,
+            "travelerPermitSummary": permits,
             "playerVersion": player["data"].get("version"),
             "bag": summary,
             "knownEquipmentWeightG": weight,
