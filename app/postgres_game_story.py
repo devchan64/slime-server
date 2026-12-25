@@ -11,7 +11,7 @@ from app.postgres_game_combat import FORMAT, WORLD_UNAVAILABLE, arena, player_st
 from app.postgres_game_inventory import catalog
 from app.postgres_game_support import deploy
 from app.rule_errors import require
-from app import story_depot, story_confirmations
+from app import dev_story, story_depot, story_confirmations
 from app.story_engine import (
     advance_story_playback,
     project_story_step,
@@ -182,7 +182,7 @@ def collected_findings(saved, scene, graph):
     return result
 
 
-def view(data, fields=None):
+def view(data, fields=None, *, db=None):
     if data.get("achievementSeasonId") != "initial":
         return None
     try:
@@ -205,12 +205,15 @@ def view(data, fields=None):
     stage = project_stage(graph, state, bindings, data.get("lastMapId"))
     if stage:
         result["fieldStage"] = stage
+    original = bindings.get("narration", {}).get(state.step_id, [])
+    draft = dev_story.current_copy(db, scene, state.step_id, step["op"])
+    narration = dev_story.apply_copy(result, original, draft)
     if step["op"] == "say":
-        result["speakerPortrait"] = portrait(step["actor"])
+        result["speakerPortrait"] = portrait(result["actor"])
     turns = []
-    for line in bindings.get("narration", {}).get(state.step_id, []):
+    for line in narration:
         turn = dict(speaker=line["actor"], line=line["text"], speakerPortrait=portrait(line["actor"]))
-        if "picture" in line:
+        if line.get("picture") in doc["scenes"][scene].get("pictures", {}):
             image = doc["scenes"][scene]["pictures"][line["picture"]]
             turn["propImage"] = dict(url=image_url(image["asset"], doc), alt=image["alt"], kind="scene")
         turns.append(turn)

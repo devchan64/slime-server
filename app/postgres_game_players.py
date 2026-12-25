@@ -235,7 +235,7 @@ def snapshot(db, session, player):
         me["travelerPayment"] = permit_options
     me["citizenshipSummary"] = citizenship_summary(player, fields, now)
     me["travelerPermitSummary"] = permit_summary(player, fields, now)
-    me.update(id=player["id"], nickname=data["name"], bag=bag(data), storyPrologue=story_view(data, fields))
+    me.update(id=player["id"], nickname=data["name"], bag=bag(data), storyPrologue=story_view(data, fields, db=db))
     me["bag"]["unknownWeightQuantity"] += len(me["travelerPermitSummary"]["records"])
     if data.get("achievementSeasonId") == "initial":
         me["protagonistNames"] = (dict(ko=data["name"], en=data["name"]) if data.get("openWorldOnly")
