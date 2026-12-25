@@ -4663,7 +4663,7 @@
         "empty-cloth": {
           "kind": "scene",
           "alt": "유나가 나침반이 놓였던 자리 옆의 빈 푸른 천을 왼쪽으로 밀어 놓는다.",
-          "asset": "cs-garam-ep01-art-095-v1"
+          "asset": "cs-garam-ep01-art-095-main"
         },
         "gaon-compass": {
           "kind": "scene",
@@ -10629,9 +10629,9 @@
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-094-main.webp",
       "sha256": "a5a68eee6478abbee70ab5ff9f8c357d589146451fdddc5ae9331c8cbfaf5942"
     },
-    "cs-garam-ep01-art-095-v1": {
-      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-095-v1.webp",
-      "sha256": "c3d7feb896cd8a6d6290f4cbf8234149e48ec2e3af37896fc6b4d0cf052834c3"
+    "cs-garam-ep01-art-095-main": {
+      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-095-main.webp",
+      "sha256": "d981aaef7b9c3ed1822caf6afdc5a860c96579e53c640358a89319adf1bacd4e"
     },
     "cs-garam-ep01-art-002-main": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-002-main.webp",
