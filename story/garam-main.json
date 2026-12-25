@@ -6122,7 +6122,7 @@
         "art-019": {
           "kind": "scene",
           "alt": "두 장의 종이가 젖어 붙고 떼어 낸 쪽에 잉크가 번져 있다.",
-          "asset": "cs-garam-ep01-art-019-v1"
+          "asset": "cs-garam-ep01-art-019-main"
         },
         "art-020": {
           "kind": "scene",
@@ -10724,9 +10724,9 @@
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-022-v1.webp",
       "sha256": "99e22d25e6bc837e7a35bc8324410232a3c9f2f5f46f99e562c70326c817c9b7"
     },
-    "cs-garam-ep01-art-019-v1": {
-      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-019-v1.webp",
-      "sha256": "580039d290355e69659042d4c28d616f9d4c2eb7801c32b577d91bcfe0d99fae"
+    "cs-garam-ep01-art-019-main": {
+      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-019-main.webp",
+      "sha256": "0bb8eb86a422a144c1c3af0a8b1cf0be7942a37566891b3f396d6b2c9bf0ccfe"
     },
     "cs-garam-ep01-art-020-v1": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-020-v1.webp",
