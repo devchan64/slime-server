@@ -6701,7 +6701,7 @@
         "art-029": {
           "kind": "scene",
           "alt": "미레의 부축을 받은 다미가 열린 감금실 앞에서 왼쪽의 빗장 걸린 문을 바라본다.",
-          "asset": "cs-garam-ep01-art-029-v1"
+          "asset": "cs-garam-ep01-art-029-main"
         }
       }
     },
@@ -10785,9 +10785,9 @@
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-109-v1.webp",
       "sha256": "4531737c479035389a71fa3cdbd109b6683287657619c4d2ebedac6f9afa894c"
     },
-    "cs-garam-ep01-art-029-v1": {
-      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-029-v1.webp",
-      "sha256": "8d49ab9c3ba1021efd0ed9e728cc6e7f48e97ee5d6773c6f7b2995da123bfc54"
+    "cs-garam-ep01-art-029-main": {
+      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-029-main.webp",
+      "sha256": "5c489566c421ea18938260ef263c9fb0cf1ab15a5442635320d5ba3736c4302a"
     },
     "cs-garam-ep01-art-110-v1": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-110-v1.webp",
