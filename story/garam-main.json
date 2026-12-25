@@ -6103,7 +6103,7 @@
         "bookshop-compare": {
           "kind": "scene",
           "alt": "나란히 놓인 두 인수표에 날짜를 나타내는 획과 인계 장소 표식, 서명이 보인다.",
-          "asset": "cs-garam-ep01-art-102-v1"
+          "asset": "cs-garam-ep01-art-102-main"
         },
         "bookshop-ink": {
           "kind": "scene",
@@ -10709,9 +10709,9 @@
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-101-main.webp",
       "sha256": "10226577bb1d14ffd98538466b9a59d9bc1838229e1cd5d7fae0f1535343b439"
     },
-    "cs-garam-ep01-art-102-v1": {
-      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-102-v1.webp",
-      "sha256": "b3ddb17f0873c951d0547877cd8df9a1cd34c923c2af9dbdec041eae5ee80d06"
+    "cs-garam-ep01-art-102-main": {
+      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-102-main.webp",
+      "sha256": "84a53c3952dacfdd65582026e1c867f2fd24a5875fdb6abf739fecb4985a6da8"
     },
     "cs-garam-ep01-art-103-main": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-103-main.webp",
