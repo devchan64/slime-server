@@ -6127,7 +6127,7 @@
         "art-020": {
           "kind": "scene",
           "alt": "책장 옆에서 인계 담당이 의자를 밀고 일어서고 주인공이 몸을 돌린다.",
-          "asset": "cs-garam-ep01-art-020-v1"
+          "asset": "cs-garam-ep01-art-020-main"
         },
         "ford-map": {
           "kind": "scene",
@@ -10728,9 +10728,9 @@
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-019-main.webp",
       "sha256": "4183bded98785cd5a3e4cb34b1b5d5f9787b2120dc5e695bb66d9fcd9255060e"
     },
-    "cs-garam-ep01-art-020-v1": {
-      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-020-v1.webp",
-      "sha256": "8143bdafac7be2dcb65c3ff780a6833507345616e2fd921059bed1e49b7b4322"
+    "cs-garam-ep01-art-020-main": {
+      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-020-main.webp",
+      "sha256": "1c19533c5af3a234959b8f2d5a07a686f0ad49a8fa4dbcf6bdf7ddaaffe9580e"
     },
     "cs-garam-ep01-art-014-main": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-014-main.webp",
