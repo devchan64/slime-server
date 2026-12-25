@@ -76,6 +76,19 @@ docker run --rm --network none \
   slime-postgres-game:local python -m app.story_release --assets /data
 ```
 
+### 장면 삽화 한 점 갱신
+
+이미 공개된 장면에서 같은 번호의 삽화를 채택한 뒤 사용한다. 발행된 에피소드 팔레트, 소비자 잠금, 에셋 등록부를 준비한다. 편집 DB 연결은 필요 없다.
+
+```sh
+python -m app.story_picture cs-garam-ep01-art-006-main \
+  --palette "$PALETTE" --locks "$LOCKS" --catalog "$CATALOG" --assets ../slime-assets
+```
+
+기본 실행은 변경할 장면과 삽화 키, 새 해시를 표시한다. 같은 명령에 `--apply`를 붙이면 기존 해시의 교체 이력과 원본 바이트를 확인하고 검증된 실행본을 원자적으로 교체한다. 이미 반영된 경우 파일을 다시 쓰지 않는다. 이 명령은 원장 발행이나 원격 배포를 수행하지 않는다.
+
+이 기능을 탑재한 PostgreSQL 게임 API는 다음 요청부터 변경된 삽화를 읽는다. 모든 API 프로세스에서 새 에셋 파일과 실행본에 접근할 수 있어야 한다. 잘못된 교체는 로그에 남기고 직전 실행본을 유지하며 5초 뒤 요청부터 재확인한다. 대본·진행 구조 변경과 오프닝 단계 교체는 대상에서 제외한다.
+
 ## 빠른 시작
 
 서버만 실행하려면 이 저장소와 Docker Compose 또는 Python 3.12 환경을 준비한다. 웹에서 플레이하려면 같은 상위 디렉터리에 `slime-frontend/`와 `slime-assets/`도 둔다. 공식 자격 증명은 필요 없다. 아래 두 실행 방법 중 하나를 선택한다. 계정 생성 시 비밀번호는 12~256자로 입력한다.

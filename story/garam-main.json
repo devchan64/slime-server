@@ -4988,7 +4988,7 @@
         "mora-handover": {
           "kind": "scene",
           "alt": "모라가 시장 차양 아래에서 닫힌 장부를 끌어당긴다. 유나와 주인공이 맞은편에서 지켜본다.",
-          "asset": "cs-garam-ep01-art-006-v1"
+          "asset": "cs-garam-ep01-art-006-main"
         },
         "notebook-boxes": {
           "kind": "scene",
@@ -10644,9 +10644,9 @@
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-097-v1.webp",
       "sha256": "8f24ffad003bf8cf7181581e922a73d35d418d9aea5e37dc4053176183d0e7e7"
     },
-    "cs-garam-ep01-art-006-v1": {
-      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-006-v1.webp",
-      "sha256": "a7f26d47ab7ad31ebdb888c3fcab18e5badefd5a3f2e5d651add72b229c04339"
+    "cs-garam-ep01-art-006-main": {
+      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-006-main.webp",
+      "sha256": "ded4cc1d9750186b1d84af791a9bc689d7d1d3841fa15612211ba9ffcf72b7a4"
     },
     "cs-garam-ep01-art-008-v1": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-008-v1.webp",

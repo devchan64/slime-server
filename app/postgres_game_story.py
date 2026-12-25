@@ -1,6 +1,5 @@
 """가람편 발행본의 현재 단계와 서버가 승인한 사건만 저장한다."""
 
-from functools import lru_cache
 from uuid import uuid4
 
 from psycopg.types.json import Jsonb
@@ -16,20 +15,21 @@ from app.story_engine import (
     project_story_step,
     start_story_playback,
 )
-from app.story_release import load_release, SPEAKERS, portraits, story_root
+from app.story_live import LiveRelease
+from app.story_release import SPEAKERS, portraits, story_root
 from slime_core.battle_spawn_positions import select_battle_positions
 from slime_core.health_precision import read_health_hundredths
 
-release = lru_cache(maxsize=1)(load_release)
+release = LiveRelease()
 
 
-def image_url(asset):
-    digest = release()[0]["assets"][asset]["sha256"]
+def image_url(asset, doc):
+    digest = doc["assets"][asset]["sha256"]
     return f"/v1/game/story/illustrations/{asset}?sha256={digest}"
 
 
 def opening():
-    _, graphs = release()
+    doc, graphs = release()
     graph = graphs["opening"]
     frames = []
     state = start_story_playback(graph, "opening", facts={"openingPending": True})
@@ -39,7 +39,7 @@ def opening():
             {
                 "id": state.step_id,
                 "op": "show",
-                "url": image_url(step["asset"]),
+                "url": image_url(step["asset"], doc),
                 "durationMs": step["durationMs"],
             }
         )
@@ -47,8 +47,8 @@ def opening():
     return {"hash": graph.digest, "frames": frames}
 
 
-def current(data):
-    doc, graphs = release()
+def current(data, snapshot=None):
+    doc, graphs = snapshot or release()
     saved = data.get("garamPlayback")
     scene = saved["sceneId"] if saved else "opening"
     graph = graphs[scene]
@@ -108,7 +108,9 @@ def view(data):
     if data.get("achievementSeasonId") != "initial":
         return None
     try:
-        scene, graph, state, bindings = current(data)
+        snapshot = release()
+        doc = snapshot[0]
+        scene, graph, state, bindings = current(data, snapshot)
     except (ValueError, TypeError, KeyError):
         return {"status": "CHECKPOINT_MISMATCH"}
     step = graph.steps[state.step_id]
@@ -126,17 +128,17 @@ def view(data):
     for line in bindings.get("narration", {}).get(state.step_id, []):
         turn = dict(speaker=line["actor"], line=line["text"], speakerPortrait=portrait(line["actor"]))
         if "picture" in line:
-            image = release()[0]["scenes"][scene]["pictures"][line["picture"]]
-            turn["propImage"] = dict(url=image_url(image["asset"]), alt=image["alt"], kind="scene")
+            image = doc["scenes"][scene]["pictures"][line["picture"]]
+            turn["propImage"] = dict(url=image_url(image["asset"], doc), alt=image["alt"], kind="scene")
         turns.append(turn)
     if turns:
         result["readingTurns"] = turns
     picture_id = bindings.get("illustrations", {}).get("screens", {}).get(state.step_id)
-    picture = release()[0]["scenes"][scene].get("pictures", {}).get(picture_id)
+    picture = doc["scenes"][scene].get("pictures", {}).get(picture_id)
     if picture and picture.get("asset"):
-        result["illustration"] = {"url": image_url(picture["asset"]), "alt": picture["alt"]}
+        result["illustration"] = {"url": image_url(picture["asset"], doc), "alt": picture["alt"]}
     if step["op"] == "show":
-        result["url"] = image_url(step["asset"])
+        result["url"] = image_url(step["asset"], doc)
     op = step["op"]
     if op == "inspect":
         result["targets"] = [{"id": k, "label": bindings["inspections"][k]["label"]} for k in step["targets"]]
