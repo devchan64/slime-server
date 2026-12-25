@@ -1,4 +1,7 @@
 """창고 내부 이동은 가람편 체크포인트에 보존하고 공유 필드에는 입구만 표시한다."""
+import json
+from pathlib import Path
+
 from app.rule_errors import require
 
 PLAYBACK = "garamPlayback"
@@ -24,21 +27,35 @@ ROWS = (
 POINTS = {tile: (x, y) for y, row in enumerate(ROWS) for x, tile in enumerate(row) if tile.isalpha()}
 POINTS[HAMMER] = (3, 1)
 GUARD, RESCUE, PURSUIT, ESCAPE = (f"CS-GARAM-SC{i:04d}" for i in range(9, 13))
-OPEN_CELL = "step-04"
-# 연출과 분기 선택에 따라 sequence가 달라지므로 발행된 대본 단계 ID로 연결한다.
-ROUTES = {
-    (GUARD, "step-03"): ("S", "I", "등불이 비치는 심문실 문틈으로 접근한다."),
-    (GUARD, "step-09"): ("I", "G", "적재문으로 향하는 통로의 경비에게 접근한다."),
-    (GUARD, "step-10"): ("G", LOADING, "앞수레를 따라 동쪽 적재문으로 간다."),
-    (RESCUE, "step-01"): (LOADING, CELL, "두드리는 소리를 따라 감금실로 간다."),
-    (RESCUE, OPEN_CELL): (CELL, HAMMER, "심문실 서쪽 수리대 옆에서 큰 망치를 찾는다."),
-    (PURSUIT, "step-01"): (CELL, "B", "중앙 통로에서 추격조를 막는다."),
-    (PURSUIT, "step-05"): ("B", CELL, "감금실로 돌아가 다친 사람을 확인한다."),
-    (ESCAPE, "step-01"): (CELL, "I", "심문실 문고리에 걸린 갈색 가죽 조각을 살핀다."),
-    (ESCAPE, "step-04"): ("I", CELL, "감금실 앞에서 기다리는 사람에게 돌아간다."),
-    (ESCAPE, "step-07"): (CELL, EXIT, "부상자를 부축해 안뜰 건너 옆문으로 나간다."),
-}
-RETURN_ROUTE = (HAMMER, CELL, "큰 망치를 들고 감금실로 돌아간다.")
+SCRIPT = json.loads(Path(__file__).with_name("depot-main.json").read_text(encoding="utf-8"))
+ROUTES = {(route["scene"], route["step"]): route for route in SCRIPT["routes"]}
+STAGE = SCRIPT["stage"]
+CUE_FIELDS = ("op", "actor", "anchor", "direction", "focus", "path", "clip", "durationMs")
+
+
+def stage_at(scene, step_id, steps):
+    """직선 구간에서 현재 명령까지만 투영한다. 대사는 기존 대본의 입력 대기를 유지한다."""
+    if scene != STAGE["scene"]:
+        return None
+    cursor = STAGE["start"]
+    history = []
+    visited = set()
+    while cursor != STAGE["until"]:
+        if cursor in visited:
+            raise ValueError("미로 연출 경로 순환")
+        visited.add(cursor)
+        step = steps[cursor]
+        history.extend(STAGE["before"].get(cursor, []))
+        cue = None if step["op"] == "say" else {key: step[key] for key in CUE_FIELDS if key in step}
+        if cursor == step_id:
+            return dict(camera=STAGE["camera"], anchors=STAGE["anchors"], paths=STAGE["paths"],
+                        history=history, current=cue)
+        if cue:
+            history.append(cue)
+        cursor = step["next"]
+    return None
+
+
 COMMAND = "MAZE_DEPOT_"
 TAKE = "TAKE"
 
@@ -73,8 +90,9 @@ def visible_cells(cell, closed, explored):
     return visible.union(map(tuple, explored))
 
 
-def project(result, data, scene, step_id):
-    route = ROUTES.get((scene, step_id))
+def project(result, data, scene, step_id, steps):
+    stage = stage_at(scene, step_id, steps)
+    route = ROUTES.get((scene, STAGE["start"] if stage else step_id))
     if not route:
         # 나침반 조사도 창고 내부에서 진행한다.
         if scene == ESCAPE and step_id == ESCAPE_INSPECT:
@@ -86,18 +104,27 @@ def project(result, data, scene, step_id):
     if data.get("lastMapId") != ENTRY["mapId"] or data.get("position") != ENTRY_CELL:
         return
     saved = data[PLAYBACK].get(MAZE, {})
-    start, target, hint = RETURN_ROUTE if saved.get("hasHammer") else route
+    if saved.get("hasHammer"):
+        route = SCRIPT["returnWithHammer"]
+    start, target, hint = route["start"], route["target"], route["hint"]
+    if stage and step_id != STAGE["start"]:
+        start = target
     cell = tuple(saved.get("cell", POINTS[start]))
     pickup = cell == POINTS[target] and target == HAMMER
-    if cell == POINTS[target] and not pickup:
+    presenting = stage and cell == POINTS[target]
+    if cell == POINTS[target] and not pickup and not presenting:
         result.update(region=dict(original_region, position=ENTRY))
         return
     closed = partitions(scene, target)
+    if presenting:
+        closed.discard(tuple(stage["anchors"]["entrance"]))
     visible = visible_cells(cell, closed, saved.get("explored", []))
+    if presenting:
+        visible.update(visible_cells(POINTS[LOADING], closed, []))
     revision = saved.get("revision", 0)
     prefix = f"{COMMAND}{revision}_"
     moves = {key: prefix + key for key, (x, y) in neighbors(cell)
-             if (x, y) not in closed and ROWS[y][x] != WALL and not pickup}
+             if (x, y) not in closed and ROWS[y][x] != WALL and not pickup and not presenting}
     rows = [list(row) for row in ROWS]
     if target == HAMMER:
         x, y = POINTS[HAMMER]
@@ -113,6 +140,8 @@ def project(result, data, scene, step_id):
                 rows=["".join(t if (i,j) in visible else HIDDEN for i,t in enumerate(row)) for j,row in enumerate(rows)],
                 elevations=[[2 if t == WALL and (i,j) in visible else 0 for i,t in enumerate(row)]
                             for j,row in enumerate(ROWS)])
+    if presenting:
+        maze.update(stage=stage, facing=EAST)
     if pickup:
         maze.update(pickupAction=prefix + TAKE, hint="상자에 기대 놓은 큰 망치를 발견했다.")
     result.update(eventMaze=maze)

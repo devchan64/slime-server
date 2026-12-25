@@ -93,9 +93,23 @@ class TravelTests(TestCase):
                 data["position"] = {"column": pos["column"], "row": pos["row"]}
                 data["lastMapId"] = pos["mapId"]
                 step = view(data)
-                if step.get("eventMaze"):
+                if step.get("eventMaze") and "stage" not in step["eventMaze"]:
                     self.walk_depot(data, step)
                     step = view(data)
+                if step.get("eventMaze", {}).get("stage"):
+                    maze = step["eventMaze"]
+                    self.assertNotIn("fieldStage", step)
+                    self.assertEqual((maze["x"], maze["y"], maze["moves"]), (5, 1, {}))
+                    stage = maze["stage"]
+                    self.assertEqual(view(data)["eventMaze"]["stage"], stage)
+                    if step["op"] == "say":
+                        self.assertIsNone(stage["current"])
+                    else:
+                        self.assertEqual(stage["current"]["op"], step["op"])
+                        self.assertNotIn("next", stage["current"])
+                    if step["stepId"] == "step-06":
+                        self.assertEqual([cue["actor"] for cue in stage["history"] if cue["op"] == "appear"],
+                                         ["세르크", "도윤"])
                 if step.get("action") == "TAKE_COMPASS":
                     names = {"ko": "이슬 초원", "en": "Dew Meadow"}
                     fields = {"meadow": {"worldV2": {"nameTranslations": names}}}
@@ -140,7 +154,12 @@ class TravelTests(TestCase):
             submit(action)
             with self.assertRaises(RuleError):
                 submit(action)
-        self.assertNotIn("eventMaze", view(data))
+        if step["sceneId"] == "CS-GARAM-SC0009" and step["stepId"] == "step-03":
+            maze = view(data)["eventMaze"]
+            self.assertEqual(maze["moves"], {})
+            self.assertIsNone(maze["stage"]["current"])
+        else:
+            self.assertNotIn("eventMaze", view(data))
 
 
 class GateProjectionTests(TestCase):

@@ -222,7 +222,7 @@ def view(data, fields=None):
         result["action"] = {"WAIT_INPUT": "CONTINUE", "WAIT_ANIMATION": "SHOWN"}.get(
             result["status"], "CONFIRM"
         )
-    story_depot.project(result, data, scene, state.step_id)
+    story_depot.project(result, data, scene, state.step_id, graph.steps)
     # 창고 미로가 목적지를 입구로 바꾼 뒤 최종 맵의 번역명을 붙인다.
     if result["region"] and fields:
         destination = fields.get(result["region"]["position"]["mapId"], {})
@@ -248,7 +248,8 @@ def advance(data, event, value=None):
     if state.completed and step.get("nextScene"):
         scene = step["nextScene"]
         state = start_story_playback(release()[1][scene], scene)
-    saved.pop(story_depot.MAZE, None)
+    if state.completed or step.get("nextScene") or not story_depot.stage_at(scene, step["id"], graph.steps):
+        saved.pop(story_depot.MAZE, None)
     saved.update(sceneId=scene, checkpoint=state.save_story_checkpoint(), findings={})
 
 
@@ -352,7 +353,7 @@ def act(db, player, field, body, now, fields=None):
             "목표 지점에 도착하세요.",
         )
     action = body.action
-    if story_depot.MAZE in projected:
+    if story_depot.MAZE in projected and "stage" not in projected[story_depot.MAZE]:
         story_depot.move(data, projected[story_depot.MAZE], action)
         return {}
     if (scene, state.step_id) in story_depot.ROUTES:

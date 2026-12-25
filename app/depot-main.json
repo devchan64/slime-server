@@ -1,0 +1,120 @@
+{
+  "routes": [
+    {
+      "scene": "CS-GARAM-SC0009",
+      "step": "step-03",
+      "start": "S",
+      "target": "I",
+      "hint": "등불이 비치는 심문실 문틈으로 접근한다."
+    },
+    {
+      "scene": "CS-GARAM-SC0009",
+      "step": "step-09",
+      "start": "I",
+      "target": "G",
+      "hint": "적재문으로 향하는 통로의 경비에게 접근한다."
+    },
+    {
+      "scene": "CS-GARAM-SC0009",
+      "step": "step-10",
+      "start": "G",
+      "target": "A",
+      "hint": "앞수레를 따라 동쪽 적재문으로 간다."
+    },
+    {
+      "scene": "CS-GARAM-SC0010",
+      "step": "step-01",
+      "start": "A",
+      "target": "C",
+      "hint": "두드리는 소리를 따라 감금실로 간다."
+    },
+    {
+      "scene": "CS-GARAM-SC0010",
+      "step": "step-04",
+      "start": "C",
+      "target": "H",
+      "hint": "심문실 서쪽 수리대 옆에서 큰 망치를 찾는다."
+    },
+    {
+      "scene": "CS-GARAM-SC0011",
+      "step": "step-01",
+      "start": "C",
+      "target": "B",
+      "hint": "중앙 통로에서 추격조를 막는다."
+    },
+    {
+      "scene": "CS-GARAM-SC0011",
+      "step": "step-05",
+      "start": "B",
+      "target": "C",
+      "hint": "감금실로 돌아가 다친 사람을 확인한다."
+    },
+    {
+      "scene": "CS-GARAM-SC0012",
+      "step": "step-01",
+      "start": "C",
+      "target": "I",
+      "hint": "심문실 문고리에 걸린 갈색 가죽 조각을 살핀다."
+    },
+    {
+      "scene": "CS-GARAM-SC0012",
+      "step": "step-04",
+      "start": "I",
+      "target": "C",
+      "hint": "감금실 앞에서 기다리는 사람에게 돌아간다."
+    },
+    {
+      "scene": "CS-GARAM-SC0012",
+      "step": "step-07",
+      "start": "C",
+      "target": "E",
+      "hint": "부상자를 부축해 안뜰 건너 옆문으로 나간다."
+    }
+  ],
+  "returnWithHammer": {
+    "start": "H",
+    "target": "C",
+    "hint": "큰 망치를 들고 감금실로 돌아간다."
+  },
+  "stage": {
+    "scene": "CS-GARAM-SC0009",
+    "start": "step-03",
+    "until": "step-09",
+    "camera": [
+      6.5,
+      1
+    ],
+    "anchors": {
+      "entrance": [
+        8,
+        1
+      ],
+      "doorway": [
+        6,
+        1
+      ],
+      "loadingDoor": [
+        8.5,
+        1
+      ]
+    },
+    "paths": {
+      "step-04": [
+        [
+          7,
+          1
+        ]
+      ]
+    },
+    "before": {
+      "serkIdle": [
+        {
+          "op": "appear",
+          "actor": "세르크",
+          "anchor": "entrance",
+          "direction": "left"
+        }
+      ]
+    }
+  }
+}
