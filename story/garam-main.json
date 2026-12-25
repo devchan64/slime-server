@@ -6686,7 +6686,7 @@
         "art-027": {
           "kind": "scene",
           "alt": "미레가 종이를 꺼내다 멈추고 다미가 문턱을 내려다본다.",
-          "asset": "cs-garam-ep01-art-027-v1"
+          "asset": "cs-garam-ep01-art-027-main"
         },
         "art-028": {
           "kind": "scene",
@@ -10773,9 +10773,9 @@
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-108-v1.webp",
       "sha256": "4f2b042eb941b970a11839b9b37f04af6d75bfabf3bc1bd83c4057b01176e4de"
     },
-    "cs-garam-ep01-art-027-v1": {
-      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-027-v1.webp",
-      "sha256": "aed6481326b954fd69296998adf69498ab06a5c9958c279daf284dea5e1de4e5"
+    "cs-garam-ep01-art-027-main": {
+      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-027-main.webp",
+      "sha256": "f78c2d7cc3627a058272623e4b2eb0f270448c127ac4eb61d57cbb8709e5db20"
     },
     "cs-garam-ep01-art-028-v1": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-028-v1.webp",
