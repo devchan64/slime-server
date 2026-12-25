@@ -229,6 +229,10 @@ def snapshot(db, session, player):
               battleSkillSlotLimit=catalog()["skillIndex"]["loadoutLimit"])
     definitions = skill_definitions()
     me.update(skillDefinitions={key: definitions[key] for key in me["skills"] if key in definitions})
+    from app.postgres_game_economy import permit_payment_options
+    permit_options = permit_payment_options(field, data)
+    if permit_options is not None:
+        me["travelerPayment"] = permit_options
     me["citizenshipSummary"] = citizenship_summary(player, fields, now)
     me["travelerPermitSummary"] = permit_summary(player, fields, now)
     me.update(id=player["id"], nickname=data["name"], bag=bag(data), storyPrologue=story_view(data, fields))

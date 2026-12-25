@@ -149,17 +149,53 @@ def sell(db, player, facility, body, now, digest):
     return receipt
 
 
+RAW_STOCK = "materials"
+REFINED_STOCK = "refinedMaterials"
+REFINED_PRICES = "refined-material-prices"
+INSUFFICIENT_MATERIALS = "INSUFFICIENT_ITEMS"
+INSUFFICIENT_PERMIT_VALUE = "INSUFFICIENT_PERMIT_VALUE"
+
+
+def permit_unit_value(key):
+    """발급 화면과 결제에서 같은 단가를 사용한다. 가격이 없는 품목은 납부할 수 없다."""
+    stock = group(key)
+    spec = catalog()[stock].get(key)
+    if not spec:
+        return None
+    if stock == RAW_STOCK:
+        value = spec.get("valueP")
+    else:
+        value = policies()[REFINED_PRICES]["prices"].get(key)
+    return value if type(value) is int and value > 0 else None
+
+
+def permit_payment_options(field, data):
+    """경비센터에 도착한 플레이어에게만 현재 보유한 납부 가능 재료를 표시한다."""
+    center = next((entry for entry in field.get("view", {}).get("guardCenters", ())
+                   if entry["position"] == data.get("position")), None)
+    if not center:
+        return None
+    materials = []
+    for stock in (RAW_STOCK, REFINED_STOCK):
+        for key, count in sorted(data.get(stock, {}).items()):
+            if count <= 0 or group(key) != stock:
+                continue
+            value = permit_unit_value(key)
+            if value is not None:
+                materials.append(dict(id=key, quantity=count, unitValueP=value,
+                                      nameTranslations=names(catalog()[stock][key])))
+    return dict(guardCenterId=center["id"], priceP=field["policy"]["issuancePriceP"], materials=materials)
+
+
 def barter(data, payment, price):
     require(data["coins"] >= payment.cashP, "INSUFFICIENT_COINS", "현금이 부족합니다.")
     total = payment.cashP
     for key, count in payment.materials.items():
-        stock = group(key)
-        require(key in catalog()[stock] and data.get(stock, {}).get(key, 0) >= count,
-                "INSUFFICIENT_ITEMS", "납부 재료를 확인하세요.")
-        value = (catalog()[stock][key]["valueP"] if stock == "materials"
-                 else policies()["refined-material-prices"]["prices"][key])
+        value = permit_unit_value(key)
+        require(value is not None and data.get(group(key), {}).get(key, 0) >= count,
+                INSUFFICIENT_MATERIALS, "납부 재료를 확인하세요.")
         total += value * count
-    require(total >= price, "INVALID_STATE", "현금과 재료의 합산 가치가 부족합니다.")
+    require(total >= price, INSUFFICIENT_PERMIT_VALUE, "현금과 재료의 합산 가치가 부족합니다.")
     return payment.model_dump()
 
 
