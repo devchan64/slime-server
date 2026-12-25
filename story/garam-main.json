@@ -5670,7 +5670,7 @@
         "fading-sole": {
           "kind": "scene",
           "alt": "흙 위 발자국 앞쪽으로 물이 스며들어 무늬가 흐려진다.",
-          "asset": "cs-garam-ep01-art-016-v1"
+          "asset": "cs-garam-ep01-art-016-main"
         },
         "flooded-return": {
           "alt": "갈대 사이 둑길의 왼쪽 바퀴 자국이 물에 잠기고 오른쪽에 좁은 귀로만 남았다.",
@@ -10676,9 +10676,9 @@
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-012-main.webp",
       "sha256": "d546411ec4e579281df63c4946decdc6b0e62bfd41c952dc0c877e2ebe67faa5"
     },
-    "cs-garam-ep01-art-016-v1": {
-      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-016-v1.webp",
-      "sha256": "cf5fdac238d968902d0980e5b5557ef08905be632dc25178533e6c140d57d027"
+    "cs-garam-ep01-art-016-main": {
+      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-016-main.webp",
+      "sha256": "9698866481f484f17cfd23899e5daed381490ddd5529fb06e8664df90ce09490"
     },
     "cs-garam-ep01-art-099-v1": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-099-v1.webp",
