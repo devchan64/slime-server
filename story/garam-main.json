@@ -5674,7 +5674,7 @@
         },
         "flooded-return": {
           "alt": "갈대 사이 둑길의 왼쪽 바퀴 자국이 물에 잠기고 오른쪽에 좁은 귀로만 남았다.",
-          "asset": "cs-garam-ep01-art-099-v1"
+          "asset": "cs-garam-ep01-art-099-main"
         },
         "ford-corner": {
           "kind": "scene",
@@ -10680,9 +10680,9 @@
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-016-main.webp",
       "sha256": "9698866481f484f17cfd23899e5daed381490ddd5529fb06e8664df90ce09490"
     },
-    "cs-garam-ep01-art-099-v1": {
-      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-099-v1.webp",
-      "sha256": "65974fdbf8fe640470d70b3775c10d875c848c33244ec9067b6ee88dcdf57519"
+    "cs-garam-ep01-art-099-main": {
+      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-099-main.webp",
+      "sha256": "262eec2dd622db7b43518b91d046e67cb2567cfdb885141d3e7ed656e50d795c"
     },
     "cs-garam-ep01-art-098-main": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-098-main.webp",
