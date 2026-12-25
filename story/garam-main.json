@@ -5308,7 +5308,7 @@
         "raon-contract": {
           "kind": "scene",
           "alt": "라온이 나무패 세 개가 걸린 짐수레에 팔을 걸치고 가슴의 가죽끈을 잡은 채 이야기한다.",
-          "asset": "cs-garam-ep01-art-009-v1"
+          "asset": "cs-garam-ep01-art-009-main"
         },
         "last-cart": {
           "kind": "scene",
@@ -10660,9 +10660,9 @@
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-010-v1.webp",
       "sha256": "b38d01cc019ef053116b3ef3af282aa7d362fd8b9ea49bc1324387c6eecb008a"
     },
-    "cs-garam-ep01-art-009-v1": {
-      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-009-v1.webp",
-      "sha256": "98a43693426f1fba3980ddc1595d579f31aaf6fdb67af04e35020e97e24f971b"
+    "cs-garam-ep01-art-009-main": {
+      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-009-main.webp",
+      "sha256": "63051d46e8e0b9083089d2b6a87d8f562c03e50638d22c543a8931a20f4da5a9"
     },
     "cs-garam-ep01-art-013-v1": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-013-v1.webp",
