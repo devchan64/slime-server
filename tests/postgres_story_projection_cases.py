@@ -253,8 +253,8 @@ class StoryProjectionTests(TestCase):
 
         positions = [dict(column=i, row=0) for i in range(4)]
         board = dict(columns=4, rows=1, elevations=[[0]*4], blocked=[], allySpawns=positions[:3])
-        hero = dict(id="hero", side="ally", position=positions[0], hp=10, maxHp=10)
-        enemy = dict(id="enemy", side="enemy", position=positions[3], hp=30, defense=1)
+        hero = dict(id="hero", side="ally", position=positions[0], hp=10, maxHp=10, defense=1)
+        enemy = dict(id="enemy", side="enemy", position=positions[3], hp=30, defense=1, attack=2, range=[3, 3])
         battle = dict(status="ACTIVE", storySceneId="CS-GARAM-SC0022", battlefield=board,
                       turnId=4, units=[hero, enemy])
         record_action(battle, 0, "ATTACK", 1, damage=1)

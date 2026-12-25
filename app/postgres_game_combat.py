@@ -1,6 +1,6 @@
 """공개 원장으로 구성하는 1인 필드 전투. 실행 중인 전투는 시작 시점의 수치를 사용한다."""
 
-from app import story_companions as companions
+from app import escort_ai, story_companions as companions
 from app.postgres_game_battle_view import add_client_fields
 from app.postgres_game_movement import approach, move, surface, initialize_movement, preview
 import secrets
@@ -19,7 +19,7 @@ from slime_core.combat import resolve_hit_damage
 from slime_core.health_precision import read_health_hundredths, write_health_hundredths
 from slime_core.player_precision import read_attribute_hundredths
 
-MOVE_ACTION = "MOVE"
+MOVE_ACTION = escort_ai.MOVE
 FORMAT = "solo-field-1"
 FIXED_SELECTION = "fixed"
 BATTLEFIELD_PATH = "terrain/battlefields/{}.yaml"
@@ -358,8 +358,8 @@ def automatic_action(battle, actor, target):
     role = actor.get("storyCombatRole")
     if role == companions.GUARD_ONLY:
         return companions.GUARD_ONLY
-    if role == companions.DEFENDER:
-        choice = companions.escort_choice(battle, actor, target)
+    if not pattern:
+        choice = escort_ai.choose(battle, actor)
         if choice:
             return choice
     if guild_spear(actor):
@@ -412,6 +412,10 @@ def player_auto_step(battle):
     enemies = [u for u in battle["units"] if u["side"] == ENEMY_SIDE and u["hp"]]
     target = min(enemies, key=lambda u: (distance(point(hero["position"]), point(u["position"])), u["id"]))
     choice = automatic_action(battle, hero, target)
+    if isinstance(choice, escort_ai.EscortStep):
+        return dict(type=MOVE_ACTION, position=choice.position)
+    if choice == escort_ai.GUARD:
+        return dict(type=escort_ai.GUARD)
     if isinstance(choice, tuple):
         key, _, recipient = choice
         return dict(type="SKILL", actionId=key, targetId=recipient["id"])
@@ -443,15 +447,17 @@ def automatic_turn(battle, actor, targets, guard=False):
             return 0
     else:
         choice = automatic_action(battle, actor, target)
-    if choice == companions.FOLLOW:
-        plan = approach(battle, actor, [battle["units"][0]], [(1, 1)])
-        if plan and plan[2]:
-            record_automatic_move(battle, actor, index, plan[2])
+    if isinstance(choice, escort_ai.EscortStep):
+        record_automatic_move(battle, actor, index, choice.position)
+        return 0
+    if choice in (companions.GUARD_ONLY, escort_ai.GUARD):
+        if actor.get("ap", 1) < escort_ai.GUARD_COST:
+            record_action(battle, index, escort_ai.END_TURN)
             return 0
-        choice = companions.GUARD_ONLY
-    if choice == companions.GUARD_ONLY:
+        if "ap" in actor:
+            actor["ap"] -= escort_ai.GUARD_COST
         actor["guard"] = True
-        record_action(battle, index, "GUARD")
+        record_action(battle, index, escort_ai.GUARD)
         return 0
     if isinstance(choice, tuple):
         key, skill, recipient = choice
@@ -552,8 +558,9 @@ def turn(battle, action, data):
             while True:
                 before = ally.get("ap", 0)
                 automatic_turn(battle, ally, enemies)
-                repeat = ally.get("automaticPattern") or ally.get("storyCompanion")
-                if not repeat or ally.get("ap", 0) <= 0 or ally["ap"] >= before:
+                if ally.get("ap", 0) <= 0 or ally["ap"] >= before:
+                    break
+                if not escort_ai.continue_support_turn(ally, battle["spectatorActions"][-1]):
                     break
     if "hpOffset" in hero:
         write_health_hundredths(data, exact_hp(hero), hero["maxHp"])

@@ -57,6 +57,7 @@ ledger/**
 !app/dev_story.py
 !app/story_companions.py
 !app/story_confirmations.py
+!app/escort_ai.py
 !app/story_continuation.py
 !app/story_depot.py
 !app/depot-main.json

@@ -2,7 +2,7 @@
 from copy import deepcopy
 
 from app.postgres_game_movement import footprint
-from app.postgres_game_world import point, distance
+from app.postgres_game_world import point
 from app.rule_errors import require
 
 ALLY = "ally"
@@ -19,8 +19,6 @@ ATTACKER = "attacker"
 GUARD_ONLY = "guardOnly"
 COMBATANT = "combatant"
 ESCORT = "escort_tactics"
-FOLLOW = "followHero"
-PROTECT = "escort_protect"
 MAX_ALLIES = 4
 MAX_AP = 6
 FORMATION_ERROR = "PARTY_FORMATION_INVALID"
@@ -130,20 +128,3 @@ def projected_battle(battle):
         battle = deepcopy(battle)
         restore_party(battle)
     return battle
-
-
-def escort_choice(battle, actor, target):
-    """아군과 인접하면 호위하고, 멀리 있는 적을 쫓기보다 아군 곁으로 돌아온다."""
-    from app.postgres_game_tactics import skill_choice
-
-    hero = battle["units"][0]
-    choice = skill_choice(battle, actor, dict(actionId=PROTECT, targetId=hero["id"], condition="ALWAYS"))
-    if choice:
-        return choice
-    if distance(point(actor["position"]), point(target["position"])) <= 1:
-        return None
-    if distance(point(hero["position"]), point(target["position"])) > 2:
-        if actor["ap"] > 0 and distance(point(hero["position"]), point(actor["position"])) > 1:
-            return FOLLOW
-        return GUARD_ONLY
-    return None

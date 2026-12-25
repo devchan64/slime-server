@@ -1,0 +1,184 @@
+"""공개 전투 사본에서 호위자 선택과 실제 행동 결과를 함께 확인한다."""
+from copy import deepcopy
+from fractions import Fraction
+from itertools import product
+from unittest import TestCase
+
+from app import escort_ai
+from app.postgres_game_combat import automatic_action, automatic_turn, player_auto_step
+from app.postgres_game_tactics import hit_target
+from app.story_companions import companion_unit
+
+
+def cell(x, y=0):
+    return dict(column=x, row=y)
+
+
+class EscortTests(TestCase):
+    def setUp(self):
+        self.hero = dict(id="leader", side="ally", position=cell(0), hp=10, maxHp=10, defense=1)
+        self.actor = companion_unit("raon", cell(1), "defender")
+        self.enemy = dict(id="foe", side="enemy", position=cell(2), hp=30, maxHp=30,
+                          defense=1, attack=4, range=[2, 2])
+        board = dict(columns=6, rows=2, elevations=[[0]*6 for _ in range(2)], blocked=[])
+        self.battle = dict(turnId=4, units=[self.hero, self.enemy, self.actor], battlefield=board)
+
+    def choice(self):
+        original = deepcopy(self.battle)
+        result = automatic_action(self.battle, self.actor, self.enemy)
+        self.assertEqual(self.battle, original)
+        return result
+
+    def test_no_threat_and_lethal_intercept(self):
+        self.actor.update(hp=1)
+        self.enemy.update(attack=99, range=[1, 1])
+        self.assertEqual(self.choice(), "ATTACK")
+        self.enemy["range"] = [1, 2]
+        self.assertEqual(self.choice()[0], "escort_rally_guard")
+        self.actor["hp"] = 10
+        self.assertEqual(self.choice()[0], "escort_rally_guard")
+        self.actor.update(hp=5, hpOffset=0)
+        self.enemy["attack"] = 2
+        self.assertEqual(self.choice()[0], "escort_rally_guard")
+
+    def test_random_damage_distribution(self):
+        for caps in ([4], [2, 4], [1, 2, 3]):
+            rolls = [sum(x) for x in product(*(range(1, n+1) for n in caps))]
+            for hp in range(1, sum(caps)+2):
+                self.assertEqual(escort_ai.damage_risk(caps, hp, True),
+                                 (Fraction(sum(rolls), len(rolls)),
+                                  Fraction(sum(x >= hp for x in rolls), len(rolls))))
+
+    def test_random_half_risk_excluded_and_no_rng_consumption(self):
+        self.battle.update(damageRandom=dict(seed="test", counter=4), movementRandom=dict(counter=8))
+        self.actor.update(hp=6, ap=2)
+        self.enemy.update(attack=12)
+        # 최대 10, HP 6이면 6~10에서 쓰러진다. 방어 AP가 없으면 보호 금지.
+        self.assertEqual(self.choice()[0], "escort_rally_guard")
+        self.actor["ap"] = 3
+        self.assertEqual(self.choice()[0], "escort_protect")
+
+    def test_one_strike_per_attacker(self):
+        self.enemy.update(attack=9, range=[1, 2])
+        forecast = [(self.enemy, list(escort_ai.attack_options(self.enemy)))]
+        self.assertEqual(escort_ai.incoming_risk(forecast, self.actor, False, self.hero), (8, 0))
+        self.assertEqual(escort_ai.incoming_risk(forecast * 2, self.actor, False, self.hero), (16, 1))
+
+    def test_swap_thresholds_and_stop_after_rescue(self):
+        self.hero.update(hp=8, hpOffset=50)
+        self.actor["ap"] = 3
+        self.assertEqual(self.choice()[0], "escort_protect")
+        self.actor["ap"] = 4
+        self.assertEqual(self.choice()[0], "escort_swap_positions")
+        automatic_turn(self.battle, self.actor, [self.enemy])
+        self.assertEqual(self.hero["position"], cell(1))
+        self.assertEqual(self.actor["ap"], 1)
+        automatic_turn(self.battle, self.actor, [self.enemy])
+        self.assertTrue(self.actor["guard"])
+        self.assertEqual(self.battle["spectatorActions"][-1]["action"], "GUARD")
+
+    def test_prevent_risky_swap_and_double_protection(self):
+        self.hero["hp"] = 5
+        self.enemy["attack"] = 30
+        self.assertEqual(self.choice()[0], "escort_rally_guard")
+        self.hero["protectedById"] = "another"
+        self.assertNotIsInstance(self.choice(), tuple)
+
+    def test_route_reserves_guard_and_maximum_terrain_cost(self):
+        self.hero.update(hp=4)
+        self.actor.update(position=cell(2), ap=4)
+        self.enemy.update(position=cell(3), range=[3, 3])
+        self.assertEqual(self.choice().position, cell(1))
+        board = self.battle["battlefield"]
+        rule = dict(baseCost=1, extraCost=1, extraChanceBasisPoints=1)
+        board.update(tiles=["gggggg"]*2, apCosts={"g":rule})
+        self.assertEqual(self.choice()[0], "escort_rally_guard")
+        self.actor["ap"] = 5
+        self.assertEqual(self.choice().position, cell(1))
+        board["blocked"] = [cell(1)]
+        self.assertEqual(self.choice()[0], "escort_rally_guard")
+
+    def test_attack_skill_uses_max_ap_and_usable_equipment(self):
+        skill = dict(effect="physical_damage", requiredEquipment="longsword", minimumRange=2,
+                     maximumRange=2, apCost=3, powerBasisPoints=10000, requiresFeedingAnatomy=True)
+        weapon = dict(category="longsword", currentDurability=1)
+        self.enemy.update(basicAttackAvailable=False, ap=0, maxAp=3, feedingAnatomy=True,
+                          equipment=dict(slots=dict(main_hand=weapon)), battleSkillActions={"strike":skill})
+        self.assertEqual(self.choice()[0], "escort_protect")
+        for key, invalid in (("feedingAnatomy", False), ("maxAp", 2)):
+            before = self.enemy[key]
+            self.enemy[key] = invalid
+            self.assertFalse(list(escort_ai.attack_options(self.enemy)))
+            self.enemy[key] = before
+        weapon["currentDurability"] = 0
+        self.assertFalse(list(escort_ai.attack_options(self.enemy)))
+
+    def test_loan_and_player_priorities(self):
+        self.actor.pop("storyCombatRole")
+        self.actor.pop("storyCompanion")
+        self.actor["id"] = "loan:a"
+        self.enemy["range"] = [1, 2]
+        self.assertEqual(self.choice(), "ATTACK")
+        self.hero["hp"] = 3
+        self.assertEqual(self.choice()[0], "escort_protect")
+        self.battle["actorIndex"] = 2
+        self.assertEqual(player_auto_step(self.battle)["targetId"], "leader")
+        self.actor["automaticPattern"] = dict(version=1, rules=[dict(condition="ALWAYS", action="END_TURN")])
+        self.assertEqual(self.choice(), "END_TURN")
+        self.actor["storyCombatRole"] = "defender"
+        self.assertEqual(self.choice(), "END_TURN")
+
+    def test_guard_after_protect(self):
+        automatic_turn(self.battle, self.actor, [self.enemy])
+        self.assertEqual(hit_target(self.battle, self.hero), (self.actor, 2))
+        self.assertEqual(self.choice(), "GUARD")
+
+    def test_guard_after_attack(self):
+        self.enemy["range"] = [1, 1]
+        automatic_turn(self.battle, self.actor, [self.enemy])
+        self.assertEqual(self.choice(), "GUARD")
+
+    def test_loan_heals_before_escort(self):
+        self.actor.pop("storyCombatRole")
+        self.actor.pop("storyCompanion")
+        self.hero["hp"] = 2
+        self.actor["battleSkillActions"]["heal"] = dict(
+            effect="healing", skillId="healing_magic", minimumRange=1, maximumRange=2,
+            requiredEquipment=None, apCost=2, powerBasisPoints=10000,
+        )
+        self.assertEqual(self.choice()[0], "heal")
+
+    def test_escort_step_then_contact_for_loan(self):
+        from types import SimpleNamespace
+        from app.postgres_game_combat import turn
+
+        self.actor.pop("storyCombatRole")
+        self.actor.pop("storyCompanion")
+        self.actor.update(id="loan:a", position=cell(2), maxAp=4)
+        self.actor["battleSkillActions"].pop("escort_swap_positions")
+        self.hero["hp"] = 5
+        self.enemy.update(position=cell(3), range=[3, 3])
+        self.battle.update(participants=["leader"], hp=10)
+        turn(self.battle, SimpleNamespace(turnId=4, type="END_TURN"), dict(hp=10))
+        actions = [a["action"] for a in self.battle["spectatorActions"] if a["actorIndex"] == 2]
+        self.assertEqual(actions, ["MOVE", "SKILL", "GUARD"])
+        self.assertEqual(self.actor["ap"], 0)
+        self.assertEqual(self.hero["hp"], 5)
+
+    def test_old_no_actions_and_guard_only(self):
+        self.actor.pop("battleSkillActions")
+        self.enemy["position"] = cell(5)
+        self.assertEqual(self.choice(), "GUARD")
+        self.actor.update(storyCombatRole="guardOnly", ap=0)
+        automatic_turn(self.battle, self.actor, [self.enemy])
+        self.assertNotIn("guard", self.actor)
+        self.assertEqual(self.battle["spectatorActions"][-1]["action"], "END_TURN")
+
+    def test_intercept_stays_near_allies(self):
+        self.enemy.update(position=cell(5), range=[1, 1], maxAp=3)
+        self.assertEqual(self.choice().position, cell(2))
+        self.actor["position"] = cell(2)
+        self.assertEqual(self.choice(), "GUARD")
+        self.actor["position"] = cell(1)
+        self.enemy["maxAp"] = 2
+        self.assertEqual(self.choice(), "GUARD")
