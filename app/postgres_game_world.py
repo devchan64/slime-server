@@ -8,7 +8,7 @@ from psycopg.types.json import Jsonb
 
 from app.content_release import collect
 from app.db import connect
-from app.postgres_game_maps import attach_world_catalog, gates_for, link_maps, town_map
+from app.postgres_game_maps import attach_world_catalog, city_facilities, gates_for, link_maps, town_map
 from app.map_asset_source import open_verified_map_read_snapshot, read_verified_map_source_document, validate_map_asset_sources
 
 BLOCKED = {"cactus", "boulder", "wall", "water", "shallow-water", "deep-water"}
@@ -141,6 +141,7 @@ def load_worlds(fields_out=None):
             raise ValueError("필드와 배치 목록 불일치")
         codes = asset("field_tiles/codes.yaml")
         if fields_out is not None:
+            facility_index = city_facilities(ledger)
             arenas = asset("battlefield_encounters.yaml")["mapBattlefields"]
             species = {key: ledger("monsters/" + path) for key, path in
                        ledger("monsters/index.yaml")["includes"]["monsters"].items()}
@@ -158,7 +159,10 @@ def load_worlds(fields_out=None):
             if name in towns:
                 layout = asset("city_layouts/" + towns[name])
                 if fields_out is not None:
-                    fields_out[name] = town_map(name, layout, properties)
+                    city = town_map(name, layout, properties, facility_index)
+                    city["visuals"] = field_visuals(city["terrain"], layout, properties)
+                    city["visuals"]["buildings"] = city["buildings"]
+                    fields_out[name] = city
             else:
                 terrain = asset(f"terrain/maps/{name}.yaml")
                 if "elevations" in terrain:
@@ -190,8 +194,7 @@ def load_worlds(fields_out=None):
                                 monsters=monsters, parties={}, invitations=[], reservations={}, messages=[])
         if fields_out is not None:
             link_maps(fields_out, towns, ledger("economy/traveler-permit-policy.yaml"))
-            for name in fields:
-                field = fields_out[name]
+            for field in fields_out.values():
                 field["view"].update(field.pop("visuals"))
             attach_world_catalog(fields_out, asset)
     return worlds

@@ -44,13 +44,49 @@ def gates_for(terrain, gates):
     return connections
 
 
-def town_map(name, layout, properties):
+RESIDENCE = "residence"
+FACILITY = "facility"
+CITY_MOVEMENT_VERSION = 2
+
+
+def city_facilities(ledger):
+    """공개 배포본에 등록된 시설 종류와 해당 건물의 주민 표시 정보만 읽는다."""
+    facilities = {}
+    for key, path in ledger("cities/index.yaml")["includes"]["facilities"].items():
+        facility = ledger("cities/" + path)
+        facilities[key] = dict(facilityKind=facility["kind"], npcs=[])
+    for key, path in ledger("npcs/index.yaml")["includes"]["npcs"].items():
+        npc = ledger("npcs/" + path)
+        facilities[npc["facilityId"]]["npcs"].append(dict(id=key, name=npc["name"]))
+    return facilities
+
+
+def city_building(building, properties, facilities):
+    sprite = building["sprite"]
+    result = dict(building, sprite=sprite | properties[sprite["textureKey"]])
+    if building.get("kind") == RESIDENCE:
+        result.update(facilityKind=RESIDENCE, facilityId=None)
+    else:
+        result.update(kind=FACILITY, **facilities[building["facilityId"]])
+    return result
+
+
+def town_map(name, layout, properties, facility_index):
     width, height = layout["columns"], layout["rows"]
     cells = {
         (x, y) for y, row in enumerate(layout["terrainRows"]) for x, c in enumerate(row) if c not in "whqb"
     }
+    # 높이 원장이 없는 평지 도시도 같은 이동 규칙과 크기의 격자를 제공한다.
+    elevations = layout.get("elevations")
+    if elevations is None:
+        elevations = [[0] * width for _ in range(height)]
+    if len(elevations) != height or any(len(row) != width for row in elevations):
+        raise ValueError(f"{name} 도시 높이 격자 크기가 맞지 않습니다.")
+    terrain = dict(columns=width, rows=height, terrainMovementVersion=CITY_MOVEMENT_VERSION,
+                   elevations=[[int(value) for value in row] for row in elevations])
+    buildings = [city_building(b, properties, facility_index) for b in layout["buildings"]]
     facilities = []
-    for b in layout["buildings"]:
+    for b in buildings:
         origin = b["origin"]
         cells.difference_update(
             (origin["column"] + x, origin["row"] + y) for x in range(b["width"]) for y in range(b["height"])
@@ -68,7 +104,8 @@ def town_map(name, layout, properties):
     return {
         "name": name,
         "town": True,
-        "terrain": {"columns": width, "rows": height},
+        "terrain": terrain,
+        "buildings": buildings,
         "cells": cells,
         "edges": set(),
         "tiles": layout["terrainRows"],

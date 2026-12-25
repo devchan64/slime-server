@@ -2281,7 +2281,12 @@ class GameTests(TestCase):
         self.assertEqual(permit["status"], "VALID")
         self.assertEqual(inventory["bag"]["unknownWeightQuantity"], 1)
         self.assertEqual(town["me"]["bag"]["unknownWeightQuantity"], 1)
-        self.assertTrue(self.client.get("/v1/maps/current").json()["facilities"])
+        current = self.client.get("/v1/maps/current").json()
+        self.assertTrue(current["facilities"])
+        for key in ("buildings", "objects", "terrainRows", "elevations"):
+            self.assertTrue(current[key])
+            self.assertEqual(current[key], town["map"][key])
+        self.assertTrue(any(b.get("npcs") for b in current["buildings"]))
         back = dict(expectedVersion=3,requestId=str(uuid4()),connectionId="iseulon-to-meadow")
         self.assertEqual(self.client.post(path,json=back).json()["position"],move["position"])
         story = "/v1/game/story/prologue"

@@ -48,6 +48,38 @@ class TravelTests(TestCase):
                 self.assertIn(pos["mapId"], visited)
                 self.assertIn((pos["column"], pos["row"]), reachable[pos["mapId"]], (scene, pos))
 
+    @skipUnless(MAP_ASSET_ROOT_DIRECTORY.is_dir(), "공개 맵 에셋 필요")
+    def test_city_visuals_match_layouts(self):
+        from app.map_asset_source import open_verified_map_read_snapshot, read_verified_map_source_document
+
+        maps = loaded_fields()
+        with open_verified_map_read_snapshot():
+            layouts = read_verified_map_source_document("city_layouts/index.yaml")["data"]["includes"]["layouts"]
+            self.assertEqual(set(layouts), {key for key, field in maps.items() if field.get("town")})
+            for key, path in layouts.items():
+                with self.subTest(city=key):
+                    layout = read_verified_map_source_document("city_layouts/" + path)["data"]
+                    field = maps[key]
+                    city = field["view"]
+                    self.assertEqual(city["terrainRows"], layout["terrainRows"])
+                    self.assertEqual(city["terrainMovementVersion"], 2)
+                    self.assertEqual(city["elevations"], field["terrain"]["elevations"])
+                    self.assertEqual(city["elevations"], layout.get("elevations", [[0] * city["columns"]] * city["rows"]))
+                    for group in ("objects", "buildings"):
+                        self.assertEqual([v["id"] for v in city[group]], [v["id"] for v in layout[group]])
+                    for obj in city["objects"]:
+                        self.assertIn("displayHeight", obj)
+                    for building in city["buildings"]:
+                        self.assertIn("anchorX", building["sprite"])
+                        self.assertIn("anchorY", building["sprite"])
+                        self.assertNotIn((building["origin"]["column"], building["origin"]["row"]), field["cells"])
+                        if building["facilityId"] is not None:
+                            self.assertIn(building["facilityKind"], {"guild", "bookshop", "inn", "market", "workshop"})
+                            entrance = building["entrance"]
+                            self.assertIn((entrance["column"], entrance["row"]), field["cells"])
+                        else:
+                            self.assertEqual(building["facilityKind"], "residence")
+
     def test_story_steps(self):
         for option in (0, -1):
             data = {"achievementSeasonId": "initial"}
