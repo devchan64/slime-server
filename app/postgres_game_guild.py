@@ -519,6 +519,12 @@ def add(facility: str, body: Candidate, request: Request, token=Depends(access_t
         return dict(receipt=receipt, state=snapshot(db, session, p))
 
 
+def recovery_hundredths(body, field, position):
+    spawn = field["spawn"]
+    safe = distance(point(position), point(spawn["startPoint"])) <= spawn["safeRadius"]
+    return body * (2 if safe else 1)
+
+
 def rested(health, player, now, fields):
     """기존 휴식 기록은 마지막 활동과 접속 기한까지만 읽기용 사본에 반영한다."""
     start = health.get("fieldRestSettledAt")
@@ -533,13 +539,11 @@ def rested(health, player, now, fields):
     position = health.get("position", data.get("position"))
     field = fields.get(location)
     require(field and position, "INVALID_STATE", "휴식 위치를 확인하세요.")
-    spawn = field["spawn"]
-    safe = distance(point(position), point(spawn["startPoint"])) <= spawn["safeRadius"]
     body = read_attribute_hundredths(health, "body")
     maximum = 5 + 5 * body // 100
     result = health.copy()
     write_health_hundredths(
-        result, read_health_hundredths(health) + minutes * body * (2 if safe else 1), maximum
+        result, read_health_hundredths(health) + minutes * recovery_hundredths(body, field, position), maximum
     )
     if read_health_hundredths(result) * 2 >= maximum * 100:
         result["healthRecoveryPending"] = False

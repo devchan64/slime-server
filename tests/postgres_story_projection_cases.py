@@ -10,6 +10,15 @@ from app.postgres_game_story import advance, finish_story_battle, view
 
 
 class StoryProjectionTests(TestCase):
+    def test_rest_rate_at_safe_boundary(self):
+        from app.postgres_game_guild import rested
+        field = dict(spawn=dict(startPoint=dict(column=0, row=0), safeRadius=2))
+        for x, gain in [(2, 6), (3, 3)]:
+            data = dict(attributes=dict(body=3), hp=1, fieldRestSettledAt=0,
+                        position=dict(column=x, row=0), lastMapId="test")
+            result = rested(data, dict(data=data, seen=60), 60, {"test": field})
+            self.assertEqual(result["hp"], 1 + gain)
+
     def test_garam_objectives_and_encounters(self):
         data = {"achievementSeasonId": "initial"}
         completed, battles = [], []
@@ -22,6 +31,10 @@ class StoryProjectionTests(TestCase):
             value = None
             if event == "battle":
                 self.assertGreater(step["recommendedPower"], 0)
+                self.assertNotIn("playerPower", step)
+                hero = dict(data, attributes=dict(body=3, spirit=1), hp=1)
+                self.assertEqual(view(hero)["playerPower"], 71)
+                self.assertEqual(view(dict(hero, hp=20))["playerPower"], 71)
                 self.assertTrue(step["objective"])
                 battles.append(step["sceneId"])
                 battle = dict(id="sample", storySceneId=step["sceneId"], storyRequest=step["requestId"])

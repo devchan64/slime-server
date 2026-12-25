@@ -153,7 +153,8 @@ def snapshot(db, session, player):
     from app.postgres_game_field import runtime_fields
     now = database_time(db)
     map_id = row["map_definition_id"]
-    field = runtime_fields().get(map_id, {})
+    fields = runtime_fields()
+    field = fields.get(map_id, {})
     view = dict(field.get("view", {}))
     if view:
         labels = field["worldV2"]["nameTranslations"]
@@ -176,6 +177,12 @@ def snapshot(db, session, player):
     me["fieldRest"] = dict(active=data.get("fieldRestStartedAt") is not None,
                            automatic=bool(data.get("townRecoveryMapId")), startedAt=data.get("fieldRestStartedAt"),
                            nextRecoveryAt=None if settled is None else settled + 60)
+    rest_field = fields.get(data.get("lastMapId", map_id))
+    if rest_field and rest_field.get("spawn") and data.get("position") and "body" in data.get("attributes", {}):
+        from app.postgres_game_guild import recovery_hundredths
+        me["fieldRest"]["recoveryPerMinute"] = recovery_hundredths(
+            read_attribute_hundredths(data, "body"), rest_field, data["position"]
+        ) / 100
     me.update(automaticPattern=data.get("automaticPattern"), skills=data.get("skills", {}), battleSkillLoadout=data.get("battleSkillLoadout", []),
               battleSkillSlotLimit=catalog()["skillIndex"]["loadoutLimit"])
     me.update(id=player["id"], nickname=data["name"], bag=bag(data), storyPrologue=story_view(data))

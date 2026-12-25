@@ -145,6 +145,17 @@ def project_stage(graph, state, bindings, map_id):
     return result
 
 
+def story_combat_power(data):
+    from app.postgres_game_tactics import capture_tactics
+    from slime_core.player_precision import read_attribute_hundredths
+
+    unit = {"equipment": data.get("equipmentLoadout") or {"slots": {}}}
+    capture_tactics(unit, data)
+    attack, defense = player_stats(data)
+    maximum = 5 + 5 * read_attribute_hundredths(data, "body") // 100
+    return maximum + 2 * attack + 3 * defense + 2 * unit["maxAp"]
+
+
 def view(data):
     if data.get("achievementSeasonId") != "initial":
         return None
@@ -197,6 +208,8 @@ def view(data):
         result["action"] = "BATTLE"
         if "recommendedPower" in encounter:
             result["recommendedPower"] = encounter["recommendedPower"]
+            if "body" in data.get("attributes", {}):
+                result["playerPower"] = story_combat_power(data)
         if encounter.get("label"):
             result["label"] = encounter["label"]
     elif op == "choice":
