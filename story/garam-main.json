@@ -6444,7 +6444,7 @@
         "art-025": {
           "kind": "scene",
           "alt": "미레가 한 손으로 문고리를 잡은 채 열린 문 옆으로 비켜선다.",
-          "asset": "cs-garam-ep01-art-025-v1"
+          "asset": "cs-garam-ep01-art-025-main"
         }
       }
     },
@@ -6676,7 +6676,7 @@
         "art-025": {
           "kind": "scene",
           "alt": "미레가 한 손으로 문고리를 잡은 채 열린 문 옆으로 비켜선다.",
-          "asset": "cs-garam-ep01-art-025-v1"
+          "asset": "cs-garam-ep01-art-025-main"
         },
         "dami-call": {
           "kind": "scene",
@@ -10761,9 +10761,9 @@
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-023-main.webp",
       "sha256": "b0412f26e5dc967b28fff5b143b835a2c7900f8c01ac4e36bbca7fec040c5a3c"
     },
-    "cs-garam-ep01-art-025-v1": {
-      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-025-v1.webp",
-      "sha256": "03ac33eaf9370179f5e975bd82d8654a8fd3b230ce2be89a2265eb998f986662"
+    "cs-garam-ep01-art-025-main": {
+      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-025-main.webp",
+      "sha256": "79c80d9d23e8452011097811a62344fe1a6087d360714ae545b9ba7ae4b37e7f"
     },
     "cs-garam-ep01-art-026-v1": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-026-v1.webp",
