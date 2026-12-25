@@ -11,7 +11,7 @@ from slime_core.health_precision import read_health_hundredths
 
 from app.channel_jobs import database_time
 from app.db import connect
-from app.postgres_game_battle_view import enemy_name_fields, story_opponent_appearance
+from app.postgres_game_battle_view import client_field, enemy_name_fields, story_opponent_appearance
 from app.postgres_game_combat import FORMAT
 from app.postgres_game_movement import SIZE_RANK
 from app.rule_errors import require
@@ -80,7 +80,7 @@ def public_view(battle, name, viewer):
                 hp = read_health_hundredths(unit)
                 display["healthBand"] = "DEFEATED" if hp == 0 else "LOW" if hp <= maximum * 50 else "HIGH"
         units.append(display)
-    board = battle["battlefield"]
+    board = client_field(battle["battlefield"])
     return dict(
         id=battle["id"],
         round=battle["turnId"],

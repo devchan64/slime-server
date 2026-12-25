@@ -7,22 +7,23 @@ from psycopg.types.json import Jsonb
 from app.postgres_game_battle_view import attach_final_action, story_opponent_appearance
 
 from app.battle_damage import initialize_damage_random
-from app.postgres_game_combat import FORMAT, arena, player_stats
+from app.postgres_game_combat import FORMAT, WORLD_UNAVAILABLE, arena, player_stats
 from app.postgres_game_inventory import catalog
 from app.postgres_game_support import deploy
 from app.rule_errors import require
 from app import story_depot, story_confirmations
 from app.story_engine import (
-    StoryPlaybackState,
     advance_story_playback,
     project_story_step,
     start_story_playback,
 )
+from app.story_continuation import restore_progress
 from app.story_live import LiveRelease
 from app.story_release import SPEAKERS, portraits, story_root
 from slime_core.battle_spawn_positions import select_battle_positions
 from slime_core.health_precision import read_health_hundredths
 
+FIXED_BATTLEFIELD = "battlefieldId"
 ENTRY_LABEL = "entryLabel"
 ENTRY_REGION = "entryRegion"
 STORY_POSITION = "STORY_POSITION"
@@ -59,7 +60,7 @@ def current(data, snapshot=None):
     scene = saved["sceneId"] if saved else "opening"
     graph = graphs[scene]
     state = (
-        StoryPlaybackState.restore_story_checkpoint(graph, saved["checkpoint"])
+        restore_progress(saved, graph, (doc, graphs))
         if saved
         else start_story_playback(graph, "opening", facts={"openingPending": True})
     )
@@ -262,6 +263,18 @@ def advance(data, event, value=None):
     saved.update(sceneId=scene, checkpoint=state.save_story_checkpoint(), findings={})
 
 
+def story_battlefield(field, encounter):
+    """전장 지정이 없는 기존 조우만 첫 전장을 사용한다. 잘못된 지정은 전투 생성 전에 거절한다."""
+    available = field.get("arenas")
+    require(available, WORLD_UNAVAILABLE, "현재 맵에 전장이 없습니다.")
+    if FIXED_BATTLEFIELD not in encounter:
+        return arena(field, available[0])
+    identifier = encounter[FIXED_BATTLEFIELD]
+    require(encounter.get("mapId") == field["name"] and identifier in available,
+            WORLD_UNAVAILABLE, "스토리 지정 전장이 현재 맵에 등록되지 않았습니다.")
+    return arena(field, identifier, fixed=True)
+
+
 def begin_battle(db, player, field, scene, state, encounter, now, fields):
     data = player["data"]
     require(
@@ -269,7 +282,7 @@ def begin_battle(db, player, field, scene, state, encounter, now, fields):
         "INVALID_PARTICIPANT",
         "전투 가능한 1인 캐릭터가 필요합니다.",
     )
-    board = arena(field, field["arenas"][0])
+    board = story_battlefield(field, encounter)
     enemies = encounter.get("opponents") or [
         {"combatStats": encounter["monsterStats"], "battleActor": "slime"}
     ]

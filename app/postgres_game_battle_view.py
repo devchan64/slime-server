@@ -52,6 +52,8 @@ def client_field(board):
     field = {key: board[key] for key in (
         "id", "name", "columns", "rows", "elevations", "terrainMovementVersion",
         "allySpawns", "enemySpawns", "blocked", "environment", "cells", "ramps",
+        "objects", "groundDecals", "cliffOverrides", "cliffTextureKey", "groundOverrides",
+        "sourceMapId", "selection",
     ) if key in board}
     field.update(version=str(board.get("version", board.get("costVersion", 1))),
                  renderKind="battle", obstacleLayout="explicit")

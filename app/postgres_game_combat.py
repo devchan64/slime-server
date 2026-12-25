@@ -11,7 +11,7 @@ from app.map_asset_source import open_verified_map_read_snapshot, read_verified_
 from app.postgres_game_inventory import catalog
 from app.postgres_game_monsters import equip_monster, decide
 from app.postgres_game_tactics import GUILD_THRUST, guild_spear, skill_choice, execute_skill, exact_hp, hit_target, recover_ap, release_broken_links
-from app.postgres_game_world import point, distance
+from app.postgres_game_world import point, distance, field_visuals
 from app.rule_errors import require
 from slime_core.battle_spawn_positions import select_battle_positions
 from slime_core.combat import resolve_hit_damage
@@ -19,13 +19,24 @@ from slime_core.health_precision import read_health_hundredths, write_health_hun
 from slime_core.player_precision import read_attribute_hundredths
 
 FORMAT = "solo-field-1"
+FIXED_SELECTION = "fixed"
+BATTLEFIELD_PATH = "terrain/battlefields/{}.yaml"
+WORLD_UNAVAILABLE = "WORLD_UNAVAILABLE"
+DISPLAY_PROPERTIES = "sprite-display-properties.yaml"
 
 
-def arena(field, identifier):
+def arena(field, identifier, *, fixed=False):
+    """지정 전장에서는 지형과 배치물 표시 속성을 같은 잠금 스냅샷에서 가져온다."""
+    visuals = {}
     with open_verified_map_read_snapshot() as snapshot:
-        require(field["lock"] == snapshot[1], "WORLD_UNAVAILABLE", "맵 잠금이 변경되었습니다.")
-        raw = read_verified_map_source_document(f"terrain/battlefields/{identifier}.yaml")["data"]
+        require(field["lock"] == snapshot[1], WORLD_UNAVAILABLE, "맵 잠금이 변경되었습니다.")
+        raw = read_verified_map_source_document(BATTLEFIELD_PATH.format(identifier))["data"]
+        if fixed:
+            properties = read_verified_map_source_document(DISPLAY_PROPERTIES)["data"]
+            visuals = field_visuals({}, raw, properties)
+            visuals.update(name=raw.get("name", identifier), sourceMapId=field["name"], selection=FIXED_SELECTION)
     return dict(
+        **visuals,
         id=identifier,
         columns=raw["columns"],
         rows=raw["rows"],

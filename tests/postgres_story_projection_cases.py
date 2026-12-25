@@ -157,6 +157,47 @@ class StoryProjectionTests(TestCase):
             self.assertIsNone(project_stage(graph, Mock(step_id=key), bindings, "unrelated"))
         self.assertEqual(len({scene for scene, _ in covered}), 10)
 
+    def test_fixed_story_battlefield(self):
+        from app.rule_errors import RuleError
+        from app.postgres_game_battle_view import client_field
+
+        field = dict(name="sample", arenas=["first", "second"], lock=b"lock")
+        player = dict(id="hero", channel="sample", data=dict(hp=10, attributes=dict(body=1)))
+        encounter = dict(mapId="sample", battlefieldId="second", opponents=[
+            dict(ko="감시대", battleActor="pursuer", combatStats=dict(hp=10, attack=1, defense=1))
+        ])
+        db = Mock()
+        state = Mock(current_request_id="request")
+        for invalid in (dict(battlefieldId="missing"), dict(battlefieldId=None),
+                        dict(mapId="other"), dict(battlefieldId="")):
+            with patch("app.postgres_game_story.arena") as load_board, self.assertRaises(RuleError):
+                begin_battle(db, player, field, "sample", state, encounter | invalid, 1, {})
+            load_board.assert_not_called()
+            db.execute.assert_not_called()
+            self.assertNotIn("battleId", player["data"])
+
+        terrain = dict(columns=3, rows=2, terrain=["gbg", "ggg"], elevations=["000", "000"],
+                       allySpawns=[[0, 0]], enemySpawns=[[2, 0]], name="검수 전장",
+                       objects=[dict(id="stone", kind="decoration", position=dict(column=1, row=0),
+                                     textureKey="rock", blockedCells=[[1, 0]])])
+        documents = {"terrain/battlefields/second.yaml": terrain,
+                     "sprite-display-properties.yaml": {"rock": {"displayHeight": 80}}}
+        with patch("app.postgres_game_combat.open_verified_map_read_snapshot") as snapshot, \
+             patch("app.postgres_game_combat.read_verified_map_source_document",
+                   side_effect=lambda path: {"data": documents[path]}):
+            snapshot.return_value.__enter__.return_value = (None, field["lock"])
+            begin_battle(db, player, field, "sample", state, encounter, 1, {})
+        battle = db.execute.call_args.args[1][-1].obj
+        board = client_field(battle["battlefield"])
+        self.assertEqual((board["id"], board["name"]), ("second", "검수 전장"))
+        self.assertEqual((board["sourceMapId"], board["selection"]), ("sample", "fixed"))
+        spectator = public_view(battle, "hero", {})["field"]
+        self.assertEqual(spectator["cells"], board["cells"])
+        self.assertNotIn("apCosts", spectator)
+        self.assertEqual(board["objects"][0]["displayHeight"], 80)
+        self.assertEqual(board["blocked"], [dict(column=1, row=0)])
+        self.assertEqual(board["objects"][0]["position"], board["blocked"][0])
+
     def test_all_encounter_appearances(self):
         document, graphs = release()
         scenes, humans = set(), set()
