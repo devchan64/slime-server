@@ -7023,7 +7023,7 @@
         "art-111": {
           "kind": "scene",
           "alt": "미레가 중계소 나무 상자 위에서 타다 남은 인수표와 구속 부품을 서로 다른 천에 싼다.",
-          "asset": "cs-garam-ep01-art-111-v1"
+          "asset": "cs-garam-ep01-art-111-main"
         }
       }
     },
@@ -7588,7 +7588,7 @@
         "art-111": {
           "kind": "scene",
           "alt": "회상 — 미레가 중계소에서 인수표와 구속 부품을 서로 다른 천에 싼다.",
-          "asset": "cs-garam-ep01-art-111-v1"
+          "asset": "cs-garam-ep01-art-111-main"
         },
         "art-042": {
           "kind": "scene",
@@ -10817,9 +10817,9 @@
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-033-v1.webp",
       "sha256": "d9fff4ecf008dc11c859ab0669e0ee71c26179ba311f3b64b9143bfbf4f28148"
     },
-    "cs-garam-ep01-art-111-v1": {
-      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-111-v1.webp",
-      "sha256": "3a442653d1358f5ce23da5ae97f1eb07360d8421686afa225aba994595c06909"
+    "cs-garam-ep01-art-111-main": {
+      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-111-main.webp",
+      "sha256": "217f4d5fb1fc64cefa31097a7a6b2d411498e9a492cc56c4df5f19b39b992d72"
     },
     "cs-garam-ep01-art-118-v1": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-118-v1.webp",
