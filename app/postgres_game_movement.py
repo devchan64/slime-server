@@ -9,6 +9,7 @@ import yaml
 from app.content_release import collect
 from app.postgres_game_world import point, distance
 from app.rule_errors import require
+from slime_core.battle_facing import movement_facings
 
 
 # 필드와 전투에서 r, e 코드의 의미가 다르다.
@@ -170,6 +171,8 @@ def move(battle, actor, dest):
     path = path_to(battle, actor, dest)
     require(path, "UNREACHABLE", "이동할 수 없는 칸입니다.")
     board = battle["battlefield"]
+    origin = dict(actor["position"])
+    traversed = []
     charges = []
     for cell in path:
         if "ap" in actor:
@@ -183,6 +186,7 @@ def move(battle, actor, dest):
                     cost += rule["extraCost"]
             actor["ap"] -= cost
             charges.append(dict(position=cell, cost=cost, balanceAfter=actor["ap"]))
+        traversed.append(cell.copy())
         actor["position"] = cell
         if actor.get("protectingId") or actor.get("protectedById"):
             from app.postgres_game_tactics import release_broken_links
@@ -190,6 +194,14 @@ def move(battle, actor, dest):
     if "movementRandom" in battle and actor is battle["units"][battle.get("actorIndex",0)]:
         battle["lastMovement"] = dict(turnId=battle["turnId"], unitId=actor["id"], requestedPosition=dest,
                                       movementStopped=actor["position"] != dest, movementCharges=charges)
+
+    # AP 소진으로 중단되면 미리보기의 남은 칸을 연출에 포함하지 않는다.
+    if not traversed:
+        return None
+    facings = movement_facings(origin, traversed)
+    actor["facing"] = facings[-1]
+    return dict(origin=origin, path=traversed, pathFacings=facings,
+                position=traversed[-1], facing=facings[-1], movementStopped=actor["position"] != dest)
 
 
 def fit_spawns(battle):

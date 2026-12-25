@@ -78,6 +78,37 @@ class BattleViewTests(TestCase):
         for option in view["tactics"]["moves"]:
             self.assertEqual(option["path"], path_to(self.saved, self.actor, option["position"]))
 
+    def test_confirmed_walk_survives_save_and_log_rotation(self):
+        for _ in range(50):
+            record_action(self.saved, 0, "END_TURN")
+        dest = dict(column=0, row=1)
+        action = Action(battleId=self.saved["id"], turnId=4, type="MOVE", position=dest, endTurn=False)
+        turn(self.saved, action, dict(hp=8))
+        view = public_battle(json.loads(json.dumps(self.saved)), "hero")
+        self.assertEqual((len(view["log"]), view["logOffset"]), (50, 1))
+        event = view["log"][-1]
+        self.assertEqual(event["origin"], dict(column=1, row=0))
+        self.assertEqual(event["position"], dest)
+        self.assertEqual(event["path"][-1], dest)
+        self.assertCountEqual(event["pathFacings"], ["column_negative", "row_positive"])
+        self.assertEqual(view["units"][0]["facing"], event["pathFacings"][-1])
+        self.assertFalse(event["movementStopped"])
+
+    def test_automatic_enemy_move_has_direction_without_ap(self):
+        from app.postgres_game_combat import automatic_turn
+        self.actor["position"] = dict(column=0, row=0)
+        enemy = self.saved["units"][1]
+        automatic_turn(self.saved, enemy, [self.actor])
+        event = action_log(self.saved)[-1]
+        self.assertEqual(event["unitId"], "enemy")
+        self.assertEqual(event["path"], [dict(column=1, row=0)])
+        self.assertEqual(event["pathFacings"], ["column_negative"])
+        self.assertEqual(enemy["facing"], "column_negative")
+
+    def test_old_move_is_not_reconstructed(self):
+        record_action(self.saved, 0, "MOVE")
+        self.assertNotIn("path", action_log(self.saved)[0])
+
     def test_surface_coordinates_and_links(self):
         board = self.saved["battlefield"]
         bridge = [dict(column=x, row=0) for x in range(3)]

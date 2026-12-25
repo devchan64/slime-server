@@ -18,6 +18,7 @@ from slime_core.combat import resolve_hit_damage
 from slime_core.health_precision import read_health_hundredths, write_health_hundredths
 from slime_core.player_precision import read_attribute_hundredths
 
+MOVE_ACTION = "MOVE"
 FORMAT = "solo-field-1"
 FIXED_SELECTION = "fixed"
 BATTLEFIELD_PATH = "terrain/battlefields/{}.yaml"
@@ -202,9 +203,11 @@ def strike(battle, source, target, guard=False, defense_multiplier=1):
     return damage
 
 
-def record_action(battle, actor, action, target=None, *, motion="melee", damage=None, action_id=None):
+def record_action(battle, actor, action, target=None, *, motion="melee", damage=None, action_id=None, movement=None):
     sequence = battle.get("actionCount", 0)
     entry = dict(actorIndex=actor, action=action, turnId=battle["turnId"])
+    if movement:
+        entry.update(movement)
     if damage is not None:
         entry["damage"] = damage
         if target is not None:
@@ -314,8 +317,14 @@ def player_auto_step(battle):
     if choice == "APPROACH":
         plan = approach(battle, hero, enemies, [hero["range"]])
         if plan and plan[2]:
-            return dict(type="MOVE", position=plan[2])
+            return dict(type=MOVE_ACTION, position=plan[2])
     return dict(type="END_TURN")
+
+
+def record_automatic_move(battle, actor, index, destination):
+    movement = move(battle, actor, destination)
+    release_broken_links(battle)
+    record_action(battle, index, MOVE_ACTION, movement=movement)
 
 
 def automatic_turn(battle, actor, targets, guard=False):
@@ -326,19 +335,15 @@ def automatic_turn(battle, actor, targets, guard=False):
     index = battle["units"].index(actor)
     if actor.get("combatSkillPolicy") == 1:
         choice, target = decide(battle, actor, living)
-        if choice == "MOVE":
-            move(battle, actor, target)
-            release_broken_links(battle)
-            record_action(battle, index, "MOVE")
+        if choice == MOVE_ACTION:
+            record_automatic_move(battle, actor, index, target)
             return 0
     else:
         choice = automatic_action(battle, actor, target)
     if choice == companions.FOLLOW:
         plan = approach(battle, actor, [battle["units"][0]], [(1, 1)])
         if plan and plan[2]:
-            move(battle, actor, plan[2])
-            release_broken_links(battle)
-            record_action(battle, index, "MOVE")
+            record_automatic_move(battle, actor, index, plan[2])
             return 0
         choice = companions.GUARD_ONLY
     if choice == companions.GUARD_ONLY:
@@ -360,9 +365,7 @@ def automatic_turn(battle, actor, targets, guard=False):
     if choice == "APPROACH":
         plan = approach(battle, actor, living, [actor["range"]])
         if plan and plan[2]:
-            move(battle, actor, plan[2])
-            release_broken_links(battle)
-            record_action(battle, index, "MOVE")
+            record_automatic_move(battle, actor, index, plan[2])
         else:
             record_action(battle, index, "END_TURN")
         return 0
@@ -396,8 +399,9 @@ def turn(battle, action, data):
         hero["guard"] = True
     if action.type == "SURRENDER":
         return "SURRENDER"
+    movement = None
     hit = {}
-    cost = {"ATTACK": 3, "MOVE": 1}.get(action.type, 0)
+    cost = {"ATTACK": 3, MOVE_ACTION: 1}.get(action.type, 0)
     if "ap" in hero:
         require(not cost or hero["ap"] >= cost, "INSUFFICIENT_AP", "행동력이 부족합니다.")
     if action.type == "SKILL":
@@ -415,9 +419,9 @@ def turn(battle, action, data):
             target and in_range(hero, hero["position"], target), "OUT_OF_RANGE", "공격 대상을 확인하세요."
         )
         hit["damage"] = strike(battle, hero, target)
-    elif action.type == "MOVE":
+    elif action.type == MOVE_ACTION:
         dest = action.position and action.position.model_dump()
-        move(battle, hero, dest)
+        movement = move(battle, hero, dest)
         cost = 0
         release_broken_links(battle)
     else:
@@ -429,9 +433,9 @@ def turn(battle, action, data):
         key = skill["skillId"] if action.type == "SKILL" else "physical_activity"
         used[key] = used.get(key, 0) + 1
     victim = battle["units"].index(target) if action.type in ("ATTACK", "SKILL") else None
-    record_action(battle, battle.get("actorIndex", 0), action.type, victim,
+    record_action(battle, battle.get("actorIndex", 0), action.type, victim, movement=movement,
                   action_id=action.actionId if action.type == "SKILL" else None, **hit)
-    if (not getattr(action, "endTurn", True) and action.type in ("MOVE", "ATTACK", "SKILL")
+    if (not getattr(action, "endTurn", True) and action.type in (MOVE_ACTION, "ATTACK", "SKILL")
             and hero.get("ap", 0) > 0 and any(u["hp"] for u in enemies)):
         battle["continuingTurn"] = True
         write_health_hundredths(data, exact_hp(hero), hero["maxHp"])

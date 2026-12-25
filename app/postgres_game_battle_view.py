@@ -85,7 +85,8 @@ def action_log(battle):
             entry["targetId"] = units[target]["id"]
         if "sequence" in presentation:
             entry["executionId"] = f'{battle["id"]}:{presentation["sequence"]}'
-        for key in ("at", "damage", "actionId", "healing", "targetHp"):
+        for key in ("at", "damage", "actionId", "healing", "targetHp",
+                    "origin", "path", "pathFacings", "position", "facing", "movementStopped"):
             if key in record:
                 entry[key] = record[key]
         if "targetHealthDepleted" in record and "targetId" in entry and "executionId" in entry:
@@ -253,6 +254,7 @@ def add_client_fields(view, battle, viewer, player_name):
     actions = {entry["action"] for entry in log if entry["turnId"] == battle["turnId"]
                and entry["unitId"] == actor["id"]}
     view.update(field=client_field(board), blocked=board.get("blocked", []), log=log,
+                logOffset=max(0, battle.get("actionCount", 0) - len(log)),
                 participants=battle["participants"], order=order,
                 index=order.index(actor["id"]), round=battle.get("round", battle["turnId"]),
                 deadline=battle.get("deadline"), absoluteDeadline=battle.get("absoluteDeadline"),

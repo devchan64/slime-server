@@ -400,7 +400,10 @@ class TerrainMovementTests(TestCase):
         move(replay,replay["units"][0],dest)
         self.assertEqual(copy,replay)
         with patch("app.postgres_game_movement.draw",return_value=0) as draw:
-            move(battle,hero,dest)
+            movement = move(battle,hero,dest)
+        self.assertEqual(movement["path"], [dict(column=i, row=0) for i in (1, 2)])
+        self.assertEqual(movement["pathFacings"], ["column_positive"] * 2)
+        self.assertTrue(movement["movementStopped"])
         self.assertEqual(draw.call_count,2)
         self.assertEqual((hero["position"]["column"],hero["ap"]),(2,-1))
         self.assertTrue(battle["lastMovement"]["movementStopped"])
@@ -445,3 +448,4 @@ class TerrainMovementTests(TestCase):
         with patch("app.postgres_game_movement.draw",return_value=0):
             turn(battle,action,dict(hp=10))
         self.assertEqual(hero["ap"],4)
+        self.assertEqual(battle["spectatorActions"][-1]["pathFacings"], ["column_positive"])
