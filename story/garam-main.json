@@ -5298,7 +5298,7 @@
         "last-seat": {
           "kind": "scene",
           "alt": "라온의 손끝에서 나무패 두 개가 가볍게 부딪친다.",
-          "asset": "cs-garam-ep01-art-010-v1"
+          "asset": "cs-garam-ep01-art-010-main"
         },
         "reed-parcels": {
           "kind": "scene",
@@ -10656,9 +10656,9 @@
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-007-v1.webp",
       "sha256": "c5749382a6f933187e6f3215b4397aa4841300594d94053cfd55df7928a1643b"
     },
-    "cs-garam-ep01-art-010-v1": {
-      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-010-v1.webp",
-      "sha256": "b38d01cc019ef053116b3ef3af282aa7d362fd8b9ea49bc1324387c6eecb008a"
+    "cs-garam-ep01-art-010-main": {
+      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-010-main.webp",
+      "sha256": "f34f1d5dd1b7fe40aa6b378c03f612e534afc3888e9493ade025766f96114240"
     },
     "cs-garam-ep01-art-009-main": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-009-main.webp",
