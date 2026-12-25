@@ -11,7 +11,7 @@ from app.postgres_game_combat import FORMAT, arena, player_stats
 from app.postgres_game_inventory import catalog
 from app.postgres_game_support import deploy
 from app.rule_errors import require
-from app import story_depot
+from app import story_depot, story_confirmations
 from app.story_engine import (
     StoryPlaybackState,
     advance_story_playback,
@@ -239,12 +239,15 @@ def view(data, fields=None):
 
 
 def advance(data, event, value=None):
-    scene, graph, state, _ = current(data)
-    saved = data.setdefault("garamPlayback", {})
+    snapshot = release()
+    scene, graph, state, _ = current(data, snapshot)
+    saved = data.get("garamPlayback", {})
     step = graph.steps[state.step_id]
     state = advance_story_playback(
         graph, state, request_id=state.current_request_id, event=event, value=value
     )
+    story_confirmations.save_confirmations(saved, snapshot, scene, step)
+    data["garamPlayback"] = saved
     if step.get("objective"):
         saved["lastObjective"] = {"sceneId": scene, "text": step["objective"]}
     if event == "choice":
@@ -253,7 +256,7 @@ def advance(data, event, value=None):
         saved["completedScenes"].append(scene)
     if state.completed and step.get("nextScene"):
         scene = step["nextScene"]
-        state = start_story_playback(release()[1][scene], scene)
+        state = start_story_playback(snapshot[1][scene], scene)
     if state.completed or step.get("nextScene") or not story_depot.stage_at(scene, step["id"], graph.steps):
         saved.pop(story_depot.MAZE, None)
     saved.update(sceneId=scene, checkpoint=state.save_story_checkpoint(), findings={})

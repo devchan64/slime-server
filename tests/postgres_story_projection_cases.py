@@ -6,6 +6,7 @@ from unittest.mock import Mock, patch
 from app.postgres_game_combat import public_battle, record_action
 from app.postgres_game_spectating import public_view
 from app.postgres_game_story import begin_battle, release
+from app.story_confirmations import journal_scenes
 from app.postgres_game_story import advance, finish_story_battle, view
 
 
@@ -72,6 +73,48 @@ class StoryProjectionTests(TestCase):
         self.assertTrue(entry_verified)
         self.assertEqual(len(completed), 34)
         self.assertEqual(len(battles), 10)
+        scenes = journal_scenes(data, release())
+        self.assertEqual(len(scenes), 10)
+        self.assertEqual(sum(len(s["records"]) for s in scenes), 27)
+        self.assertEqual([row["title"] for row in scenes[0]["records"]], ["확인됨", "요청 내용", "현장 확인 필요"])
+        legacy = deepcopy(data)
+        del legacy["garamPlayback"]["confirmedRecords"]
+        self.assertEqual(journal_scenes(legacy, release()), scenes)
+        self.assertNotIn("confirmedRecords", legacy["garamPlayback"])
+        self.assertEqual(journal_scenes(dict(data, achievementSeasonId="other"), release()), [])
+
+    def test_confirmation_before_and_after_success(self):
+        from app.story_engine import start_story_playback
+        scene = "CS-GARAM-SC0033"
+        state = start_story_playback(release()[1][scene], scene)
+        data = dict(achievementSeasonId="initial", garamPlayback=dict(
+            sceneId=scene, checkpoint=state.save_story_checkpoint()))
+        advance(data, "continue")
+        advance(data, "continue")
+        del data["garamPlayback"]["confirmedRecords"]
+        self.assertEqual(journal_scenes(data, release()), [])
+        before = deepcopy(data)
+        with self.assertRaises(ValueError):
+            advance(data, "continue")
+        self.assertEqual(data, before)
+        advance(data, "approved")
+        records = journal_scenes(data, release())
+        self.assertEqual(len(records[0]["records"]), 3)
+        del data["garamPlayback"]["confirmedRecords"]
+        self.assertEqual(journal_scenes(data, release()), records)
+        advance(data, "continue")
+        self.assertEqual(journal_scenes(data, release()), records)
+
+    def test_main_journal_story_opt_in(self):
+        from contextlib import nullcontext
+        from app.postgres_game_events import api
+        player = dict(id="hero", data=dict(version=1, achievementSeasonId="initial",
+                      garamPlayback=dict(completedScenes=["CS-GARAM-SC0031"])))
+        with patch.object(api, "locked", side_effect=lambda token: nullcontext((None, None, player, 10))):
+            old = api.journal("token")
+            page = api.journal("token", includeStory=True)
+        self.assertEqual(len(page.pop("storyScenes")[0]["records"]), 5)
+        self.assertEqual(old, page)
 
     def test_map_scoped_directions(self):
         from app.postgres_game_story import project_stage

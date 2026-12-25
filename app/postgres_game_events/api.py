@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, Query, Request, Response
 from pydantic import Field
 
 from app.channel_jobs import database_time
+from app import postgres_game_story, story_confirmations
 from app.db import connect
 from app.postgres_game_achievements import prepare
 from app.postgres_game_city import facilities, visit
@@ -74,13 +75,16 @@ def city_names(fields, city):
 
 
 @router.get("/main-events")
-def journal(token: Token, includeCapacity: bool = False, language: Lang = "ko"):
+def journal(token: Token, includeCapacity: bool = False, language: Lang = "ko", includeStory: bool = False):
     with locked(token) as (_, _, player, now):
         rows = project_event_journal(player["data"], player["id"])
         for entry in rows:
             entry["title"] = localize_main_event_text(entry["eventId"], entry["title"], language, "title")
-        return dict(serverTime=now, playerVersion=player["data"]["version"], entries=rows,
+        page = dict(serverTime=now, playerVersion=player["data"]["version"], entries=rows,
                     **(capacity(player, now) if includeCapacity else {}))
+        if includeStory:
+            page["storyScenes"] = story_confirmations.journal_scenes(player["data"], postgres_game_story.release())
+        return page
 
 
 @router.get("/npcs/{npc}/main-events")
