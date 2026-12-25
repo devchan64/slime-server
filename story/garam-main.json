@@ -4993,7 +4993,7 @@
         "notebook-boxes": {
           "kind": "scene",
           "alt": "주인공이 장갑 낀 왼손으로 수첩을 누르고 맨손으로 미완성 표식 옆에 빈칸 두 개를 그린다.",
-          "asset": "cs-garam-ep01-art-008-v1"
+          "asset": "cs-garam-ep01-art-008-main"
         },
         "signed-row": {
           "kind": "scene",
@@ -10648,9 +10648,9 @@
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-006-main.webp",
       "sha256": "ded4cc1d9750186b1d84af791a9bc689d7d1d3841fa15612211ba9ffcf72b7a4"
     },
-    "cs-garam-ep01-art-008-v1": {
-      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-008-v1.webp",
-      "sha256": "b8b8ce3cb0e572cf10179bbb0740e7b427b9b000e1f4b6b8f7c0940ef364eec1"
+    "cs-garam-ep01-art-008-main": {
+      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-008-main.webp",
+      "sha256": "d352eb8ec6461aa9bd68c226d85b2a136ba6e2d34ef93be3c93dcbb062d7469a"
     },
     "cs-garam-ep01-art-007-v1": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-007-v1.webp",
