@@ -5694,7 +5694,7 @@
         "art-018": {
           "kind": "scene",
           "alt": "다온이 말뚝 곁에 서고 주인공이 수첩에 고쳐 쓴 줄을 다시 본다.",
-          "asset": "cs-garam-ep01-art-018-v1"
+          "asset": "cs-garam-ep01-art-018-main"
         }
       }
     },
@@ -10696,9 +10696,9 @@
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-015-main.webp",
       "sha256": "82f60568973effa288f2b930bd3e8ad5f1e11ce76f11354d0b01f9d03aa5ae4a"
     },
-    "cs-garam-ep01-art-018-v1": {
-      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-018-v1.webp",
-      "sha256": "79bedea5ecb84965c514cede11760ff999dcd4a9326bdc25abf6888cd06aa32b"
+    "cs-garam-ep01-art-018-main": {
+      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-018-main.webp",
+      "sha256": "cca041f8c6206457a32967b65b507c1ea6328b796b749f8e3c306d53b36bc7a0"
     },
     "cs-garam-ep01-art-021-v1": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-021-v1.webp",
