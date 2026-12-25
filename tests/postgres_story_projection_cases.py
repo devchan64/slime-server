@@ -48,6 +48,47 @@ class StoryProjectionTests(TestCase):
         self.assertEqual(len(completed), 34)
         self.assertEqual(len(battles), 10)
 
+    def test_map_scoped_directions(self):
+        from app.postgres_game_story import project_stage
+
+        doc, graphs = release()
+        covered = set()
+        for scene, graph in graphs.items():
+            bindings = doc["scenes"][scene].get("bindings", {})
+            stages = bindings.get("stages", {})
+            if not stages:
+                continue
+            for key, command in graph.steps.items():
+                if command["op"] not in ("appear","disappear","moveVisual","motion","camera","face"):
+                    continue
+                for map_id in stages:
+                    before = project_stage(graph, Mock(step_id=key, sequence=7), bindings, map_id)
+                    after = project_stage(graph, Mock(step_id=command["next"], sequence=8), bindings, map_id)
+                    if not before.get("pendingDirection"):
+                        self.assertNotEqual(after.get("sourceStepId"), key)
+                        continue
+                    self.assertNotIn("paths", before)
+                    self.assertEqual(after["sourceStepId"], key)
+                    self.assertEqual(after["slot"], 8)
+                    direction, = after["directions"]
+                    self.assertNotIn("next", direction)
+                    self.assertEqual(direction["op"], command["op"])
+                    actor = command.get("actor")
+                    if command["op"] == "moveVisual":
+                        route = after["movement"]
+                        self.assertEqual(route["origin"], before["anchors"][before["cast"][actor]["anchor"]])
+                        self.assertEqual(route["cells"][-1], after["anchors"][after["cast"][actor]["anchor"]])
+                    if command["op"] == "appear":
+                        self.assertNotIn(actor, before["cast"])
+                        self.assertIn(actor, after["cast"])
+                    if command["op"] == "disappear":
+                        self.assertIn(actor, before["cast"])
+                        self.assertNotIn(actor, after["cast"])
+                    covered.add((scene, key))
+                self.assertIn((scene, key), covered)
+            self.assertIsNone(project_stage(graph, Mock(step_id=key), bindings, "unrelated"))
+        self.assertEqual(len({scene for scene, _ in covered}), 10)
+
     def test_all_encounter_appearances(self):
         document, graphs = release()
         scenes, humans = set(), set()

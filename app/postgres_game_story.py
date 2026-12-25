@@ -84,18 +84,57 @@ def portrait(actor):
             return f"/v1/game/story/illustrations/{key}?sha256={record['sha256']}"
 
 
-def project_stage(graph, state, stage):
-    # 현재 위치까지만 투영한다. 다음 연출과 경로는 보내지 않는다.
+FIELD_OPS = {"motion", "moveVisual", "appear", "disappear", "face", "camera"}
+
+
+def project_stage(graph, state, bindings, map_id):
+    stage = bindings.get("stage")
+    stages = bindings.get("stages", {})
+    if not stage:
+        stage = stages.get(map_id)
+        if not map_id and len(stages) == 1:
+            stage = next(iter(stages.values()))
+    if not stage or (map_id and stage["mapId"] != map_id):
+        return None
+
+    # directionMaps는 연출 명령 ID가 아닌 해당 연출을 시작한 대사 ID로 등록된다.
     anchors = dict(stage["anchors"])
     cast = {name: dict(pose) for name, pose in stage["cast"].items()}
+    # 등장 명령이 있는 배우는 등장 전까지 초기 배치에서 제외한다.
+    for item in graph.steps.values():
+        if item["op"] == "appear":
+            cast.pop(item["actor"], None)
+    result = dict(mapId=stage["mapId"], anchors=anchors, cast=cast)
+    direction_map = None
     for key, command in graph.steps.items():
+        if command["op"] not in FIELD_OPS:
+            direction_map = bindings.get("directionMaps", {}).get(key)
+        if stages and direction_map != stage["mapId"]:
+            if key == state.step_id:
+                break
+            continue
         if key == state.step_id:
+            if command["op"] in FIELD_OPS:
+                result["pendingDirection"] = True
             break
         actor = command.get("actor")
         op = command["op"]
+        if op not in FIELD_OPS:
+            continue
+        # 직전 명령의 재생 자료만 공개한다. 이전 이동은 도착점만 복원한다.
+        confirmed = command.get("next") == state.step_id
+        if confirmed:
+            result.update(sourceStepId=key, slot=state.sequence,
+                          directions=[{k: command[k] for k in (
+                              "op", "actor", "clip", "anchor", "direction", "path", "durationMs",
+                              "focus", "mode", "zoom", "skippable") if k in command}])
         if op == "moveVisual" and actor in cast:
+            path = stage["paths"][command["path"]]
+            if confirmed:
+                result["movement"] = dict(kind="dialogue", actor=actor, step=command["path"],
+                                          origin=anchors[cast[actor]["anchor"]], cells=path)
             anchor = "end-" + key
-            anchors[anchor] = stage["paths"][command["path"]][-1]
+            anchors[anchor] = path[-1]
             cast[actor]["anchor"] = anchor
         elif op == "disappear":
             cast.pop(actor, None)
@@ -103,7 +142,7 @@ def project_stage(graph, state, stage):
             cast[actor] = dict(anchor=command["anchor"], direction=command.get("direction", "right"))
         elif op == "face" and actor in cast:
             cast[actor]["direction"] = command["direction"]
-    return dict(mapId=stage["mapId"], anchors=anchors, cast=cast)
+    return result
 
 
 def view(data):
@@ -122,8 +161,9 @@ def view(data):
         return result
     result["region"] = required_region(step, state, bindings)
     result["beatIndex"] = state.sequence
-    if bindings.get("stage"):
-        result["fieldStage"] = project_stage(graph, state, bindings["stage"])
+    stage = project_stage(graph, state, bindings, data.get("lastMapId"))
+    if stage:
+        result["fieldStage"] = stage
     if step["op"] == "say":
         result["speakerPortrait"] = portrait(step["actor"])
     turns = []
