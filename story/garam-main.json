@@ -6638,7 +6638,7 @@
             "step-02": "mire-listens",
             "step-03": "dami-threshold",
             "step-04": "dami-threshold",
-            "step-05": "art-029"
+            "step-05": "relay-last-door"
           }
         },
         "positions": {
@@ -6698,10 +6698,10 @@
           "alt": "다미가 오른쪽 발목을 감싼 채 문지방을 손가락으로 짚고 미레가 그 손끝을 바라본다.",
           "asset": "cs-garam-ep01-art-109-main"
         },
-        "art-029": {
+        "relay-last-door": {
           "kind": "scene",
-          "alt": "미레의 부축을 받은 다미가 열린 감금실 앞에서 왼쪽의 빗장 걸린 문을 바라본다.",
-          "asset": "cs-garam-ep01-art-029-main"
+          "alt": "미레가 다미를 부축하며 왼쪽 빗장문을 가리킨다.",
+          "asset": "cs-garam-ep01-art-110-main"
         }
       }
     },
@@ -10784,10 +10784,6 @@
     "cs-garam-ep01-art-109-main": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-109-main.webp",
       "sha256": "baa61127b2ca12e20436c48bfc1371061e51a2f5caaf3af533f37f0637b64bc2"
-    },
-    "cs-garam-ep01-art-029-main": {
-      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-029-main.webp",
-      "sha256": "5c489566c421ea18938260ef263c9fb0cf1ab15a5442635320d5ba3736c4302a"
     },
     "cs-garam-ep01-art-110-main": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-110-main.webp",
