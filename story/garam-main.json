@@ -6983,7 +6983,7 @@
         "relay-last-door": {
           "kind": "scene",
           "alt": "미레가 다미를 부축하며 왼쪽 빗장문을 가리키고 다미가 이든을 부른다.",
-          "asset": "cs-garam-ep01-art-110-v1"
+          "asset": "cs-garam-ep01-art-110-main"
         },
         "relay-call-eden": {
           "kind": "scene",
@@ -10789,9 +10789,9 @@
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-029-main.webp",
       "sha256": "5c489566c421ea18938260ef263c9fb0cf1ab15a5442635320d5ba3736c4302a"
     },
-    "cs-garam-ep01-art-110-v1": {
-      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-110-v1.webp",
-      "sha256": "906d1ce3539548876b353fa4a1e38b4603e2828103564149ba02dde6d550411b"
+    "cs-garam-ep01-art-110-main": {
+      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-110-main.webp",
+      "sha256": "74a69979348cc0d1acdaccb66b924c192be12dc8970c2162d217fbdfb0a0c672"
     },
     "cs-garam-ep01-art-114-v1": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-114-v1.webp",
