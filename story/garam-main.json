@@ -5313,7 +5313,7 @@
         "last-cart": {
           "kind": "scene",
           "alt": "마지막 수레가 강변 길을 지나자 라온이 허리에 손을 얹고 숨을 내쉰다.",
-          "asset": "cs-garam-ep01-art-013-v1"
+          "asset": "cs-garam-ep01-art-013-main"
         },
         "art-011": {
           "kind": "scene",
@@ -10664,9 +10664,9 @@
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-009-main.webp",
       "sha256": "f08b5253d996b002fc21ac320e059c6f24b27b3510f68a4cd046e1f61ea37672"
     },
-    "cs-garam-ep01-art-013-v1": {
-      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-013-v1.webp",
-      "sha256": "0b40760dcdb7cb0f94f583c37b89089a61338d20da4cea8216437e548afa5594"
+    "cs-garam-ep01-art-013-main": {
+      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-013-main.webp",
+      "sha256": "57c993573ef96af7dc6d8f008f4cab007713044d24a43f5cfc9c6240268c342d"
     },
     "cs-garam-ep01-art-011-main": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-011-main.webp",
