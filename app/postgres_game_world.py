@@ -11,6 +11,7 @@ from app.db import connect
 from app.postgres_game_maps import attach_world_catalog, city_facilities, gates_for, link_maps, town_map
 from app.map_asset_source import open_verified_map_read_snapshot, read_verified_map_source_document, validate_map_asset_sources
 
+TERRAIN_COST_LEDGER = "movement/terrain-costs.yaml"
 BLOCKED = {"cactus", "boulder", "wall", "water", "shallow-water", "deep-water"}
 
 
@@ -125,7 +126,12 @@ def load_worlds(fields_out=None):
     def asset(path):
         return read_verified_map_source_document(path)["data"]
 
-    costs = ledger("movement/terrain-costs.yaml")
+    costs = ledger(TERRAIN_COST_LEDGER)
+    # 필드 정산과 경로 안내가 같은 FP 규칙을 사용한다. 전투 AP는 전달하지 않는다.
+    fp_by_tile = {row["tileId"]: row["fp"] for row in costs["rows"]}
+    movement_costs = dict(version=costs["version"], rows=[
+        dict(tileId=tile, fp=fp) for tile, fp in fp_by_tile.items()
+    ])
     index = ledger("monster_spawns/index.yaml")
     maps = index["includes"]["maps"]
     encounters = {key: ledger("monster_encounters/" + path) for key, path in
@@ -189,13 +195,13 @@ def load_worlds(fields_out=None):
                                             edges=edges, spawn=spawn, sizes=sizes, slots=slots,
                                             arenas=arenas[name], species=species, drops=drops, lock=snapshot[1],
                                             costVersion=costs["version"],
-                                            costs={r["tileId"]: r["fp"] for r in costs["rows"]})
+                                            costs=fp_by_tile)
             worlds[name] = dict(mapDefinitionId=name, version=0, status="OPEN", spawnVersion=index["version"],
                                 monsters=monsters, parties={}, invitations=[], reservations={}, messages=[])
         if fields_out is not None:
             link_maps(fields_out, towns, ledger("economy/traveler-permit-policy.yaml"))
             for field in fields_out.values():
-                field["view"].update(field.pop("visuals"))
+                field["view"].update(field.pop("visuals"), movementCosts=movement_costs)
             attach_world_catalog(fields_out, asset)
     return worlds
 

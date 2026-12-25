@@ -10,6 +10,21 @@ from app.postgres_game_story import act, advance, release, view
 
 class TravelTests(TestCase):
     @skipUnless(MAP_ASSET_ROOT_DIRECTORY.is_dir(), "공개 맵 에셋 필요")
+    def test_field_movement_cost_contract(self):
+        fields = loaded_fields()
+        for name, field in fields.items():
+            with self.subTest(name=name):
+                view = field["view"]
+                costs = view["movementCosts"]
+                self.assertEqual(view["safeTown"], field.get("town", False))
+                self.assertTrue(all(set(row) == {"tileId", "fp"} for row in costs["rows"]))
+                if not view["safeTown"]:
+                    self.assertEqual(costs["version"], field["costVersion"])
+                    self.assertEqual({row["tileId"]: row["fp"] for row in costs["rows"]}, field["costs"])
+                    self.assertIsNone(field["costs"]["water"])
+                    self.assertIsNotNone(field["costs"]["road"])
+
+    @skipUnless(MAP_ASSET_ROOT_DIRECTORY.is_dir(), "공개 맵 에셋 필요")
     def test_routes(self):
         maps = loaded_fields()
         visited = {"meadow"}
