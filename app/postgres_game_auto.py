@@ -3,8 +3,11 @@ import logging
 
 from app.rule_errors import RuleError
 from app.channel_jobs import database_time
-from app.postgres_game_combat import FORMAT, clear_previous_guard, player_auto_step
+from app.postgres_game_combat import FORMAT, compatible_battle, clear_previous_guard, player_auto_step
 from app.postgres_game_encounter import Action, perform, persist_battle, publish, stop_auto
+
+
+AUTO_BATCH = 32
 
 
 def advance(db, fields, row, *, cancel=False):
@@ -22,15 +25,19 @@ def advance(db, fields, row, *, cancel=False):
         FOR UPDATE SKIP LOCKED""", (row["id"], player["channel"])).fetchone()
     if not record:
         return False
-    battle = record["data"]
+    world = channel["data"]
+    field = fields.get(channel["map_definition_id"])
+    battle = compatible_battle(db, player, world, record["data"], field, worker=True)
+    if not battle:
+        return False
     auto = battle.get("autoPlay")
     now = database_time(db)
-    if (not auto or auto["nextAt"] > now or battle["version"] != row["version"]
+    if (not isinstance(auto, dict) or not isinstance(auto.get("nextAt"), (int, float))
+            or not isinstance(auto.get("connection"), str) or type(auto.get("generation")) is not int
+            or auto["nextAt"] > now or battle["version"] != row["version"]
             or battle["status"] != "ACTIVE" or battle["format"] != FORMAT
             or battle["participants"] != [player["id"]] or battle["id"] != row["id"]):
         return False
-    world = channel["data"]
-    field = fields.get(channel["map_definition_id"])
     live = db.execute("""SELECT 1 FROM game.live_auto_connections
         WHERE player=%s AND generation=%s AND hash=%s""",
         (player["id"], auto["generation"], auto["connection"])).fetchone()
@@ -49,14 +56,29 @@ def advance(db, fields, row, *, cancel=False):
     return True
 
 
+def due_battles(db):
+    """손상된 행이 앞쪽에 몰려도 다음 후보를 읽는다. 한 번에 한 묶음만 메모리에 둔다."""
+    now = database_time(db)
+    last_time, last_id = None, None
+    while True:
+        rows = db.execute("""SELECT id,channel,data->'participants'->>0 AS pid,
+            data->'version' AS version, data->'autoPlay'->>'nextAt' AS due
+            FROM game.battles WHERE data->>'status'='ACTIVE'
+            AND (data->>'format'=%s OR NOT data ? 'format')
+            AND jsonb_typeof(data->'autoPlay'->'nextAt')='number'
+            AND data->'autoPlay'->'nextAt' <= to_jsonb(%s::double precision)
+            AND (%s::jsonb IS NULL OR (data->'autoPlay'->'nextAt',id) > (%s::jsonb,%s))
+            ORDER BY data->'autoPlay'->'nextAt',id LIMIT %s""",
+            (FORMAT, now, last_time, last_time, last_id, AUTO_BATCH)).fetchall()
+        yield from rows
+        if len(rows) < AUTO_BATCH:
+            return
+        last_time, last_id = rows[-1]["due"], rows[-1]["id"]
+
+
 def tick_auto(db, fields):
-    rows = db.execute("""SELECT id,channel,data->'participants'->>0 AS pid,
-        (data->>'version')::bigint AS version FROM game.battles
-        WHERE data->>'status'='ACTIVE' AND data->>'format'=%s
-        AND (data->'autoPlay'->>'nextAt')::double precision <= extract(epoch FROM clock_timestamp())
-        ORDER BY (data->'autoPlay'->>'nextAt')::double precision,id LIMIT 32""", (FORMAT,)).fetchall()
     count = 0
-    for row in rows:
+    for row in due_battles(db):
         try:
             with db.transaction():
                 count += advance(db, fields, row)
@@ -65,4 +87,6 @@ def tick_auto(db, fields):
             logging.exception("자동전투 중단 battle=%s", row["id"])
             with db.transaction():
                 advance(db, fields, row, cancel=True)
+        if count >= AUTO_BATCH:
+            break
     return count

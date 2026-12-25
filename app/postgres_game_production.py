@@ -2,8 +2,6 @@
 from copy import deepcopy
 from fractions import Fraction
 from functools import lru_cache
-from hashlib import sha256
-import json
 
 import yaml
 
@@ -178,7 +176,7 @@ def price(q, data):
 
 
 def quote(db, player, facility, kind, key, count, materials=None, batches=None):
-    from app.postgres_game_workshop import quote as basic
+    from app.postgres_game_workshop import quote as basic, quote_token, CITY_FORMAT
 
     data = player["data"]
     if kind == "repair":
@@ -205,10 +203,10 @@ def quote(db, player, facility, kind, key, count, materials=None, batches=None):
             definition["statBonus"].update(attackFlat=metrics["attack_flat_bonus"], defenseFlat=metrics["defense_flat_bonus"])
             q["definition"] = definition
         price(q, data)
-    q.update(format="city-workshop-1", facilityId=facility)
+    q.update(format=CITY_FORMAT, facilityId=facility)
     q.pop("inputs", None)
-    token = sha256(json.dumps([player["id"], q], sort_keys=True, separators=(",", ":")).encode()).hexdigest()
-    return q, token
+    return q, quote_token(player["id"], q)
+
 
 
 def consume(data, q):

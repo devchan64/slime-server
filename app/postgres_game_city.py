@@ -95,12 +95,31 @@ def create_refining(db, player, facility, body, now):
     return receipt(row)
 
 
+def verified_refining(db, row):
+    """도시 정제에는 형식 태그가 없다. 접수 때 보관한 전체 영수증으로 지급 대상을 확인한다."""
+    from app.postgres_game_workshop import CLAIM_PREFIX
+    q = row["quote"]
+    if (not isinstance(q, dict) or q.get("ownerId") != row["owner_player_id"]
+            or q.get("facilityId") != row["facility_id"] or type(q.get("outputQuantity")) is not int
+            or q["outputQuantity"] <= 0 or not isinstance(q.get("outputMaterial"), dict)
+            or not isinstance(q["outputMaterial"].get("materialId"), str)):
+        return False
+    return db.execute("""SELECT 1 FROM game.commands WHERE player=%s AND request_id=%s
+        AND result->'receipt'=%s AND NOT EXISTS (
+            SELECT FROM game.commands WHERE player=%s AND request_id=%s)""",
+        (row["owner_player_id"], row["request_id"], Jsonb(receipt(row)),
+         row["owner_player_id"], CLAIM_PREFIX + row["id"])).fetchone() is not None
+
+
 def claim_refining(db, player, facility, cid, now):
     row = db.execute("""SELECT * FROM game.refining_contracts
         WHERE id=%s AND owner_player_id=%s AND facility_id=%s FOR UPDATE""",
         (str(cid), player["id"], facility)).fetchone()
     require(row, "NOT_FOUND", "정제 계약을 확인하세요.", 404)
-    require(row["claimed_at"] is None and now >= row["ready_at"], "NOT_READY", "수령 가능 상태를 확인하세요.")
+    from app.postgres_game_workshop import GUIDANCE, REVIEW
+    require(row["claimed_at"] is None, "NOT_READY", "수령 가능 상태를 확인하세요.")
+    require(verified_refining(db, row), REVIEW, GUIDANCE)
+    require(now >= row["ready_at"], "NOT_READY", "수령 가능 상태를 확인하세요.")
     q = row["quote"]
     item, count = q["outputMaterial"]["materialId"], q["outputQuantity"]
     stock = player["data"].setdefault("refinedMaterials", {})
@@ -110,7 +129,7 @@ def claim_refining(db, player, facility, cid, now):
 
 
 def page(db, player, facility, kind, after, now):
-    from app.postgres_game_workshop import TABLES, public_quote
+    from app.postgres_game_workshop import REFINING, TABLES, public_quote, verified_quote, review_entry
 
     table = TABLES[kind]
     args = (player["id"], facility)
@@ -120,12 +139,20 @@ def page(db, player, facility, kind, after, now):
                            (*args, cursor)).fetchone(), "NOT_FOUND", "계약 커서를 확인하세요.", 404)
     rows = db.execute(f"""SELECT * FROM game.{table} WHERE owner_player_id=%s AND facility_id=%s
         AND id>%s ORDER BY id LIMIT 51""", (*args, cursor)).fetchall()
-    entries = []
+    entries, reviews = [], []
     for row in rows[:50]:
         item = receipt(row)
-        if kind != "refining":
-            item.update(kind=kind, quote=public_quote(row["quote"]))
+        if kind == REFINING:
+            if row["claimed_at"] is None and not verified_refining(db, row):
+                reviews.append(review_entry(row, kind))
+                continue
+        else:
+            q = row["quote"] if row["claimed_at"] is not None else verified_quote(db, row, kind)
+            if q is None:
+                reviews.append(review_entry(row, kind))
+                continue
+            item.update(kind=kind, quote=public_quote(q))
         status = "CLAIMED" if row["claimed_at"] is not None else "READY" if now >= row["ready_at"] else "IN_PROGRESS"
         entries.append(dict(item, claimedAt=row["claimed_at"], status=status))
-    return dict(serverTime=now, playerVersion=player["data"]["version"], entries=entries,
+    return dict(serverTime=now, playerVersion=player["data"]["version"], entries=entries, reviewRequired=reviews,
                 nextCursor=rows[49]["id"] if len(rows) > 50 else None)

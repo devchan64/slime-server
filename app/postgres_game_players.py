@@ -12,7 +12,7 @@ from slime_core.player_precision import read_attribute_hundredths
 from app.postgres_game_inventory import bag, catalog
 from app.postgres_game_loan_presence import touch_borrower
 from app.postgres_game_story import view as story_view
-from app.postgres_game_combat import FORMAT, public_battle
+from app.postgres_game_combat import BATTLE_GUIDANCE, BATTLE_REVIEW, FORMAT, compatible_battle, public_battle
 from app.postgres_game_battle_view import restore_result
 from app.field_monster_view import project_field_monster
 from app.postgres_accounts import authenticate
@@ -258,8 +258,10 @@ def snapshot(db, session, player):
     if data.get("mode") == "IN_BATTLE" and data.get("battleId"):
         record = db.execute("SELECT data FROM game.battles WHERE id=%s AND channel=%s",
                             (data["battleId"], player["channel"])).fetchone()
-        if record and record["data"].get("format") == FORMAT and player["id"] in record["data"]["participants"]:
-            battle = public_battle(record["data"], player["id"], data["name"])
+        current = record and compatible_battle(db, player, world, record["data"])
+        require(current and current.get("id") == data["battleId"] and player["id"] in current.get("participants", []),
+                BATTLE_REVIEW, BATTLE_GUIDANCE)
+        battle = public_battle(current, player["id"], data["name"])
     result = None
     last = data.get("lastResult")
     if isinstance(last, dict):

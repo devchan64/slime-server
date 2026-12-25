@@ -11,19 +11,30 @@ from app.rule_errors import require
 
 FACILITY = "community"
 FORMAT = "community-workshop-1"
+FORMAT_KEY = "format"
+CITY_FORMAT = "city-workshop-1"
+REPAIR = "repair"
+REFINING = "refining"
+CRAFT = "craft"
+ORDER = "order"
+CITY_ORDER = "city_order"
+REFINE = "refine"
+CLAIM_PREFIX = "claim:"
+REVIEW = "CONTRACT_REVIEW_REQUIRED"
+GUIDANCE = "계약과 주문 기록을 확인할 수 없습니다. 계약 번호로 관리자에게 정산 검토를 요청하세요."
 TABLES = {
-    "refining": "refining_contracts",
+    REFINING: "refining_contracts",
     "material": "material_craft_contracts",
-    "craft": "equipment_craft_contracts",
+    CRAFT: "equipment_craft_contracts",
     "consumable": "consumable_craft_contracts",
-    "repair": "equipment_repair_contracts",
+    REPAIR: "equipment_repair_contracts",
 }
 
 
 def quote(db, pid, kind, target, quantity=1, grade=None):
     items = catalog()
     q = {"format": FORMAT, "kind": kind, "targetId": target, "quantity": quantity, "inputs": []}
-    if kind == "refining":
+    if kind == REFINING:
         output = items["collections"].get(target, {}).get("outputs", {}).get(grade)
         require(output and target in items["materials"], "INVALID_RECIPE", "정제 품목과 등급을 확인하세요.")
         rule = items["refining"]["gradeRules"][grade]
@@ -35,7 +46,7 @@ def quote(db, pid, kind, target, quantity=1, grade=None):
             costP=rule["costP"] * quantity,
             durationSeconds=rule["durationSeconds"] * quantity,
         )
-    elif kind == "repair":
+    elif kind == REPAIR:
         row = owned(db, pid, target)
         policy = items["repair"]
         maximum = row["max_durability"]
@@ -60,13 +71,13 @@ def quote(db, pid, kind, target, quantity=1, grade=None):
         )
     else:
         policy = items[kind + "Policy"]
-        spec = items["craft" if kind == "craft" else "consumables"].get(target)
+        spec = items["craft" if kind == CRAFT else "consumables"].get(target)
         require(
-            spec and (quantity == 1 if kind == "craft" else target in policy["itemIds"]),
+            spec and (quantity == 1 if kind == CRAFT else target in policy["itemIds"]),
             "INVALID_RECIPE",
             "제작 품목과 수량을 확인하세요.",
         )
-        price = spec["referencePriceP"] if kind == "craft" else spec["valueP"]
+        price = spec["referencePriceP"] if kind == CRAFT else spec["valueP"]
         fee = max(policy["minimumFeeP"], (price * policy["feePercentOfReferencePrice"] + 99) // 100)
         for part in spec["recipe"]:
             key = part["materialId"]
@@ -81,14 +92,18 @@ def quote(db, pid, kind, target, quantity=1, grade=None):
         )
         if kind == "consumable":
             require(quantity <= spec["stackLimit"], "STACK_LIMIT", "한 계약의 수량 한도를 초과했습니다.")
-    token = sha256(json.dumps([FACILITY, pid, q], sort_keys=True, separators=(",", ":")).encode()).hexdigest()
-    return q, token
+    return q, quote_token(pid, q)
+
+
+def quote_token(pid, q):
+    parts = [pid, q] if q[FORMAT_KEY] == CITY_FORMAT else [FACILITY, pid, q]
+    return sha256(json.dumps(parts, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
 def public_quote(q):
     result = {k: v for k, v in q.items() if k not in ("definition", "format")}
-    if q.get("format") == "city-workshop-1":
-        if q["kind"] == "repair":
+    if q.get(FORMAT_KEY) == CITY_FORMAT:
+        if q["kind"] == REPAIR:
             result["after"] = dict(currentDurability=q["after"], maxDurability=q["after"])
         else:
             spec = q["definition"]
@@ -124,12 +139,12 @@ def create(db, player, body, now, facility=FACILITY):
     ready = now + q["durationSeconds"]
     columns = "id,owner_player_id,facility_id,request_id,quote,started_at,ready_at"
     values = [cid, pid, facility, str(body.requestId), Jsonb(q), now, ready]
-    if kind == "repair":
+    if kind == REPAIR:
         row = owned(db, pid, body.targetId)
         reserved = change(db, row, "REPAIR_RESERVED", cid, now, reservation_id=cid)
         columns += ",instance_id,requested_version,reserved_version"
         values.extend([row["id"], row["state_version"], reserved["state_version"]])
-    elif kind != "refining":
+    elif kind != REFINING:
         columns += ",definition_id"
         values.append(q["targetId"])
     placeholders = ",".join(["%s"] * len(values))
@@ -139,26 +154,93 @@ def create(db, player, body, now, facility=FACILITY):
     return {"contractId": cid, "readyAt": ready, "kind": kind}
 
 
+def order_matches(row, q, command):
+    """누락된 형식을 가정해 원래 요청을 재구성한다. 주문 시 저장한 해시와 같을 때만 인정한다."""
+    from app.postgres_game_items import Craft, CityOrder, Refine, command_digest
+
+    pid, rid = row["owner_player_id"], row["request_id"]
+    facility = None if row["facility_id"] == FACILITY else row["facility_id"]
+    result = command["result"]
+    receipt = result["receipt"] if facility else result
+    kind = q["kind"]
+    if (result["ok"] is not True or result["requestId"] != rid or receipt["contractId"] != row["id"]
+            or receipt["kind"] != kind or receipt["readyAt"] != row["ready_at"]
+            or command["created"] != row["started_at"] or row["started_at"] + q["durationSeconds"] != row["ready_at"]):
+        return False
+    if kind == REPAIR:
+        if (row["instance_id"] != q["targetId"] or row["requested_version"] != q["instanceVersion"]
+                or row["reserved_version"] != row["requested_version"] + 1):
+            return False
+    elif kind != REFINING and row["definition_id"] != q["targetId"]:
+        return False
+    args = dict(expectedVersion=result["version"] - 1, requestId=rid, quantity=q["quantity"],
+                quoteToken=quote_token(pid, q))
+    if kind == REFINING:
+        body = Refine(**args, collectionId=q["targetId"], grade=q["grade"])
+        return command_digest(body, REFINE, rid) == command["hash"]
+    args.update(kind=kind, targetId=q["targetId"], expectedInstanceVersion=q.get("instanceVersion"))
+    if not facility:
+        return command_digest(Craft(**args), ORDER, rid) == command["hash"]
+    if q["facilityId"] != facility:
+        return False
+    # 기본 재료 주문과 명시적 선택 주문은 같은 견적을 만들 수 있다.
+    for materials in (None, q.get("requiredMaterials")):
+        body = CityOrder(**args, materialInputs=materials, batchInputs=q.get("requestedBatches"))
+        if command_digest(body, CITY_ORDER, rid, facility) == command["hash"]:
+            return True
+    return False
+
+
+def verified_quote(db, row, kind):
+    """조회와 수령에 같은 판정을 사용한다. 저장 견적은 변경하지 않는다."""
+    q = row["quote"]
+    if not isinstance(q, dict) or q.get("kind") != kind:
+        return None
+    expected = FORMAT if row["facility_id"] == FACILITY else CITY_FORMAT
+    if FORMAT_KEY in q:
+        return q if q[FORMAT_KEY] == expected else None
+    if kind == CRAFT and db.execute("SELECT 1 FROM game.equipment_instances WHERE origin_contract_id=%s",
+                                    (row["id"],)).fetchone():
+        return None
+    if kind == REPAIR and not db.execute("""SELECT 1 FROM game.equipment_instances
+        WHERE owner_player_id=%s AND id=%s AND reservation_id=%s AND state_version=%s
+        AND retired_at IS NULL AND equipped_slot IS NULL""",
+        (row["owner_player_id"], row["instance_id"], row["id"], row["reserved_version"])).fetchone():
+        return None
+    command = db.execute("""SELECT hash,result,created FROM game.commands
+        WHERE player=%s AND request_id=%s AND NOT EXISTS (
+            SELECT FROM game.commands WHERE player=%s AND request_id=%s)""",
+        (row["owner_player_id"], row["request_id"], row["owner_player_id"], CLAIM_PREFIX + row["id"])).fetchone()
+    candidate = dict(q, format=expected)
+    try:
+        if command and order_matches(row, candidate, command):
+            return candidate
+    except (KeyError, TypeError, ValueError):
+        # 이전 스키마의 견적과 영수증에는 필수 필드가 없거나 타입이 다를 수 있다.
+        return None
+    return None
+
+
+def review_entry(row, kind):
+    return dict(contractId=row["id"], kind=kind, readyAt=row["ready_at"], ready=False,
+                status=REVIEW, message=GUIDANCE)
+
+
 def contracts(db, pid, refining, now):
     result = []
     for kind, table in TABLES.items():
-        if (kind == "refining") != refining:
+        if (kind == REFINING) != refining:
             continue
         rows = db.execute(
-            f"""SELECT id,quote,ready_at FROM game.{table} WHERE owner_player_id=%s
-                           AND facility_id=%s AND claimed_at IS NULL AND quote->>'format'=%s""",
-            (pid, FACILITY, FORMAT),
-        )
-        result.extend(
-            {
-                "contractId": r["id"],
-                "quote": public_quote(r["quote"]),
-                "kind": kind,
-                "readyAt": r["ready_at"],
-                "ready": r["ready_at"] <= now,
-            }
-            for r in rows
-        )
+            f"""SELECT * FROM game.{table} WHERE owner_player_id=%s
+                AND facility_id=%s AND claimed_at IS NULL""", (pid, FACILITY))
+        for row in rows:
+            q = verified_quote(db, row, kind)
+            if q is None:
+                result.append(review_entry(row, kind))
+                continue
+            result.append(dict(contractId=row["id"], quote=public_quote(q), kind=kind,
+                               readyAt=row["ready_at"], ready=row["ready_at"] <= now))
     return sorted(result, key=lambda item: (item["readyAt"], item["contractId"]))
 
 
@@ -167,14 +249,14 @@ def claim(db, player, kind, cid, now, facility=FACILITY):
     table = TABLES[kind]
     row = db.execute(
         f"""SELECT * FROM game.{table} WHERE id=%s AND owner_player_id=%s AND facility_id=%s
-                         AND quote->>'format'=%s FOR UPDATE""",
-        (cid, pid, facility, FORMAT if facility == FACILITY else "city-workshop-1"),
-    ).fetchone()
-    require(row and row["quote"]["kind"] == kind, "NOT_FOUND", "계약을 찾을 수 없습니다.", 404)
-    require(not row["claimed_at"] and now >= row["ready_at"], "NOT_READY", "수령 가능한 계약이 아닙니다.")
-    q = row["quote"]
+            FOR UPDATE""", (cid, pid, facility)).fetchone()
+    require(row, "NOT_FOUND", "계약을 찾을 수 없습니다.", 404)
+    require(row["claimed_at"] is None, "NOT_READY", "수령 가능한 계약이 아닙니다.")
+    q = verified_quote(db, row, kind)
+    require(q, REVIEW, GUIDANCE)
+    require(now >= row["ready_at"], "NOT_READY", "수령 가능한 계약이 아닙니다.")
     result = {"contractId": cid, "kind": kind}
-    if kind == "craft":
+    if kind == CRAFT:
         spec = q["definition"]
         iid = str(uuid4())
         item = db.execute(
@@ -199,10 +281,12 @@ def claim(db, player, kind, cid, now, facility=FACILITY):
             (now, iid, cid),
         )
         return dict(result, instanceId=iid)
-    if kind == "repair":
+    if kind == REPAIR:
         item = owned(db, pid, row["instance_id"])
         require(
-            item["reservation_id"] == cid and item["state_version"] == row["reserved_version"],
+            item["reservation_id"] == cid and item["state_version"] == row["reserved_version"]
+            and item["current_durability"] == q["before"]["currentDurability"]
+            and item["max_durability"] == q["before"]["maxDurability"],
             "STATE_CHANGED",
             "수리 예약 정보가 변경되었습니다.",
         )
@@ -222,7 +306,7 @@ def claim(db, player, kind, cid, now, facility=FACILITY):
         deliver(data, cid, q)
         result.update(itemId=q["outputId"], quantity=q["quantity"], batchId=cid)
     else:
-        stock = data.setdefault("refinedMaterials" if kind == "refining" else "consumables", {})
+        stock = data.setdefault("refinedMaterials" if kind == REFINING else "consumables", {})
         key = q["outputId"]
         count = stock.get(key, 0) + q["quantity"]
         if kind == "consumable":

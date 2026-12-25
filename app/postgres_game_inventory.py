@@ -13,6 +13,13 @@ from slime_core.health_precision import read_health_hundredths, write_health_hun
 from slime_core.player_precision import read_attribute_hundredths
 
 
+MAIN_HAND = "main_hand"
+INSTANCE_ID = "instanceId"
+STATE_VERSION = "stateVersion"
+WEAPON_REVIEW = "WEAPON_REVIEW_REQUIRED"
+WEAPON_GUIDANCE = "주무기와 장착 기록이 일치하지 않습니다. 관리자에게 장비 이력 대조를 요청하세요."
+
+
 @lru_cache(maxsize=1)
 def catalog():
     files = collect()
@@ -286,9 +293,41 @@ def equip(db, player, body, now):
     refresh(db, player)
 
 
+def locked_weapon(db, pid, weapon, battle):
+    """소유자별 장착 칸은 유일하다. 참조 하나만 빠졌고 나머지 사본 전체가 일치할 때만 마모한다."""
+    if INSTANCE_ID in weapon and STATE_VERSION in weapon:
+        row = owned(db, pid, weapon[INSTANCE_ID])
+        require(row["state_version"] == weapon[STATE_VERSION] and row["equipped_slot"] == MAIN_HAND,
+                "STATE_CHANGED", "무기 상태를 확인하세요.")
+        return row
+
+    require(INSTANCE_ID in weapon or STATE_VERSION in weapon, WEAPON_REVIEW, WEAPON_GUIDANCE)
+    row = db.execute("""SELECT * FROM game.equipment_instances WHERE owner_player_id=%s
+        AND equipped_slot=%s AND retired_at IS NULL AND reservation_id IS NULL FOR UPDATE""",
+        (pid, MAIN_HAND)).fetchone()
+    require(row and isinstance(row.get("definition_snapshot"), dict)
+            and row["definition_snapshot"].get("slot") == MAIN_HAND, WEAPON_REVIEW, WEAPON_GUIDANCE)
+    try:
+        expected = entry(row)
+        hero = next((unit for unit in battle.get("units", []) if unit["id"] == pid), None)
+        equipped = hero["equipment"]["slots"][MAIN_HAND] if hero else {}
+    except (KeyError, TypeError):
+        require(False, WEAPON_REVIEW, WEAPON_GUIDANCE)
+    require(isinstance(equipped, dict) and all(expected.get(k) == v for k, v in equipped.items()),
+            WEAPON_REVIEW, WEAPON_GUIDANCE)
+    expected.pop(INSTANCE_ID if INSTANCE_ID not in weapon else STATE_VERSION)
+    require(weapon == expected and all(type(weapon[k]) is type(v) for k, v in expected.items()),
+            WEAPON_REVIEW, WEAPON_GUIDANCE)
+    return row
+
+
 def wear_weapon(db, player, battle, now):
-    weapon = player["data"].get("equipmentLoadout", {}).get("slots", {}).get("main_hand")
-    if not weapon or not weapon["currentDurability"]:
+    weapon = player["data"].get("equipmentLoadout", {}).get("slots", {}).get(MAIN_HAND)
+    if weapon is None:
+        return
+    require(isinstance(weapon, dict) and type(weapon.get("currentDurability")) is int,
+            WEAPON_REVIEW, WEAPON_GUIDANCE)
+    if not weapon["currentDurability"]:
         return
     policy = battle.get("equipmentWearPolicy")
     if not policy:
@@ -296,12 +335,7 @@ def wear_weapon(db, player, battle, now):
     roll = secrets.randbelow(10000)
     if roll >= policy["chanceBasisPoints"]:
         return
-    row = owned(db, player["id"], weapon["instanceId"])
-    require(
-        row["state_version"] == weapon["stateVersion"] and row["equipped_slot"] == "main_hand",
-        "STATE_CHANGED",
-        "무기 상태를 확인하세요.",
-    )
+    row = locked_weapon(db, player["id"], weapon, battle)
     worn = db.execute("""UPDATE game.equipment_instances
         SET current_durability=greatest(0,current_durability-%s),state_version=state_version+1
         WHERE id=%s AND owner_player_id=%s AND state_version=%s RETURNING *""",

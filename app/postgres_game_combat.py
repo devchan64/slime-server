@@ -4,6 +4,7 @@ from app import story_companions as companions
 from app.postgres_game_battle_view import add_client_fields
 from app.postgres_game_movement import approach, move, surface, initialize_movement, preview
 import secrets
+from string import hexdigits
 from uuid import uuid4
 
 from app.battle_damage import initialize_damage_random, roll_attack_damage
@@ -24,6 +25,108 @@ FIXED_SELECTION = "fixed"
 BATTLEFIELD_PATH = "terrain/battlefields/{}.yaml"
 WORLD_UNAVAILABLE = "WORLD_UNAVAILABLE"
 DISPLAY_PROPERTIES = "sprite-display-properties.yaml"
+BATTLE_FORMAT_KEY = "format"
+BATTLE_ACTIVE = "ACTIVE"
+BATTLE_REVIEW = "INVALID_BATTLE"
+BATTLE_GUIDANCE = "진행 전투와 저장 기록이 일치하지 않습니다. 관리자에게 전투 복구 또는 정산을 요청하세요."
+ENGAGED_STATE = "ENGAGED"
+ENEMY_SIDE = "enemy"
+ALLY_SIDE = "ally"
+STORY_PREFIX = "story:"
+DAMAGE_RANDOM = "damageRandom"
+MOVEMENT_RANDOM = "movementRandom"
+
+
+def valid_random(state):
+    return (isinstance(state, dict) and isinstance(state.get("seed"), str) and len(state["seed"]) == 64
+            and all(character in hexdigits for character in state["seed"])
+            and type(state.get("counter")) is int and state["counter"] >= 0)
+
+
+def linked_encounter(battle, player, world, field):
+    """스토리는 진행 요청, 필드는 점유 중인 개체와 실행 시점의 보상 규칙으로 대조한다."""
+    if "storySceneId" in battle:
+        from app.postgres_game_story import current
+        scene, _, state, _ = current(player["data"])
+        return (battle["storySceneId"] == scene and battle["monsterId"] == STORY_PREFIX + scene
+                and battle["storyRequest"] and battle["storyRequest"] == state.current_request_id
+                and "drops" not in battle and "monsterInstanceId" not in battle)
+    monsters = [m for m in world["monsters"] if m.get("battleId") == battle["id"]]
+    if len(monsters) != 1:
+        return False
+    monster = monsters[0]
+    if (monster["state"] != ENGAGED_STATE or monster["id"] != battle["monsterId"]
+            or not monster["monsterInstanceId"] or monster["monsterInstanceId"] != battle["monsterInstanceId"]):
+        return False
+    drops = battle["drops"]
+    if type(drops["coins"]) is not int or drops["coins"] < 0 or not isinstance(drops["materials"], list):
+        return False
+    if field is None:
+        return battle["respawnSeconds"] >= 0
+    slot = field["slots"][monster["id"]]
+    species = slot["encounter"]["speciesId"]
+    return (drops == field["drops"][species] and battle["respawnSeconds"] == slot["group"]["respawnSeconds"]
+            and all(u["appearance"] == species for u in battle["units"] if u["side"] == ENEMY_SIDE))
+
+
+def matches_progress(db, player, battle, worker):
+    """worker는 이벤트 본문을 읽을 권한이 없으므로 시작 이후 연속된 발행 순번을 확인한다."""
+    pid, epoch, head = player["id"], player["epoch"], player["head"]
+    projected = public_battle(battle, pid, player["data"]["name"])
+    if worker:
+        first = head - battle["version"]
+        record = db.execute("""SELECT count(*) AS total,min(created) AS started FROM game.events
+            WHERE player=%s AND epoch=%s AND seq BETWEEN %s AND %s""", (pid, epoch, first, head)).fetchone()
+        return record["total"] == battle["version"] + 1 and record["started"] == battle["startedAt"]
+    record = db.execute("""SELECT payload->'battle' AS battle FROM game.events
+        WHERE player=%s AND epoch=%s AND seq=%s""", (pid, epoch, head)).fetchone()
+    if not record or not isinstance(record["battle"], dict):
+        return False
+    saved = record["battle"]
+    return all(saved[key] == projected[key] for key in (
+        "id", "status", "version", "turnId", "monsterId", "participants", "units", "battlefield"))
+
+
+def compatible_battle(db, player, world, battle, field=None, *, worker=False):
+    """형식만 누락된 1인 전투의 사본을 반환한다. 성공한 명령의 기존 트랜잭션에서만 저장한다."""
+    if not isinstance(battle, dict):
+        return None
+    if BATTLE_FORMAT_KEY in battle:
+        return battle if battle[BATTLE_FORMAT_KEY] == FORMAT else None
+    if worker and field is None:
+        return None
+    try:
+        if (battle["status"] != BATTLE_ACTIVE or "partyId" in battle or "result" in battle
+                or battle["id"] != player["data"]["battleId"] or battle["channel"] != player["channel"]
+                or battle["participants"] != [player["id"]] or battle["units"][0]["id"] != player["id"]
+                or type(battle["version"]) is not int or not 0 <= battle["version"] < player["head"]
+                or type(battle["turnId"]) is not int or battle["turnId"] < 1
+                or not battle["mapId"] or (field is not None and field["name"] != battle["mapId"])
+                or not valid_random(battle[DAMAGE_RANDOM]) or battle["equipmentWearPolicy"] != catalog()["wear"]):
+            return None
+        if not isinstance(battle["startedAt"], (int, float)) or battle.get("actorIndex", 0) != 0:
+            return None
+        units = battle["units"]
+        if units[0]["side"] != ALLY_SIDE or not isinstance(battle["battlefield"], dict):
+            return None
+        if "autoPlay" in battle:
+            auto = battle["autoPlay"]
+            if (not isinstance(auto["connection"], str) or not auto["connection"]
+                    or type(auto["generation"]) is not int or type(auto["nextAt"]) not in (int, float)
+                    or units[0].get("automaticPlay") is not True):
+                return None
+        if len({unit["id"] for unit in units}) != len(units) or not any(u["side"] == ENEMY_SIDE for u in units):
+            return None
+        if any(type(unit[k]) is not int for unit in units for k in ("attack", "defense", "hp")):
+            return None
+        if "apCosts" in battle["battlefield"] or MOVEMENT_RANDOM in battle:
+            if not valid_random(battle[MOVEMENT_RANDOM]):
+                return None
+        if not linked_encounter(battle, player, world, field) or not matches_progress(db, player, battle, worker):
+            return None
+    except (KeyError, IndexError, ValueError, TypeError, AttributeError, StopIteration):
+        return None
+    return dict(battle, format=FORMAT)
 
 
 def arena(field, identifier, *, fixed=False):
@@ -91,7 +194,7 @@ def start(player, field, monster, now):
     units = [
         dict(
             id=player["id"],
-            side="ally",
+            side=ALLY_SIDE,
             position=positions["ally"][0],
             hp=(read_health_hundredths(data) + 99) // 100,
             attack=attack,
@@ -106,7 +209,7 @@ def start(player, field, monster, now):
         units.append(
             dict(
                 id=f"enemy-{index}",
-                side="enemy",
+                side=ENEMY_SIDE,
                 position=pos,
                 appearance=species,
                 sizeClass=encounter.get("sizeClass") or ("large" if species == "giant" else "medium"),
@@ -121,7 +224,7 @@ def start(player, field, monster, now):
     battle = dict(
         id=str(uuid4()),
         format=FORMAT,
-        status="ACTIVE",
+        status=BATTLE_ACTIVE,
         version=0,
         turnId=1,
         participants=[player["id"]],
@@ -139,7 +242,7 @@ def start(player, field, monster, now):
     battle["equipmentWearPolicy"] = catalog()["wear"].copy()
     initialize_movement(battle)
     initialize_damage_random(battle)
-    monster.update(state="ENGAGED", battleId=battle["id"])
+    monster.update(state=ENGAGED_STATE, battleId=battle["id"])
     data.pop("spectatorResult", None)
     data.pop("spectatedBattleId", None)
     data.update(mode="IN_BATTLE", battleId=battle["id"])
@@ -306,7 +409,7 @@ def player_auto_step(battle):
     battle = companions.projected_battle(battle)
     hero = battle["units"][battle.get("actorIndex", 0)]
     require("ap" in hero, "INVALID_AUTOMATION", "AP 전투에서만 사용할 수 있습니다.")
-    enemies = [u for u in battle["units"] if u["side"] == "enemy" and u["hp"]]
+    enemies = [u for u in battle["units"] if u["side"] == ENEMY_SIDE and u["hp"]]
     target = min(enemies, key=lambda u: (distance(point(hero["position"]), point(u["position"])), u["id"]))
     choice = automatic_action(battle, hero, target)
     if isinstance(choice, tuple):
@@ -393,7 +496,7 @@ def turn(battle, action, data):
     require(action.turnId == battle["turnId"], "STALE_TURN", "현재 턴을 확인하세요.")
     companions.restore_party(battle)
     hero = battle["units"][battle.get("actorIndex", 0)]
-    enemies = [u for u in battle["units"] if u["side"] == "enemy"]
+    enemies = [u for u in battle["units"] if u["side"] == ENEMY_SIDE]
     clear_previous_guard(battle)
     if action.type == "GUARD":
         hero["guard"] = True
@@ -509,7 +612,7 @@ def loot(battle, outcome):
     drop = battle["drops"]
     if "dissectionLevel" in battle:
         from app.postgres_game_hunting import adjusted, release
-        species = next(u["appearance"] for u in battle["units"] if u["side"] == "enemy")
+        species = next(u["appearance"] for u in battle["units"] if u["side"] == ENEMY_SIDE)
         if species in release()[4]["difficultyBySpecies"]:
             drop = adjusted(drop, species, battle["dissectionLevel"])
     coins, materials, rolls = 0, {}, []

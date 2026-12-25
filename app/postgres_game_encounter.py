@@ -13,7 +13,7 @@ from app.channel_jobs import database_time
 from app.db import connect
 from app.postgres_game_maps import safe_start_position
 from app.postgres_game_battle_view import attach_final_action
-from app.postgres_game_combat import FORMAT, clear_previous_guard, eligible, loot, player_stats, player_auto_step, start, turn
+from app.postgres_game_combat import BATTLE_GUIDANCE, BATTLE_REVIEW, compatible_battle, clear_previous_guard, eligible, loot, player_stats, player_auto_step, start, turn
 from app.postgres_game_tactics import AutomaticBattlePattern, capture_tactics
 from app.postgres_game_inventory import catalog, wear_weapon
 from app.postgres_game_support import deploy, settle_support
@@ -286,10 +286,10 @@ def execute(body, fields, token, kind):
                     "NOT_FOUND", "참가 중인 전투가 없습니다.", 404)
             record = db.execute("SELECT data FROM game.battles WHERE id=%s AND channel=%s FOR UPDATE",
                                 (data["battleId"], player["channel"])).fetchone()
-            battle = record and record["data"]
-            require(battle and battle.get("format") == FORMAT and pid in battle["participants"]
+            battle = record and compatible_battle(db, player, world, record["data"], field)
+            require(battle and pid in battle["participants"]
                     and battle["id"] == data["battleId"] and battle["status"] in ("ACTIVE","PREPARING")
-                    and battle["mapId"] == field["name"], "INVALID_BATTLE", "지원하지 않는 전투입니다.")
+                    and battle["mapId"] == field["name"], BATTLE_REVIEW, BATTLE_GUIDANCE)
             require(battle["version"] == body.expectedVersion, "STALE_STATE", "전투 버전을 확인하세요.")
             if len(battle["participants"]) > 1:
                 from app.postgres_game_coop import command

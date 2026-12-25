@@ -72,9 +72,14 @@ class Claim(Version):
     kind: Kind
 
 
+def command_digest(body, operation, rid, facility=None, card=None):
+    prefix = (facility + ":" if facility else "") + (card + ":" if card else "")
+    return sha256((prefix + operation + ":" + rid + ":" + body.model_dump_json()).encode()).hexdigest()
+
+
 def execute(token, body, operation, cid=None, facility=None, fields=None, card=None):
-    rid = str(body.requestId) if cid is None else "claim:" + str(cid)
-    digest = sha256(((facility + ":" if facility else "") + (card + ":" if card else "") + operation + ":" + rid + ":" + body.model_dump_json()).encode()).hexdigest()
+    rid = str(body.requestId) if cid is None else workshop.CLAIM_PREFIX + str(cid)
+    digest = command_digest(body, operation, rid, facility, card)
     with connect() as db:
         session, player, _ = lock_roster(db, token)
         pid, data = player["id"], player["data"]
@@ -107,7 +112,7 @@ def execute(token, body, operation, cid=None, facility=None, fields=None, card=N
             result = economy.sell(db, player, facility, body, now, digest)
         elif operation == "citizenship":
             result = economy.purchase(db, player, facility, body)
-        elif facility and operation == "refine":
+        elif facility and operation == workshop.REFINE:
             result = city.create_refining(db, player, facility, body, now)
         elif facility and operation == "claim_refined":
             result = city.claim_refining(db, player, facility, cid, now)
@@ -244,12 +249,12 @@ def refining_quote(collectionId: str, grade: Grade, token: Token, quantity: int 
 
 @router.post(SHOP + "/contracts")
 def order(body: Craft, token: Token):
-    return execute(token, body, "order")
+    return execute(token, body, workshop.ORDER)
 
 
 @router.post(SHOP + "/refining-contracts")
 def refine(body: Refine, token: Token):
-    return execute(token, body, "refine")
+    return execute(token, body, workshop.REFINE)
 
 
 def pending(token, refining):
@@ -306,7 +311,7 @@ def city_refining_quote(facility: str, request: Request, token: Token, collectio
 
 @router.post(CITY_SHOP + "/refining-contracts")
 def city_refine(facility: str, body: Refine, request: Request, token: Token):
-    return execute(token, body, "refine", facility=facility, fields=request.app.state.fields)
+    return execute(token, body, workshop.REFINE, facility=facility, fields=request.app.state.fields)
 
 
 @router.get(CITY_SHOP + "/refining-contracts")
@@ -328,6 +333,7 @@ def refining_result(rid: UUID, token: Token):
         row = db.execute('''SELECT * FROM game.refining_contracts WHERE owner_player_id=%s
             AND request_id=%s AND facility_id<>%s''', (player["id"], str(rid), workshop.FACILITY)).fetchone()
         require(row, "WORKSHOP_RESULT_NOT_FOUND", "정제 계약을 찾을 수 없습니다.", 404)
+        require(row["claimed_at"] is not None or city.verified_refining(db, row), workshop.REVIEW, workshop.GUIDANCE)
         return dict(city.receipt(row), requestId=str(rid), claimedAt=row["claimed_at"])
 
 
@@ -401,7 +407,7 @@ def city_production(facility: str, request: Request, token: Token, body: Product
 
 @router.post(CITY_SHOP + "/contracts")
 def city_order(facility: str, request: Request, token: Token, body: CityOrder):
-    return execute(token, body, "city_order", facility=facility, fields=request.app.state.fields)
+    return execute(token, body, workshop.CITY_ORDER, facility=facility, fields=request.app.state.fields)
 
 
 @router.get(CITY_SHOP + "/contracts")
@@ -424,7 +430,8 @@ def city_result(rid: UUID, kind: CityKind, token: Token):
         row = db.execute(f"""SELECT * FROM game.{table} WHERE owner_player_id=%s AND request_id=%s
             AND facility_id<>%s""", (player["id"], str(rid), workshop.FACILITY)).fetchone()
         require(row, "WORKSHOP_RESULT_NOT_FOUND", "공방 계약을 찾을 수 없습니다.", 404)
-        q = row["quote"]
+        q = row["quote"] if row["claimed_at"] is not None else workshop.verified_quote(db, row, kind)
+        require(q, workshop.REVIEW, workshop.GUIDANCE)
         materials = q.get("requiredMaterials", q.get("selectedMaterials", q.get("definitionSnapshot", {}).get("recipe", [])))
         return dict(requestId=str(rid), kind=kind, contractId=row["id"], facilityId=row["facility_id"],
                     targetId=row.get("definition_id", row.get("instance_id")), expectedInstanceVersion=row.get("requested_version"),

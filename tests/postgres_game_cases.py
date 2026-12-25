@@ -536,7 +536,13 @@ class GameTests(TestCase):
         self.assertFalse(state()["me"]["fieldRest"]["active"])
         self.assertEqual(state()["me"]["hp"],hp+5)
 
+    def test_zz_city_workshop_missing_format(self):
+        self.check_city_workshop(legacy=True)
+
     def test_zz_city_workshop(self):
+        self.check_city_workshop(legacy=False)
+
+    def check_city_workshop(self, legacy):
         from app.postgres_game_world import initialize
         from psycopg.types.json import Jsonb
         shop = "/v1/game/workshops/iseulon-workshop/"
@@ -568,10 +574,18 @@ class GameTests(TestCase):
         self.assertEqual(self.client.get(url+"?after="+cid).json()["entries"],[])
         claim=url+"/"+cid+"/claim"
         self.assertEqual(self.client.post(claim,json=dict(expectedVersion=1)).status_code,409)
-        with connect() as db:
-            db.execute("UPDATE game.refining_contracts SET started_at=started_at-100,ready_at=ready_at-100 WHERE id=%s",(cid,))
-        for _ in range(2):
-            self.assertEqual(self.client.post(claim,json=dict(expectedVersion=1)).json()["receipt"]["quantity"],2)
+        if legacy:
+            with connect() as db:
+                db.execute("UPDATE game.refining_contracts SET quote=quote-'outputMaterial' WHERE id=%s", (cid,))
+            page = self.client.get(url).json()
+            self.assertEqual(page["entries"], [])
+            self.assertEqual(page["reviewRequired"][0]["contractId"], cid)
+            self.assertIn("CONTRACT_REVIEW_REQUIRED", self.client.post(claim, json=dict(expectedVersion=1)).text)
+            with connect() as db:
+                db.execute("UPDATE game.refining_contracts SET quote=%s WHERE id=%s", (Jsonb(q["quote"]), cid))
+        with patch("app.postgres_game_items.database_time", return_value=r.json()["receipt"]["readyAt"]+1):
+            for _ in range(2):
+                self.assertEqual(self.client.post(claim,json=dict(expectedVersion=1)).json()["receipt"]["quantity"],2)
         self.assertEqual(self.client.get(url).json()["entries"][0]["status"],"CLAIMED")
         with connect() as db:
             data=db.execute("SELECT data FROM game.players WHERE id=%s",(self.player,)).fetchone()["data"]
@@ -597,6 +611,18 @@ class GameTests(TestCase):
             self.assertEqual(self.client.get(shop+"contracts?kind="+kind).json()["entries"][0]["contractId"],cid)
             table=dict(material="material_craft_contracts",consumable="consumable_craft_contracts",
                        craft="equipment_craft_contracts")[kind]
+            if legacy:
+                with connect() as db:
+                    db.execute(f"UPDATE game.{table} SET quote=quote-'format' WHERE id=%s", (cid,))
+                entry = self.client.get(shop+"contracts?kind="+kind).json()["entries"][0]
+                self.assertEqual(entry["status"], "IN_PROGRESS")
+                with patch("app.postgres_game_items.database_time", return_value=result.json()["receipt"]["readyAt"]+1):
+                    claim = shop+"contracts/"+cid+"/claim"
+                    payload = dict(kind=kind, expectedVersion=version+1)
+                    received = self.client.post(claim, json=payload)
+                    self.assertEqual(received.status_code, 200, received.text)
+                    self.assertEqual(received.json(), self.client.post(claim, json=payload).json())
+                return received.json()["receipt"], quote["quote"]
             with connect() as db:
                 db.execute(f"UPDATE game.{table} SET started_at=started_at-2000,ready_at=ready_at-2000 WHERE id=%s",(cid,))
             result=self.client.post(shop+"contracts/"+cid+"/claim",json=dict(kind=kind,expectedVersion=version+1))
@@ -1275,12 +1301,21 @@ class GameTests(TestCase):
             self.assertEqual(unit["ap"],5)
             self.assertFalse(unit["automaticPlay"])
 
+    def test_missing_auto_victory(self):
+        self.check_auto_victory(legacy=True)
+
     def test_worker_auto_victory(self):
+        self.check_auto_victory(legacy=False)
+
+    def check_auto_victory(self, legacy):
         from app.postgres_game_auto import tick_auto
         with connect() as db:
             supporter=create_account(db,login_name=uuid4().hex,password=uuid4().hex)
         grant,bid=self.enable_auto(supporter)
         self.due_auto(bid)
+        if legacy:
+            with connect() as db:
+                db.execute("UPDATE game.battles SET data=data-'format' WHERE id=%s", (bid,))
         def step(_):
             with worker_connection() as db:
                 return tick_auto(db,self.client.app.state.fields)
@@ -1414,7 +1449,52 @@ class GameTests(TestCase):
             self.assertEqual(saved["equipment_state"]["slots"]["main_hand"]["currentDurability"],0)
             self.assertEqual(saved["snapshot"]["equipmentLoadout"]["slots"]["main_hand"]["currentDurability"],1)
 
+    def equipped_weapon(self, db, source):
+        from app.postgres_game_inventory import catalog, history
+        from psycopg.types.json import Jsonb
+        spec = dict(catalog()["craft"]["leather-vest"], slot="main_hand")
+        row = db.execute("""INSERT INTO game.equipment_instances(id,owner_player_id,definition_id,
+            definition_version,definition_snapshot,current_durability,max_durability,created_at,
+            equipped_slot,origin_contract_id)
+            VALUES (%s,%s,'weapon',%s,%s,55,60,1,'main_hand',%s) RETURNING *""",
+            (str(uuid4()), self.player, spec["version"], Jsonb(spec), str(uuid4()))).fetchone()
+        history(db, row, "EQUIPPED", source, 1)
+        return row
+
+    def test_missing_weapon_retry(self):
+        from app.postgres_game_inventory import catalog, entry
+        from psycopg.types.json import Jsonb
+
+        bid = self.solo_combat(prepare_only=True)
+        with connect() as db:
+            row = self.equipped_weapon(db, bid)
+            iid = row["id"]
+            equipped = dict(version=1, slots=dict(main_hand=entry(row)))
+            db.execute("""UPDATE game.battles SET data=jsonb_set(data,'{units,0,equipment}',%s)
+                WHERE id=%s""", (Jsonb(equipped), bid))
+            equipped["slots"]["main_hand"].pop("stateVersion")
+            db.execute("UPDATE game.players SET data=data||%s WHERE id=%s",
+                       (Jsonb(dict(equipmentLoadout=equipped)), self.player))
+        cmd = dict(requestId=str(uuid4()), expectedVersion=0,
+                   action=dict(type="ATTACK", battleId=bid, turnId=1, targetId="enemy-0"))
+        with patch("app.postgres_game_inventory.secrets.randbelow", return_value=0):
+            path = "/v1/game/battle/commands"
+            response = self.client.post(path, json=cmd)
+            self.assertEqual(response.status_code, 200, response.text[:200])
+            self.assertEqual(self.client.post(path, json=cmd).json(), response.json())
+        self.login()
+        item = self.client.get("/v1/game/equipment").json()["slots"]["main_hand"]
+        self.assertEqual((item["instanceId"], item["stateVersion"], item["currentDurability"]),
+                         (iid, 2, 55-catalog()["wear"]["loss"]))
+        with connect() as db:
+            n = db.execute("""SELECT count(*) AS n FROM game.equipment_history
+                WHERE instance_id=%s AND event_kind='WORN' AND source_id=%s""", (iid, bid)).fetchone()
+            self.assertEqual(n["n"], 1)
+
     def test_solo_combat(self):
+        self.solo_combat(prepare_only=False)
+
+    def solo_combat(self, prepare_only):
         from app.postgres_game_world import initialize
         from app.postgres_game_field import tick_field
         from psycopg.types.json import Jsonb
@@ -1447,6 +1527,8 @@ class GameTests(TestCase):
             opened = self.client.post(url, json=reserve)
             self.assertEqual(opened.status_code,200,opened.text)
             self.assertEqual(self.client.post(url, json=reserve).json(), opened.json())
+        if prepare_only:
+            return opened.json()["battleId"]
         self.login()
         state = self.client.get("/v1/game/state").json()
         battle = state["battle"]
@@ -1947,6 +2029,143 @@ class GameTests(TestCase):
         self.shop = "/v1/game/workshops/community/"
         self.gear = "/v1/game/equipment"
 
+    def test_missing_battle_format(self):
+        _, bid = self.open_borrowed_combat(terrain=True)
+        state = "/v1/game/state"
+        initial = self.client.get(state).json()["battle"]
+        path = "/v1/game/battle/commands"
+        move = dict(type="MOVE", battleId=bid, turnId=1, endTurn=False, position=dict(column=2, row=0))
+        body = dict(requestId=str(uuid4()), expectedVersion=0, action=move)
+        with connect() as db:
+            original = db.execute("UPDATE game.battles SET data=data-'format' WHERE id=%s RETURNING data",
+                                  (bid,)).fetchone()["data"]
+        self.assertEqual(self.client.get(state).json()["battle"], initial)
+        self.assertEqual(self.client.post(path, json=dict(body, expectedVersion=1)).status_code, 409)
+        with connect() as db:
+            self.assertEqual(db.execute("SELECT data FROM game.battles WHERE id=%s", (bid,)).fetchone()["data"], original)
+        from psycopg.types.json import Jsonb
+        for changes in (dict(format="unknown"), dict(participants=["other"]), dict(version=7),
+                        dict(damageRandom={}), dict(monsterInstanceId="other"), dict(drops={})):
+            damaged = original | changes
+            with connect() as db:
+                db.execute("UPDATE game.battles SET data=%s WHERE id=%s", (Jsonb(damaged), bid))
+            self.assertEqual(self.client.get(state).status_code, 409, changes)
+            self.assertEqual(self.client.post(path, json=body).status_code, 409)
+            with connect() as db:
+                self.assertEqual(db.execute("SELECT data FROM game.battles WHERE id=%s", (bid,)).fetchone()["data"], damaged)
+        with connect() as db:
+            db.execute("UPDATE game.battles SET data=%s WHERE id=%s", (Jsonb(original), bid))
+        result = self.client.post(path, json=body)
+        self.assertEqual(result.status_code, 200, result.text)
+        self.assertEqual(result.json(), self.client.post(path, json=body).json())
+        with connect() as db:
+            saved = db.execute("SELECT data FROM game.battles WHERE id=%s", (bid,)).fetchone()["data"]
+        self.assertEqual((saved["version"], saved["format"]), (1, "solo-field-1"))
+        for key in ("drops", "damageRandom", "participants", "monsterInstanceId"):
+            self.assertEqual(saved[key], original[key])
+
+    def test_missing_auto_format(self):
+        from app.postgres_game_auto import tick_auto
+        _, bid = self.enable_auto()
+        self.due_auto(bid)
+        with connect() as db:
+            original = db.execute("UPDATE game.battles SET data=data-'format' WHERE id=%s RETURNING data",
+                                  (bid,)).fetchone()["data"]
+            db.execute("UPDATE game.battles SET data=data-'damageRandom' WHERE id=%s", (bid,))
+        with worker_connection() as db:
+            self.assertEqual(tick_auto(db, self.client.app.state.fields), 0)
+        from psycopg.types.json import Jsonb
+        with connect() as db:
+            damaged = db.execute("SELECT data FROM game.battles WHERE id=%s", (bid,)).fetchone()["data"]
+            self.assertEqual(damaged, {k:v for k,v in original.items() if k != "damageRandom"})
+            db.execute("UPDATE game.battles SET data=%s WHERE id=%s", (Jsonb(original), bid))
+        with worker_connection() as db, patch("app.postgres_game_tactics.roll_attack_damage", return_value=2):
+            self.assertEqual(tick_auto(db, self.client.app.state.fields), 1)
+        self.assertEqual(self.client.get("/v1/game/state").json()["battle"]["version"], 2)
+
+        stop = dict(battleId=bid, type="AUTO_PLAY", turnId=1, enabled=False)
+        response = self.client.post("/v1/game/battle/commands", json=dict(
+            expectedVersion=2, requestId=str(uuid4()), action=stop))
+        self.assertEqual(response.status_code, 200, response.text[:200])
+
+    def test_missing_contract_evidence(self):
+        from psycopg.types.json import Jsonb
+        self.workshop_player()
+        params = dict(collectionId="hide", grade="low", quantity=1)
+        quote = self.client.get(self.shop+"refining-quote", params=params).json()
+        url = self.shop+"refining-contracts"
+        body = dict(params, expectedVersion=0, requestId=str(uuid4()), quoteToken=quote["quoteToken"])
+        order = self.client.post(url, json=body).json()
+        cid = order["contractId"]
+        claim = url+"/"+cid+"/claim"
+        with connect() as db:
+            original = db.execute("SELECT quote FROM game.refining_contracts WHERE id=%s", (cid,)).fetchone()["quote"]
+            before = db.execute("SELECT data FROM game.players WHERE id=%s", (self.player,)).fetchone()["data"]
+        from app.postgres_game_workshop import claim as collect, contracts
+        from app.rule_errors import RuleError
+        other = str(uuid4())
+        with api_connection() as db:
+            self.assertEqual(contracts(db, other, True, order["readyAt"]), [])
+            with self.assertRaises(RuleError) as denied:
+                collect(db, dict(id=other, data={}), "refining", cid, order["readyAt"])
+            self.assertEqual(denied.exception.status, 404)
+        original.pop("format")
+        for changes in (dict(outputId="other"), dict(quantity=2), dict(format="future"), dict(costP=0), dict(kind="craft")):
+            damaged = original | changes
+            with connect() as db:
+                db.execute("UPDATE game.refining_contracts SET quote=%s WHERE id=%s", (Jsonb(damaged), cid))
+            entry = self.client.get(url).json()["contracts"][0]
+            self.assertEqual(entry["status"], "CONTRACT_REVIEW_REQUIRED")
+            self.assertFalse(entry["ready"])
+            result = self.client.post(claim, json=dict(expectedVersion=1))
+            self.assertEqual(result.status_code, 409)
+            self.assertIn("CONTRACT_REVIEW_REQUIRED", result.text)
+            with connect() as db:
+                row = db.execute("SELECT quote,claimed_at FROM game.refining_contracts WHERE id=%s", (cid,)).fetchone()
+                self.assertEqual(row, dict(quote=damaged, claimed_at=None))
+                self.assertEqual(db.execute("SELECT data FROM game.players WHERE id=%s",
+                                            (self.player,)).fetchone()["data"], before)
+
+        with connect() as db:
+            db.execute("UPDATE game.refining_contracts SET quote=%s WHERE id=%s", (Jsonb(original), cid))
+            db.execute("DELETE FROM game.commands WHERE player=%s AND request_id=%s", (self.player, body["requestId"]))
+        with patch("app.postgres_game_items.database_time", return_value=order["readyAt"]+1):
+            self.assertIn("CONTRACT_REVIEW_REQUIRED", self.client.post(claim, json=dict(expectedVersion=1)).text)
+        with connect() as db:
+            self.assertEqual(db.execute("SELECT data FROM game.players WHERE id=%s",
+                                        (self.player,)).fetchone()["data"], before)
+
+    def test_missing_contract_format(self):
+        self.legacy_orders = True
+        self.check_workshop_loadout()
+
+    def test_missing_weapon_reference(self):
+        from app.postgres_game_inventory import entry, wear_weapon
+        from app.rule_errors import RuleError
+        self.workshop_player()
+        battle = dict(id=str(uuid4()), equipmentWearPolicy=dict(chanceBasisPoints=10000, loss=1))
+        with connect() as db:
+            iid = self.equipped_weapon(db, battle["id"])["id"]
+        for index, missing in enumerate(("instanceId", "stateVersion")):
+            with worker_connection() as db:
+                row = db.execute("SELECT * FROM game.equipment_instances WHERE id=%s", (iid,)).fetchone()
+                weapon = entry(row)
+                weapon.pop(missing)
+                player = dict(id=self.player, data=dict(equipmentLoadout=dict(slots=dict(main_hand=weapon))))
+                with self.assertRaises(RuleError):
+                    wear_weapon(db, dict(player, id=str(uuid4())), battle, 2)
+                weapon["currentDurability"] += 1
+                with self.assertRaises(RuleError):
+                    wear_weapon(db, player, battle, 2)
+                weapon["currentDurability"] -= 1
+                wear_weapon(db, player, battle, 3)
+                actual = player["data"]["equipmentLoadout"]["slots"]["main_hand"]
+                self.assertEqual((actual["instanceId"], actual["stateVersion"], actual["currentDurability"]),
+                                 (iid, 2+index, 54-index))
+        with connect() as db:
+            self.assertEqual(db.execute("SELECT count(*) AS n FROM game.equipment_history WHERE instance_id=%s",
+                                        (iid,)).fetchone()["n"], 3)
+
     def make_item(self, params, table, **extra):
         prefix = "refining-" if table=="refining_contracts" else ""
         quote = self.client.get(self.shop+prefix+"quote",params=params)
@@ -1965,6 +2184,17 @@ class GameTests(TestCase):
             data["kind"] = params["kind"]
         claim = url+"/"+cid+"/claim"
         self.assertEqual(self.client.post(claim,json=data).status_code,409)
+        if getattr(self, "legacy_orders", False):
+            with connect() as db:
+                db.execute(f"UPDATE game.{table} SET quote=quote-'format' WHERE id=%s", (cid,))
+            self.assertEqual(self.client.get(url).json()["contracts"][0]["contractId"], cid)
+            with patch("app.postgres_game_items.database_time", return_value=order.json()["readyAt"]+1):
+                with ThreadPoolExecutor(2) as pool:
+                    results = list(pool.map(lambda _: self.client.post(claim,json=data), range(2)))
+            self.assertEqual(results[0].status_code, 200, results[0].text)
+            self.assertEqual(results[0].json(), results[1].json())
+            self.assertEqual(self.client.get(url).json()["contracts"], [])
+            return results[0].json()
         with connect() as db:
             db.execute(f"UPDATE game.{table} SET started_at=1,ready_at=2 WHERE id=%s",(cid,))
         with ThreadPoolExecutor(2) as pool:
@@ -1975,6 +2205,9 @@ class GameTests(TestCase):
         return results[0].json()
 
     def test_workshop_loadout(self):
+        self.check_workshop_loadout()
+
+    def check_workshop_loadout(self):
         from app.postgres_game_combat import player_stats
         self.workshop_player()
         self.make_item(dict(collectionId="hide",grade="low",quantity=4),"refining_contracts")
@@ -2128,7 +2361,10 @@ class GameTests(TestCase):
     def test_story_result_surrender(self):
         self.check_story_result("SURRENDER")
 
-    def check_story_result(self, outcome):
+    def test_missing_story_format(self):
+        self.check_story_result("SURRENDER", legacy=True)
+
+    def check_story_result(self, outcome, legacy=False):
         from app.map_asset_source import MAP_ASSET_ROOT_DIRECTORY
         from app.postgres_game_world import initialize, load_worlds
         from app.postgres_game_story import release
@@ -2157,6 +2393,19 @@ class GameTests(TestCase):
             expectedVersion=0, requestId=str(uuid4()), action="BATTLE", stepRequestId=playback.current_request_id))
         self.assertEqual(opened.status_code, 200, opened.text[:300])
         bid = opened.json()["battleId"]
+        if legacy:
+            with connect() as db:
+                db.execute("UPDATE game.battles SET data=data-'format' WHERE id=%s", (bid,))
+            state = self.client.get("/v1/game/state")
+            self.assertEqual(state.status_code, 200, state.text[:300])
+            self.assertEqual(state.json()["battle"]["id"], bid)
+            cmd = dict(expectedVersion=0, requestId=str(uuid4()),
+                       action=dict(battleId=bid, turnId=1, type="SURRENDER"))
+            response = self.client.post("/v1/game/battle/commands", json=cmd)
+            self.assertEqual(response.status_code, 200, response.text[:300])
+            self.assertEqual(response.json()["state"]["lastResult"]["storySceneId"], scene)
+            self.assertEqual(self.client.post("/v1/game/battle/commands", json=cmd).json(), response.json())
+            return
         # 일회용 DB에서 양측이 한 번에 공격 가능한 거리와 체력으로 맞춘다.
         with connect() as db:
             battle = db.execute("SELECT data FROM game.battles WHERE id=%s", (bid,)).fetchone()["data"]
