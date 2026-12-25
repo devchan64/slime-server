@@ -216,3 +216,20 @@ class CityDocumentTests(TestCase):
                     record, = project(player, fields, now)["records"]
                     self.assertEqual(record["cityName"], "시험 도시")
                     self.assertEqual(record["status"], status)
+
+    def test_permit_issuer_matches_both_city_and_guard(self):
+        from app.postgres_game_documents import permit_summary
+
+        guard = dict(id="gate", cityId="town", name="동문 경비센터")
+        fields = {"outside": {"view": {"guardCenters": [guard]}}}
+        permit = dict(cityId="town", playerId="visitor", issuedAt=10, expiresAt=604810,
+                      instanceId="pass", issuerId="gate", itemId="city-traveler-permit")
+        player = dict(id="visitor", data=dict(travelerPermits=[permit]))
+        record, = permit_summary(player, fields, 20)["records"]
+        self.assertEqual(record["issuerName"], "동문 경비센터")
+        self.assertNotIn("issuerName", permit)
+        for change in (dict(cityId="other"), dict(id="old")):
+            fields["outside"]["view"]["guardCenters"] = [dict(guard, **change)]
+            record, = permit_summary(player, fields, 20)["records"]
+            self.assertNotIn("issuerName", record)
+            self.assertEqual(record["issuerId"], "gate")
