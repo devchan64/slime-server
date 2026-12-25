@@ -54,6 +54,9 @@ ledger/**
 !slime_core/battle_footprint.py
 !app/map_asset_source.py
 !app/story_release.py
+!app/story_companions.py
+!app/story_depot.py
+!app/story_live.py
 !app/story_engine/
 !app/story_engine/*.py
 !story/
@@ -73,6 +76,8 @@ deploy/**
 !app/postgres_game_points.py
 !app/postgres_game_field.py
 !app/postgres_game_combat.py
+!app/postgres_game_battle_view.py
+!app/postgres_game_documents.py
 !app/postgres_game_encounter.py
 !app/postgres_game_inventory.py
 !app/postgres_game_workshop.py

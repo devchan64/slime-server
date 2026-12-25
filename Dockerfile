@@ -20,6 +20,7 @@ EXPOSE 18080
 CMD ["python", "-m", "uvicorn", "app.postgres_auth_api:create_auth_api", "--factory", "--host", "0.0.0.0", "--port", "18080"]
 
 FROM postgres-auth AS postgres-game
+COPY --chmod=644 app/story_companions.py app/story_depot.py app/story_live.py ./app/
 COPY --chmod=644 app/map_asset_source.py app/story_release.py app/config_documents.py ./app/
 COPY app/story_engine/*.py ./app/story_engine/
 COPY app/postgres_game_events/*.py ./app/postgres_game_events/
@@ -35,6 +36,7 @@ COPY ledger/ ./ledger/
 COPY deploy/game-ledger.json deploy/initial-player.json deploy/world-series.json ./deploy/
 COPY --chmod=644 app/game_config.py app/game_ledger.py app/content_release.py app/worker_release_status.py ./app/
 RUN python -m app.content_release
+RUN python -c "from app.postgres_game_api import create_game_api"
 CMD ["python", "-m", "uvicorn", "app.postgres_game_api:create_game_api", "--factory", "--host", "0.0.0.0", "--port", "18080"]
 
 FROM base AS community
