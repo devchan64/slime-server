@@ -6691,7 +6691,7 @@
         "art-028": {
           "kind": "scene",
           "alt": "다미가 발목을 감싸고 미레가 몸을 낮춘다.",
-          "asset": "cs-garam-ep01-art-028-v1"
+          "asset": "cs-garam-ep01-art-028-main"
         },
         "dami-threshold": {
           "kind": "scene",
@@ -10777,9 +10777,9 @@
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-027-main.webp",
       "sha256": "f78c2d7cc3627a058272623e4b2eb0f270448c127ac4eb61d57cbb8709e5db20"
     },
-    "cs-garam-ep01-art-028-v1": {
-      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-028-v1.webp",
-      "sha256": "1bda46c18d2a5ad98e1886a8003e02c104bfa487b5c57fd2518be1c49efc2577"
+    "cs-garam-ep01-art-028-main": {
+      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-028-main.webp",
+      "sha256": "1fc14924d5838ffb684e9274df9aeaafe1457aa6cac35e0a013520a547ea0abb"
     },
     "cs-garam-ep01-art-109-v1": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-109-v1.webp",
