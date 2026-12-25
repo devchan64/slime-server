@@ -189,7 +189,7 @@ def snapshot(db, session, player):
               battleSkillSlotLimit=catalog()["skillIndex"]["loadoutLimit"])
     definitions = skill_definitions()
     me.update(skillDefinitions={key: definitions[key] for key in me["skills"] if key in definitions})
-    me.update(id=player["id"], nickname=data["name"], bag=bag(data), storyPrologue=story_view(data))
+    me.update(id=player["id"], nickname=data["name"], bag=bag(data), storyPrologue=story_view(data, fields))
     if data.get("achievementSeasonId") == "initial":
         me["protagonistNames"] = (dict(ko=data["name"], en=data["name"]) if data.get("openWorldOnly")
                                   else dict(ko="가람", en="Garam"))

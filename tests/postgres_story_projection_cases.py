@@ -37,6 +37,12 @@ class StoryProjectionTests(TestCase):
                 self.assertEqual(view(dict(hero, hp=20))["playerPower"], 71)
                 self.assertTrue(step["objective"])
                 battles.append(step["sceneId"])
+                if step["sceneId"] == "CS-GARAM-SC0017":
+                    names = dict(ko="갈대 여울", en="Reed Crossing")
+                    fields = {"reed-crossing": dict(worldV2=dict(nameTranslations=names))}
+                    projected = view(hero, fields)
+                    self.assertEqual(projected["region"]["mapNameTranslations"], names)
+                    self.assertEqual(projected["companions"][0]["role"], "defender")
                 battle = dict(id="sample", storySceneId=step["sceneId"], storyRequest=step["requestId"])
                 battle.update(turnId=3, units=[dict(id="hero", side="ally", hp=7),
                                                dict(id="enemy", side="enemy", hp=0)])
@@ -106,7 +112,7 @@ class StoryProjectionTests(TestCase):
         document, graphs = release()
         scenes, humans = set(), set()
         board = dict(id="sample", columns=5, rows=4, elevations=[[0]*5 for _ in range(4)],
-                     blocked=[], allySpawns=[dict(column=0,row=1)],
+                     blocked=[], allySpawns=[dict(column=0,row=i) for i in range(4)],
                      enemySpawns=[dict(column=4,row=i) for i in range(4)])
         for scene, graph in graphs.items():
             for step in graph.steps.values():
@@ -116,11 +122,18 @@ class StoryProjectionTests(TestCase):
                 encounter = document["scenes"][scene]["bindings"]["encounters"][step["encounter"]]
                 db = Mock()
                 player = dict(id="hero", channel="sample", data=dict(hp=10, attributes=dict(body=10)))
-                with patch("app.postgres_game_story.arena", return_value=board), patch("app.postgres_game_story.deploy"):
+                with patch("app.postgres_game_story.arena", return_value=board):
                     begin_battle(db, player, dict(name="sample", arenas=["sample"]), scene,
                                  Mock(current_request_id="request"), encounter, 1, {})
                 battle = db.execute.call_args.args[1][-1].obj
+                number = int(scene[-4:])
+                expected = {17: ["raon"], 18: ["raon"], 20: ["raon"],
+                            22: ["raon", "mire"], 29: ["raon", "mire"], 30: ["raon", "mire"]}
+                party = [u["storyCompanion"] for u in battle["units"] if u.get("storyCompanion")]
+                self.assertEqual(party, expected.get(number, []), scene)
                 legacy = deepcopy(battle)
+                legacy.pop("storyPartyResolved")
+                legacy["units"] = [u for u in legacy["units"] if not u.get("storyCompanion")]
                 for unit in legacy["units"][1:]:
                     if unit.get("storyOpponent"):
                         self.assertEqual((unit["appearance"], unit["sizeClass"]), ("human", "medium"))
@@ -129,7 +142,8 @@ class StoryProjectionTests(TestCase):
                 for saved in (battle, legacy):
                     before = deepcopy(saved)
                     for state in (public_battle(saved, "hero"), public_view(saved, "hero", {})):
-                        for index, unit in enumerate(state["units"][1:]):
+                        self.assertEqual([u["storyCompanion"] for u in state["units"] if u.get("storyCompanion")], party)
+                        for index, unit in enumerate(u for u in state["units"] if u["side"] == "enemy"):
                             if not encounter.get("opponents"):
                                 self.assertEqual(unit["appearance"], "slime")
                                 continue
@@ -140,3 +154,39 @@ class StoryProjectionTests(TestCase):
                     self.assertEqual(saved, before)
         self.assertEqual(len(scenes), 10)
         self.assertEqual(humans, {"guard", "pursuer", "captain"})
+
+    def test_companion_actions_and_old_save(self):
+        from app.postgres_game_combat import automatic_turn
+        from app.postgres_game_support import settle_support
+        from app.postgres_game_tactics import hit_target
+        from app.story_companions import restore_party
+
+        positions = [dict(column=i, row=0) for i in range(4)]
+        board = dict(columns=4, rows=1, elevations=[[0]*4], blocked=[], allySpawns=positions[:3])
+        hero = dict(id="hero", side="ally", position=positions[0], hp=10, maxHp=10)
+        enemy = dict(id="enemy", side="enemy", position=positions[3], hp=30, defense=1)
+        battle = dict(status="ACTIVE", storySceneId="CS-GARAM-SC0022", battlefield=board,
+                      turnId=4, units=[hero, enemy])
+        record_action(battle, 0, "ATTACK", 1, damage=1)
+        before = deepcopy(battle)
+        restore_party(battle)
+        self.assertEqual(battle["units"][:2], before.pop("units"))
+        for field, value in before.items():
+            self.assertEqual(battle[field], value)
+        raon, mire = battle["units"][2:]
+        automatic_turn(battle, raon, [enemy])
+        self.assertEqual(hit_target(battle, hero), (raon, 2))
+        automatic_turn(battle, mire, [enemy])
+        self.assertLess(enemy["hp"], 30)
+        battle.pop("storyPartyResolved")
+        raon.pop("storyCombatRole")
+        mire["hp"] = 0
+        restore_party(battle)
+        restore_party(battle)
+        self.assertEqual(len(battle["units"]), 4)
+        self.assertEqual(mire["hp"], 0)
+        automatic_turn(battle, raon, [enemy])
+        self.assertTrue(raon["guard"])
+        db = Mock()
+        settle_support(db, hero, battle, 1)
+        db.execute.assert_not_called()

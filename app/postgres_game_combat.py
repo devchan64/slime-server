@@ -1,5 +1,6 @@
 """공개 원장으로 구성하는 1인 필드 전투. 실행 중인 전투는 시작 시점의 수치를 사용한다."""
 
+from app import story_companions as companions
 from app.postgres_game_battle_view import add_client_fields
 from app.postgres_game_movement import approach, move, surface, initialize_movement, preview
 import secrets
@@ -134,6 +135,7 @@ def start(player, field, monster, now):
 
 
 def public_battle(battle, viewer=None, player_name=None):
+    battle = companions.projected_battle(battle)
     view = {key: battle[key] for key in ("id", "status", "version", "turnId", "monsterId", "battlefield")}
     view["units"] = [
         {
@@ -236,6 +238,13 @@ def automatic_action(battle, actor, target):
     reachable = in_range(actor, actor["position"], target)
     pattern = actor.get("automaticPattern")
     ap = actor.get("ap", 3)
+    role = actor.get("storyCombatRole")
+    if role == companions.GUARD_ONLY:
+        return companions.GUARD_ONLY
+    if role == companions.DEFENDER:
+        choice = companions.escort_choice(battle, actor, target)
+        if choice:
+            return choice
     if guild_spear(actor):
         choice = skill_choice(battle, actor, dict(actionId=GUILD_THRUST))
         return choice or ("APPROACH" if not reachable and ap else "END_TURN")
@@ -280,6 +289,7 @@ def automatic_action(battle, actor, target):
 
 def player_auto_step(battle):
     """Select one legal command without mutating the active battle."""
+    battle = companions.projected_battle(battle)
     hero = battle["units"][battle.get("actorIndex", 0)]
     require("ap" in hero, "INVALID_AUTOMATION", "AP 전투에서만 사용할 수 있습니다.")
     enemies = [u for u in battle["units"] if u["side"] == "enemy" and u["hp"]]
@@ -312,6 +322,18 @@ def automatic_turn(battle, actor, targets, guard=False):
             return 0
     else:
         choice = automatic_action(battle, actor, target)
+    if choice == companions.FOLLOW:
+        plan = approach(battle, actor, [battle["units"][0]], [(1, 1)])
+        if plan and plan[2]:
+            move(battle, actor, plan[2])
+            release_broken_links(battle)
+            record_action(battle, index, "MOVE")
+            return 0
+        choice = companions.GUARD_ONLY
+    if choice == companions.GUARD_ONLY:
+        actor["guard"] = True
+        record_action(battle, index, "GUARD")
+        return 0
     if isinstance(choice, tuple):
         key, skill, recipient = choice
         hit = {}
@@ -355,6 +377,7 @@ def clear_previous_guard(battle):
 
 def turn(battle, action, data):
     require(action.turnId == battle["turnId"], "STALE_TURN", "현재 턴을 확인하세요.")
+    companions.restore_party(battle)
     hero = battle["units"][battle.get("actorIndex", 0)]
     enemies = [u for u in battle["units"] if u["side"] == "enemy"]
     clear_previous_guard(battle)
@@ -411,7 +434,8 @@ def turn(battle, action, data):
             while True:
                 before = ally.get("ap", 0)
                 automatic_turn(battle, ally, enemies)
-                if not ally.get("automaticPattern") or ally.get("ap", 0) <= 0 or ally["ap"] >= before:
+                repeat = ally.get("automaticPattern") or ally.get("storyCompanion")
+                if not repeat or ally.get("ap", 0) <= 0 or ally["ap"] >= before:
                     break
     if "hpOffset" in hero:
         write_health_hundredths(data, exact_hp(hero), hero["maxHp"])

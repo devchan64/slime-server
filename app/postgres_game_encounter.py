@@ -151,6 +151,8 @@ def settle(db, player, field, world, battle, outcome, now):
 
 
 def perform(db, player, field, world, battle, action, now):
+    from app.story_companions import restore_party
+    restore_party(battle)
     data = player["data"]
     automatic = action.type == "AUTO_TURN"
     if automatic:

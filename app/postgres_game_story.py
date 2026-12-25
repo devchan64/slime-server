@@ -158,7 +158,7 @@ def story_combat_power(data):
     return maximum + 2 * attack + 3 * defense + 2 * unit["maxAp"]
 
 
-def view(data):
+def view(data, fields=None):
     if data.get("achievementSeasonId") != "initial":
         return None
     try:
@@ -173,6 +173,11 @@ def view(data):
     if state.completed:
         return result
     result["region"] = required_region(step, state, bindings)
+    if result["region"] and fields:
+        destination = fields.get(result["region"]["position"]["mapId"], {})
+        names = destination.get("worldV2", {}).get("nameTranslations")
+        if names:
+            result["region"] = dict(result["region"], mapNameTranslations=names)
     result["beatIndex"] = state.sequence
     stage = project_stage(graph, state, bindings, data.get("lastMapId"))
     if stage:
@@ -207,6 +212,8 @@ def view(data):
         result["action"] = step["action"]
     elif op == "battle":
         encounter = bindings["encounters"][step["encounter"]]
+        from app.story_companions import party_summary
+        result["companions"] = party_summary(scene)
         result["action"] = "BATTLE"
         if "recommendedPower" in encounter:
             result["recommendedPower"] = encounter["recommendedPower"]

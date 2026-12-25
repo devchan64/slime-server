@@ -3,6 +3,7 @@
 from psycopg.types.json import Jsonb
 
 from app.postgres_game_combat import player_stats
+from app import story_companions as companions
 from app.rule_errors import require, RuleError
 from slime_core.battle_spawn_positions import select_battle_positions
 from slime_core.player_precision import read_attribute_hundredths
@@ -12,6 +13,7 @@ from slime_core.health_precision import read_health_hundredths, write_health_hun
 def deploy(db, player, battle, now, fields):
     from app.postgres_game_movement import fit_spawns
     deploy_party(db, player, battle, now, fields)
+    companions.restore_party(battle, creating=True)
     fit_spawns(battle)
 
 
@@ -32,6 +34,9 @@ def deploy_party(db, player, battle, now, fields):
     from app.postgres_game_guild import NOVICE, project_formation
 
     selected, excluded = project_formation(db, player, now, fields)
+    if battle.get("storySceneId"):
+        slots = companions.MAX_ALLIES - 1 - len(companions.encounter_party(battle["storySceneId"]))
+        require(len(selected) <= slots, companions.FORMATION_ERROR, "스토리 동행자를 포함해 네 명까지 출전할 수 있습니다.")
     battle["excludedSupporters"] = excluded
     if not selected:
         return
@@ -101,6 +106,8 @@ def deploy_party(db, player, battle, now, fields):
 def settle_support(db, player, battle, now):
     for unit in battle["units"]:
         if unit["side"] != "ally" or unit["id"] == player["id"]:
+            continue
+        if unit.get("storyCompanion") in companions.PROFILES and unit["id"] == companions.PREFIX + unit["storyCompanion"]:
             continue
         require(
             unit.get("owner") == unit["id"] and unit["id"].startswith("loan:"),

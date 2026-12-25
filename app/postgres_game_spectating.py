@@ -50,6 +50,8 @@ def public_result(record):
 
 
 def public_view(battle, name, viewer):
+    from app.story_companions import display_fields, projected_battle
+    battle = projected_battle(battle)
     skills = viewer.get("skills")
     lore = skills.get("monster_lore") if isinstance(skills, dict) else None
     units = []
@@ -60,6 +62,8 @@ def public_view(battle, name, viewer):
             position=unit["position"],
             name=unit.get("name",name) if ally else unit.get("name") or unit.get("appearance", "적"),
         )
+        if ally and unit.get("storyCompanion"):
+            display.update(display_fields(unit))
         if not ally:
             human = unit.get("storyOpponent") or unit.get("appearance") == "human"
             if unit.get("storyOpponent"):

@@ -1,5 +1,6 @@
 """저장 전투를 변경하지 않고 참가자의 전장과 행동 선택지를 구성한다."""
 
+from app.story_companions import display_fields
 from app.postgres_game_movement import routes
 from app.postgres_game_tactics import hit_target, skill_choice, skill_damage
 from app.postgres_game_world import distance, point
@@ -229,6 +230,8 @@ def add_client_fields(view, battle, viewer, player_name):
             view[key] = battle[key]
     for unit, raw in zip(view["units"], battle["units"], strict=True):
         ally = raw["side"] == "ally"
+        if ally and raw.get("storyCompanion"):
+            unit.update(display_fields(raw))
         if not ally and raw.get("storyOpponent"):
             unit.update(story_opponent_appearance(raw))
             if raw.get("nameTranslations"):
