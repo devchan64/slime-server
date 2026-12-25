@@ -6108,7 +6108,7 @@
         "bookshop-ink": {
           "kind": "scene",
           "alt": "주인공이 펜을 내려놓고 번진 잉크를 바라보자 미레가 몸을 기울인다.",
-          "asset": "cs-garam-ep01-art-103-v1"
+          "asset": "cs-garam-ep01-art-103-main"
         },
         "bookshop-leave": {
           "kind": "scene",
@@ -10713,9 +10713,9 @@
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-102-v1.webp",
       "sha256": "b3ddb17f0873c951d0547877cd8df9a1cd34c923c2af9dbdec041eae5ee80d06"
     },
-    "cs-garam-ep01-art-103-v1": {
-      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-103-v1.webp",
-      "sha256": "3a08c232195df6e95ed233fde33a0b3e901b2229cda865e4ca2a6c6a5ac1cb13"
+    "cs-garam-ep01-art-103-main": {
+      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-103-main.webp",
+      "sha256": "a4fcf7249b238e71d863937751679479d294fc28c1a9aa1c18012b133cfcef25"
     },
     "cs-garam-ep01-art-104-main": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-104-main.webp",
