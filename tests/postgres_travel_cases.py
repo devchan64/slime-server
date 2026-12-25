@@ -75,3 +75,24 @@ class TravelTests(TestCase):
                 )
             self.assertEqual(step["status"], "COMPLETED")
             self.assertEqual(seen, set(release()[1]))
+
+
+class GateProjectionTests(TestCase):
+    @skipUnless(MAP_ASSET_ROOT_DIRECTORY.is_dir(), "공개 맵 에셋 필요")
+    def test_guard_centers_match_city_gates(self):
+        maps = loaded_fields()
+        self.assertTrue(maps["meadow"]["view"]["guardCenters"])
+        for key, field in maps.items():
+            view = field["view"]
+            gates = {gate["id"]: gate for gate in view["connections"]}
+            for gate in gates.values():
+                destination = maps[gate["target"]]["worldV2"]
+                self.assertEqual(gate["targetSafeTown"], destination["safeTown"])
+                self.assertEqual(gate["targetNameTranslations"]["ko"], gate["targetName"])
+            for guard in view["guardCenters"]:
+                gate = gates[guard["connectionId"]]
+                self.assertEqual(guard["mapId"], key)
+                self.assertTrue(guard["name"].strip())
+                self.assertTrue(gate["targetSafeTown"])
+                self.assertEqual(guard["cityId"], gate["target"])
+                self.assertEqual(guard["position"], {k: gate[k] for k in ("column", "row")})

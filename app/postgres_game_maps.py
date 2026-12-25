@@ -164,3 +164,20 @@ def attach_world_catalog(fields, asset):
             dict(target=g["target"], direction=g["direction"]) for g in links])
         field["worldV2"] = dict(base, column=node["column"], row=node["row"],
                                 thumbnailId=node["thumbnailId"], connections=links)
+
+    # 모든 목적지의 번역이 준비된 뒤 클라이언트 표시용 사본만 보강한다.
+    for field in fields.values():
+        view = field["view"]
+        connections = []
+        for gate in field["connections"]:
+            destination = fields[gate["target"]]["worldV2"]
+            connections.append(dict(
+                gate,
+                targetName=destination["name"],
+                targetNameTranslations=destination["nameTranslations"],
+                targetSafeTown=destination["safeTown"],
+            ))
+        view["connections"] = connections
+        for guard in view["guardCenters"]:
+            city = fields[guard["cityId"]]["worldV2"]
+            guard["name"] = f'{city["name"]} 경비센터'
