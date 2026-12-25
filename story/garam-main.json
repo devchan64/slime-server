@@ -6424,7 +6424,7 @@
         "relay-stop": {
           "kind": "scene",
           "alt": "라온이 오른팔을 뻗어 주인공을 멈춰 세우고 벽 안의 소리에 귀를 기울인다.",
-          "asset": "cs-garam-ep01-art-105-v1"
+          "asset": "cs-garam-ep01-art-105-main"
         },
         "relay-signal": {
           "kind": "scene",
@@ -10745,9 +10745,9 @@
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-024-main.webp",
       "sha256": "6972998bec35dc97d3f5241823a9df83b141f9f1ca4fc34b824c784c5973278c"
     },
-    "cs-garam-ep01-art-105-v1": {
-      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-105-v1.webp",
-      "sha256": "5ecccc516523edf4dfb1faf157813ffd488c6ec1505bc209d9d878d1b6dfac2b"
+    "cs-garam-ep01-art-105-main": {
+      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-105-main.webp",
+      "sha256": "0714ab7a013983006a3c9b06646a9bcc0853785a314ad93deb4880378c136fb3"
     },
     "cs-garam-ep01-art-106-v1": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-106-v1.webp",
