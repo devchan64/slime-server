@@ -6434,7 +6434,7 @@
         "relay-guard": {
           "kind": "scene",
           "alt": "미레가 옆문 빗장을 잡은 사이 라온과 주인공이 다가오는 감시조를 막아선다.",
-          "asset": "cs-garam-ep01-art-107-v1"
+          "asset": "cs-garam-ep01-art-107-main"
         },
         "art-023": {
           "kind": "scene",
@@ -10753,9 +10753,9 @@
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-106-main.webp",
       "sha256": "b320124f02f42e9f3a08a9a3037ca2e5c7587feab31a55a8d438cc837447cb81"
     },
-    "cs-garam-ep01-art-107-v1": {
-      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-107-v1.webp",
-      "sha256": "634008a56980f3c59c2323a0ce0ac5228addb79648dedbae8e7bcd2ae2b1927f"
+    "cs-garam-ep01-art-107-main": {
+      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-107-main.webp",
+      "sha256": "5a6a6ffd591743ccd6b4a392f2fa280b2f15701db00edd93b18790d7d5089b8a"
     },
     "cs-garam-ep01-art-023-main": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-023-main.webp",
