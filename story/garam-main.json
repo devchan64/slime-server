@@ -6113,7 +6113,7 @@
         "bookshop-leave": {
           "kind": "scene",
           "alt": "주인공이 접은 인수표를 수첩에 넣는다. 열린 서점 문 너머로 길드 깃발이 보인다.",
-          "asset": "cs-garam-ep01-art-104-v1"
+          "asset": "cs-garam-ep01-art-104-main"
         },
         "mire-map": {
           "kind": "scene",
@@ -10717,9 +10717,9 @@
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-103-v1.webp",
       "sha256": "3a08c232195df6e95ed233fde33a0b3e901b2229cda865e4ca2a6c6a5ac1cb13"
     },
-    "cs-garam-ep01-art-104-v1": {
-      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-104-v1.webp",
-      "sha256": "7a7d6d503e176320ca89450a6009553d4c1260b856aaf4fd7f82ffa1417ed5c3"
+    "cs-garam-ep01-art-104-main": {
+      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-104-main.webp",
+      "sha256": "e612b69f3d64389f80b5230c01c277a5bd8a9c76615333e73eda40f8f670a371"
     },
     "cs-garam-ep01-art-022-v1": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-022-v1.webp",
