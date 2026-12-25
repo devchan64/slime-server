@@ -6581,7 +6581,7 @@
             },
             {
               "op": "say",
-              "picture": "dami-call",
+              "picture": "mire-listens",
               "actor": "다미",
               "text": "이든, 이것 좀 들어. 이든, 나 좀 봐. 이든……."
             },
@@ -6599,19 +6599,19 @@
             },
             {
               "op": "say",
-              "picture": "art-028",
+              "picture": "dami-threshold",
               "actor": "지문",
               "text": "다미가 몸을 일으키려다 발목을 감쌌다. 미레가 그 앞에 무릎을 꿇었다."
             },
             {
               "op": "say",
-              "picture": "art-028",
+              "picture": "dami-threshold",
               "actor": "미레",
               "text": "발목이 언제부터 아팠어요?"
             },
             {
               "op": "say",
-              "picture": "art-028",
+              "picture": "dami-threshold",
               "actor": "다미",
               "text": "여기까지 옮겨 올 때요. 처음엔 이든이 저를 업고 왔는데, 저 문에서부터는 혼자 걸었어요."
             },
@@ -6678,20 +6678,10 @@
           "alt": "미레가 한 손으로 문고리를 잡은 채 열린 문 옆으로 비켜선다.",
           "asset": "cs-garam-ep01-art-025-main"
         },
-        "dami-call": {
-          "kind": "scene",
-          "alt": "다미가 열린 문을 바라보며 이든의 이름을 부르다 말을 멈춘다.",
-          "asset": "cs-garam-ep01-art-108-main"
-        },
         "art-027": {
           "kind": "scene",
           "alt": "미레가 종이를 꺼내다 멈추고 다미가 문턱을 내려다본다.",
           "asset": "cs-garam-ep01-art-027-main"
-        },
-        "art-028": {
-          "kind": "scene",
-          "alt": "다미가 발목을 감싸고 미레가 몸을 낮춘다.",
-          "asset": "cs-garam-ep01-art-028-main"
         },
         "dami-threshold": {
           "kind": "scene",
@@ -6871,7 +6861,7 @@
             },
             {
               "op": "say",
-              "picture": "opened-loading-door",
+              "picture": "relay-call-eden",
               "actor": "지문",
               "text": "안쪽에서 바닥을 짚는 소리가 났다. 가람이 빗장을 풀고 문을 벽까지 밀었다. 문짝에 가려졌던 다미가 한 손을 들었다."
             }
@@ -6897,25 +6887,25 @@
             },
             {
               "op": "say",
-              "picture": "dami-tap",
+              "picture": "eden-reunion",
               "actor": "지문",
               "text": "이든이 웃다가 입을 꼭 다물었다. 다미도 한동안 다음 말을 하지 못했다. 그러다 저를 받치고 선 미레의 팔을 톡톡 두드렸다."
             },
             {
               "op": "say",
-              "picture": "dami-tap",
+              "picture": "eden-reunion",
               "actor": "다미",
               "text": "있잖아, 이든. 이번엔 네가 좀 와."
             },
             {
               "op": "say",
-              "picture": "dami-tap",
+              "picture": "eden-reunion",
               "actor": "이든",
               "text": "잠깐만. 나 혼자 일어설 수 있어."
             },
             {
               "op": "say",
-              "picture": "art-033",
+              "picture": "eden-reunion",
               "actor": "지문",
               "text": "이든은 두 번이나 손바닥을 고쳐 짚었다. 다미가 팔을 뻗다가 도로 거두었다. 이번에는 두 사람 사이에 아무것도 없었다."
             }
@@ -6926,7 +6916,7 @@
             "step-01": "relay-last-door",
             "step-02": "relay-rear-guard",
             "step-03": "eden-reunion",
-            "step-04": "art-033",
+            "step-04": "eden-reunion",
             "step-05": "art-111",
             "step-06": "departing-watch"
           }
@@ -6990,11 +6980,6 @@
           "alt": "주인공이 닫힌 왼쪽 문에 장갑을 벗은 오른손을 대고 이든을 부른다. 오른쪽 열린 문 앞에서는 미레가 다미를 부축한다.",
           "asset": "cs-garam-ep01-art-114-v1"
         },
-        "dami-tap": {
-          "kind": "scene",
-          "alt": "다미가 자신을 부축하는 미레의 팔을 손끝으로 두드리며 이든을 바라본다.",
-          "asset": "cs-garam-ep01-art-113-v1"
-        },
         "eden-reunion": {
           "kind": "scene",
           "alt": "열린 문에서 미레의 부축을 받은 다미가 손을 내밀자 바닥에 앉은 이든이 돌아본다.",
@@ -7005,20 +6990,10 @@
           "alt": "주인공이 빗장에 오른손을 얹고 돌아보자 라온이 후방 경비와 맞선다.",
           "asset": "cs-garam-ep01-art-112-v1"
         },
-        "opened-loading-door": {
-          "kind": "scene",
-          "alt": "주인공이 나무 문을 벽까지 밀어 열자 미레의 부축을 받은 다미가 한 손을 든다.",
-          "asset": "cs-garam-ep01-art-031-v1"
-        },
         "departing-watch": {
           "kind": "scene",
           "alt": "감시병 한 명이 갈대밭 옆 중계소 서쪽 돌벽 모퉁이를 돌아 사라진다.",
           "asset": "cs-garam-ep01-art-035-v1"
-        },
-        "art-033": {
-          "kind": "scene",
-          "alt": "이든이 바닥을 다시 짚고 다미가 뻗었던 팔을 거둔다.",
-          "asset": "cs-garam-ep01-art-033-v1"
         },
         "art-111": {
           "kind": "scene",
@@ -7188,13 +7163,13 @@
             },
             {
               "op": "say",
-              "picture": "shelter-talk",
+              "picture": "art-039",
               "actor": "주인공",
               "text": "저는 명단에 없잖아요."
             },
             {
               "op": "say",
-              "picture": "shelter-talk",
+              "picture": "art-039",
               "actor": "라온",
               "text": "그러니까. 한 명 남았다고 할 때부터 네가 어디 서 있나 봤어."
             },
@@ -7230,7 +7205,7 @@
         },
         "illustrations": {
           "screens": {
-            "step-01": "art-037",
+            "step-01": "art-036",
             "step-02": "shelter-answer",
             "step-03": "shelter-answer",
             "step-04": "shelter-roster",
@@ -7276,11 +7251,6 @@
           "alt": "구겨진 명단의 마지막 이름 옆에 짙은 동그라미가 그려져 있다.",
           "asset": "cs-garam-ep01-art-115-v1"
         },
-        "shelter-talk": {
-          "kind": "scene",
-          "alt": "의자에 앉은 주인공이 고개를 들어 라온과 눈을 맞춘다.",
-          "asset": "cs-garam-ep01-art-116-v1"
-        },
         "shelter-water": {
           "kind": "scene",
           "alt": "라온이 등받이 없는 나무 스툴에 앉자 두 잔에서 김이 피어오르고 맞은편 이든이 다미의 잔에 물을 따른다.",
@@ -7290,11 +7260,6 @@
           "kind": "scene",
           "alt": "이든이 걸음을 멈춰 돌아보고 뒤따르던 다미가 시선을 맞춘다.",
           "asset": "cs-garam-ep01-art-036-v1"
-        },
-        "art-037": {
-          "kind": "scene",
-          "alt": "둑길을 걷던 이든이 돌아보자 미레의 부축을 받는 다미가 대답한다.",
-          "asset": "cs-garam-ep01-art-037-v1"
         },
         "art-039": {
           "kind": "scene",
@@ -7517,10 +7482,10 @@
         },
         "illustrations": {
           "screens": {
-            "step-01": "yard-overview",
-            "step-02": "yard-overview",
+            "step-01": "empty-yard",
+            "step-02": "empty-yard",
             "step-03": "yard-wheel-marks",
-            "step-04": "yard-overview",
+            "step-04": "empty-yard",
             "step-05": "yard-worn-fitting"
           }
         },
@@ -7565,11 +7530,6 @@
           "alt": "인계 탁자 위에 그을린 인수표가 펼쳐져 있고 주인공의 손끝에 검은 가루가 묻어 있다.",
           "asset": "cs-garam-ep01-art-038-v1"
         },
-        "yard-overview": {
-          "kind": "scene",
-          "alt": "빈 적재대와 화로 사이로 난 두 줄의 바퀴 자국이 열린 성문을 지난다.",
-          "asset": "cs-garam-ep01-art-119-v1"
-        },
         "yard-inspection": {
           "kind": "scene",
           "alt": "라온이 수레가 멈췄던 곳을 가리키자 주인공이 돌아본다.",
@@ -7594,6 +7554,11 @@
           "kind": "scene",
           "alt": "주인공이 맨손으로 집어 올린 종이가 검은 재가 되어 부서진다.",
           "asset": "cs-garam-ep01-art-042-v1"
+        },
+        "empty-yard": {
+          "kind": "scene",
+          "alt": "빈 적재장 화로의 재와 성문 밖으로 이어지는 두 줄의 바퀴 자국.",
+          "asset": "cs-garam-ep01-art-041-v1"
         }
       }
     },
@@ -7728,31 +7693,31 @@
             },
             {
               "op": "say",
-              "picture": "art-044",
+              "picture": "interview-covered-groove",
               "actor": "지문",
               "text": "미레가 곧장 천을 덮었다. 한동안 밖에서 처마 끝의 물 떨어지는 소리만 들렸다."
             },
             {
               "op": "say",
-              "picture": "art-044",
+              "picture": "interview-covered-groove",
               "actor": "생존자1",
               "text": "제가 해 볼게요. 손으로."
             },
             {
               "op": "say",
-              "picture": "palm-trace",
+              "picture": "interview-listen",
               "actor": "지문",
               "text": "생존자는 제 손바닥에 검지를 대고 짧게 두 번, 한참을 쉬었다가 길게 한 번 그었다."
             },
             {
               "op": "say",
-              "picture": "palm-trace",
+              "picture": "interview-listen",
               "actor": "생존자1",
               "text": "이만큼 기다리면 수레가 움직였어요. 다들 그 틈에 하던 말을 마쳤어요. 바퀴가 구르면 옆에 앉은 사람 말도 안 들렸거든요."
             },
             {
               "op": "say",
-              "picture": "palm-trace",
+              "picture": "interview-listen",
               "actor": "생존자1",
               "text": "그 긴 소리가 끝나면 다른 사람이 고삐를 잡았어요. 그때마다 돌온재로 넘긴다고 했고요."
             },
@@ -7772,11 +7737,11 @@
               "op": "say",
               "actor": "생존자1",
               "text": "아뇨. “돌온재로 넘겨.” 딱 그 말이었어요.",
-              "picture": "palm-trace"
+              "picture": "interview-listen"
             },
             {
               "op": "say",
-              "picture": "repeat-trace",
+              "picture": "interview-listen",
               "actor": "지문",
               "text": "가람은 생존자가 마지막 선을 다 그을 때까지 기다렸다. 그러고는 제 손바닥에도 같은 간격으로 선을 그어 보았다."
             }
@@ -7840,11 +7805,6 @@
           "alt": "미레가 천 너머로 작은 부품의 홈을 짚는다.",
           "asset": "cs-garam-ep01-art-125-v1"
         },
-        "palm-trace": {
-          "kind": "scene",
-          "alt": "한 사람이 자기 손바닥에 손가락으로 짧은 선을 긋는다.",
-          "asset": "cs-garam-ep01-art-045-v1"
-        },
         "shelter-cups": {
           "kind": "scene",
           "alt": "갈대가 보이는 창가에 담요와 김이 오르는 두 잔이 놓여 있다.",
@@ -7859,16 +7819,6 @@
           "kind": "scene",
           "alt": "빈 적재장 화로의 재와 성문 밖으로 이어지는 두 줄의 바퀴 자국.",
           "asset": "cs-garam-ep01-art-041-v1"
-        },
-        "repeat-trace": {
-          "kind": "scene",
-          "alt": "주인공이 검은 가루가 묻은 오른손 검지로 장갑 낀 왼손 손바닥에 선을 그린다.",
-          "asset": "cs-garam-ep01-art-046-v1"
-        },
-        "art-044": {
-          "kind": "scene",
-          "alt": "미레가 시선을 내리고 양손으로 천을 잡아 작은 금속 부품을 덮는다.",
-          "asset": "cs-garam-ep01-art-044-v1"
         }
       }
     },
@@ -8051,19 +8001,19 @@
             },
             {
               "op": "say",
-              "picture": "art-050",
+              "picture": "art-049",
               "actor": "무겸",
               "text": "이거 누가 만들었을까?"
             },
             {
               "op": "say",
-              "picture": "art-050",
+              "picture": "art-049",
               "actor": "주인공",
               "text": "바닥에 찍힌 걸 보면…… 무겸 씨가 만드셨어요?"
             },
             {
               "op": "say",
-              "picture": "art-050",
+              "picture": "art-049",
               "actor": "무겸",
               "text": "그럼 어제 이걸로 국 먹은 사람은?"
             },
@@ -8220,11 +8170,6 @@
           "kind": "scene",
           "alt": "무겸이 검은 손잡이의 숟가락을 들어 주인공에게 질문한다.",
           "asset": "cs-garam-ep01-art-049-v1"
-        },
-        "art-050": {
-          "kind": "scene",
-          "alt": "무겸의 얼굴이 숟가락 안쪽에 거꾸로 휘어 비친다.",
-          "asset": "cs-garam-ep01-art-050-v1"
         }
       }
     },
@@ -10769,17 +10714,9 @@
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-026-main.webp",
       "sha256": "0bed562ad729023ef8bb1b46b490861e7a84c3241f2fabe12a00e3de09906d3d"
     },
-    "cs-garam-ep01-art-108-main": {
-      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-108-main.webp",
-      "sha256": "0a1fe95accf703bffa2df6c82faf65ab83556af51863e46457f3d09ce82d9ed4"
-    },
     "cs-garam-ep01-art-027-main": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-027-main.webp",
       "sha256": "f78c2d7cc3627a058272623e4b2eb0f270448c127ac4eb61d57cbb8709e5db20"
-    },
-    "cs-garam-ep01-art-028-main": {
-      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-028-main.webp",
-      "sha256": "1fc14924d5838ffb684e9274df9aeaafe1457aa6cac35e0a013520a547ea0abb"
     },
     "cs-garam-ep01-art-109-main": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-109-main.webp",
@@ -10793,10 +10730,6 @@
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-114-v1.webp",
       "sha256": "c497faaa89cbdcc9e75801102ff16904c253d81088d6792f82792313691e5aec"
     },
-    "cs-garam-ep01-art-113-v1": {
-      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-113-v1.webp",
-      "sha256": "8015366b75d9bfbf8c10b1c8744675e3ecd83ecd09575b7609d067e900bd7fd7"
-    },
     "cs-garam-ep01-art-032-v1": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-032-v1.webp",
       "sha256": "59211bd47cd34097cbc03c1137942ed632eff070296207617e5491962d5dae30"
@@ -10805,17 +10738,9 @@
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-112-v1.webp",
       "sha256": "8564ce075f037541c9b2e7ac06ee345a69b583705f77bcd61344fbe1addfeaf4"
     },
-    "cs-garam-ep01-art-031-v1": {
-      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-031-v1.webp",
-      "sha256": "54556c8eafccd405020f5bf02c9475da82fe4365ce2605aeab7610f1dadc1abe"
-    },
     "cs-garam-ep01-art-035-v1": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-035-v1.webp",
       "sha256": "9ea62865b682477eb8ebd66348ae421125fa2bc796d41a2e0cf4405a1fffbead"
-    },
-    "cs-garam-ep01-art-033-v1": {
-      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-033-v1.webp",
-      "sha256": "d9fff4ecf008dc11c859ab0669e0ee71c26179ba311f3b64b9143bfbf4f28148"
     },
     "cs-garam-ep01-art-111-main": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-111-main.webp",
@@ -10833,10 +10758,6 @@
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-115-v1.webp",
       "sha256": "704f4585311591bffff20bb5e442ea3b2cce2940d7d8efab571cd1cfd075b1e8"
     },
-    "cs-garam-ep01-art-116-v1": {
-      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-116-v1.webp",
-      "sha256": "ef4732cdffd19737419180a871c9d6ecec53e3ec286a634eb2c8c5966958c101"
-    },
     "cs-garam-ep01-art-117-v1": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-117-v1.webp",
       "sha256": "a613e25977768d124165c9a4e256364d4233ba94844c5c993ea1b1520829ef7a"
@@ -10844,10 +10765,6 @@
     "cs-garam-ep01-art-036-v1": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-036-v1.webp",
       "sha256": "2ade13fa6d22aa366b00a1324b010c0955273669b758c65d0f53e8a566985fae"
-    },
-    "cs-garam-ep01-art-037-v1": {
-      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-037-v1.webp",
-      "sha256": "4f86080b2c6313c23af1130f8e08f50c9cae9afb03c242214fece381f7664fa3"
     },
     "cs-garam-ep01-art-039-v1": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-039-v1.webp",
@@ -10864,10 +10781,6 @@
     "cs-garam-ep01-art-038-v1": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-038-v1.webp",
       "sha256": "1f18da4476f92f369555013d70c0a8e108e3a4fe83b551c5077049cb3fda27c0"
-    },
-    "cs-garam-ep01-art-119-v1": {
-      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-119-v1.webp",
-      "sha256": "c6da5f3ecaa51778268fe1aa6661d0b49041d8f9594e476f44d37c8567d281e9"
     },
     "cs-garam-ep01-art-120-v1": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-120-v1.webp",
@@ -10897,10 +10810,6 @@
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-125-v1.webp",
       "sha256": "997f1a359f35ad5c13715957aaafed4bb8920cc4dc946e2a335ad9beda10e9cf"
     },
-    "cs-garam-ep01-art-045-v1": {
-      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-045-v1.webp",
-      "sha256": "6346567957d3cbe86c37b10bbee8b0fe24c7fe18dc4c319865b8b567b35c418c"
-    },
     "cs-garam-ep01-art-126-v1": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-126-v1.webp",
       "sha256": "d1fcbbdc1f8a01bc66669ca23c2386a28f345d2b24f2a0ef91b69f6bf5cb8ebc"
@@ -10908,14 +10817,6 @@
     "cs-garam-ep01-art-041-v1": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-041-v1.webp",
       "sha256": "c2fc9b1df2c2471a2bbf496407f8f44b1908b2e1c36c97f2de376f1d1216819a"
-    },
-    "cs-garam-ep01-art-046-v1": {
-      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-046-v1.webp",
-      "sha256": "027abc4d06a1f3ecb1c96dc8e9f2e77451eb449b75df45d68343352f1082833c"
-    },
-    "cs-garam-ep01-art-044-v1": {
-      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-044-v1.webp",
-      "sha256": "860258ab17c1106f8a59cf8917375749af57c5463f01d470e61a9a1e9623f279"
     },
     "cs-garam-ep01-art-127-v1": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-127-v1.webp",
@@ -10952,10 +10853,6 @@
     "cs-garam-ep01-art-049-v1": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-049-v1.webp",
       "sha256": "9fabb06012ab7dfe749ad9ec11dd3713ba1ee887091af984a1b873b158c04631"
-    },
-    "cs-garam-ep01-art-050-v1": {
-      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-050-v1.webp",
-      "sha256": "59f52f7628f8c202e3834b39f85384744ea36af67b0c29d766070ed32cd7e498"
     },
     "cs-garam-ep01-art-131-v1": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-131-v1.webp",
