@@ -6098,7 +6098,7 @@
         "bookshop-records": {
           "kind": "scene",
           "alt": "서린이 인수표 두 장 위에 물길 변경 기록을 펼치고 일행이 함께 살핀다.",
-          "asset": "cs-garam-ep01-art-101-v1"
+          "asset": "cs-garam-ep01-art-101-main"
         },
         "bookshop-compare": {
           "kind": "scene",
@@ -10705,9 +10705,9 @@
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-021-main.webp",
       "sha256": "0c84c6c7c0bae304b82c11ee5d097a1432ebe767e5cf165d16a9bc5386b9f477"
     },
-    "cs-garam-ep01-art-101-v1": {
-      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-101-v1.webp",
-      "sha256": "b431428a9319d2f72778abffb188ec52bcb4600008a7054838a342a7df1fc5cf"
+    "cs-garam-ep01-art-101-main": {
+      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-101-main.webp",
+      "sha256": "10226577bb1d14ffd98538466b9a59d9bc1838229e1cd5d7fae0f1535343b439"
     },
     "cs-garam-ep01-art-102-v1": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-102-v1.webp",
