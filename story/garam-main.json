@@ -5684,7 +5684,7 @@
         "landing-survey": {
           "kind": "scene",
           "alt": "바위 위 지도 너머로 물에 잠긴 쇠고리 말뚝과 맞은편 나무 왼쪽의 수레 자국이 보인다.",
-          "asset": "cs-garam-ep01-art-100-v1"
+          "asset": "cs-garam-ep01-art-100-main"
         },
         "art-015": {
           "kind": "scene",
@@ -10688,9 +10688,9 @@
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-098-main.webp",
       "sha256": "2f6e835c6208064d1fb8b963d3815a9a17a9561b7b70979d9b88b78d5d4e040d"
     },
-    "cs-garam-ep01-art-100-v1": {
-      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-100-v1.webp",
-      "sha256": "2921b37f5f7d9e367f77dba64821b231b78400c2229a355cd654acdf12c07e7b"
+    "cs-garam-ep01-art-100-main": {
+      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-100-main.webp",
+      "sha256": "59688b677293c7cfc2b96430ce0885f954ecba34ebf21578990aa81afe011514"
     },
     "cs-garam-ep01-art-015-v1": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-015-v1.webp",
