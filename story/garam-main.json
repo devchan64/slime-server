@@ -4978,7 +4978,7 @@
         "market-question": {
           "kind": "scene",
           "alt": "펼친 장부 너머로 주인공과 유나가 모라를 바라본다. 유나가 몸을 앞으로 기울여 묻는다.",
-          "asset": "cs-garam-ep01-art-097-v1"
+          "asset": "cs-garam-ep01-art-097-main"
         },
         "reed-parcels": {
           "kind": "scene",
@@ -10641,9 +10641,9 @@
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-004-v1.webp",
       "sha256": "070fa02e848d7ffd2520e491fc81d45135883864c6a507e1642f7655d47e09fa"
     },
-    "cs-garam-ep01-art-097-v1": {
-      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-097-v1.webp",
-      "sha256": "8f24ffad003bf8cf7181581e922a73d35d418d9aea5e37dc4053176183d0e7e7"
+    "cs-garam-ep01-art-097-main": {
+      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-097-main.webp",
+      "sha256": "82ead40a011c611a1c38ab0c2dd1f3412041ca19533042b363e03a486cbedc84"
     },
     "cs-garam-ep01-art-006-main": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-006-main.webp",
