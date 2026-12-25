@@ -1,10 +1,24 @@
 """프로세스별 worker 설정 heartbeat. 공개 채널의 작업자만 검사한다."""
+import json
 import os
 from uuid import uuid4
-from app.content_release import collect, fingerprint
+from app.content_release import ROOT, collect, fingerprint
+from app.story_live import story_structure
+from app.story_release import RELEASE, unique_object
+
+STORY_PATH = RELEASE.relative_to(ROOT).as_posix()
+
+
+def worker_fingerprint(files: dict[str, bytes]) -> str:
+    """준비 상태만 실행 중 교체 가능한 삽화 차이를 허용한다. 원본 발행 해시는 보존한다."""
+    story = json.loads(files[STORY_PATH], object_pairs_hook=unique_object)
+    structure = json.dumps(story_structure(story), sort_keys=True, separators=(",", ":")).encode()
+    return fingerprint(files | {STORY_PATH: structure})
+
+
 
 CONFIG_LOADER_SCHEMA_VERSION = 27 if os.environ.get("SLIME_MAP_ASSET_ROOT") else 26
-CONFIG_CONTENT_FINGERPRINT = fingerprint(collect())
+CONFIG_CONTENT_FINGERPRINT = worker_fingerprint(collect())
 
 WORKER_HEARTBEAT_MAX_AGE_SECONDS=10
 WORKER_PROCESS_IDENTITY_VALUE="community:" + str(uuid4())

@@ -7,15 +7,26 @@ from time import monotonic
 
 from app.story_release import RELEASE, load_release, read_image, story_root
 
+PICTURE_ALT = "alt"
+PICTURE_VERSION = re.compile(r"-(main|v[0-9]+)$")
+
 logger = logging.getLogger(__name__)
 
 
-def story_structure(doc):
+def validate_alt(text: str) -> None:
+    if not isinstance(text, str) or not text.strip():
+        raise ValueError("삽화 대체 설명은 비어 있지 않은 문자열이어야 합니다.")
+
+
+def story_structure(doc: dict) -> dict:
+    """장면 삽화의 버전과 설명만 제외한다. 오프닝 직접 참조와 진행 정보는 비교한다."""
     result = deepcopy(doc)
-    del result["assets"]
+    assets = result["assets"]
     for scene in result["scenes"].values():
         for picture in scene.get("pictures", {}).values():
-            picture["asset"] = re.sub(r"-(main|v[0-9]+)$", "", picture["asset"])
+            validate_alt(picture.pop(PICTURE_ALT, None))
+            assets.pop(picture["asset"], None)
+            picture["asset"] = PICTURE_VERSION.sub("", picture["asset"])
     return result
 
 

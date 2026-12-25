@@ -8,6 +8,7 @@ from tempfile import TemporaryDirectory
 
 import yaml
 
+from app.story_live import PICTURE_ALT, validate_alt
 from app.story_release import RELEASE, load_release, read_image, story_root, unique_object
 
 
@@ -58,7 +59,20 @@ def update(doc, target, palette, locks, catalog):
     return uses
 
 
-def publish(target, palette, locks, catalog, root, apply=False, release=RELEASE):
+def update_alt(doc: dict, target: str, alt: str) -> list[tuple[str, str]]:
+    """같은 삽화를 여러 장면에서 쓰면 설명을 일괄 덮어쓰지 않는다."""
+    validate_alt(alt)
+    scene_id, name, picture = one(
+        ((scene_id, name, picture) for scene_id, scene in doc["scenes"].items()
+         for name, picture in scene.get("pictures", {}).items() if picture["asset"] == target),
+        "대체 설명 대상")
+    if picture[PICTURE_ALT] == alt:
+        return []
+    picture[PICTURE_ALT] = alt
+    return [(scene_id, name)]
+
+
+def publish(target, palette, locks, catalog, root, apply=False, release=RELEASE, *, alt=None):
     with TemporaryDirectory(dir=release.parent) as temp:
         original = release.read_bytes()
         doc = json.loads(original, object_pairs_hook=unique_object)
@@ -66,6 +80,9 @@ def publish(target, palette, locks, catalog, root, apply=False, release=RELEASE)
         inputs = [p.read_bytes() for p in sources]
         uses = update(doc, target, *(yaml.load(raw, Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader))
                                      for raw in inputs))
+        if alt is not None:
+            changed = update_alt(doc, target, alt)
+            uses = uses or changed
         candidate = Path(temp) / release.name
         candidate.write_text(json.dumps(doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         checked, _ = load_release(candidate)
@@ -86,10 +103,11 @@ def main():
     for name in ("palette", "locks", "catalog"):
         parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument("--assets", type=Path, default=story_root())
+    parser.add_argument("--alt", help="한 곳에 연결된 장면 삽화의 새 대체 설명")
     parser.add_argument("--apply", action="store_true", help="검증 후 실행본 교체")
     args = parser.parse_args()
     try:
-        uses, digest = publish(args.target, args.palette, args.locks, args.catalog, args.assets, args.apply)
+        uses, digest = publish(args.target, args.palette, args.locks, args.catalog, args.assets, args.apply, alt=args.alt)
     except (ValueError, OSError, KeyError, TypeError, AttributeError, yaml.YAMLError) as exc:
         parser.error(str(exc))
     status = "반영 완료" if args.apply else "변경 예정"
