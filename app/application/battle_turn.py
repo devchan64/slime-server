@@ -32,9 +32,11 @@ from app.domain.field_terrain import TERRAIN, monster_spawn_cells
 from slime_engine.field_spawn import spawn_candidates
 from app.domain.health_precision import read_health_hundredths, write_health_hundredths
 from app.domain.player import DATA, advance_version
-from app.domain.player_precision import read_attribute_hundredths
+from slime_engine.recovery import recovery_window
 from app.domain.rewards import COINS, apply_currency_reward
-from app.domain.vitality import SPAWN, maximum_health, reached_recovery_threshold
+from app.domain.vitality import SPAWN, recover_offline_health
+
+SOLO_RECOVERY_AT = "soloRecoveryAt"
 
 
 def save_world(db, channel, world):
@@ -285,18 +287,14 @@ def recover_defeated(db, channel, now):
     ).fetchall()
     changed = False
     for row in rows:
-        data = row["data"]
-        minutes = int((now - data["soloRecoveryAt"]) // 60)
-        if minutes < 1:
+        data = row[DATA]
+        window = recovery_window(data[SOLO_RECOVERY_AT], now)
+        if not window.minutes:
             continue
-        body = read_attribute_hundredths(data, "body")
-        maximum = maximum_health(body)
-        write_health_hundredths(data, read_health_hundredths(data) + minutes * body, maximum)
-        if reached_recovery_threshold(data, maximum):
-            data["healthRecoveryPending"] = False
-            del data["soloRecoveryAt"]
+        if recover_offline_health(data, window.minutes):
+            del data[SOLO_RECOVERY_AT]
         else:
-            data["soloRecoveryAt"] += minutes * 60
+            data[SOLO_RECOVERY_AT] = window.settled_at
         advance_version(data)
         db.execute("UPDATE game.players SET data=%s WHERE id=%s", (Jsonb(data), row["id"]))
         changed = True

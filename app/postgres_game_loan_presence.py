@@ -1,11 +1,16 @@
 """공개 서버에서 확인한 접속만으로 대여 정원을 반환한다. 호출 전에 플레이어를 잠근다."""
-from app.domain.player import advance_player
-from app.domain.vitality import maximum_health, reached_recovery_threshold
+from app.domain.player import VERSION, advance_player
+from app.domain.vitality import SETTLED_AT, recover_offline_health
 
 from psycopg.types.json import Jsonb
 from app.channel_jobs import database_time
-from app.domain.health_precision import read_health_hundredths, write_health_hundredths
-from app.domain.player_precision import read_attribute_hundredths
+from slime_engine.recovery import SECONDS_PER_MINUTE, recovery_window
+
+HEALTH_STATE = "health_state"
+LOAN_STARTED_AT = "started_at"
+LOGOUT_AT = "healthLogoutAt"
+BATTLE_ENDED_AT = "healthBattleEndedAt"
+LOAN_ID = "id"
 
 OFFLINE_SECONDS = 86400
 GRACE = 30
@@ -56,21 +61,17 @@ def recover_loans(db, pid, offline, now):
         (pid, now),
     ).fetchall()
     for row in rows:
-        h = row["health_state"]
-        if h.get("fieldRestSettledAt") is not None:
+        health = row[HEALTH_STATE]
+        if health.get(SETTLED_AT) is not None:
             continue
-        start = max(row["started_at"], h.get("healthLogoutAt", offline), h.get("healthBattleEndedAt", 0))
-        minutes = int((now - start) // 60)
-        if minutes <= 0:
+        start = max(row[LOAN_STARTED_AT], health.get(LOGOUT_AT, offline), health.get(BATTLE_ENDED_AT, 0))
+        minutes = recovery_window(start, now).minutes
+        if not minutes:
             continue
-        body = read_attribute_hundredths(h, "body")
-        maximum = maximum_health(body)
-        write_health_hundredths(h, read_health_hundredths(h) + minutes * body, maximum)
-        if reached_recovery_threshold(h, maximum):
-            h["healthRecoveryPending"] = False
-        h.pop("healthLogoutAt", None)
-        h["version"] = h.get("version", 0) + 1
-        db.execute("UPDATE game.player_loans SET health_state=%s WHERE id=%s", (Jsonb(h), row["id"]))
+        recover_offline_health(health, minutes)
+        health.pop(LOGOUT_AT, None)
+        health[VERSION] = health.get(VERSION, 0) + 1
+        db.execute("UPDATE game.player_loans SET health_state=%s WHERE id=%s", (Jsonb(health), row[LOAN_ID]))
 
 
 def touch_borrower(db, player):
@@ -80,7 +81,7 @@ def touch_borrower(db, player):
     now = database_time(db)
     if release_due(db, player, now):
         return
-    if MARK in data and now - data[MARK] >= GRACE + 60:
+    if MARK in data and now - data[MARK] >= GRACE + SECONDS_PER_MINUTE:
         recover_loans(db, player["id"], data[MARK] + GRACE, now)
     if MARK not in data or now - data[MARK] >= 5:
         data[MARK] = now

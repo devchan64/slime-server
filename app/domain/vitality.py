@@ -1,15 +1,18 @@
 """플레이어와 동료의 체력 한도, 필드 휴식의 시간·위치 규칙."""
 
-from .health_precision import HEALTH_POINT_FRACTION_SCALE, read_health_hundredths
+from slime_engine.recovery import SECONDS_PER_MINUTE as SECONDS_PER_MINUTE, recovery_window
+from .battle_stats import BODY
+from .health_precision import HEALTH_POINT_FRACTION_SCALE, read_health_hundredths, write_health_hundredths
 from slime_engine.costs import attribute_limit
 from slime_engine.field_spawn import SAFE_RADIUS as SAFE_RADIUS, START_POINT as START_POINT, in_safe_zone
-from .player_precision import ATTRIBUTE_POINT_FRACTION_SCALE
+from .player_precision import ATTRIBUTE_POINT_FRACTION_SCALE, read_attribute_hundredths
 
 BASE_HEALTH = 5
 HEALTH_PER_BODY = 5
 PRESENCE_GRACE_SECONDS = 30
 ACTIVITY_LIMIT_SECONDS = 300
-SECONDS_PER_MINUTE = 60
+PENDING = "healthRecoveryPending"
+SETTLED_AT = "fieldRestSettledAt"
 SAFE_ZONE_MULTIPLIER = 2
 SPAWN = "spawn"
 
@@ -36,7 +39,18 @@ def rest_deadline(last_seen: float, last_activity: float) -> float:
 
 
 def elapsed_rest_minutes(start: float, now: float, deadline: float) -> int:
-    return max(0, int((min(now, deadline) - start) // SECONDS_PER_MINUTE))
+    return recovery_window(start, now, deadline=deadline).minutes
+
+
+def recover_offline_health(health: dict, minutes: int) -> bool:
+    """완료된 분마다 신체 수치만큼 회복하고, 최대 HP의 절반에 도달하면 대기를 해제한다."""
+    body = read_attribute_hundredths(health, BODY)
+    maximum = maximum_health(body)
+    write_health_hundredths(health, read_health_hundredths(health) + minutes * body, maximum)
+    recovered = reached_recovery_threshold(health, maximum)
+    if recovered:
+        health[PENDING] = False
+    return recovered
 
 
 def recovery_hundredths(body: int, field: dict, position: dict) -> int:

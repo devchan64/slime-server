@@ -3,6 +3,8 @@
 import math
 from datetime import datetime
 
+from slime_engine.recovery import SECONDS_PER_MINUTE as SECONDS_PER_MINUTE, recovery_window
+
 BALANCE = "fp"
 UPDATED_AT = "fpUpdatedAt"
 LOGIN_DATE = "fpLoginDate"
@@ -10,7 +12,6 @@ FRACTION = "fpFractionHundredths"
 PRECISION_VERSION = "fpPrecisionPolicyVersion"
 LOGIN_DATE_FORMAT = "%Y-%m-%d"
 DAILY_POINTS = 200
-SECONDS_PER_MINUTE = 60
 FP_MAX = 1000
 FP_PER_MINUTE = 1
 FIELD_POINT_PRECISION_VERSION = 2
@@ -76,12 +77,12 @@ def recover(data, now):
     if type(now) not in (int, float) or not math.isfinite(now) or now < 0:
         raise ValueError("필드포인트 서버 시각이 올바르지 않습니다.")
     changed = initialize(data, now)
-    minutes = int(max(0, now - data[UPDATED_AT]) // SECONDS_PER_MINUTE)
-    if not minutes:
+    window = recovery_window(data[UPDATED_AT], now)
+    if not window.minutes:
         return changed
-    credit_points(data, minutes * FP_PER_MINUTE, now)
+    credit_points(data, window.minutes * FP_PER_MINUTE, now)
     if data[BALANCE] < FP_MAX:
-        data[UPDATED_AT] += minutes * SECONDS_PER_MINUTE
+        data[UPDATED_AT] = window.settled_at
     return True
 
 

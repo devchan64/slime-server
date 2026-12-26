@@ -1,12 +1,15 @@
 """휴식 조회와 정산이 공유하는 규칙. DB 저장은 호출자가 담당한다."""
 
+from slime_engine.recovery import recovery_window
+
 from app import rule_codes
 from app.rule_errors import require
 from app.domain import game_states
 from app.domain.health_precision import read_health_hundredths, write_health_hundredths
 from app.domain.player_precision import read_attribute_hundredths
 from app.domain.vitality import (
-    SECONDS_PER_MINUTE,
+    PENDING as PENDING,
+    SETTLED_AT as SETTLED_AT,
     elapsed_rest_minutes,
     maximum_health,
     reached_recovery_threshold,
@@ -14,12 +17,10 @@ from app.domain.vitality import (
     rest_deadline,
 )
 
-SETTLED_AT = "fieldRestSettledAt"
 BATTLE_ID = "battleId"
 MAP_ID = "lastMapId"
 POSITION = "position"
 BODY = "body"
-PENDING = "healthRecoveryPending"
 MODE = "mode"
 STARTED_AT = "fieldRestStartedAt"
 TOWN_MAP_ID = "townRecoveryMapId"
@@ -42,6 +43,10 @@ def rested(health: dict, player: dict, now: float, fields: dict) -> dict:
     minutes = elapsed_rest_minutes(start, now, player_rest_deadline(player))
     if not minutes:
         return health
+    return _rested_copy(health, data, fields, minutes)
+
+
+def _rested_copy(health: dict, data: dict, fields: dict, minutes: int) -> dict:
     location = health.get(MAP_ID, data.get(MAP_ID))
     position = health.get(POSITION, data.get(POSITION))
     field = fields.get(location)
@@ -66,13 +71,13 @@ def settle(player: dict, fields: dict, now: float) -> bool:
     if start is None:
         return False
     cutoff = player_rest_deadline(player)
-    minutes = elapsed_rest_minutes(start, now, cutoff)
-    if minutes > 0:
-        data.update(rested(data, player, now, fields))
-        data[SETTLED_AT] = start + SECONDS_PER_MINUTE * minutes
+    window = recovery_window(start, now, deadline=cutoff)
+    if window.minutes and not data.get(BATTLE_ID):
+        data.update(_rested_copy(data, data, fields, window.minutes))
+        data[SETTLED_AT] = window.settled_at
     if now > cutoff or data[MODE] != game_states.PLAYER_FIELD or data.get(BATTLE_ID):
         data.pop(STARTED_AT, None)
         data.pop(SETTLED_AT, None)
         data.pop(TOWN_MAP_ID, None)
         return True
-    return minutes > 0
+    return window.minutes > 0
