@@ -1,13 +1,13 @@
 """잠금 맵과 발행 대상 원장에서 기본 채널을 구성한다."""
 from app.domain import game_states
 from app.domain.battle_footprint import SIZE
-from app.domain.field_terrain import MOVEMENT_VERSION, overlaps_safe_zone
+from app.domain.field_terrain import MOVEMENT_VERSION, field_terrain_for_movement, overlaps_safe_zone
 from app.domain.map_obstacles import OBJECTS, POSITION, TEXTURE, field_blocked_edges, object_obstacles
 import argparse
 from slime_engine.billboard import display_record
 from slime_engine.facing import DEFAULT_FACING
 from slime_engine.geometry import BLOCKED as BLOCKED_CELLS, COLUMNS, ROWS, board_cells, distance as distance, point as point
-from slime_engine.terrain import BRIDGES, ELEVATIONS, elevation_grid, enumerate_bridge_cells
+from slime_engine.terrain import BRIDGES, ELEVATIONS, enumerate_bridge_cells
 import random
 from uuid import uuid4
 
@@ -163,9 +163,7 @@ def load_worlds(fields_out=None):
                     city["visuals"]["buildings"] = city["buildings"]
                     fields_out[name] = city
             else:
-                terrain = asset(f"terrain/maps/{name}.yaml")
-                if ELEVATIONS in terrain:
-                    terrain[ELEVATIONS] = elevation_grid(terrain, terrain[COLUMNS], terrain[ROWS])
+                terrain = field_terrain_for_movement(asset(f"terrain/maps/{name}.yaml"))
                 tiles = asset(f"field_tiles/{name}.yaml")
                 gates = asset("field_waypoints/" + fields[name])
                 connections = gates_for(terrain, gates)

@@ -1,15 +1,26 @@
 """필드 배치와 전투 이동에서 공유하는 지형 정책."""
 
-from slime_engine.geometry import distance, point, square_cells
+from slime_engine.geometry import COLUMNS, ROWS, distance, point, square_cells
+from slime_engine.terrain import (
+    ELEVATIONS, HEIGHT_MOVEMENT as HEIGHT_MOVEMENT, MOVEMENT_VERSION as MOVEMENT_VERSION,
+    RAMP_MOVEMENT as RAMP_MOVEMENT, elevation_grid, field_elevations,
+)
 
 from .battle_footprint import HUGE, LARGE
 from .vitality import SAFE_RADIUS, START_POINT
 
 TERRAIN = "terrain"
 ROAD = "road"
-MOVEMENT_VERSION = "terrainMovementVersion"
-RAMP_MOVEMENT = 1
-HEIGHT_MOVEMENT = 2
+
+
+def field_terrain_for_movement(source: dict) -> dict:
+    """잠금 원본을 보존한다. 고도 이동 필드만 엄격히 검사하고 이전 버전은 고도표 생략을 유지한다."""
+    terrain = source.copy()
+    if source.get(MOVEMENT_VERSION) == HEIGHT_MOVEMENT:
+        terrain[ELEVATIONS] = field_elevations(source)
+    elif ELEVATIONS in source:
+        terrain[ELEVATIONS] = elevation_grid(source, source[COLUMNS], source[ROWS])
+    return terrain
 
 
 def overlaps_safe_zone(position: dict, size: str, terrain: dict, spawn: dict) -> bool:

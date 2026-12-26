@@ -104,6 +104,22 @@ class EngineCompatibility(TestCase):
             self.assertEqual(board["elevations"], [[0] * 4] * 3)
             self.assertNotIn("elevations", raw)
 
+    def test_only_height_movement_fields_require_strict_source_rows(self):
+        from app.domain.field_terrain import field_terrain_for_movement
+
+        source = dict(columns=2, rows=1, terrainMovementVersion=2)
+        for change in ({}, dict(elevations=[[0, 21]]), dict(elevations=[["1", 2]]),
+                       dict(elevations=["01"], ramps=[{}])):
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                field_terrain_for_movement(dict(source, **change))
+        source["elevations"] = ["09"]
+        self.assertEqual(field_terrain_for_movement(source)["elevations"], [[0, 9]])
+        self.assertEqual(source["elevations"], ["09"])
+        legacy = dict(columns=2, rows=1, terrainMovementVersion=1, ramps=[{}])
+        self.assertEqual(field_terrain_for_movement(legacy), legacy)
+        legacy["elevations"] = [["1", 2]]
+        self.assertEqual(field_terrain_for_movement(legacy)["elevations"], [[1, 2]])
+
     def test_town_keeps_legacy_null_flat_and_rejects_fractional_height(self):
         from app.postgres_game_maps import town_map
 
