@@ -1,6 +1,6 @@
 """전투에 저장된 사거리·스킬·지형만으로 호위자의 다음 한 행동을 예측한다."""
 from app.domain.game_states import ACTION_ATTACK as ATTACK, ACTION_MOVE as MOVE, ACTION_END_TURN as END_TURN
-from app.domain.action_points import AP, AP_COST, MAX_AP, ATTACK_COST as ATTACK_COST
+from app.domain.action_points import AP, AP_COST, MAX_AP, ATTACK_COST as ATTACK_COST, GUARD_COST as GUARD_COST, guard_cost
 from app.domain.battle_stats import BASIC_ATTACK_AVAILABLE, EQUIPMENT, MAIN_HAND, REQUIRED_EQUIPMENT
 from app.combat_stats import CATEGORY, DURABILITY, SLOTS
 from app.domain.battle_stats import ATTACK_VALUE, DEFENSE_VALUE, GUARDING, hit_damage
@@ -29,7 +29,6 @@ from slime_engine.health import HP_SCALE
 from slime_engine.combat import Risk as Risk, damage_risk as damage_risk
 
 GUARD = "GUARD"
-GUARD_COST = 1
 FORMATION_DISTANCE = 2
 SWAP_HEALTH_LIMIT = Fraction(3, 4)
 KNOCKOUT_LIMIT = Fraction(1, 2)
@@ -97,13 +96,13 @@ def incoming_risk(enemies, target, randomized, protected=None) -> Risk:
     return forecast_guard_risks(enemies, target, randomized, protected).protecting
 
 
-def raon_contact(actor, ally, enemies, randomized, swap, protect):
+def raon_contact(actor, ally, enemies, randomized, swap, protect, *, guard_ap=GUARD_COST):
     """라온이 교대 후 생존할 수 있는지 먼저 확인하고, 교대가 불리하면 보호를 검토한다."""
     original = incoming_risk(enemies, ally, randomized)
     ally_health = health_ratio(ally)
     wounded = ally_health <= HALF_HEALTH
     if swap:
-        guard = actor[AP] > swap[1][AP_COST]
+        guard = actor[AP] >= swap[1][AP_COST] + guard_ap
         if wounded or (guard and ally_health <= SWAP_HEALTH_LIMIT):
             safe = dict(ally, position=actor[POSITION])
             exposed = dict(actor, position=ally[POSITION], guard=guard)
@@ -118,7 +117,7 @@ def raon_contact(actor, ally, enemies, randomized, swap, protect):
             ):
                 return swap
     if protect:
-        defender = dict(actor, guard=actor[AP] > protect[1][AP_COST])
+        defender = dict(actor, guard=actor[AP] >= protect[1][AP_COST] + guard_ap)
         direct, protecting = forecast_guard_risks(enemies, defender, randomized, ally)
         extra_damage = protecting.expected - direct.expected
         worthwhile = wounded or extra_damage <= original.expected + int(defender[GUARDING])
@@ -132,7 +131,7 @@ def raon_contact(actor, ally, enemies, randomized, swap, protect):
 
 def approach_ally(battle, actor, ally, protection_cost, threat_count):
     """확률 지형의 최대 비용을 내도 보호와 방어가 가능한 경로의 첫 칸만 반환한다."""
-    budget = actor[AP] - protection_cost - GUARD_COST
+    budget = actor[AP] - protection_cost - guard_cost(battle)
     if budget < 1 or gap(actor[POSITION], ally[POSITION]) > budget + 1:
         return None
     candidates = routes(battle, actor, limit=budget, conservative=True)
@@ -174,7 +173,9 @@ def escort_choice(battle, actor, allies, enemies, actions, raon):
         if healthy and not actor.get(PROTECTED_BY_ID) and not ally.get(PROTECTING_ID):
             swap = available(SWAP, ally)
             if raon:
-                contact = raon_contact(actor, ally, forecasts, DAMAGE_RANDOM in battle, swap, protect)
+                contact = raon_contact(
+                    actor, ally, forecasts, DAMAGE_RANDOM in battle, swap, protect, guard_ap=guard_cost(battle),
+                )
             else:
                 contact = swap if swap and wounded and not threats(actor[POSITION]) else protect
             if contact:
@@ -194,7 +195,7 @@ def escort_choice(battle, actor, allies, enemies, actions, raon):
 def interception(battle, actor, allies, enemies):
     """아군 가까이 온 적을 우선 저지하고, 선제 이동 시 대형을 벗어나지 않는다."""
     if actor[AP] < ATTACK_COST:
-        return GUARD if actor[AP] >= GUARD_COST else END_TURN
+        return GUARD if actor[AP] >= guard_cost(battle) else END_TURN
     if any(in_attack_range(actor, actor[POSITION], enemy) for enemy in enemies):
         return ATTACK
     if not allies:
@@ -208,7 +209,9 @@ def interception(battle, actor, allies, enemies):
         movement=lambda enemy: enemy.get(MOVE_DISTANCE, enemy.get(MAX_AP, 0)),
         approach=approach_enemy,
     )
-    return EscortStep(step) if step is not None else GUARD
+    if step is not None:
+        return EscortStep(step)
+    return GUARD if actor[AP] >= guard_cost(battle) else END_TURN
 
 
 def finished_escort(battle, actor, raon):
@@ -237,7 +240,7 @@ def legacy_defender(battle, actor, allies, enemies):
         plan = approach(battle, actor, [hero], [(1, 1)])
         if plan and plan[2]:
             return EscortStep(plan[2])
-    return GUARD if actor[AP] >= GUARD_COST else END_TURN
+    return GUARD if actor[AP] >= guard_cost(battle) else END_TURN
 
 
 def continue_support_turn(actor, last):
@@ -269,7 +272,7 @@ def choose(battle, actor):
     if not actions:
         return legacy_defender(battle, actor, allies, enemies)
     if finished_escort(battle, actor, raon):
-        return GUARD if actor[AP] >= GUARD_COST else END_TURN
+        return GUARD if actor[AP] >= guard_cost(battle) else END_TURN
     if not raon:
         healing = healing_choice(battle, actor, allies)
         if healing:

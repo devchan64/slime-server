@@ -1,7 +1,7 @@
 """공개 원장으로 구성하는 1인 필드 전투. 실행 중인 전투는 시작 시점의 수치를 사용한다."""
 from operator import itemgetter
 from slime_engine.targeting import ATTACK_RANGE, PROTECTED_BY_ID, PROTECTING_ID, in_attack_range, preferred_target
-from app.domain.action_points import AP, AP_COST, ATTACK_COST, RECOVERY_PENALTY
+from app.domain.action_points import AP, AP_COST, ATTACK_COST, GUARD_COST, RECOVERY_PENALTY, guard_cost
 from app.domain.battle_footprint import APPEARANCE, ID, POSITION, UNITS
 from app.domain.battle_stats import (
     BASIC_ATTACK_AVAILABLE, EQUIPMENT,
@@ -51,6 +51,7 @@ BASE_STATS = "baseStats"
 DROPS = "drops"
 DISSECTION_LEVEL = "dissectionLevel"
 LOOT_ROLLS = "lootRolls"
+ACTOR_INDEX = "actorIndex"
 MOVE_ACTION = escort_ai.MOVE
 APPROACH_ACTION = "APPROACH"
 FORMAT = "solo-field-1"
@@ -135,7 +136,7 @@ def compatible_battle(db, player, world, battle, field=None, *, worker=False):
                 or not battle["mapId"] or (field is not None and field["name"] != battle["mapId"])
                 or not valid_random(battle[DAMAGE_RANDOM]) or battle["equipmentWearPolicy"] != catalog()["wear"]):
             return None
-        if not isinstance(battle["startedAt"], (int, float)) or battle.get("actorIndex", 0) != 0:
+        if not isinstance(battle["startedAt"], (int, float)) or battle.get(ACTOR_INDEX, 0) != 0:
             return None
         units = battle["units"]
         if units[0]["side"] != ALLY_SIDE or not isinstance(battle["battlefield"], dict):
@@ -254,6 +255,7 @@ def start(player, field, monster, now):
     battle = dict(
         id=str(uuid4()),
         format=FORMAT,
+        guardApCost=GUARD_COST,
         status=BATTLE_ACTIVE,
         version=0,
         turnId=1,
@@ -305,7 +307,7 @@ def public_battle(battle, viewer=None, player_name=None):
         }
         for u in battle["units"]
     ]
-    actor = battle["units"][battle.get("actorIndex", 0)]
+    actor = battle["units"][battle.get(ACTOR_INDEX, 0)]
     if "partyId" in battle:
         view.update(ready=battle["ready"], votes=battle["votes"], preparationDeadline=battle["preparationDeadline"],
                     currentActorId=actor["id"] if battle["status"]==game_states.BATTLE_ACTIVE else None)
@@ -442,15 +444,15 @@ def automatic_action(battle, actor, target):
 def player_auto_step(battle):
     """현재 전투를 변경하지 않고 사거리 안의 적을 우선해 다음 명령을 고른다."""
     battle = companions.projected_battle(battle)
-    hero = battle["units"][battle.get("actorIndex", 0)]
+    hero = battle["units"][battle.get(ACTOR_INDEX, 0)]
     require(AP in hero, rule_codes.INVALID_AUTOMATION, "AP 전투에서만 사용할 수 있습니다.")
     enemies = [u for u in battle["units"] if u["side"] == ENEMY_SIDE and u["hp"]]
     target = preferred_target(hero, enemies, priority=itemgetter(ID))
     choice = automatic_action(battle, hero, target)
     if isinstance(choice, escort_ai.EscortStep):
         return dict(type=MOVE_ACTION, position=choice.position)
-    if choice == escort_ai.GUARD:
-        return dict(type=escort_ai.GUARD)
+    if choice in (companions.GUARD_ONLY, escort_ai.GUARD):
+        return dict(type=escort_ai.GUARD if hero[AP] >= guard_cost(battle) else escort_ai.END_TURN)
     if isinstance(choice, tuple):
         key, _, recipient = choice
         return dict(type="SKILL", actionId=key, targetId=recipient["id"])
@@ -486,12 +488,13 @@ def automatic_turn(battle, actor, targets, guard=False):
         record_automatic_move(battle, actor, index, choice.position)
         return 0
     if choice in (companions.GUARD_ONLY, escort_ai.GUARD):
-        if actor.get(AP, 1) < escort_ai.GUARD_COST:
+        cost = guard_cost(battle)
+        if AP in actor and actor[AP] < cost:
             record_action(battle, index, escort_ai.END_TURN)
             return 0
         if AP in actor:
-            actor[AP] -= escort_ai.GUARD_COST
-        actor["guard"] = True
+            actor[AP] -= cost
+        actor[GUARDING] = True
         record_action(battle, index, escort_ai.GUARD)
         return 0
     if isinstance(choice, tuple):
@@ -525,7 +528,7 @@ def automatic_turn(battle, actor, targets, guard=False):
 
 
 def clear_previous_guard(battle):
-    if battle.get("actorIndex", 0) or battle.get("roundStarted"):
+    if battle.get(ACTOR_INDEX, 0) or battle.get("roundStarted"):
         return
     for unit in battle["units"]:
         if unit["side"] == "ally" and not battle.get("continuingTurn"):
@@ -535,22 +538,27 @@ def clear_previous_guard(battle):
 
 def turn(battle, action, data):
     require(action.turnId == battle["turnId"], rule_codes.STALE_TURN, "현재 턴을 확인하세요.")
+    # 방어 거절 시 이전 턴의 보호 관계와 동료 배치를 그대로 둔다.
+    cost = ATTACK_COST if action.type == game_states.ACTION_ATTACK else 0
+    if action.type == escort_ai.GUARD:
+        cost = guard_cost(battle)
+        current = battle[UNITS][battle.get(ACTOR_INDEX, 0)]
+        require(AP not in current or current[AP] >= cost, rule_codes.INSUFFICIENT_AP, "행동력이 부족합니다.")
     companions.restore_party(battle)
-    hero = battle["units"][battle.get("actorIndex", 0)]
+    hero = battle[UNITS][battle.get(ACTOR_INDEX, 0)]
     enemies = [u for u in battle["units"] if u["side"] == ENEMY_SIDE]
     clear_previous_guard(battle)
-    if action.type == "GUARD":
-        hero["guard"] = True
+    if action.type == escort_ai.GUARD:
+        hero[GUARDING] = True
     if action.type == game_states.SURRENDER_ACTION:
         return game_states.BATTLE_SURRENDER
     movement = None
     hit = {}
-    cost = ATTACK_COST if action.type == game_states.ACTION_ATTACK else 0
     if AP in hero:
         # 이동의 실제 기본 비용은 경로가 확정된 뒤 목적지마다 검사한다.
         if action.type == MOVE_ACTION:
             require(hero[AP] > 0, rule_codes.INSUFFICIENT_AP, "행동력이 부족합니다.")
-        elif cost:
+        elif action.type == game_states.ACTION_ATTACK:
             require(hero[AP] >= cost, rule_codes.INSUFFICIENT_AP, "행동력이 부족합니다.")
     if action.type == "SKILL":
         definition = hero.get("battleSkillActions", {}).get(action.actionId)
@@ -572,7 +580,7 @@ def turn(battle, action, data):
         movement = move(battle, hero, dest)
         release_broken_links(battle)
     else:
-        require(action.type in ("GUARD", "END_TURN"), rule_codes.INVALID_ACTION, "지원하지 않는 행동입니다.")
+        require(action.type in (escort_ai.GUARD, escort_ai.END_TURN), rule_codes.INVALID_ACTION, "지원하지 않는 행동입니다.")
     if AP in hero:
         hero[AP] -= cost
     if action.type in (game_states.ACTION_ATTACK, "SKILL"):
@@ -580,7 +588,7 @@ def turn(battle, action, data):
         key = skill["skillId"] if action.type == "SKILL" else "physical_activity"
         used[key] = used.get(key, 0) + 1
     victim = battle["units"].index(target) if action.type in (game_states.ACTION_ATTACK, "SKILL") else None
-    record_action(battle, battle.get("actorIndex", 0), action.type, victim, movement=movement,
+    record_action(battle, battle.get(ACTOR_INDEX, 0), action.type, victim, movement=movement,
                   action_id=action.actionId if action.type == "SKILL" else None, **hit)
     if (not getattr(action, "endTurn", True) and action.type in (MOVE_ACTION, game_states.ACTION_ATTACK, "SKILL")
             and hero.get(AP, 0) > 0 and any(u["hp"] for u in enemies)):
@@ -611,7 +619,7 @@ def turn(battle, action, data):
             recover_ap(enemy, battle)
             while hero["hp"]:
                 before = enemy.get(AP, 0)
-                damage += automatic_turn(battle, enemy, allies, action.type == "GUARD")
+                damage += automatic_turn(battle, enemy, allies, action.type == escort_ai.GUARD)
                 if enemy.get("combatSkillPolicy") != 1 or not 0 < enemy[AP] < before:
                     break
     if HP_OFFSET in hero:
@@ -630,7 +638,7 @@ def party_turn_end(battle, enemies):
         return game_states.BATTLE_WIN
     allies = battle["units"][:len(battle["participants"])]
     battle["turnId"] += 1
-    for index in range(battle["actorIndex"]+1, len(allies)):
+    for index in range(battle[ACTOR_INDEX]+1, len(allies)):
         if allies[index]["hp"]:
             battle.update(actorIndex=index, roundStarted=True)
             return None
@@ -650,7 +658,7 @@ def party_turn_end(battle, enemies):
     for unit in allies:
         if unit["hp"]:
             recover_ap(unit, battle)
-    battle["actorIndex"] = next(i for i,u in enumerate(allies) if u["hp"])
+    battle[ACTOR_INDEX] = next(i for i,u in enumerate(allies) if u["hp"])
     return None
 
 

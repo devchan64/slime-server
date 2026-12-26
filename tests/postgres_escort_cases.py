@@ -79,6 +79,19 @@ class EscortTests(TestCase):
         self.assertEqual(cap.call_count, 3)
         self.assertEqual(self.battle, before)
 
+    def test_guard_price_changes_swap_and_automatic_defense(self):
+        self.battle.update(guardApCost=2)
+        self.hero.update(hp=8, hpOffset=50)
+        self.actor.update(ap=4)
+        self.assertEqual(self.choice()[0], "escort_protect")
+        self.actor.update(ap=5)
+        self.assertEqual(self.choice()[0], "escort_swap_positions")
+        automatic_turn(self.battle, self.actor, [self.enemy])
+        self.assertEqual(self.actor["ap"], 2)
+        automatic_turn(self.battle, self.actor, [self.enemy])
+        self.assertTrue(self.actor["guard"])
+        self.assertEqual(self.actor["ap"], 0)
+
     def test_swap_thresholds_and_stop_after_rescue(self):
         self.hero.update(hp=8, hpOffset=50)
         self.actor["ap"] = 3

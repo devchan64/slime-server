@@ -8,6 +8,7 @@ from app.postgres_game_battle_view import basic_options, skill_options
 from app.postgres_game_battle_view import action_log, attach_final_action, client_field, restore_result
 from app.postgres_game_combat import public_battle, record_action, turn
 from app.postgres_game_encounter import Action
+from app.rule_errors import RuleError
 from app.postgres_game_movement import path_to
 
 
@@ -24,6 +25,40 @@ class BattleViewTests(TestCase):
                           version=8, monsterId="story:sample", storySceneId="sample",
                           units=[self.actor, enemy], battlefield=board,
                           movementRandom=dict(seed="private", counter=0))
+
+    def test_guard_checks_saved_price_before_clearing_links_or_recording_actions(self):
+        self.saved.update(guardApCost=2, participants=["hero", "partner"], actorIndex=0)
+        self.saved["units"].insert(1, dict(id="partner", side="ally", hp=3))
+        self.actor.update(ap=1, protectingId="partner")
+        action = Action(battleId=self.saved["id"], turnId=4, type="GUARD")
+        before = deepcopy(self.saved)
+        with self.assertRaises(RuleError) as denied:
+            turn(self.saved, action, {})
+        self.assertEqual(denied.exception.code, "INSUFFICIENT_AP")
+        self.assertEqual(self.saved, before)
+
+        self.actor.update(ap=2)
+        turn(self.saved, action, {})
+        self.assertTrue(self.actor["guard"])
+        self.assertEqual(self.actor["ap"], 0)
+        self.assertEqual(self.saved["actorIndex"], 1)
+
+    def test_invalid_saved_guard_price_does_not_apply_defense(self):
+        for price in (True, 0, -1):
+            self.saved.update(guardApCost=price)
+            before = deepcopy(self.saved)
+            action = Action(battleId=self.saved["id"], turnId=4, type="GUARD")
+            with self.assertRaises(ValueError):
+                turn(self.saved, action, {})
+            self.assertEqual(self.saved, before)
+
+    def test_previous_ap_battle_requires_one_point_to_guard(self):
+        self.actor.update(ap=0)
+        before = deepcopy(self.saved)
+        action = Action(battleId=self.saved["id"], turnId=4, type="GUARD")
+        with self.assertRaises(RuleError):
+            turn(self.saved, action, {})
+        self.assertEqual(self.saved, before)
 
     def test_damage_preview_preserves_random_state_and_legacy_fixed_hits(self):
         skill = dict(skillId="sample", effect="physical_damage", apCost=1, requiredEquipment=None,
