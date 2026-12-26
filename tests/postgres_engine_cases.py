@@ -42,3 +42,15 @@ class EngineCompatibility(TestCase):
             self.assertIn((20000, cell(1, 1), ((0, 1), (1, 1))), paths)
             self.assertIn((direct, cell(1, 0), ((1, 0),)), paths)
         self.assertEqual(battle["movementRandom"]["counter"], 0)
+
+    def test_field_and_saved_battle_ramps_keep_different_contracts(self):
+        start, end = cell(0, 0), cell(1, 0)
+        ramp = dict(start=end, end=dict(start, extra=True))
+        board = dict(columns=2, rows=1, elevations=[[0, 2]], ramps=[ramp], terrainMovementVersion=1)
+        field = dict(terrain=board, cells={(1, 0)}, edges=set())
+        self.assertTrue(field_step(field, start, end))
+        self.assertFalse(can_step(board, start, end))
+        ramp["end"] = start
+        board["terrainMovementVersion"] = 99
+        self.assertFalse(field_step(field, start, end))
+        self.assertTrue(can_step(board, start, end))

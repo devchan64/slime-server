@@ -4,7 +4,10 @@ from functools import lru_cache
 from app.domain.battle_footprint import SIZE_RANK as SIZE_RANK, footprint, size_rank
 from slime_engine.routes import weighted_routes
 from slime_engine.simulation import movement_roll
-from slime_engine.terrain import contains, enumerate_bridge_cells, permits_bridge_edge
+from slime_engine.terrain import (
+    BRIDGES, ELEVATIONS, RAMPS, connects_ramp, contains, enumerate_bridge_cells, permits_bridge_edge,
+)
+from app.domain.field_terrain import HEIGHT_MOVEMENT, MOVEMENT_VERSION
 from secrets import token_hex
 
 import yaml
@@ -50,9 +53,9 @@ def costs():
 def surface(raw):
     version, rows = costs()
     tiles = [[CODES[code] for code in line] for line in raw["terrain"]]
-    heights = [[int(v) for v in line] for line in raw["elevations"]]
+    heights = [[int(v) for v in line] for line in raw[ELEVATIONS]]
     bridges = []
-    for bridge in raw.get("bridges", []):
+    for bridge in raw.get(BRIDGES, []):
         x, y = point(bridge["start"])
         a, b = point(bridge["end"])
         if (x == a) == (y == b):
@@ -78,15 +81,16 @@ def initialize_movement(battle):
 def can_step(board, start, end):
     if cardinal_step(start, end) is None or not contains(board, end):
         return False
-    for cells in board.get("bridges", []):
+    for cells in board.get(BRIDGES, []):
         if not permits_bridge_edge(start, end, cells):
             return False
     x, y = point(start)
     a, b = point(end)
-    diff = abs(board["elevations"][y][x] - board["elevations"][b][a])
-    if board.get("terrainMovementVersion", 2) == 2:
+    diff = abs(board[ELEVATIONS][y][x] - board[ELEVATIONS][b][a])
+    # 저장 전투는 버전이 없으면 높이차, 명시된 다른 버전은 경사로를 사용한다.
+    if board.get(MOVEMENT_VERSION, HEIGHT_MOVEMENT) == HEIGHT_MOVEMENT:
         return diff <= 1
-    return not diff or any((e["start"],e["end"]) in ((start,end),(end,start)) for e in board.get("ramps", []))
+    return not diff or connects_ramp(start, end, board.get(RAMPS, []), coordinates_only=False)
 
 
 def occupied(battle, actor):

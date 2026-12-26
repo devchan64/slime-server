@@ -5,8 +5,9 @@ import secrets
 
 from app import rule_codes
 from app.postgres_game_points import recover
-from slime_engine.geometry import distance, point, square_cells
+from slime_engine.geometry import distance, point
 from slime_engine.terrain import (
+    RAMPS, connects_ramp, contains,
     enumerate_bridge_cells as enumerate_bridge_cells,
     find_bridge_surface,
     resolve_bridge_step,
@@ -14,6 +15,8 @@ from slime_engine.terrain import (
 )
 from app.rule_errors import require
 from app.domain import game_states
+from app.domain.field_terrain import HEIGHT_MOVEMENT, MOVEMENT_VERSION, RAMP_MOVEMENT, TERRAIN, overlaps_safe_zone
+from app.domain.vitality import SPAWN
 from slime_engine.facing import facing_toward
 
 ROAD = "road"
@@ -21,20 +24,21 @@ ROAD = "road"
 
 def can_step(field, start, end):
     a, b = point(start), point(end)
-    terrain = field["terrain"]
+    terrain = field[TERRAIN]
     if distance(a, b) != 1 or b not in field["cells"] or frozenset((a, b)) in field["edges"]:
         return False
-    if not (0 <= a[0] < terrain["columns"] and 0 <= a[1] < terrain["rows"]):
+    if not contains(terrain, start):
         return False
     if not resolve_bridge_step(start, end, terrain):
         return False
 
     delta = abs(surface_height(terrain, start) - surface_height(terrain, end))
-    version = terrain.get("terrainMovementVersion", 1)
-    if version == 2:
+    # 이전 필드에는 경사로 규칙을 적용하고 알 수 없는 버전은 거부한다.
+    version = terrain.get(MOVEMENT_VERSION, RAMP_MOVEMENT)
+    if version == HEIGHT_MOVEMENT:
         return delta <= 1
-    return version == 1 and (
-        not delta or any({point(r["start"]), point(r["end"])} == {a, b} for r in terrain.get("ramps", []))
+    return version == RAMP_MOVEMENT and (
+        not delta or connects_ramp(start, end, terrain.get(RAMPS, []), coordinates_only=True)
     )
 
 
@@ -51,7 +55,7 @@ def charge(field, name, data, pos, now, request_id):
             balanceAfter=data.get("fp"),
         )
         return
-    tile = ROAD if find_bridge_surface(pos, field["terrain"]) else field["codes"][field["tiles"][y][x]]
+    tile = ROAD if find_bridge_surface(pos, field[TERRAIN]) else field["codes"][field["tiles"][y][x]]
     cost = field["costs"][tile]
     require(cost, rule_codes.UNREACHABLE, "통행할 수 없는 지형입니다.")
     recover(data, now)
@@ -105,10 +109,7 @@ def roam(world, field, now):
                     continue
                 if distance(point(pos), point(movement["origin"])) > movement["radius"]:
                     continue
-                span = 2 if size in ("large", "huge") else 1
-                cells = square_cells(pos, field["terrain"], span)
-                spawn = field["spawn"]
-                if any(distance(cell, point(spawn["startPoint"])) <= spawn["safeRadius"] for cell in cells):
+                if overlaps_safe_zone(pos, size, field[TERRAIN], field[SPAWN]):
                     continue
                 occupied.discard((x, y))
                 occupied.add(point(pos))

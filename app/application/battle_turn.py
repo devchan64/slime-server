@@ -25,6 +25,8 @@ from app.postgres_game_support import deploy, settle_support
 from slime_engine.geometry import distance, point
 from app.rule_errors import require
 from app.domain import game_states
+from app.domain.battle_footprint import SIZE
+from app.domain.field_terrain import TERRAIN, overlaps_safe_zone
 from app.domain.health_precision import read_health_hundredths, write_health_hundredths
 from app.domain.player import advance_version
 from app.domain.player_precision import read_attribute_hundredths
@@ -264,21 +266,14 @@ def respawn(world, field, now):
             )
             occupied.update((point(m["position"]), point(m["movement"]["origin"])))
             center = point(placement["center"])
-            span = 2 if slot["encounter"]["sizeClass"] in ("large", "huge") else 1
+            size = slot["encounter"][SIZE]
             spawn = field["spawn"]
             choices = []
             for x, y in field.get("spawn_cells", field["cells"]) - occupied:
                 if distance((x, y), center) > placement["radius"]:
                     continue
-                left, top = (
-                    min(x, field["terrain"]["columns"] - span),
-                    min(y, field["terrain"]["rows"] - span),
-                )
-                if all(
-                    distance((left + i, top + j), point(spawn["startPoint"])) > spawn["safeRadius"]
-                    for i in range(span)
-                    for j in range(span)
-                ):
+                candidate = dict(column=x, row=y)
+                if not overlaps_safe_zone(candidate, size, field[TERRAIN], spawn):
                     choices.append((x, y))
             if not choices:
                 continue

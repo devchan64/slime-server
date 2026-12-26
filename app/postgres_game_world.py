@@ -1,5 +1,7 @@
 """잠금 맵과 발행 대상 원장에서 기본 채널을 구성한다."""
 from app.domain import game_states
+from app.domain.battle_footprint import SIZE
+from app.domain.field_terrain import overlaps_safe_zone
 from app.domain.map_obstacles import object_obstacles
 import argparse
 from slime_engine.geometry import distance as distance, point as point
@@ -48,13 +50,11 @@ def create_monsters(name, groups, encounters, terrain, spawn, cells, sizes=None,
         placement = group["placement"]
         kind = group["kind"]
         encounter = encounters[group.get("encounterId", kind)]
-        size = 2 if encounter["sizeClass"] in ("large", "huge") else 1
+        size = encounter[SIZE]
 
         def safe_overlap(cell):
-            x = min(cell[0], terrain["columns"]-size)
-            y = min(cell[1], terrain["rows"]-size)
-            return any(distance((x+i, y+j), point(spawn["startPoint"])) <= spawn["safeRadius"]
-                       for i in range(size) for j in range(size))
+            x, y = cell
+            return overlaps_safe_zone(dict(column=x, row=y), size, terrain, spawn)
 
         if placement["type"] == "FIXED":
             positions = list(map(point, placement["positions"]))
@@ -71,7 +71,7 @@ def create_monsters(name, groups, encounters, terrain, spawn, cells, sizes=None,
                 raise ValueError(f"배치 불가 {mid} {cell}")
             ids.add(mid)
             if sizes is not None:
-                sizes[mid] = encounter["sizeClass"]
+                sizes[mid] = size
             if slots is not None:
                 slots[mid] = dict(group=group, index=i, encounter=encounter)
             pos = dict(column=cell[0], row=cell[1])

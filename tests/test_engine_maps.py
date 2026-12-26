@@ -18,3 +18,12 @@ class MapTests(TestCase):
                      town=dict(connections=[dict(target="meadow", direction="west")]))
         self.assertEqual(calculate_world_map_positions(world)["town"], (1, 0))
         self.assertEqual(calculate_world_map_positions(world, "town")["meadow"], (-1, 0))
+
+    def test_safe_zone_uses_whole_footprint_at_board_edge(self):
+        from app.domain.field_terrain import overlaps_safe_zone
+
+        terrain = dict(columns=4, rows=4)
+        spawn = dict(startPoint=dict(column=1, row=2), safeRadius=1)
+        position = dict(column=3, row=3)
+        self.assertTrue(overlaps_safe_zone(position, "large", terrain, spawn))
+        self.assertFalse(overlaps_safe_zone(position, "medium", terrain, spawn))
