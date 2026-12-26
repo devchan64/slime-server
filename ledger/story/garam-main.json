@@ -7464,7 +7464,7 @@
             "step-01": "empty-yard",
             "step-02": "empty-yard",
             "step-03": "yard-inspection",
-            "step-04": "empty-yard",
+            "step-04": "yard-inspection",
             "step-05": "yard-worn-fitting"
           }
         },
