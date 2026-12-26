@@ -2,7 +2,7 @@
 from app import rule_codes
 from functools import lru_cache
 from operator import itemgetter
-from app.domain.battle_footprint import ID, POSITION, UNITS, SIZE_RANK as SIZE_RANK, footprint, size_rank
+from app.domain.battle_footprint import ID, POSITION, UNITS, SIZE_RANK as SIZE_RANK, footprint, size_rank as size_rank
 from slime_engine.costs import (
     BASIS_POINTS as SCALE, BASE_COST, CHANCE, EXTRA_COST, forecast_path, forecast_step, roll_extra_cost,
 )
@@ -16,7 +16,7 @@ from app.content_release import collect
 from slime_engine.battlefield import (
     MOVEMENT_TILES as CODES, TILES, movement_surface, permits_battle_step as can_step, terrain_cells,
 )
-from slime_engine.spawn import SPAWNS, find_placement
+from slime_engine.spawn import SIDE as SIDE, plan_formation
 from slime_engine.geometry import BLOCKED, point
 from app.rule_errors import require
 from slime_engine.facing import movement_facings
@@ -28,9 +28,7 @@ AP_COSTS = "apCosts"
 AP = "ap"
 BATTLEFIELD = "battlefield"
 MOVEMENT_RANDOM = "movementRandom"
-SIDE = "side"
 ALLY = "ally"
-SPAWN_SUFFIX = "Spawns"
 
 
 @lru_cache(maxsize=1)
@@ -161,19 +159,9 @@ def fit_spawns(battle):
     board = battle[BATTLEFIELD]
     if MOVEMENT_RANDOM not in battle:
         return
-    units = sorted(battle[UNITS], key=size_rank, reverse=True)
-    blocked = {point(cell) for cell in board[BLOCKED]}
-
-    def candidates(unit):
-        side = unit[SIDE]
-        # 이전 저장본의 별도 진영 키는 기존 접미사 규칙으로 읽는다.
-        spawn_key = SPAWNS[side] if side in SPAWNS else side + SPAWN_SUFFIX
-        starts = board[spawn_key]
-        return [unit[POSITION], *starts]
-
-    positions = find_placement(units, blocked, candidates, lambda unit, pos: footprint(unit, pos, board))
-    require(positions is not None, rule_codes.PARTY_FORMATION_INVALID, "체급에 맞는 시작 칸이 부족합니다.")
-    for unit, position in zip(units, positions):
+    formation = plan_formation(board, battle[UNITS])
+    require(formation is not None, rule_codes.PARTY_FORMATION_INVALID, "체급에 맞는 시작 칸이 부족합니다.")
+    for unit, position in formation:
         unit[POSITION] = position
 
 

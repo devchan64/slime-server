@@ -29,7 +29,8 @@ from app.postgres_game_world import field_visuals
 from slime_engine.geometry import point, distance
 from app.rule_errors import RuleError, require
 from slime_engine.battlefield import EXPLICIT_LAYOUT, OBSTACLE_LAYOUT, validate_explicit_field, validate_obstacle_links
-from slime_engine.spawn import SPAWNS, select_battle_positions
+from slime_engine.spawn import select_battle_positions, spawn_positions
+from slime_engine.units import SIZE, resolve_size
 from app.domain.field_terrain import MOVEMENT_VERSION, RAMP_MOVEMENT
 from slime_engine.terrain import RAMPS, ElevationGridError
 from app.domain.health_precision import read_health_hundredths, write_health_hundredths
@@ -185,7 +186,7 @@ def arena(field, identifier, *, fixed=False):
         **terrain,
         terrainMovementVersion=raw.get(MOVEMENT_VERSION, RAMP_MOVEMENT),
         ramps=raw.get(RAMPS, []),
-        **{key: [dict(column=x, row=y) for x, y in raw[key]] for key in SPAWNS.values()},
+        **spawn_positions(raw),
     )
 
 
@@ -234,7 +235,7 @@ def start(player, field, monster, now):
                 side=ENEMY_SIDE,
                 position=pos,
                 appearance=species,
-                sizeClass=encounter.get("sizeClass") or ("large" if species == "giant" else "medium"),
+                sizeClass=resolve_size(encounter.get(SIZE), species),
                 hp=stats["hp"],
                 maxHp=stats["hp"],
                 attack=power,

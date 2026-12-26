@@ -7,7 +7,7 @@ from slime_engine.terrain import (
     RAMP_MOVEMENT as RAMP_MOVEMENT, elevation_grid, field_elevations,
 )
 
-from .battle_footprint import HUGE, LARGE
+from slime_engine.units import footprint_width
 from .vitality import SAFE_RADIUS, START_POINT
 
 TERRAIN = "terrain"
@@ -27,7 +27,6 @@ def field_terrain_for_movement(source: dict) -> dict:
 
 def overlaps_safe_zone(position: dict, size: str, terrain: dict, spawn: dict) -> bool:
     """대형 이상은 경계에서 보정한 네 칸 중 한 칸만 안전 반경에 닿아도 배치할 수 없다."""
-    width = 2 if size in (LARGE, HUGE) else 1
-    cells = square_cells(position, terrain, width)
+    cells = square_cells(position, terrain, footprint_width(size))
     center = point(spawn[START_POINT])
     return any(distance(cell, center) <= spawn[SAFE_RADIUS] for cell in cells)

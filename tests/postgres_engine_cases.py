@@ -245,6 +245,21 @@ class EngineCompatibility(TestCase):
         battle = dict(terrain, elevations=[[2, 2, 2]], bridges=[[start, middle, end]])
         self.assertTrue(can_step(battle, start, middle))
 
+    def test_oversized_formation_fails_without_mutation_and_can_retry(self):
+        from app.postgres_game_movement import fit_spawns
+        from app.rule_errors import RuleError
+
+        board = dict(columns=1, rows=2, blocked=[], enemySpawns=[cell(0, 1)])
+        giant = dict(side="enemy", appearance="giant", position=cell(-1, 0))
+        battle = dict(battlefield=board, units=[giant], movementRandom={})
+        with self.assertRaises(RuleError) as failure:
+            fit_spawns(battle)
+        self.assertEqual(failure.exception.code, "PARTY_FORMATION_INVALID")
+        self.assertEqual(giant["position"], cell(-1, 0))
+        board["columns"] = 2
+        fit_spawns(battle)
+        self.assertEqual(giant["position"], cell(0, 1))
+
     def test_failed_formation_preserves_every_position(self):
         from app.postgres_game_movement import fit_spawns
         from app.rule_errors import RuleError
