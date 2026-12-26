@@ -1,7 +1,7 @@
 """저장 전투를 변경하지 않고 참가자의 전장과 행동 선택지를 구성한다."""
 from app.domain.field_terrain import MOVEMENT_VERSION
 from app.domain.battle_stats import ATTACK_VALUE, BASIC_ATTACK_AVAILABLE, DEFENSE_VALUE, GUARDING, hit_damage
-from app.domain.battle_stats import HEALING, healing_power
+from app.domain.battle_stats import HEALING, effective_healing, healing_power
 from app.domain import game_states
 from app.domain.battle_skills import DEFENSE_RATE, NAME, SKILL_ID, defense_rate
 from app import rule_codes
@@ -16,7 +16,9 @@ from slime_engine.spawn import SPAWNS
 from slime_engine.routes import path_cells
 from app.battle_damage import DAMAGE_RANDOM
 from slime_engine.combat import damage_bounds
-from app.postgres_game_tactics import DAMAGE_EFFECTS, EFFECT, SKILL_ACTIONS, hit_target, next_turn_ap, skill_choice, skill_damage
+from app.postgres_game_tactics import (
+    ALWAYS, DAMAGE_EFFECTS, EFFECT, SKILL_ACTIONS, hit_target, next_turn_ap, skill_choice, skill_damage,
+)
 from slime_engine.geometry import cells_in_range, point
 from slime_engine.targeting import ATTACK_RANGE, PROTECTED_BY_ID, PROTECTING_ID
 from slime_engine.battle_routes import cost_at
@@ -212,23 +214,25 @@ def basic_options(battle, actor, origin):
     return cells, attacks
 
 
-def skill_options(battle, actor):
+def skill_options(battle: dict, actor: dict) -> list[dict]:
+    """지원 동작의 피해는 0이다. 회복은 기존 위력과 최대 HP를 반영한 실제 증가량을 함께 제공한다."""
     result = []
     for key, skill in actor.get(SKILL_ACTIONS, {}).items():
         targets = []
-        for unit in battle["units"]:
-            if not skill_choice(battle, actor, dict(actionId=key, targetId=unit["id"], condition="ALWAYS")):
+        for unit in battle[UNITS]:
+            if not skill_choice(battle, actor, dict(actionId=key, targetId=unit[ID], condition=ALWAYS)):
                 continue
-            option = dict(targetId=unit["id"])
+            option = dict(targetId=unit[ID], damage=0)
             if skill[EFFECT] in DAMAGE_EFFECTS:
                 actual, multiplier = hit_target(battle, unit)
                 maximum = skill_damage(actor, skill, actual, multiplier, intended=unit)
                 bounds = damage_bounds(maximum, DAMAGE_RANDOM in battle)
                 option.update(actualTargetId=actual[ID], damage=bounds.maximum, minimumDamage=bounds.minimum)
             elif skill[EFFECT] == HEALING:
-                option["healing"] = healing_power(actor, skill)
+                option.update(healing=healing_power(actor, skill),
+                              effectiveHealingHundredths=effective_healing(actor, skill, unit))
             else:
-                option["escortEffect"] = skill[EFFECT]
+                option.update(escortEffect=skill[EFFECT])
             targets.append(option)
         entry = dict(actionId=key, skillId=skill[SKILL_ID], name=skill.get(NAME) or key,
                      effect=skill[EFFECT], apCost=skill[AP_COST], targets=targets)

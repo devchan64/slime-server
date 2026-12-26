@@ -158,6 +158,22 @@ class BattleViewTests(TestCase):
         self.assertEqual(denied.exception.code, "INVALID_ATTACK")
         self.assertEqual(self.saved, before)
 
+    def test_healing_preview_reports_effective_hundredths_before_execution(self):
+        from app.domain.battle_stats import exact_hp
+
+        heal = dict(skillId="healing_magic", effect="healing", minimumRange=0, maximumRange=1,
+                    apCost=2, powerBasisPoints=10000)
+        self.actor.update(hp=9, hpOffset=25, spiritHundredths=400, battleSkillActions=dict(heal=heal))
+        before = exact_hp(self.actor)
+        skill, = public_battle(self.saved, "hero")["tactics"]["skillActions"]
+        option, = skill["targets"]
+        self.assertEqual(option, dict(targetId="hero", damage=0, healing=400, effectiveHealingHundredths=125))
+        self.assertEqual(exact_hp(self.actor), before)
+        command = Action(battleId=self.saved["id"], turnId=4, type="SKILL", actionId="heal",
+                         targetId="hero", endTurn=False)
+        turn(self.saved, command, dict(hp=9))
+        self.assertEqual(exact_hp(self.actor) - before, option["effectiveHealingHundredths"])
+
     def test_saved_defense_rate_survives_catalog_changes_and_matches_damage(self):
         from unittest.mock import patch
         from app import postgres_game_achievements as achievements, postgres_game_tactics as tactics
@@ -223,7 +239,7 @@ class BattleViewTests(TestCase):
         self.assertFalse(view["units"][0]["guard"])
         self.assertNotIn("protectedById", view["units"][2])
         self.assertEqual(view["tactics"]["skillActions"][0]["targets"],
-                         [dict(targetId="partner", escortEffect="protect")])
+                         [dict(targetId="partner", damage=0, escortEffect="protect")])
         command = player_auto_step(self.saved)
         self.assertEqual(command, dict(type="SKILL", actionId="protect", targetId="partner"))
         self.assertEqual(self.saved, before)
