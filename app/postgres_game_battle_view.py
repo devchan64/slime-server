@@ -1,4 +1,5 @@
 """저장 전투를 변경하지 않고 참가자의 전장과 행동 선택지를 구성한다."""
+from app.domain.battle_stats import HEALING, healing_power
 from app.domain import game_states
 
 from app.story_companions import display_fields
@@ -193,8 +194,8 @@ def skill_options(battle, actor):
                 maximum = skill_damage(actor, skill, actual, multiplier, intended=unit)
                 option.update(actualTargetId=actual["id"], damage=maximum,
                               minimumDamage=1 if "damageRandom" in battle else maximum)
-            elif skill["effect"] == "healing":
-                option["healing"] = actor["spiritHundredths"] * skill["powerBasisPoints"] // 10000
+            elif skill["effect"] == HEALING:
+                option["healing"] = healing_power(actor, skill)
             else:
                 option["escortEffect"] = skill["effect"]
             targets.append(option)

@@ -1,10 +1,11 @@
 """전투에 저장된 사거리·스킬·지형만으로 호위자의 다음 한 행동을 예측한다."""
+from app.domain.battle_stats import HEALING, effective_healing, exact_hp
 from dataclasses import dataclass
 from fractions import Fraction
 
 from app import story_companions as companions
 from app.postgres_game_movement import SCALE, approach, routes
-from app.postgres_game_tactics import adjacent, exact_hp, skill_choice, skill_damage
+from app.postgres_game_tactics import adjacent, skill_choice, skill_damage
 from slime_engine.geometry import grid_distance
 from slime_engine.combat import Risk as Risk, damage_risk as damage_risk, resolve_hit_damage
 
@@ -12,7 +13,6 @@ HALF_HEALTH = Fraction(1, 2)
 PROTECT = "protect"
 SWAP = "swap_positions"
 RALLY = "rally_guard"
-HEALING = "healing"
 DAMAGE_EFFECTS = frozenset(("physical_damage", "magic_damage", "physical_drain"))
 ALWAYS = "ALWAYS"
 MOVE = "MOVE"
@@ -133,8 +133,7 @@ def healing_choice(battle, actor, allies):
                 continue
             choice = skill_choice(battle, actor, dict(actionId=key, condition=ALWAYS, targetId=unit["id"]))
             if choice:
-                amount = actor["spiritHundredths"] * skill["powerBasisPoints"] // 10000
-                restored = min(unit["maxHp"] * 100 - exact_hp(unit), amount)
+                restored = effective_healing(actor, skill, unit)
                 choices.append((-restored, skill["apCost"], unit["id"], key, choice))
     return min(choices)[-1] if choices else None
 

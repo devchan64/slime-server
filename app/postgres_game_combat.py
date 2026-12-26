@@ -1,4 +1,5 @@
 """공개 원장으로 구성하는 1인 필드 전투. 실행 중인 전투는 시작 시점의 수치를 사용한다."""
+from app.domain.battle_stats import ATTACK_PERCENT, BODY, SUPPORT_LEVEL, exact_hp, monster_attack
 from app.combat_stats import (
     player_stats as player_stats,
 )
@@ -16,7 +17,7 @@ from app.battle_damage import initialize_damage_random, roll_attack_damage
 from app.map_asset_source import open_verified_map_read_snapshot, read_verified_map_source_document
 from app.postgres_game_inventory import catalog
 from app.postgres_game_monsters import equip_monster, decide
-from app.postgres_game_tactics import GUILD_THRUST, guild_spear, skill_choice, execute_skill, exact_hp, hit_target, recover_ap, release_broken_links
+from app.postgres_game_tactics import GUILD_THRUST, guild_spear, skill_choice, execute_skill, hit_target, recover_ap, release_broken_links
 from app.postgres_game_world import field_visuals
 from slime_engine.geometry import point, distance
 from app.rule_errors import require
@@ -193,9 +194,7 @@ def start(player, field, monster, now):
             range=[1, 1],
         )
     ]
-    power = max(
-        1, (10 + 2 * stats["body"]) * (100 + 5 * stats["supportLevel"]) * stats["attackPercent"] // 10000
-    )
+    power = monster_attack(stats[BODY], stats[SUPPORT_LEVEL], stats[ATTACK_PERCENT])
     for index, pos in enumerate(positions["enemy"]):
         units.append(
             dict(

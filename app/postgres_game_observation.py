@@ -1,4 +1,5 @@
 """필드 자원 탐색과 개인 정찰 결과. 관측 결과는 요청자 영수증에만 저장한다."""
+from app.domain.battle_stats import ATTACK_PERCENT, BODY, SUPPORT_LEVEL, monster_attack, support_percent
 from functools import lru_cache
 from secrets import randbelow
 
@@ -112,8 +113,8 @@ def enemy_points(encounter):
     if encounter.get("skillVariantId"):
         return combat_points(variants[encounter["skillVariantId"]])
     unit = species[encounter["speciesId"]]
-    multiplier = 100 + 5 * unit["supportLevel"]
-    attack = max(1, (10 + 2 * unit["body"]) * multiplier * unit["attackPercent"] // 10000)
+    multiplier = support_percent(unit[SUPPORT_LEVEL])
+    attack = monster_attack(unit[BODY], unit[SUPPORT_LEVEL], unit[ATTACK_PERCENT])
     body = max(1, unit["body"], unit["defense"], -((5 - unit["hp"]) // 5),
                -((10 * multiplier - attack * 100) // (2 * multiplier)))
     return cumulative(body - 1) + cumulative(unit["supportLevel"] - 1)

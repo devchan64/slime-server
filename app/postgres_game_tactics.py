@@ -1,4 +1,8 @@
 """플레이어와 대여 동료의 전투 시작 AP와 장착 스킬을 고정한다."""
+from app.domain.battle_stats import (
+    DRAIN, HEALING, POWER, exact_hp as exact_hp, heal as heal, healing_power,
+)
+from slime_engine.costs import scale_amount
 from app.guard_links import (
     adjacent as adjacent,
     release_broken_links as release_broken_links,
@@ -120,15 +124,6 @@ def capture_tactics(unit, data):
     unit.update(ap=maximum, maxAp=maximum, spiritHundredths=spirit, battleSkillActions=actions)
 
 
-def exact_hp(unit):
-    return max(0, unit["hp"] * 100 - unit.get("hpOffset", 0))
-
-
-def heal(unit, amount):
-    hp = min(unit["maxHp"] * 100, exact_hp(unit) + amount)
-    unit.update(hp=(hp + 99) // 100, hpOffset=(-hp) % 100)
-
-
 def hit_target(battle, target):
     guard = target.get("protectedById")
     if guard:
@@ -218,7 +213,7 @@ def recover_ap(unit, battle=None):
 
 
 def skill_damage(actor, action, target, multiplier, *, intended=None):
-    scale = action["powerBasisPoints"]
+    scale = action[POWER]
     if (guild_spear(actor) and action == actor["battleSkillActions"][GUILD_THRUST]
             and distance(point(actor["position"]), point((intended or target)["position"])) == 1):
         scale = action["adjacentPowerBasisPoints"]
@@ -244,9 +239,8 @@ def execute_skill(battle, actor, action, target, action_id, *, hit=None):
     if action["effect"] == "rally_guard":
         target["guard"] = True
         return
-    scale = action["powerBasisPoints"]
-    if action["effect"] == "healing":
-        heal(target, actor["spiritHundredths"] * scale // 10000)
+    if action["effect"] == HEALING:
+        heal(target, healing_power(actor, action))
         return
     intended = target
     target, multiplier = hit_target(battle, intended)
@@ -256,8 +250,8 @@ def execute_skill(battle, actor, action, target, action_id, *, hit=None):
         hit["damage"] = damage
     loss = min(exact_hp(target), damage * 100)
     heal(target, -loss)
-    if action["drainBasisPoints"]:
-        heal(actor, loss * action["drainBasisPoints"] // 10000)
+    if action[DRAIN]:
+        heal(actor, scale_amount(loss, action[DRAIN]))
     if action_id == "longsword_harassing_cut" and loss and target["hp"] and "maxAp" in target:
         target["nextTurnApRecoveryPenalty"] = 2
     if action_id == "longsword_push_kick" and (target is intended or target["hp"]):
