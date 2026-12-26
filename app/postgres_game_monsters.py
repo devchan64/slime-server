@@ -1,8 +1,8 @@
 """공개 몬스터 원장을 전투 시작에 고정하고 난수 소모 없이 다음 행동을 선택한다."""
 from app.domain.action_points import AP, AP_COST, basic_attack_cost, can_accumulate_ap
 from app.domain.game_states import ACTION_ATTACK, ACTION_END_TURN, ACTION_MOVE
-from app.combat_stats import DURABILITY, PHYSICAL_ACTIVITY, SLOTS
-from app.domain.battle_stats import BASIC_ATTACK_AVAILABLE, DRAIN, EQUIPMENT, MAIN_HAND, REQUIRED_EQUIPMENT
+from app.combat_stats import PHYSICAL_ACTIVITY, SLOTS
+from app.domain.battle_stats import BASIC_ATTACK_AVAILABLE, DRAIN, EQUIPMENT, MAIN_HAND
 from app.domain.battle_stats import ATTACK_VALUE, DEFENSE_VALUE, GUARDING, hit_damage
 from app.domain.battle_stats import ATTACK_PERCENT, HEALING, exact_hp, monster_attack
 from app.monster_profiles import (
@@ -15,7 +15,8 @@ from app.postgres_game_movement import approach
 
 from app.postgres_game_inventory import catalog
 from app.postgres_game_tactics import (
-    DAMAGE_EFFECTS, EFFECT, SKILL_ACTIONS, automatic_healing, capture_tactics, hit_target, skill_damage,
+    DAMAGE_EFFECTS, EFFECT, FEEDING_ANATOMY, SKILL_ACTIONS, automatic_healing, can_use_skill,
+    capture_tactics, hit_target, skill_damage,
 )
 from slime_engine.geometry import grid_distance, within_range
 from slime_engine.targeting import ATTACK_RANGE, AttackOption, preferred_attack, skill_range
@@ -35,10 +36,10 @@ def equip_monster(unit, species, variant=None):
     attrs = profile["attributes"] if variant else dict(body=stats["body"], spirit=profile["spirit"])
     physical = skills.get(PHYSICAL_ACTIVITY, 0)
     unit.update(combatSkillPolicy=1, learnedSkills=skills, equipment=dict(slots={}),
-                basicAttackAvailable=physical > 0, feedingAnatomy=profile["feedingAnatomy"])
+                basicAttackAvailable=physical > 0)
     # 원본은 변형 무기의 보너스를 더하기 전에 AP를 계산한다.
     capture_tactics(unit, dict(attributes=attrs, skills=skills, battleSkillLoadout=list(skills),
-                               feedingAnatomy=profile["feedingAnatomy"]))
+                               feedingAnatomy=profile[FEEDING_ANATOMY]))
     if not variant:
         return
     body = attrs["body"]
@@ -91,10 +92,7 @@ def decide(battle: dict, actor: dict, targets: list[dict]) -> tuple:
     healing_skills, attacks = {}, {}
     ranges = []
     for key, skill in actor[SKILL_ACTIONS].items():
-        if skill[AP_COST] > actor[AP]:
-            continue
-        weapon = actor[EQUIPMENT][SLOTS].get(MAIN_HAND)
-        if skill[REQUIRED_EQUIPMENT] and (not weapon or not weapon[DURABILITY]):
+        if not can_use_skill(actor, key, skill, actor[AP]):
             continue
         if skill[EFFECT] == HEALING:
             healing_skills[key] = skill

@@ -350,6 +350,36 @@ class MonsterTurns(TestCase):
             turn(battle, SimpleNamespace(type="END_TURN",turnId=1), data)
         self.assertEqual((data["hp"],data["hpFractionHundredths"]),(96,50))
 
+    def test_older_ally_keeps_prevalidated_feeding_skill_unless_explicitly_disabled(self):
+        from app.postgres_game_tactics import can_use_skill
+
+        skill = dict(apCost=2, requiresFeedingAnatomy=True)
+        self.assertTrue(can_use_skill(dict(side="ally"), "bite", skill, 2))
+        self.assertFalse(can_use_skill(dict(side="ally", feedingAnatomy=False), "bite", skill, 2))
+        self.assertFalse(can_use_skill(dict(side="enemy"), "bite", skill, 2))
+        self.assertFalse(can_use_skill(dict(side="enemy", feedingAnatomy=True), "bite", skill, 1))
+
+    def test_monster_and_guard_forecast_share_skill_requirements(self):
+        from copy import deepcopy
+        from app.escort_ai import attack_options
+        from app.postgres_game_monsters import decide
+        from app.postgres_game_tactics import skill_choice
+
+        battle, hero, enemy = self.encounter("giant", "giant-sword-keeper")
+        key, action = next(iter(enemy["battleSkillActions"].items()))
+        enemy.update(battleSkillActions={key: dict(action, requiresFeedingAnatomy=True)})
+        weapon = enemy["equipment"]["slots"]["main_hand"]
+        for category, anatomy, allowed in [("other", True, False), ("longsword", False, False),
+                                          ("longsword", True, True)]:
+            weapon.update(category=category)
+            enemy.update(feedingAnatomy=anatomy)
+            before = deepcopy(battle)
+            self.assertEqual(bool(list(attack_options(enemy))), allowed)
+            self.assertEqual(bool(skill_choice(battle, enemy, dict(actionId=key))), allowed)
+            chosen, _ = decide(battle, enemy, [hero])
+            self.assertEqual(chosen[0] if allowed else chosen, key if allowed else "END_TURN")
+            self.assertEqual(battle, before)
+
     def test_healing_priority_and_weapon_break(self):
         from app.postgres_game_monsters import decide
         from app.postgres_game_combat import automatic_turn

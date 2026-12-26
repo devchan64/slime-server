@@ -21,7 +21,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from app.battle_damage import roll_attack_damage
 from app.postgres_game_inventory import DEFINITION_ID, DEFINITION_VERSION, INSTANCE_ID, WEIGHT_GRAMS, catalog
 from app.domain.battle_footprint import ID, UNITS, size_rank
-from app.postgres_game_movement import BATTLEFIELD, POSITION, occupied
+from app.postgres_game_movement import ALLY, BATTLEFIELD, POSITION, occupied
 from slime_engine.geometry import cardinal_step, distance, grid_distance, point, within_range
 from slime_engine.targeting import (
     PROTECTED_BY_ID, PROTECTING_ID, RecoveryChoice, SkillTarget, preferred_recovery, preferred_skill_target, skill_range,
@@ -88,6 +88,8 @@ class AutomaticBattlePattern(BaseModel):
 
 
 SKILL_ACTIONS = "battleSkillActions"
+REQUIRES_FEEDING_ANATOMY = "requiresFeedingAnatomy"
+FEEDING_ANATOMY = "feedingAnatomy"
 ADJACENT_POWER = "adjacentPowerBasisPoints"
 DEFENSE_RATE = "defenseBasisPoints"
 EFFECT = "effect"
@@ -158,8 +160,10 @@ def capture_tactics(unit: dict, data: dict) -> None:
         and action["skillId"] in loadout
         and skills.get(action["skillId"], 0) >= action["requiredLevel"]
         and action[EFFECT] in BATTLE_SKILL_EFFECTS
-        and (not action["requiresFeedingAnatomy"] or data.get("feedingAnatomy") is True)
+        and (not action[REQUIRES_FEEDING_ANATOMY] or data.get(FEEDING_ANATOMY) is True)
     }
+    if FEEDING_ANATOMY in data:
+        unit[FEEDING_ANATOMY] = data[FEEDING_ANATOMY]
     unit.update(ap=maximum, maxAp=maximum, spiritHundredths=spirit, battleSkillActions=actions)
 
 
@@ -186,15 +190,25 @@ def automatic_healing(
     return preferred_recovery(choices, restored=lambda skill, target: effective_healing(actor, skill, target))
 
 
+def can_use_skill(actor: dict, key: str, action: dict, budget: int) -> bool:
+    """사거리 판정 전에 실행 또는 예측 시점의 AP와 저장된 사용 조건을 검사한다."""
+    if budget < action[AP_COST] or (key == GUILD_THRUST and not guild_spear(actor)):
+        return False
+    if action.get(REQUIRES_FEEDING_ANATOMY):
+        # 구 아군 사본은 생성 시 적합한 동작만 저장하고 신체 조건 자체는 저장하지 않았다.
+        if actor.get(FEEDING_ANATOMY, actor.get(SIDE) == ALLY) is not True:
+            return False
+    required = action.get(REQUIRED_EQUIPMENT)
+    if not required:
+        return True
+    weapon = actor.get(EQUIPMENT, {}).get(SLOTS, {}).get(MAIN_HAND)
+    return bool(weapon and weapon.get(CATEGORY) == required and weapon.get(DURABILITY, 0) > 0)
+
+
 def skill_choice(battle, actor, rule):
-    action = actor.get(SKILL_ACTIONS, {}).get(rule.get(ACTION_ID))
-    if rule.get(ACTION_ID) == GUILD_THRUST and not guild_spear(actor):
-        return None
-    if not action or actor[AP] < action[AP_COST]:
-        return None
-    required = action[REQUIRED_EQUIPMENT]
-    weapon = actor[EQUIPMENT][SLOTS].get(MAIN_HAND)
-    if required and (not weapon or weapon[CATEGORY] != required or not weapon[DURABILITY]):
+    key = rule.get(ACTION_ID)
+    action = actor.get(SKILL_ACTIONS, {}).get(key)
+    if not action or not can_use_skill(actor, key, action, actor[AP]):
         return None
     effect = action[EFFECT]
     healing = effect == HEALING

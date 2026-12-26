@@ -1,8 +1,7 @@
 """전투에 저장된 사거리·스킬·지형만으로 호위자의 다음 한 행동을 예측한다."""
 from app.domain.game_states import ACTION_ATTACK as ATTACK, ACTION_MOVE as MOVE, ACTION_END_TURN as END_TURN
 from app.domain.action_points import AP, AP_COST, MAX_AP, ATTACK_COST, GUARD_COST, basic_attack_cost, guard_cost, next_turn_ap
-from app.domain.battle_stats import BASIC_ATTACK_AVAILABLE, EQUIPMENT, MAIN_HAND, REQUIRED_EQUIPMENT
-from app.combat_stats import CATEGORY, DURABILITY, SLOTS
+from app.domain.battle_stats import BASIC_ATTACK_AVAILABLE
 from app.domain.battle_stats import ATTACK_VALUE, DEFENSE_VALUE, GUARDING, hit_damage
 from app.domain.battle_stats import exact_hp, health_ratio
 from collections.abc import Iterable
@@ -16,7 +15,7 @@ from app import story_companions as companions
 from app.postgres_game_movement import approach, routes
 from app.battle_damage import DAMAGE_RANDOM
 from app.postgres_game_tactics import (
-    ALWAYS, DAMAGE_EFFECTS, EFFECT, HALF_HEALTH, SKILL_ACTIONS, automatic_healing, skill_choice, skill_damage,
+    ALWAYS, DAMAGE_EFFECTS, EFFECT, HALF_HEALTH, SKILL_ACTIONS, automatic_healing, can_use_skill, skill_choice, skill_damage,
 )
 from slime_engine.geometry import grid_distance
 from slime_engine.escort import (
@@ -33,8 +32,6 @@ FORMATION_DISTANCE = 2
 SWAP_HEALTH_LIMIT = Fraction(3, 4)
 KNOCKOUT_LIMIT = Fraction(1, 2)
 MOVE_DISTANCE = "move"
-REQUIRES_FEEDING_ANATOMY = "requiresFeedingAnatomy"
-FEEDING_ANATOMY = "feedingAnatomy"
 
 
 @dataclass(frozen=True)
@@ -63,14 +60,8 @@ def attack_options(enemy, *, attack_ap=ATTACK_COST, battle=None):
         yield (*enemy[ATTACK_RANGE], None)
     if budget is None:
         return
-    weapon = enemy.get(EQUIPMENT, {}).get(SLOTS, {}).get(MAIN_HAND)
-    for skill in enemy.get(SKILL_ACTIONS, {}).values():
-        if skill[EFFECT] not in DAMAGE_EFFECTS or skill[AP_COST] > budget:
-            continue
-        required = skill.get(REQUIRED_EQUIPMENT)
-        if required and (not weapon or not weapon[DURABILITY] or weapon[CATEGORY] != required):
-            continue
-        if skill.get(REQUIRES_FEEDING_ANATOMY) and not enemy.get(FEEDING_ANATOMY):
+    for key, skill in enemy.get(SKILL_ACTIONS, {}).items():
+        if skill[EFFECT] not in DAMAGE_EFFECTS or not can_use_skill(enemy, key, skill, budget):
             continue
         yield (*skill_range(skill), skill)
 
