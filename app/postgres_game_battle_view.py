@@ -1,4 +1,5 @@
 """저장 전투를 변경하지 않고 참가자의 전장과 행동 선택지를 구성한다."""
+from app.domain.field_terrain import MOVEMENT_VERSION
 from app.domain.battle_stats import HEALING, healing_power
 from app.domain import game_states
 
@@ -54,7 +55,7 @@ def story_opponent_appearance(unit):
 
 def client_field(board):
     field = {key: board[key] for key in (
-        "id", "name", "columns", "rows", "elevations", "terrainMovementVersion",
+        "id", "name", "columns", "rows", "elevations", MOVEMENT_VERSION,
         "allySpawns", "enemySpawns", "blocked", "environment", "cells", "ramps",
         "objects", "groundDecals", "cliffOverrides", "cliffTextureKey", "groundOverrides",
         "sourceMapId", "selection",

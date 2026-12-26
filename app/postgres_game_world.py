@@ -1,7 +1,7 @@
 """잠금 맵과 발행 대상 원장에서 기본 채널을 구성한다."""
 from app.domain import game_states
 from app.domain.battle_footprint import SIZE
-from app.domain.field_terrain import overlaps_safe_zone
+from app.domain.field_terrain import MOVEMENT_VERSION, overlaps_safe_zone
 from app.domain.map_obstacles import object_obstacles
 import argparse
 from slime_engine.facing import DEFAULT_FACING
@@ -88,7 +88,7 @@ def create_monsters(name, groups, encounters, terrain, spawn, cells, sizes=None,
 def field_visuals(terrain, tiles, properties):
     """이동 판정과 같은 잠금 원장에서 공개 필드의 표시 정보를 구성한다."""
     view = {key: terrain[key] for key in (
-        "terrainMovementVersion", "elevations", "bridges", "ambientTint", "terrainEffects",
+        MOVEMENT_VERSION, "elevations", "bridges", "ambientTint", "terrainEffects",
     ) if key in terrain}
     view.update({key: tiles[key] for key in (
         "cliffTextureKey", "cliffOverrides", "groundOverrides", "groundDecals",

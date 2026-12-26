@@ -25,6 +25,8 @@ from slime_engine.geometry import point, distance
 from app.rule_errors import require
 from slime_engine.spawn import select_battle_positions
 from slime_engine.combat import resolve_hit_damage
+from app.domain.field_terrain import MOVEMENT_VERSION, RAMP_MOVEMENT
+from slime_engine.terrain import RAMPS
 from app.domain.health_precision import read_health_hundredths, write_health_hundredths
 
 MOVE_ACTION = escort_ai.MOVE
@@ -152,8 +154,8 @@ def arena(field, identifier, *, fixed=False):
         columns=raw["columns"],
         rows=raw["rows"],
         **surface(raw),
-        terrainMovementVersion=raw.get("terrainMovementVersion", 1),
-        ramps=raw.get("ramps", []),
+        terrainMovementVersion=raw.get(MOVEMENT_VERSION, RAMP_MOVEMENT),
+        ramps=raw.get(RAMPS, []),
         **{key: [dict(column=x, row=y) for x, y in raw[key]] for key in ("allySpawns", "enemySpawns")},
     )
 

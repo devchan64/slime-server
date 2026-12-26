@@ -1,5 +1,6 @@
 """잠금 에셋으로 필드·도시의 이동 가능 위치와 양방향 연결을 구성한다."""
 from app import rule_codes
+from app.domain.field_terrain import HEIGHT_MOVEMENT
 from app.domain.map_obstacles import object_obstacles
 from slime_engine.facing import DOWN, FACING_VECTORS, LEFT, RIGHT, UP
 from slime_engine.geometry import rectangle_cells
@@ -64,7 +65,7 @@ def gates_for(terrain, gates):
 
 RESIDENCE = "residence"
 FACILITY = "facility"
-CITY_MOVEMENT_VERSION = 2
+CITY_MOVEMENT_VERSION = HEIGHT_MOVEMENT
 
 
 def city_facilities(ledger):
