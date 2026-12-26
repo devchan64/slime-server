@@ -1,6 +1,6 @@
 """전투에 저장된 사거리·스킬·지형만으로 호위자의 다음 한 행동을 예측한다."""
 from app.domain.game_states import ACTION_ATTACK as ATTACK, ACTION_MOVE as MOVE, ACTION_END_TURN as END_TURN
-from app.domain.action_points import AP, AP_COST, MAX_AP, ATTACK_COST as ATTACK_COST, GUARD_COST as GUARD_COST, guard_cost
+from app.domain.action_points import AP, AP_COST, MAX_AP, ATTACK_COST, GUARD_COST, basic_attack_cost, guard_cost
 from app.domain.battle_stats import BASIC_ATTACK_AVAILABLE, EQUIPMENT, MAIN_HAND, REQUIRED_EQUIPMENT
 from app.combat_stats import CATEGORY, DURABILITY, SLOTS
 from app.domain.battle_stats import ATTACK_VALUE, DEFENSE_VALUE, GUARDING, hit_damage
@@ -46,9 +46,10 @@ def gap(a, b):
     return grid_distance(a, b)
 
 
-def attack_options(enemy):
+def attack_options(enemy, *, attack_ap=ATTACK_COST):
     """구 사본에서 사거리 정보가 없는 공격은 위협으로 추정하지 않는다."""
-    if enemy.get(BASIC_ATTACK_AVAILABLE, True) and enemy.get(ATTACK_RANGE) and ATTACK_VALUE in enemy:
+    if (enemy.get(BASIC_ATTACK_AVAILABLE, True) and enemy.get(MAX_AP, attack_ap) >= attack_ap
+            and enemy.get(ATTACK_RANGE) and ATTACK_VALUE in enemy):
         yield (*enemy[ATTACK_RANGE], None)
     weapon = enemy.get(EQUIPMENT, {}).get(SLOTS, {}).get(MAIN_HAND)
     for skill in enemy.get(SKILL_ACTIONS, {}).values():
@@ -149,7 +150,8 @@ def escort_priority(candidate: ThreatenedAlly) -> tuple:
 
 
 def escort_choice(battle, actor, allies, enemies, actions, raon):
-    forecasts = [(unit, list(attack_options(unit))) for unit in enemies]
+    attack_ap = basic_attack_cost(battle)
+    forecasts = [(unit, list(attack_options(unit, attack_ap=attack_ap))) for unit in enemies]
     threats = partial(threat_count, forecasts)
 
     def available(effect, ally):
@@ -159,7 +161,7 @@ def escort_choice(battle, actor, allies, enemies, actions, raon):
         return None
 
     healthy = health_ratio(actor) > HALF_HEALTH
-    can_attack = actor.get(BASIC_ATTACK_AVAILABLE, True) and any(
+    can_attack = actor[AP] >= attack_ap and actor.get(BASIC_ATTACK_AVAILABLE, True) and any(
         in_attack_range(actor, actor[POSITION], enemy) for enemy in enemies
     )
     candidates = threatened_allies(allies, threats=threats, health_ratio=health_ratio, priority=escort_priority)
@@ -194,7 +196,7 @@ def escort_choice(battle, actor, allies, enemies, actions, raon):
 
 def interception(battle, actor, allies, enemies):
     """아군 가까이 온 적을 우선 저지하고, 선제 이동 시 대형을 벗어나지 않는다."""
-    if actor[AP] < ATTACK_COST:
+    if actor[AP] < basic_attack_cost(battle):
         return GUARD if actor[AP] >= guard_cost(battle) else END_TURN
     if any(in_attack_range(actor, actor[POSITION], enemy) for enemy in enemies):
         return ATTACK

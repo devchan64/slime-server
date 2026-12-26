@@ -28,14 +28,13 @@ from slime_engine.targeting import (
 )
 from slime_engine.battle_routes import advance_unit
 from slime_engine.costs import CARRY_OVER_POLICY, recovered_ap
-from app.domain.action_points import AP, AP_COST, MAX_AP, RECOVERY_PENALTY, RECOVERY_POLICY
+from app.domain.action_points import ACTION_POINTS, AP, AP_COST, MAX_AP, RECOVERY_PENALTY, RECOVERY_POLICY
 from app.domain.player_precision import (
     ATTRIBUTES, ATTRIBUTE_POINT_FRACTION_SCALE, SPIRIT_ATTRIBUTE, read_attribute_hundredths,
 )
 
 
 LEGACY_WEIGHTS = "legacyWeights"
-ACTION_POINTS = "actionPoints"
 GRAMS_PER_AP = "weightGramsPerAp"
 AUTOMATIC_PATTERN_RULE_LIMIT = 10
 ALWAYS = "ALWAYS"

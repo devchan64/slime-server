@@ -5,7 +5,7 @@ from app.domain.battle_stats import HEALING, healing_power
 from app.domain import game_states
 from app import rule_codes
 from app.domain.action_points import (
-    AP, AP_AFTER, AP_COST, MAX_AP, ATTACK_COST, guard_cost, EXPECTED_AP_COST, MAXIMUM_AP_COST, MINIMUM_AP_COST, RECOVERY_POLICY,
+    AP, AP_AFTER, AP_COST, MAX_AP, basic_attack_cost, guard_cost, EXPECTED_AP_COST, MAXIMUM_AP_COST, MINIMUM_AP_COST, RECOVERY_POLICY,
 )
 
 from app.story_companions import display_fields
@@ -198,7 +198,7 @@ def basic_options(battle, actor, origin):
             continue
         maximum = hit_damage(actor[ATTACK_VALUE], target[DEFENSE_VALUE], False)
         bounds = damage_bounds(maximum, DAMAGE_RANDOM in battle)
-        attacks.append(dict(targetId=target[ID], damage=bounds.maximum, apCost=ATTACK_COST,
+        attacks.append(dict(targetId=target[ID], damage=bounds.maximum, apCost=basic_attack_cost(battle),
                             minimumDamage=bounds.minimum))
     return cells, attacks
 
@@ -230,13 +230,14 @@ def player_tactics(battle, actor, viewer, options, *, arrivals=None):
     enabled = (battle["status"] == game_states.BATTLE_ACTIVE and actor["hp"] > 0
                and actor["id"] in battle["participants"] and viewer in (None, actor["id"]))
     tactics = dict(canAct=enabled, moves=[], attacks=[], attackRange=[], skillActions=[])
+    attack_cost = basic_attack_cost(battle)
     if AP in actor:
-        tactics.update(guardApCost=guard_cost(battle), basicAttackApCost=ATTACK_COST)
+        tactics.update(guardApCost=guard_cost(battle), basicAttackApCost=attack_cost)
     if not enabled:
         return tactics
     cells, attacks = basic_options(battle, actor, actor["position"])
     tactics["attackRange"] = cells
-    if actor.get(AP, ATTACK_COST) >= ATTACK_COST:
+    if actor.get(AP, attack_cost) >= attack_cost:
         tactics["attacks"] = attacks
     else:
         tactics["attackBlocker"] = rule_codes.INSUFFICIENT_AP
@@ -261,7 +262,7 @@ def player_tactics(battle, actor, viewer, options, *, arrivals=None):
                 move[AP_COST] = low
             if low == high:
                 move[AP_AFTER] = actor[AP] - low
-            availability = follow_up_availability(actor[AP], low, high, ATTACK_COST)
+            availability = follow_up_availability(actor[AP], low, high, attack_cost)
             if availability is FollowUp.GUARANTEED:
                 move[ATTACKS] = targets
             elif availability is FollowUp.CONDITIONAL:

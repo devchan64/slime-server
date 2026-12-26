@@ -6,7 +6,7 @@ from uuid import uuid4
 
 from app.postgres_game_battle_view import basic_options, skill_options
 from app.postgres_game_battle_view import action_log, attach_final_action, client_field, restore_result
-from app.postgres_game_combat import public_battle, record_action, turn
+from app.postgres_game_combat import player_auto_step, public_battle, record_action, turn
 from app.postgres_game_encounter import Action
 from app.rule_errors import RuleError
 from app.postgres_game_movement import path_to
@@ -25,6 +25,42 @@ class BattleViewTests(TestCase):
                           version=8, monsterId="story:sample", storySceneId="sample",
                           units=[self.actor, enemy], battlefield=board,
                           movementRandom=dict(seed="private", counter=0))
+
+    def test_saved_attack_cost_drives_preview_automatic_choice_and_charge(self):
+        from app.domain.action_points import battle_action_costs
+
+        prices = dict(basicAttackApCost=4, guardApCost=2)
+        self.saved.update(battle_action_costs(dict(actionPoints=prices)))
+        prices.update(basicAttackApCost=1)
+        tactics = public_battle(self.saved, "hero")["tactics"]
+        self.assertEqual(tactics["attacks"][0]["apCost"], 4)
+        arrival = next(move for move in tactics["moves"] if move["position"] == dict(column=2, row=1))
+        self.assertEqual(arrival["apAfter"], 3)
+        self.assertEqual(arrival["attacks"], [])
+        action = Action(battleId=self.saved["id"], turnId=4, type="ATTACK", targetId="enemy", endTurn=False)
+        self.actor.update(ap=3, guard=True)
+        before = deepcopy(self.saved)
+        self.assertEqual(player_auto_step(self.saved)["type"], "END_TURN")
+        with self.assertRaises(RuleError) as denied:
+            turn(self.saved, action, {})
+        self.assertEqual(denied.exception.code, "INSUFFICIENT_AP")
+        self.assertEqual(self.saved, before)
+        self.actor.update(ap=5)
+        self.assertEqual(player_auto_step(self.saved)["type"], "ATTACK")
+        turn(self.saved, action, {"hp": 8})
+        self.assertEqual(self.actor["ap"], 1)
+        self.assertEqual(action_log(self.saved)[-1]["apCost"], 4)
+
+    def test_battle_prices_default_only_for_absent_fields(self):
+        from app.domain.action_points import battle_action_costs
+
+        self.assertEqual(battle_action_costs({}), dict(basicAttackApCost=3, guardApCost=1))
+        for price in (True, None, 0, -1, 2.5, "3"):
+            with self.assertRaises(ValueError):
+                battle_action_costs(dict(actionPoints=dict(basicAttackApCost=price)))
+            self.saved.update(basicAttackApCost=price)
+            with self.assertRaises(ValueError):
+                player_auto_step(self.saved)
 
     def test_guard_checks_saved_price_before_clearing_links_or_recording_actions(self):
         self.saved.update(guardApCost=2, participants=["hero", "partner"], actorIndex=0)

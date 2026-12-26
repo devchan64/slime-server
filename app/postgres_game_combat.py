@@ -1,7 +1,7 @@
 """공개 원장으로 구성하는 1인 필드 전투. 실행 중인 전투는 시작 시점의 수치를 사용한다."""
 from operator import itemgetter
 from slime_engine.targeting import ATTACK_RANGE, PROTECTED_BY_ID, PROTECTING_ID, in_attack_range, preferred_target
-from app.domain.action_points import AP, AP_COST, ATTACK_COST, GUARD_COST, RECOVERY_PENALTY, guard_cost
+from app.domain.action_points import AP, AP_COST, RECOVERY_PENALTY, basic_attack_cost, battle_action_costs, guard_cost
 from app.domain.battle_footprint import APPEARANCE, ID, POSITION, UNITS
 from app.domain.battle_stats import (
     BASIC_ATTACK_AVAILABLE, EQUIPMENT,
@@ -255,7 +255,7 @@ def start(player, field, monster, now):
     battle = dict(
         id=str(uuid4()),
         format=FORMAT,
-        guardApCost=GUARD_COST,
+        **battle_action_costs(catalog()),
         status=BATTLE_ACTIVE,
         version=0,
         turnId=1,
@@ -394,7 +394,8 @@ def wear_support_weapon(battle: dict, unit: dict) -> None:
 def automatic_action(battle, actor, target):
     reachable = in_range(actor, actor["position"], target)
     pattern = actor.get("automaticPattern")
-    ap = actor.get(AP, ATTACK_COST)
+    attack_cost = basic_attack_cost(battle)
+    ap = actor.get(AP, attack_cost)
     role = actor.get("storyCombatRole")
     if role == companions.GUARD_ONLY:
         return companions.GUARD_ONLY
@@ -407,7 +408,7 @@ def automatic_action(battle, actor, target):
         return choice or (APPROACH_ACTION if not reachable and ap > 0 else escort_ai.END_TURN)
     if not pattern:
         if reachable:
-            return game_states.ACTION_ATTACK if ap >= ATTACK_COST else escort_ai.END_TURN
+            return game_states.ACTION_ATTACK if ap >= attack_cost else escort_ai.END_TURN
         return APPROACH_ACTION if ap > 0 else escort_ai.END_TURN
     require(
         isinstance(pattern, dict)
@@ -435,7 +436,7 @@ def automatic_action(battle, actor, target):
             choice = skill_choice(battle, actor, rule)
             if choice:
                 return choice
-        if (action == game_states.ACTION_ATTACK and ap < ATTACK_COST) or (action == APPROACH_ACTION and ap <= 0):
+        if (action == game_states.ACTION_ATTACK and ap < attack_cost) or (action == APPROACH_ACTION and ap <= 0):
             continue
         if (
             action == "END_TURN"
@@ -524,7 +525,7 @@ def automatic_turn(battle, actor, targets, guard=False):
             record_action(battle, index, "END_TURN")
         return 0
     if AP in actor:
-        actor[AP] -= ATTACK_COST
+        actor[AP] -= basic_attack_cost(battle)
     target, multiplier = hit_target(battle, target)
     victim = battle["units"].index(target)
     damage = strike(battle, actor, target, target.get(GUARDING, False) or (guard and victim == 0), multiplier)
@@ -545,10 +546,10 @@ def clear_previous_guard(battle):
 
 def turn(battle, action, data):
     require(action.turnId == battle["turnId"], rule_codes.STALE_TURN, "현재 턴을 확인하세요.")
-    # 방어 거절 시 이전 턴의 보호 관계와 동료 배치를 그대로 둔다.
-    cost = ATTACK_COST if action.type == game_states.ACTION_ATTACK else 0
-    if action.type == escort_ai.GUARD:
-        cost = guard_cost(battle)
+    # 비용 부족으로 거절할 때는 이전 턴의 보호 관계와 동료 배치를 그대로 둔다.
+    cost = 0
+    if action.type in (game_states.ACTION_ATTACK, escort_ai.GUARD):
+        cost = basic_attack_cost(battle) if action.type == game_states.ACTION_ATTACK else guard_cost(battle)
         current = battle[UNITS][battle.get(ACTOR_INDEX, 0)]
         require(AP not in current or current[AP] >= cost, rule_codes.INSUFFICIENT_AP, "행동력이 부족합니다.")
     companions.restore_party(battle)
@@ -562,12 +563,9 @@ def turn(battle, action, data):
     ap_before = hero.get(AP)
     movement = None
     hit = {}
-    if AP in hero:
+    if AP in hero and action.type == MOVE_ACTION:
         # 이동의 실제 기본 비용은 경로가 확정된 뒤 목적지마다 검사한다.
-        if action.type == MOVE_ACTION:
-            require(hero[AP] > 0, rule_codes.INSUFFICIENT_AP, "행동력이 부족합니다.")
-        elif action.type == game_states.ACTION_ATTACK:
-            require(hero[AP] >= cost, rule_codes.INSUFFICIENT_AP, "행동력이 부족합니다.")
+        require(hero[AP] > 0, rule_codes.INSUFFICIENT_AP, "행동력이 부족합니다.")
     if action.type == "SKILL":
         definition = hero.get("battleSkillActions", {}).get(action.actionId)
         require(definition, rule_codes.SKILL_UNAVAILABLE, "장착 스킬을 확인하세요.")

@@ -4,7 +4,7 @@ from app.story_playback import (
     current as current,
 )
 from app.domain.vitality import maximum_health
-from app.domain.action_points import GUARD_AP_COST, GUARD_COST
+from app.domain.action_points import battle_action_costs
 from app import rule_codes
 from app.domain import game_states
 
@@ -384,7 +384,7 @@ def begin_battle(db, player, field, scene, state, encounter, now, fields):
         "storySceneId": scene,
         "storyRequest": state.current_request_id,
         "startedAt": now,
-        GUARD_AP_COST: GUARD_COST,
+        **battle_action_costs(catalog()),
         "equipmentWearPolicy": catalog()["wear"].copy(),
     }
     from app.postgres_game_movement import initialize_movement
