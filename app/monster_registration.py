@@ -1,0 +1,161 @@
+"""신규 종의 등록 후보를 격리된 원장에서 검사하고 편집 서비스용 변경 묶음을 만든다."""
+import argparse
+from hashlib import sha256
+import json
+import yaml
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from app.config_documents import UniqueMappingYamlLoader, read_managed_yaml_document
+from app.content_release import approved_ledger, collect, fingerprint
+
+APPROVAL_PATH = "deploy/game-ledger.json"
+LEDGER_DIRECTORY = "ledger"
+DOCUMENT_PATTERN = "*.yaml"
+SPECIES_INDEX = "ledger/monsters/index.yaml"
+ENCOUNTER_INDEX = "ledger/monster_encounters/index.yaml"
+DROP_INDEX = "ledger/monsters/drops.yaml"
+MATERIAL_INDEX = "ledger/items/materials/index.yaml"
+SKILL_INDEX = "ledger/monsters/skills.yaml"
+DISSECTION_POLICY = "ledger/monsters/dissection.yaml"
+GUILD_PRICES = "ledger/economy/guild-material-prices.yaml"
+ACHIEVEMENTS = ("ledger/achievements/index.yaml", "ledger/achievements/species-hunts.yaml")
+SPAWN_DIRECTORY = "ledger/monster_spawns/maps"
+INCLUDES = "includes"
+MONSTERS = "monsters"
+ENCOUNTERS = "encounters"
+DROPS = "species"
+MATERIALS = "materials"
+MATERIAL_ID = "materialId"
+SPECIES_ID = "speciesId"
+ENCOUNTER_ID = "encounterId"
+
+
+ENTRY_DIRECTORY = "entries"
+SPECIES_DIRECTORY = "species"
+DROP_DIRECTORY = "drop_species"
+DATA = "data"
+PROFILES = "profiles"
+DIFFICULTY = "difficultyBySpecies"
+PRICES = "prices"
+HUNT_GROUP = "achievements"
+
+
+def validate_additions(before, after, keys: tuple[str, ...], allowed: set[str]):
+    """허용한 키만 추가하고 기존 항목, 버전, 다른 분류가 그대로인지 확인한다."""
+    if keys:
+        key = keys[0]
+        if {**after, key: before[key]} != before:
+            raise ValueError("등록 대상 외 분류 변경")
+        validate_additions(before[key], after[key], keys[1:], allowed)
+    elif not set(after).difference(before) <= allowed or after | before != after:
+        raise ValueError("기존 항목 변경 또는 등록 범위 밖 추가")
+
+
+def registration_paths(root: Path, species: str, field: str) -> set[str]:
+    """경로는 종과 실제 드롭 재료에서 도출한다. 기존 종과 다른 맵은 변경 대상에서 제외한다."""
+    def data(name):
+        path = root / name
+        if path.resolve() != root.resolve() / name:
+            raise ValueError("원장 링크를 사용할 수 없습니다.")
+        return read_managed_yaml_document(path)[1]
+
+    def included(index, group, key, folder):
+        if not key or not all(part.isascii() and part.isalnum() for part in key.split("-")):
+            raise ValueError("등록 키를 확인하세요.")
+        relative = data(index)[INCLUDES][group][key]
+        if relative != f"{folder}/{key}.yaml":
+            raise ValueError(f"등록 경로 불일치 {key}")
+        return str(Path(index).parent / relative)
+
+    if not all(value and all(part.isascii() and part.isalnum() for part in value.split("-"))
+               for value in (species, field)):
+        raise ValueError("종과 필드 ID를 확인하세요.")
+    spawn = f"{SPAWN_DIRECTORY}/{field}.yaml"
+    encounter = included(ENCOUNTER_INDEX, ENCOUNTERS, species, ENTRY_DIRECTORY)
+    drop = included(DROP_INDEX, DROPS, species, DROP_DIRECTORY)
+    if data(encounter)[SPECIES_ID] != species or not any(row[ENCOUNTER_ID] == species for row in data(spawn)):
+        raise ValueError("조우와 필드 연결을 확인하세요.")
+    paths = {SPECIES_INDEX, ENCOUNTER_INDEX, DROP_INDEX, MATERIAL_INDEX, SKILL_INDEX,
+             DISSECTION_POLICY, GUILD_PRICES, *ACHIEVEMENTS, spawn, encounter, drop,
+             included(SPECIES_INDEX, MONSTERS, species, SPECIES_DIRECTORY)}
+    for item in data(drop)[MATERIALS]:
+        paths.add(included(MATERIAL_INDEX, MATERIALS, item[MATERIAL_ID], ENTRY_DIRECTORY))
+    for suffix in ("", "-10", "-100"):
+        paths.add(f"ledger/achievements/general/general-hunt-{species}{suffix}.yaml")
+    return paths
+
+
+def prepare_registration(files: dict[str, bytes], candidate: Path, species: str, field: str) -> dict[str, bytes]:
+    """후보가 기존 문서를 삭제하거나 관리 ID를 교체하면 발행 전에 거절한다."""
+    allowed = registration_paths(candidate, species, field)
+    approved = json.loads(files[APPROVAL_PATH])
+    if f"ledger/monsters/species/{species}.yaml" in approved:
+        raise ValueError("이미 등록된 종입니다.")
+    material_ids = {Path(name).stem for name in allowed if Path(name).parent == Path(MATERIAL_INDEX).parent / ENTRY_DIRECTORY}
+    hunt_ids = {f"general-hunt-{species}{suffix}" for suffix in ("", "-10", "-100")}
+    groups = {
+        SPECIES_INDEX: ((INCLUDES, MONSTERS), {species}),
+        ENCOUNTER_INDEX: ((INCLUDES, ENCOUNTERS), {species}),
+        DROP_INDEX: ((INCLUDES, DROPS), {species}),
+        SKILL_INDEX: ((PROFILES,), {species}),
+        DISSECTION_POLICY: ((DIFFICULTY,), {species}),
+        MATERIAL_INDEX: ((INCLUDES, MATERIALS), material_ids),
+        GUILD_PRICES: ((PRICES,), material_ids),
+        **{name: ((INCLUDES, HUNT_GROUP), hunt_ids) for name in ACHIEVEMENTS},
+    }
+    changes = {}
+    for path in (candidate / LEDGER_DIRECTORY).rglob(DOCUMENT_PATTERN):
+        name = path.relative_to(candidate).as_posix()
+        if path.is_symlink() or not path.resolve().is_relative_to(candidate.resolve()):
+            raise ValueError("원장 링크를 사용할 수 없습니다.")
+        body = path.read_bytes()
+        if files.get(name) == body:
+            continue
+        if name not in allowed:
+            raise ValueError(f"등록 범위 밖 변경 {name}")
+        identifier, data = read_managed_yaml_document(path)
+        if name in approved:
+            original = yaml.load(files[name], Loader=UniqueMappingYamlLoader)[DATA]
+            if name in groups:
+                validate_additions(original, data, *groups[name])
+            elif name == f"{SPAWN_DIRECTORY}/{field}.yaml":
+                if data[:-1] != original or data[-1][ENCOUNTER_ID] != species:
+                    raise ValueError("기존 배치 변경")
+            else:
+                raise ValueError("기존 개별 문서 변경")
+        if approved.setdefault(name, identifier) != identifier:
+            raise ValueError(f"기존 관리 ID 변경 {name}")
+        changes[name] = body
+    changes[APPROVAL_PATH] = (json.dumps(approved, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode()
+    with TemporaryDirectory() as directory:
+        root = Path(directory)
+        merged = files | changes
+        for name in [*approved, APPROVAL_PATH]:
+            destination = root / name
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            destination.write_bytes(merged[name])
+        approved_ledger(root)
+    return changes
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("candidate", type=Path)
+    parser.add_argument("species")
+    parser.add_argument("field")
+    parser.add_argument("output", type=Path)
+    args = parser.parse_args()
+    files = collect()
+    changes = prepare_registration(files, args.candidate, args.species, args.field)
+    args.output.mkdir(exist_ok=False)
+    for name, body in changes.items():
+        destination = args.output / name
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_bytes(body)
+    print(json.dumps(dict(baseline=fingerprint(files), target=fingerprint(files | changes),
+                          changes={name: sha256(body).hexdigest() for name, body in changes.items()})))
+
+
+if __name__ == "__main__":
+    main()
