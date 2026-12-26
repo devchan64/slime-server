@@ -4,6 +4,7 @@ from app.domain.battle_footprint import SIZE
 from app.domain.field_terrain import overlaps_safe_zone
 from app.domain.map_obstacles import object_obstacles
 import argparse
+from slime_engine.facing import DEFAULT_FACING
 from slime_engine.geometry import distance as distance, point as point
 from slime_engine.terrain import enumerate_bridge_cells
 import random
@@ -75,7 +76,7 @@ def create_monsters(name, groups, encounters, terrain, spawn, cells, sizes=None,
             if slots is not None:
                 slots[mid] = dict(group=group, index=i, encounter=encounter)
             pos = dict(column=cell[0], row=cell[1])
-            monster = dict(id=mid, monsterInstanceId=str(uuid4()), position=pos, facing="row_positive",
+            monster = dict(id=mid, monsterInstanceId=str(uuid4()), position=pos, facing=DEFAULT_FACING,
                            disposition=group["disposition"], state="AVAILABLE", until=0, battleId=None,
                            movement=dict(group["movement"], origin=pos.copy(), nextAt=0, turn=0))
             if group.get("encounterId"):

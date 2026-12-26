@@ -27,3 +27,19 @@ class MapTests(TestCase):
         position = dict(column=3, row=3)
         self.assertTrue(overlaps_safe_zone(position, "large", terrain, spawn))
         self.assertFalse(overlaps_safe_zone(position, "medium", terrain, spawn))
+
+    def test_waypoints_require_reverse_link_and_walkable_edges(self):
+        from app.waypoints import waypoint_arrival
+
+        source = dict(id="a", columns=4, rows=3, blocked=[])
+        gate = dict(id="exit", column=3, row=1, direction="east", target="b", targetWaypointId="entry")
+        reverse = dict(id="entry", column=0, row=2, direction="west", target="a", targetWaypointId="exit")
+        destination = dict(id="b", columns=3, rows=4, blocked=[], connections=[reverse])
+        self.assertEqual(waypoint_arrival(source, gate, destination), dict(column=0, row=2))
+        destination["blocked"].append(dict(column=0, row=2))
+        with self.assertRaisesRegex(ValueError, "통행"):
+            waypoint_arrival(source, gate, destination)
+        destination["blocked"].clear()
+        reverse.update(direction="south", row=3)
+        with self.assertRaisesRegex(ValueError, "반대 방향"):
+            waypoint_arrival(source, gate, destination)

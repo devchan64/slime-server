@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 
 from app.rule_errors import require
+from slime_engine.facing import DOWN, FACING_VECTORS, LEFT, RIGHT, UP, dominant_facing
 from slime_engine.geometry import bounded_neighbors
 from slime_engine.routes import visible_region
 
@@ -17,7 +18,8 @@ INSTANCE = "DEPOT"
 ESCAPE_INSPECT = "step-02"
 ENTRY_CELL = {key: ENTRY[key] for key in ("column", "row")}
 SIGHT_RADIUS = 3
-DIRECTIONS = {NORTH: (0, -1), SOUTH: (0, 1), EAST: (1, 0), WEST: (-1, 0)}
+BEARINGS = {UP: NORTH, DOWN: SOUTH, RIGHT: EAST, LEFT: WEST}
+DIRECTIONS = {code: FACING_VECTORS[key] for key, code in BEARINGS.items()}
 ROWS = (
     "#############",
     "#...#I.G.A..#",
@@ -136,7 +138,8 @@ def project(result, data, scene, step_id, steps):
         rows[y][x] = WALL
     x, y = cell
     tx, ty = POINTS[target]
-    bearing = (EAST if tx > x else WEST) if abs(tx - x) > abs(ty - y) else (SOUTH if ty > y else NORTH)
+    # 창고 안내는 대각선에서 행 방향을 우선한다.
+    bearing = BEARINGS.get(dominant_facing(tx - x, ty - y, prefer_columns=False))
     maze = dict(instance=INSTANCE, x=x, y=y, revision=revision, target=target, hint=hint, moves=moves,
                 facing=saved.get("facing", EAST), cellOpen=scene in (PURSUIT, ESCAPE),
                 bearing=None if (tx, ty) in visible else bearing, partitions=sorted(closed & visible),

@@ -18,9 +18,11 @@ from app.rule_errors import require
 from app.domain import game_states
 from app.domain.field_terrain import HEIGHT_MOVEMENT, MOVEMENT_VERSION, RAMP_MOVEMENT, TERRAIN, overlaps_safe_zone
 from app.domain.vitality import SPAWN
-from slime_engine.facing import facing_toward
+from slime_engine.facing import DOWN, FACING_VECTORS, LEFT, RIGHT, UP, facing_toward
 
 ROAD = "road"
+ROAM_ORDER = (UP, RIGHT, DOWN, LEFT)
+TURN = "turn"
 
 
 def can_step(field, start, end):
@@ -97,8 +99,9 @@ def roam(world, field, now):
             continue
         if movement["nextAt"]:
             x, y = point(monster["position"])
-            for offset in range(4):
-                dx, dy = ((0, -1), (1, 0), (0, 1), (-1, 0))[(movement["turn"] + offset) % 4]
+            for offset in range(len(ROAM_ORDER)):
+                direction = ROAM_ORDER[(movement[TURN] + offset) % len(ROAM_ORDER)]
+                dx, dy = FACING_VECTORS[direction]
                 pos = dict(column=x + dx, row=y + dy)
                 if (
                     point(pos) not in field.get("spawn_cells", field["cells"])
@@ -114,7 +117,7 @@ def roam(world, field, now):
                 occupied.add(point(pos))
                 monster.update(facing=facing_toward(monster["position"], pos), position=pos)
                 break
-            movement["turn"] += 1
+            movement[TURN] += 1
         movement["nextAt"] = now + random.uniform(0.6, 1.4) * movement["interval"]
         changed = True
     return changed

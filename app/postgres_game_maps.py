@@ -1,7 +1,9 @@
 """잠금 에셋으로 필드·도시의 이동 가능 위치와 양방향 연결을 구성한다."""
 from app import rule_codes
 from app.domain.map_obstacles import object_obstacles
+from slime_engine.facing import DOWN, FACING_VECTORS, LEFT, RIGHT, UP
 from slime_engine.geometry import rectangle_cells
+from slime_engine.layout import CONNECTIONS, DIRECTION, TARGET, edge_position, matches_direction
 
 from app.rule_errors import RuleError
 from app.waypoints import waypoint_arrival
@@ -10,7 +12,8 @@ BUILDING_ORIGIN = "origin"
 BUILDING_WIDTH = "width"
 BUILDING_HEIGHT = "height"
 WORLD_UNAVAILABLE = rule_codes.WORLD_UNAVAILABLE
-TOWER_NEIGHBORS = ((0, 1), (1, 0), (0, -1), (-1, 0))
+TOWER_NEIGHBORS = tuple(FACING_VECTORS[key] for key in (DOWN, RIGHT, UP, LEFT))
+EDGE_OFFSET = "edgeOffset"
 
 
 def safe_start_position(field):
@@ -52,18 +55,9 @@ INITIAL_MAPS = frozenset(
 
 
 def gates_for(terrain, gates):
-    width, height = terrain["columns"], terrain["rows"]
     connections = []
-    for gate in gates["connections"]:
-        side, offset = gate["direction"], gate["edgeOffset"]
-        if offset == "center":
-            offset = (width if side in ("north", "south") else height) // 2
-        x, y = {
-            "west": (0, offset),
-            "east": (width - 1, offset),
-            "north": (offset, 0),
-            "south": (offset, height - 1),
-        }[side]
+    for gate in gates[CONNECTIONS]:
+        x, y = edge_position(terrain, gate[DIRECTION], gate[EDGE_OFFSET])
         connections.append(dict(gate, column=x, row=y))
     return connections
 
@@ -125,7 +119,7 @@ def town_map(name, layout, properties, facility_index):
         "tiles": layout["terrainRows"],
         "codes": dict(d="dry-soil-branches", s="stone", g="grass", p="paving", w="water",
                       h="shallow-water", q="deep-water", r="reed-bed", v="gravel", b="boulder"),
-        "connections": layout["connections"],
+        "connections": layout[CONNECTIONS],
         "facilities": facilities,
         "spawn": {"startPoint": layout["startPoint"], "safeRadius": width + height},
         "slots": {},
@@ -144,12 +138,12 @@ def link_maps(maps, cities, policy):
             if (x, y) not in field["cells"]
         ]
         guards = []
-        for gate in field["connections"]:
-            dest = gate["target"]
+        for gate in field[CONNECTIONS]:
+            dest = gate[TARGET]
             if town:
                 reverse = [
                     g
-                    for g in maps[dest]["connections"]
+                    for g in maps[dest][CONNECTIONS]
                     if g["target"] == name and g.get("targetWaypointId", gate["id"]) == gate["id"]
                 ]
                 if len(reverse) != 1:
@@ -172,7 +166,7 @@ def link_maps(maps, cities, policy):
             rows=height,
             blocked=blocked,
             safeTown=town,
-            connections=field["connections"],
+            connections=field[CONNECTIONS],
             guardCenters=guards,
             facilities=field.get("facilities", []),
             terrainRows=field["tiles"],
@@ -180,8 +174,8 @@ def link_maps(maps, cities, policy):
             **field["spawn"],
         )
     for field in maps.values():
-        for gate in field["connections"]:
-            waypoint_arrival(field["view"], gate, maps[gate["target"]]["view"])
+        for gate in field[CONNECTIONS]:
+            waypoint_arrival(field["view"], gate, maps[gate[TARGET]]["view"])
 
 
 def attach_world_catalog(fields, asset):
@@ -192,7 +186,6 @@ def attach_world_catalog(fields, asset):
     layout = asset("world-map.yaml")["maps"]
     if fields.keys() != names.keys() or fields.keys() != layout.keys():
         raise ValueError("월드맵 이름과 표시 대상 불일치")
-    offsets = dict(west=(-1, 0), east=(1, 0), north=(0, -1), south=(0, 1))
     if len({(n["column"], n["row"]) for n in layout.values()}) != len(fields):
         raise ValueError("월드맵 위치 중복")
     for key, field in fields.items():
@@ -201,11 +194,10 @@ def attach_world_catalog(fields, asset):
         base = dict(id=key, name=translations["ko"], nameTranslations=translations,
                     safeTown=field["view"]["safeTown"])
         links = []
-        for gate in field["connections"]:
-            other = layout[gate["target"]]
-            delta = [other[k] - node[k] for k in ("column", "row")]
-            reverse = fields[gate["target"]]["connections"]
-            if (tuple((d > 0) - (d < 0) for d in delta) != offsets[gate["direction"]]
+        for gate in field[CONNECTIONS]:
+            other = layout[gate[TARGET]]
+            reverse = fields[gate[TARGET]][CONNECTIONS]
+            if (not matches_direction(node, other, gate[DIRECTION])
                     or not any(r["target"] == key and r["id"] == gate["targetWaypointId"]
                                and r["targetWaypointId"] == gate["id"] for r in reverse)):
                 raise ValueError(f"월드맵 연결 오류 {key}/{gate['id']}")
@@ -220,15 +212,15 @@ def attach_world_catalog(fields, asset):
     for field in fields.values():
         view = field["view"]
         connections = []
-        for gate in field["connections"]:
-            destination = fields[gate["target"]]["worldV2"]
+        for gate in field[CONNECTIONS]:
+            destination = fields[gate[TARGET]]["worldV2"]
             connections.append(dict(
                 gate,
                 targetName=destination["name"],
                 targetNameTranslations=destination["nameTranslations"],
                 targetSafeTown=destination["safeTown"],
             ))
-        view["connections"] = connections
+        view[CONNECTIONS] = connections
         for guard in view["guardCenters"]:
             city = fields[guard["cityId"]]["worldV2"]
             guard["name"] = f'{city["name"]} 경비센터'

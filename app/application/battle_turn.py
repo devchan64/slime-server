@@ -22,6 +22,7 @@ from app.postgres_game_inventory import wear_weapon
 from app.postgres_game_maps import safe_start_position
 from app.postgres_game_story import finish_story_battle
 from app.postgres_game_support import deploy, settle_support
+from slime_engine.facing import DEFAULT_FACING
 from slime_engine.geometry import distance, point
 from app.rule_errors import require
 from app.domain import game_states
@@ -285,7 +286,7 @@ def respawn(world, field, now):
             position=pos,
             state=game_states.MONSTER_AVAILABLE,
             until=0,
-            facing="row_positive",
+            facing=DEFAULT_FACING,
             disposition=group["disposition"],
             movement=dict(group["movement"], origin=pos.copy(), nextAt=0, turn=0),
         )

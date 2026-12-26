@@ -23,6 +23,7 @@ from app.postgres_game_maps import safe_start_position
 from app.postgres_game_population import check_seat
 from app.postgres_game_progression import allocate, grow_skill
 from app.postgres_game_recovery import first_aid, rest, settle, sync_town
+from slime_engine.facing import DEFAULT_FACING
 from slime_engine.geometry import point
 from app.repositories.commands import record_command
 from app.rule_errors import require
@@ -105,7 +106,7 @@ def create(db, pid, body, fields, now):
         position=pos,
         lastPosition=pos,
         lastMapId=name,
-        fieldFacing="row_positive",
+        fieldFacing=DEFAULT_FACING,
         battleId=None,
         partyId=None,
         requiresStartSpawn=True,
