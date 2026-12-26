@@ -1,7 +1,7 @@
 """플레이어와 동료의 체력 한도, 필드 휴식의 시간·위치 규칙."""
 
 from .health_precision import HEALTH_POINT_FRACTION_SCALE, read_health_hundredths
-from slime_engine.geometry import grid_distance
+from slime_engine.field_spawn import SAFE_RADIUS as SAFE_RADIUS, START_POINT as START_POINT, in_safe_zone
 from .player_precision import ATTRIBUTE_POINT_FRACTION_SCALE
 
 BASE_HEALTH = 5
@@ -11,8 +11,6 @@ ACTIVITY_LIMIT_SECONDS = 300
 SECONDS_PER_MINUTE = 60
 SAFE_ZONE_MULTIPLIER = 2
 SPAWN = "spawn"
-START_POINT = "startPoint"
-SAFE_RADIUS = "safeRadius"
 
 
 def maximum_health(body_hundredths: int) -> int:
@@ -40,5 +38,5 @@ def elapsed_rest_minutes(start: float, now: float, deadline: float) -> int:
 def recovery_hundredths(body: int, field: dict, position: dict) -> int:
     """분당 회복량도 0.01 HP 단위다. 안전 지대 경계는 내부에 포함한다."""
     spawn = field[SPAWN]
-    safe = grid_distance(position, spawn[START_POINT]) <= spawn[SAFE_RADIUS]
+    safe = in_safe_zone(position, spawn)
     return body * (SAFE_ZONE_MULTIPLIER if safe else 1)

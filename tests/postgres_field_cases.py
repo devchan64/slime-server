@@ -64,3 +64,41 @@ class FieldSteps(TestCase):
             sample.assert_called_once_with(10000)
             receipt = data["lastMovementCost"]
             self.assertEqual((receipt["roll"], receipt["appliedExtraCost"], data["fp"]), (9999, 1, 2))
+
+
+class FieldRoamingTests(TestCase):
+    def setUp(self):
+        self.field = dict(terrain=dict(columns=4, rows=1), edges=set(),
+                          cells={(x, 0) for x in range(4)}, sizes=dict(a="small", b="small"),
+                          spawn=dict(startPoint=dict(column=3, row=0), safeRadius=0))
+
+    def monster(self, key, x, next_at=1):
+        pos = dict(column=x, row=0)
+        return dict(id=key, state="AVAILABLE", position=pos,
+                    movement=dict(mode="ROAM", origin=pos.copy(), radius=1, interval=5, nextAt=next_at, turn=0))
+
+    def test_initial_schedule_and_blocked_turn_advance_differently(self):
+        from app.field_movement import roam
+
+        monster = self.monster("a", 0, next_at=0)
+        world = dict(monsters=[monster])
+        self.field["spawn_cells"] = set()
+        with patch("app.field_movement.random.uniform", return_value=1) as draw:
+            self.assertTrue(roam(world, self.field, 1))
+            self.assertEqual(monster["movement"]["turn"], 0)
+            self.assertFalse(roam(world, self.field, 5))
+            self.assertTrue(roam(world, self.field, 6))
+            self.assertEqual(draw.call_count, 2)
+        self.assertEqual(monster["movement"]["turn"], 1)
+        self.assertEqual(monster["movement"]["nextAt"], 11)
+        self.assertEqual(monster["position"], dict(column=0, row=0))
+
+    def test_lower_id_claims_only_open_cell_before_later_monster(self):
+        from app.field_movement import roam
+
+        a, b = self.monster("a", 0), self.monster("b", 2)
+        with patch("app.field_movement.random.uniform", return_value=1):
+            self.assertTrue(roam(dict(monsters=[b, a]), self.field, 1))
+        self.assertEqual(a["position"], dict(column=1, row=0))
+        self.assertEqual(b["position"], dict(column=2, row=0))
+        self.assertEqual(b["movement"]["turn"], 1)

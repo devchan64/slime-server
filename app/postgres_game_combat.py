@@ -3,7 +3,7 @@ from operator import itemgetter
 from slime_engine.targeting import ATTACK_RANGE, PROTECTED_BY_ID, PROTECTING_ID, in_attack_range, preferred_target
 from app.domain.action_points import AP, AP_COST, ATTACK_COST, RECOVERY_PENALTY
 from slime_engine.costs import BATTLE_STEP_AP
-from app.domain.battle_footprint import APPEARANCE, ID, UNITS
+from app.domain.battle_footprint import APPEARANCE, ID, POSITION, UNITS
 from app.domain.battle_stats import (
     BASIC_ATTACK_AVAILABLE, EQUIPMENT,
     ATTACK_PERCENT, ATTACK_VALUE, BODY, DEFENSE_VALUE, GUARDING, HP, HP_OFFSET, MAIN_HAND, SUPPORT_LEVEL,
@@ -34,7 +34,8 @@ from app.postgres_game_tactics import (
     health_threshold, hit_target, recover_ap, release_broken_links, skill_choice,
 )
 from app.postgres_game_world import field_visuals
-from slime_engine.geometry import point, distance
+from slime_engine.field_spawn import in_safe_zone
+from app.domain.vitality import SPAWN
 from app.rule_errors import RuleError, require
 from slime_engine.battlefield import EXPLICIT_LAYOUT, OBSTACLE_LAYOUT, validate_explicit_field, validate_obstacle_links
 from slime_engine.spawn import select_battle_positions, spawn_positions
@@ -208,8 +209,7 @@ def eligible(data, field):
         and data.get("attributes", {}).get("body")
         and "hp" in data
         and read_health_hundredths(data) > 0
-        and distance(point(data["position"]), point(field["spawn"]["startPoint"]))
-        > field["spawn"]["safeRadius"]
+        and not in_safe_zone(data[POSITION], field[SPAWN])
     )
 
 

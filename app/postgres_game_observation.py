@@ -16,6 +16,8 @@ from app.postgres_game_scouting_history import (
     record_scouting_attempt_result,
 )
 from slime_engine.geometry import distance, point
+from slime_engine.field_spawn import in_safe_zone
+from app.domain.vitality import SPAWN
 from app.rule_errors import require
 from app.domain import game_states
 from app.domain.health_precision import read_health_hundredths
@@ -36,8 +38,7 @@ def rules():
 
 
 def safe(field, position):
-    spawn = field["spawn"]
-    return distance(point(position), point(spawn["startPoint"])) <= spawn["safeRadius"]
+    return in_safe_zone(position, field[SPAWN])
 
 
 def skill_location(db, player, fields):

@@ -6,6 +6,7 @@ from app.domain.map_obstacles import OBJECTS, TEXTURE, field_blocked_edges, obje
 import argparse
 from slime_engine.billboard import display_record
 from slime_engine.facing import DEFAULT_FACING
+from slime_engine.field_spawn import spawn_candidates
 from slime_engine.field import OBJECT_KIND, WARD_TOWER, tower_cells
 from slime_engine.geometry import COLUMNS, ROWS, board_cells, distance as distance, point as point
 from slime_engine.terrain import BRIDGES, ELEVATIONS, FIELD_BLOCKED_TILES as BLOCKED, field_blocked_cells
@@ -24,6 +25,11 @@ from app.terrain_costs import field_cost_view, release_costs
 
 FIELD_TILE_CODES = "field_tiles/codes.yaml"
 TOWER_TEXTURE = "ward-tower-v1"
+PLACEMENT = "placement"
+PLACEMENT_TYPE = "type"
+PLACEMENT_RANDOM = "RANDOM"
+POSITIONS = "positions"
+COUNT = "count"
 
 
 def field_cells(terrain, tiles, gates, codes, properties):
@@ -38,14 +44,14 @@ def field_cells(terrain, tiles, gates, codes, properties):
 
 
 def create_monsters(name, groups, encounters, terrain, spawn, cells, sizes=None, slots=None):
-    fixed = [point(p) for g in groups for p in g["placement"].get("positions", [])]
+    fixed = [point(p) for g in groups for p in g[PLACEMENT].get(POSITIONS, [])]
     if len(set(fixed)) != len(fixed):
         raise ValueError(f"고정 위치 중복 {name}")
     free = cells - set(fixed)
     monsters = []
     ids = set()
     for group in groups:
-        placement = group["placement"]
+        placement = group[PLACEMENT]
         kind = group["kind"]
         encounter = encounters[group.get("encounterId", kind)]
         size = encounter[SIZE]
@@ -54,12 +60,11 @@ def create_monsters(name, groups, encounters, terrain, spawn, cells, sizes=None,
             x, y = cell
             return overlaps_safe_zone(dict(column=x, row=y), size, terrain, spawn)
 
-        if placement["type"] == "FIXED":
-            positions = list(map(point, placement["positions"]))
-        elif placement["type"] == "RANDOM" and placement["count"] > 0:
-            center = point(placement["center"])
-            choices = sorted(c for c in free if distance(c, center) <= placement["radius"] and not safe_overlap(c))
-            positions = random.sample(choices, placement["count"])
+        if placement[PLACEMENT_TYPE] == game_states.PLACEMENT_FIXED:
+            positions = list(map(point, placement[POSITIONS]))
+        elif placement[PLACEMENT_TYPE] == PLACEMENT_RANDOM and placement[COUNT] > 0:
+            choices = sorted(spawn_candidates(free, placement, size, terrain, spawn))
+            positions = random.sample(choices, placement[COUNT])
             free.difference_update(positions)
         else:
             raise ValueError(f"잘못된 배치 {name}")

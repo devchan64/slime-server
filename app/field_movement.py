@@ -2,11 +2,14 @@
 
 import random
 import secrets
+from functools import partial
+from operator import itemgetter
 
 from app import rule_codes
 from app.postgres_game_points import recover
 from slime_engine.costs import BASIS_POINTS, charge_step
-from slime_engine.geometry import distance, point
+from slime_engine.geometry import point
+from slime_engine.field_spawn import ROAM_ORDER as ROAM_ORDER, TURN, roam_destination
 from slime_engine.terrain import (
     permits_field_step,
     enumerate_bridge_cells as enumerate_bridge_cells,
@@ -15,20 +18,26 @@ from slime_engine.terrain import (
 )
 from app.rule_errors import require
 from app.domain import game_states
-from app.domain.field_terrain import TERRAIN, overlaps_safe_zone
+from app.domain.field_terrain import CELLS, TERRAIN, monster_spawn_cells
+from app.domain.battle_footprint import ID, POSITION
 from slime_engine.battlefield import TILES
 from slime_engine.terrain_costs import FP, field_tile_at
 from app.domain.vitality import SPAWN
-from slime_engine.facing import DOWN, FACING_VECTORS, LEFT, RIGHT, UP, facing_toward
+from slime_engine.facing import facing_toward
 
 LAST_MOVEMENT_COST = "lastMovementCost"
 COST_VERSION = "costVersion"
 CODES = "codes"
 COSTS = "costs"
-CELLS = "cells"
 EDGES = "edges"
-ROAM_ORDER = (UP, RIGHT, DOWN, LEFT)
-TURN = "turn"
+MONSTERS = "monsters"
+MOVEMENT = "movement"
+SIZES = "sizes"
+STATE = "state"
+MOVEMENT_MODE = "mode"
+ROAM = "ROAM"
+NEXT_AT = "nextAt"
+INTERVAL = "interval"
 
 
 def can_step(field: dict, start: dict, end: dict) -> bool:
@@ -76,41 +85,32 @@ def charge(field, name, data, pos, now, request_id):
     )
 
 
-def roam(world, field, now):
+def roam(world: dict, field: dict, now: float) -> bool:
+    """ID 순으로 점유를 갱신한다. 첫 예약은 이동하지 않고, 막힌 회차도 다음 방향과 시각으로 넘긴다."""
     changed = False
-    occupied = {point(m["position"]) for m in world["monsters"]}
-    for monster in sorted(world["monsters"], key=lambda m: m["id"]):
-        movement = monster.get("movement", {})
-        size = field["sizes"].get(monster["id"])
+    occupied = {point(monster[POSITION]) for monster in world[MONSTERS]}
+    for monster in sorted(world[MONSTERS], key=itemgetter(ID)):
+        movement = monster.get(MOVEMENT, {})
+        size = field[SIZES].get(monster[ID])
         if (
             not size
-            or monster["state"] != game_states.MONSTER_AVAILABLE
-            or movement.get("mode") != "ROAM"
-            or movement["nextAt"] > now
-            or movement["interval"] <= 0
+            or monster[STATE] != game_states.MONSTER_AVAILABLE
+            or movement.get(MOVEMENT_MODE) != ROAM
+            or movement[NEXT_AT] > now
+            or movement[INTERVAL] <= 0
         ):
             continue
-        if movement["nextAt"]:
-            x, y = point(monster["position"])
-            for offset in range(len(ROAM_ORDER)):
-                direction = ROAM_ORDER[(movement[TURN] + offset) % len(ROAM_ORDER)]
-                dx, dy = FACING_VECTORS[direction]
-                pos = dict(column=x + dx, row=y + dy)
-                if (
-                    point(pos) not in field.get("spawn_cells", field[CELLS])
-                    or point(pos) in occupied
-                    or not can_step(field, monster["position"], pos)
-                ):
-                    continue
-                if distance(point(pos), point(movement["origin"])) > movement["radius"]:
-                    continue
-                if overlaps_safe_zone(pos, size, field[TERRAIN], field[SPAWN]):
-                    continue
-                occupied.discard((x, y))
-                occupied.add(point(pos))
-                monster.update(facing=facing_toward(monster["position"], pos), position=pos)
-                break
+        if movement[NEXT_AT]:
+            start = monster[POSITION]
+            destination = roam_destination(
+                start, movement, size, field[TERRAIN], field[SPAWN],
+                allowed=monster_spawn_cells(field), occupied=occupied, can_step=partial(can_step, field),
+            )
+            if destination is not None:
+                occupied.discard(point(start))
+                occupied.add(point(destination))
+                monster.update(facing=facing_toward(start, destination), position=destination)
             movement[TURN] += 1
-        movement["nextAt"] = now + random.uniform(0.6, 1.4) * movement["interval"]
+        movement[NEXT_AT] = now + random.uniform(0.6, 1.4) * movement[INTERVAL]
         changed = True
     return changed

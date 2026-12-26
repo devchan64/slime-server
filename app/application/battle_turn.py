@@ -27,12 +27,13 @@ from slime_engine.geometry import distance, point
 from app.rule_errors import require
 from app.domain import game_states
 from app.domain.battle_footprint import SIZE
-from app.domain.field_terrain import TERRAIN, overlaps_safe_zone
+from app.domain.field_terrain import TERRAIN, monster_spawn_cells
+from slime_engine.field_spawn import spawn_candidates
 from app.domain.health_precision import read_health_hundredths, write_health_hundredths
 from app.domain.player import advance_version
 from app.domain.player_precision import read_attribute_hundredths
 from app.domain.rewards import COINS, apply_currency_reward
-from app.domain.vitality import maximum_health, reached_recovery_threshold
+from app.domain.vitality import SPAWN, maximum_health, reached_recovery_threshold
 
 
 def save_world(db, channel, world):
@@ -266,16 +267,9 @@ def respawn(world, field, now):
                 for p in s["group"]["placement"].get("positions", [])
             )
             occupied.update((point(m["position"]), point(m["movement"]["origin"])))
-            center = point(placement["center"])
+            free = monster_spawn_cells(field) - occupied
             size = slot["encounter"][SIZE]
-            spawn = field["spawn"]
-            choices = []
-            for x, y in field.get("spawn_cells", field["cells"]) - occupied:
-                if distance((x, y), center) > placement["radius"]:
-                    continue
-                candidate = dict(column=x, row=y)
-                if not overlaps_safe_zone(candidate, size, field[TERRAIN], spawn):
-                    choices.append((x, y))
+            choices = spawn_candidates(free, placement, size, field[TERRAIN], field[SPAWN])
             if not choices:
                 continue
             x, y = random.choice(choices)
