@@ -731,12 +731,12 @@
         "cart-signal": {
           "kind": "scene",
           "alt": "수레에 쌓인 짐 위로 활짝 편 손바닥이 보인다.",
-          "asset": "cs-garam-ep00-art-020-v1"
+          "asset": "cs-garam-ep00-art-020-main"
         },
         "last-wheel": {
           "kind": "scene",
           "alt": "짐수레의 뒷바퀴가 굽이를 지나고 도윤이 뒤를 돌아본다.",
-          "asset": "cs-garam-ep00-art-021-v1"
+          "asset": "cs-garam-ep00-art-021-main"
         },
         "worn-map": {
           "kind": "scene",
@@ -746,7 +746,7 @@
         "palm-mark": {
           "kind": "scene",
           "alt": "유나의 손바닥 한가운데에 붉은 자국이 한 줄 남아 있다.",
-          "asset": "cs-garam-ep00-art-022-v1"
+          "asset": "cs-garam-ep00-art-022-main"
         },
         "return-road": {
           "kind": "scene",
@@ -1034,17 +1034,17 @@
         "rear-guard": {
           "kind": "scene",
           "alt": "도윤이 칼자루에 손을 얹고 길 오른쪽의 슬라임 둘을 경계한다. 유나는 수레 옆에서 짐을 정리한다.",
-          "asset": "cs-garam-ep00-art-023-v1"
+          "asset": "cs-garam-ep00-art-023-main"
         },
         "stuck-wagon": {
           "kind": "scene",
           "alt": "길가 웅덩이에 수레 뒷바퀴가 빠지고 유나가 나귀의 고삐를 잡고 돌아본다.",
-          "asset": "cs-garam-ep00-art-027-v1"
+          "asset": "cs-garam-ep00-art-027-main"
         },
         "doyun-relief": {
           "kind": "scene",
           "alt": "도윤이 이마를 닦으며 웃고 뒤로 짐수레가 멀어진다.",
-          "asset": "cs-garam-ep00-art-025-v1"
+          "asset": "cs-garam-ep00-art-025-main"
         },
         "return-road": {
           "kind": "scene",
@@ -1054,12 +1054,12 @@
         "grass-leaf": {
           "kind": "scene",
           "alt": "도윤이 편 손바닥에 길게 찢긴 풀잎이 놓여 있다.",
-          "asset": "cs-garam-ep00-art-026-v1"
+          "asset": "cs-garam-ep00-art-026-main"
         },
         "back-to-back": {
           "kind": "scene",
           "alt": "주인공과 도윤이 등을 맞대고 서로 반대쪽을 경계한다.",
-          "asset": "cs-garam-ep00-art-024-v1"
+          "asset": "cs-garam-ep00-art-024-main"
         }
       }
     },
@@ -1339,31 +1339,31 @@
         "tilted-soup": {
           "kind": "scene",
           "alt": "국물이 한쪽으로 쏠린 그릇 옆에 도윤이 빈 그릇을 내민다.",
-          "asset": "cs-garam-ep00-art-028-v1"
+          "asset": "cs-garam-ep00-art-028-main"
         },
         "compass-away": {
           "kind": "scene",
           "alt": "도윤이 그릇 자국이 남은 돌자리 옆에서 나침반을 챙긴다.",
-          "asset": "cs-garam-ep00-art-032-v1"
+          "asset": "cs-garam-ep00-art-032-main"
         },
         "prop-bowl": {
           "kind": "scene",
           "alt": "도윤이 국그릇을 살짝 들고 먼저 괸 돌 옆에 두 번째 납작돌을 밀어 넣는다.",
-          "asset": "cs-garam-ep00-art-030-v1"
+          "asset": "cs-garam-ep00-art-030-main"
         },
         "soup-rest": {
           "kind": "scene",
           "alt": "납작돌 두 개를 괸 국그릇이 반듯해지고 파 몇 조각이 가운데에 떠 있다.",
-          "asset": "cs-garam-ep00-art-031-v1"
+          "asset": "cs-garam-ep00-art-031-main"
         },
         "doyun-relief": {
           "kind": "scene",
           "alt": "도윤이 이마를 닦으며 웃고 뒤로 짐수레가 멀어진다.",
-          "asset": "cs-garam-ep00-art-025-v1"
+          "asset": "cs-garam-ep00-art-025-main"
         },
         "doyun-compass": {
           "alt": "열린 나침반 뚜껑의 경첩 옆에 평행한 수리 자국 두 줄이 보인다.",
-          "asset": "cs-garam-ep00-art-029-v1"
+          "asset": "cs-garam-ep00-art-029-main"
         }
       }
     },
@@ -3690,7 +3690,7 @@
         },
         "doyun-compass": {
           "alt": "열린 나침반 뚜껑의 경첩 옆에 평행한 수리 자국 두 줄이 보인다.",
-          "asset": "cs-garam-ep00-art-029-v1"
+          "asset": "cs-garam-ep00-art-029-main"
         },
         "door-glint": {
           "kind": "scene",
@@ -7228,7 +7228,7 @@
         "shelter-cups": {
           "kind": "scene",
           "alt": "갈대가 보이는 창가에 담요와 김이 오르는 두 잔이 놓여 있다.",
-          "asset": "cs-garam-ep00-art-078-v1"
+          "asset": "cs-garam-ep00-art-078-main"
         },
         "shelter-roster": {
           "kind": "scene",
@@ -7782,7 +7782,7 @@
         "shelter-cups": {
           "kind": "scene",
           "alt": "갈대가 보이는 창가에 담요와 김이 오르는 두 잔이 놓여 있다.",
-          "asset": "cs-garam-ep00-art-078-v1"
+          "asset": "cs-garam-ep00-art-078-main"
         },
         "interview-map": {
           "kind": "scene",
@@ -10241,15 +10241,15 @@
   },
   "assets": {
     "meadow-first-light-v1": {
-      "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-001-v1.webp",
+      "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-001-main.webp",
       "sha256": "3b467fe195e78061169d0ad446ba4ad4f1e1b7a8d0607d4688cd066652df73fc"
     },
     "meadow-dewdrop-v1": {
-      "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-002-v1.webp",
+      "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-002-main.webp",
       "sha256": "8d59a389d2e816c112744598f1bf5ddf0c938f6af4ab082d60d34f6d979a8850"
     },
     "meadow-slime-crossing-v1": {
-      "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-003-v1.webp",
+      "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-003-main.webp",
       "sha256": "e1503437bb4aa9870b2a4c02007865d62b673b4b04d4f72f750ad1f408a84a6d"
     },
     "meadow-cart-tracks-v1": {
@@ -10257,11 +10257,11 @@
       "sha256": "e091e362c8d0f6cc01ca54d7282b8fc8bcf669491d553a214d057acd238f4486"
     },
     "iseulon-approach-v1": {
-      "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-005-v1.webp",
+      "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-005-main.webp",
       "sha256": "0dcb24ee6841963ccae4342754d8c44c5ddeb6d6499915a83dc9a40d647a4f6a"
     },
     "iseulon-courtyard-v1": {
-      "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-006-v1.webp",
+      "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-006-main.webp",
       "sha256": "e6121484a2d4fe60badef78f275c90168f86dab1a11dd0fce2ac640ef07c9713"
     },
     "iseulon-doyun-greeting-v1": {
@@ -10288,64 +10288,64 @@
       "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-017-main.webp",
       "sha256": "aa426a509e9155bd3b778bb661faf112e9c5dbb108ac9542703cae6a2647e425"
     },
-    "cs-garam-ep00-art-020-v1": {
-      "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-020-v1.webp",
+    "cs-garam-ep00-art-020-main": {
+      "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-020-main.webp",
       "sha256": "64f3bb1635455c1394d7f6a542106ec38fac12b8e490fc077da255de78971dfe"
     },
-    "cs-garam-ep00-art-021-v1": {
-      "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-021-v1.webp",
+    "cs-garam-ep00-art-021-main": {
+      "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-021-main.webp",
       "sha256": "79b619f37883bda975f6a066c447312fa258154ff8d43cc771c999b6c03da74d"
     },
     "cs-garam-ep00-art-018-main": {
       "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-018-main.webp",
       "sha256": "9c9cf4ff0d42782f10fbc9b2086bf3f2cdef405190d4711ce069a8243a301201"
     },
-    "cs-garam-ep00-art-022-v1": {
-      "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-022-v1.webp",
+    "cs-garam-ep00-art-022-main": {
+      "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-022-main.webp",
       "sha256": "c4123a333b7d956391a8165b6c1b628f3c975093ba876ddf1a02c3c2b61d12aa"
     },
     "cs-garam-ep00-art-004-main": {
       "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-004-main.webp",
       "sha256": "e091e362c8d0f6cc01ca54d7282b8fc8bcf669491d553a214d057acd238f4486"
     },
-    "cs-garam-ep00-art-023-v1": {
-      "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-023-v1.webp",
+    "cs-garam-ep00-art-023-main": {
+      "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-023-main.webp",
       "sha256": "f17af2b5dac16b6cb636f4635a75523b7bc6a2b614ca396d6c7c95596c0ccf99"
     },
-    "cs-garam-ep00-art-027-v1": {
-      "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-027-v1.webp",
+    "cs-garam-ep00-art-027-main": {
+      "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-027-main.webp",
       "sha256": "3fcb54c8d71cc25bcb63bdfd76b370ce676b330c4b8a5383e8b3eb99f2194df3"
     },
-    "cs-garam-ep00-art-025-v1": {
-      "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-025-v1.webp",
+    "cs-garam-ep00-art-025-main": {
+      "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-025-main.webp",
       "sha256": "fab1f792ea2452d51a4c81275c94bf05cb7458805fb743a33b3bd273932ac256"
     },
-    "cs-garam-ep00-art-026-v1": {
-      "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-026-v1.webp",
+    "cs-garam-ep00-art-026-main": {
+      "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-026-main.webp",
       "sha256": "6bd4087bc5c9319d85a18ddbf6433a207d069336c7de95efc252fc18f192d18c"
     },
-    "cs-garam-ep00-art-024-v1": {
-      "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-024-v1.webp",
+    "cs-garam-ep00-art-024-main": {
+      "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-024-main.webp",
       "sha256": "9e0b6ccf828c8a21ff772da29d01567f65c8ce5e9895bf5e103e03d8abee0856"
     },
-    "cs-garam-ep00-art-028-v1": {
-      "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-028-v1.webp",
+    "cs-garam-ep00-art-028-main": {
+      "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-028-main.webp",
       "sha256": "d04f3bbc3fb20e11243b3c8583d68b4c4ba95db79159af3ae1345e733a51d90c"
     },
-    "cs-garam-ep00-art-032-v1": {
-      "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-032-v1.webp",
+    "cs-garam-ep00-art-032-main": {
+      "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-032-main.webp",
       "sha256": "a1f98084e5ac01c8af50b527571caf2f5c75ad1acc521d7c219c6e8990c9a97f"
     },
-    "cs-garam-ep00-art-030-v1": {
-      "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-030-v1.webp",
+    "cs-garam-ep00-art-030-main": {
+      "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-030-main.webp",
       "sha256": "61b3d1ea5cc597f1f4474afff6ddcddf668592a1d8e6d751f649a0094ed52ee2"
     },
-    "cs-garam-ep00-art-031-v1": {
-      "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-031-v1.webp",
+    "cs-garam-ep00-art-031-main": {
+      "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-031-main.webp",
       "sha256": "3f6791345660614aea9e799bbf0c58b623b83633ff335d971aee9024d39d6437"
     },
-    "cs-garam-ep00-art-029-v1": {
-      "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-029-v1.webp",
+    "cs-garam-ep00-art-029-main": {
+      "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-029-main.webp",
       "sha256": "31d007accdb645373eb71871a5ef2e24f3c389fb29a26007849b998d6e87586e"
     },
     "cs-garam-ep00-art-087-main": {
@@ -10724,8 +10724,8 @@
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-118-main.webp",
       "sha256": "e6f6cd5a7933dfe022fb3edda3fbb107df40c99836b261420a4bb3ee5f0fe34c"
     },
-    "cs-garam-ep00-art-078-v1": {
-      "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-078-v1.webp",
+    "cs-garam-ep00-art-078-main": {
+      "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-078-main.webp",
       "sha256": "12a7f156754d292ed438cb153cad956619ea5175a5774c4e329740345c7266a0"
     },
     "cs-garam-ep01-art-115-main": {
