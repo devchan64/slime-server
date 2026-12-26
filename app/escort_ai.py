@@ -1,4 +1,6 @@
 """전투에 저장된 사거리·스킬·지형만으로 호위자의 다음 한 행동을 예측한다."""
+from app.domain import battle_priorities
+from app.domain.battle_priorities import escort_priority as escort_priority
 from app.domain.game_states import ACTION_ATTACK as ATTACK, ACTION_MOVE as MOVE, ACTION_END_TURN as END_TURN
 from app.domain.action_points import AP, AP_COST, MAX_AP, ATTACK_COST, GUARD_COST, basic_attack_cost, guard_cost, next_turn_ap
 from app.domain.battle_stats import BASIC_ATTACK_AVAILABLE
@@ -21,7 +23,7 @@ from app.postgres_game_tactics import (
 from slime_engine.geometry import grid_distance, within_range
 from slime_engine.escort import (
     DamageCaps, Forecast, GuardRisks, attacks_in_range, guard_risks, guard_step,
-    ThreatenedAlly, interception_step, threat_count, threatened_allies,
+    interception_step, threat_count, threatened_allies,
 )
 from slime_engine.targeting import ATTACK_RANGE, in_attack_range, skill_range
 from app.domain.battle_footprint import BATTLEFIELD, ID, POSITION
@@ -145,17 +147,15 @@ def approach_ally(
     if budget < 1 or gap(actor[POSITION], ally[POSITION]) > budget + 1:
         return None
     candidates = routes(battle, actor, limit=budget, conservative=True)
-    step = guard_step(candidates, ally, battle[BATTLEFIELD], budget_ap=budget, threats=threats)
+    step = guard_step(
+        candidates, ally, battle[BATTLEFIELD], budget_ap=budget, threats=threats,
+        order=battle_priorities.guard_route,
+    )
     return EscortStep(step) if step is not None else None
 
 
 def healing_choice(battle, actor, allies):
     return automatic_healing(battle, actor, [actor, *allies], actor[SKILL_ACTIONS])
-
-
-def escort_priority(candidate: ThreatenedAlly) -> tuple:
-    """체력 비율이 낮은 아군부터 보호하고 동률이면 공격 가능한 적이 많은 쪽을 택한다."""
-    return candidate.health_ratio, -candidate.threats
 
 
 def escort_choice(battle, actor, allies, enemies, actions, raon):
@@ -238,6 +238,7 @@ def interception(battle, actor, allies, enemies):
         movement=movement_limit,
         can_enter=can_enter_formation,
         approach=approach_enemy,
+        order=battle_priorities.interception,
     )
     if step is not None:
         return EscortStep(step)

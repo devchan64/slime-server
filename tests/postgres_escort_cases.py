@@ -6,6 +6,7 @@ from unittest import TestCase
 from unittest.mock import patch
 
 from app import escort_ai
+from app.domain import battle_priorities
 from app.postgres_game_combat import automatic_action, automatic_turn, player_auto_step
 from app.guard_links import release_broken_links
 from app.postgres_game_tactics import GUILD_THRUST, equip_guild_novice, hit_target
@@ -114,6 +115,36 @@ class EscortTests(TestCase):
         self.assertEqual(self.choice()[0], "escort_rally_guard")
         self.hero["protectedById"] = "another"
         self.assertNotIsInstance(self.choice(), tuple)
+
+    def test_guard_route_order_can_ignore_threats_at_equal_cost(self):
+        self.actor.update(position=cell(0), ap=6)
+        self.hero.update(position=cell(2, 1))
+        self.enemy.update(position=cell(5))
+
+        def choose():
+            return escort_ai.approach_ally(
+                self.battle, self.actor, self.hero, "escort_protect", lambda pos: int(pos == cell(2)),
+            ).position
+
+        self.assertEqual(choose(), cell(0, 1))
+        with patch.object(battle_priorities, "guard_route", lambda route: (route.cost,)):
+            self.assertEqual(choose(), cell(1))
+        self.assertEqual(choose(), cell(0, 1))
+
+    def test_interception_order_can_prefer_a_specific_enemy(self):
+        self.hero.update(position=cell(2, 1))
+        self.actor.update(position=cell(2))
+        self.enemy.update(position=cell(0), move=3)
+        other = dict(self.enemy, id="other", position=cell(5))
+        self.battle["units"].append(other)
+
+        def choose():
+            return escort_ai.interception(self.battle, self.actor, [self.hero], [self.enemy, other]).position
+
+        self.assertEqual(choose(), cell(1))
+        with patch.object(battle_priorities, "interception", lambda plan: (plan.enemy is not other,)):
+            self.assertEqual(choose(), cell(3))
+        self.assertEqual(choose(), cell(1))
 
     def test_protection_approach_requires_usable_adjacent_skill(self):
         self.hero.update(hp=4)

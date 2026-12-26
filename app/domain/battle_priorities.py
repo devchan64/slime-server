@@ -2,6 +2,7 @@
 
 from fractions import Fraction
 
+from slime_engine.escort import GuardRoute, Interception, ThreatenedAlly
 from slime_engine.targeting import AttackOption, RecoveryChoice, SkillTarget
 
 from .action_points import AP_COST
@@ -28,3 +29,18 @@ def recovery(choice: RecoveryChoice, restored: int) -> tuple[int, int, str, str]
 def skill_target(candidate: SkillTarget) -> tuple[Fraction | int, int, str]:
     """아군은 체력 비율이 낮은 순서다. 적은 같은 우선순위로 들어와 거리부터 비교한다."""
     return candidate.priority, candidate.steps, candidate.unit[ID]
+
+
+def escort_priority(candidate: ThreatenedAlly) -> tuple[Fraction, int]:
+    """체력 비율이 낮은 아군부터 보호하고 동률이면 공격 가능한 적이 많은 쪽을 택한다."""
+    return candidate.health_ratio, -candidate.threats
+
+
+def guard_route(route: GuardRoute) -> tuple[int, int, int]:
+    """보호·방어 비용을 확보한 경로 중 위협이 적은 도착 칸을 우선한다."""
+    return route.threats, route.cost, len(route.path)
+
+
+def interception(candidate: Interception) -> tuple[bool, int, str]:
+    """대형에 들어온 적을 먼저 저지하고 같은 조건이면 접근 비용과 대상 ID로 고른다."""
+    return candidate.early, candidate.cost, candidate.priority
