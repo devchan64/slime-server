@@ -13,7 +13,7 @@ from app.postgres_game_combat import (
 from app.postgres_game_documents import citizenship_summary, permit_summary
 from app.postgres_game_inventory import bag, catalog
 from app.postgres_game_points import FP_MAX
-from app.postgres_game_progression import growth_quotes
+from app.postgres_game_progression import SKILL_BASELINES, growth_quotes
 from app.postgres_game_observation import exploration_options, scouting_options
 from app.combat_stats import SKILLS
 from app.player_rest import MODE
@@ -159,6 +159,7 @@ def snapshot(db, session, player):
             "coins",
             "version",
             "attributes",
+            SKILL_BASELINES,
             "cp",
             "sp",
             "achievementSeasonId",
