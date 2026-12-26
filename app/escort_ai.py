@@ -1,6 +1,6 @@
 """전투에 저장된 사거리·스킬·지형만으로 호위자의 다음 한 행동을 예측한다."""
 from app.domain.game_states import ACTION_ATTACK as ATTACK, ACTION_MOVE as MOVE, ACTION_END_TURN as END_TURN
-from app.domain.action_points import AP, AP_COST, MAX_AP, ATTACK_COST, GUARD_COST, basic_attack_cost, guard_cost
+from app.domain.action_points import AP, AP_COST, MAX_AP, ATTACK_COST, GUARD_COST, basic_attack_cost, guard_cost, next_turn_ap
 from app.domain.battle_stats import BASIC_ATTACK_AVAILABLE, EQUIPMENT, MAIN_HAND, REQUIRED_EQUIPMENT
 from app.combat_stats import CATEGORY, DURABILITY, SLOTS
 from app.domain.battle_stats import ATTACK_VALUE, DEFENSE_VALUE, GUARDING, hit_damage
@@ -46,14 +46,26 @@ def gap(a, b):
     return grid_distance(a, b)
 
 
-def attack_options(enemy, *, attack_ap=ATTACK_COST):
-    """구 사본에서 사거리 정보가 없는 공격은 위협으로 추정하지 않는다."""
-    if (enemy.get(BASIC_ATTACK_AVAILABLE, True) and enemy.get(MAX_AP, attack_ap) >= attack_ap
+def forecast_enemy_ap(enemy: dict, battle: dict | None) -> int | None:
+    """적 행동 직전의 회복을 예측한다. 잔액이 없는 구 사본은 기존 최대치 추정을 유지한다."""
+    if battle is not None and AP in enemy and MAX_AP in enemy:
+        return next_turn_ap(enemy, battle)
+    return enemy.get(MAX_AP)
+
+
+def attack_options(enemy, *, attack_ap=ATTACK_COST, battle=None):
+    """AP 정보가 전혀 없는 구 사본은 기본 공격만 비용 제한 없이 고려한다."""
+    budget = forecast_enemy_ap(enemy, battle)
+    if battle is not None:
+        attack_ap = basic_attack_cost(battle)
+    if (enemy.get(BASIC_ATTACK_AVAILABLE, True) and (budget is None or budget >= attack_ap)
             and enemy.get(ATTACK_RANGE) and ATTACK_VALUE in enemy):
         yield (*enemy[ATTACK_RANGE], None)
+    if budget is None:
+        return
     weapon = enemy.get(EQUIPMENT, {}).get(SLOTS, {}).get(MAIN_HAND)
     for skill in enemy.get(SKILL_ACTIONS, {}).values():
-        if skill[EFFECT] not in DAMAGE_EFFECTS or skill[AP_COST] > enemy.get(MAX_AP, 0):
+        if skill[EFFECT] not in DAMAGE_EFFECTS or skill[AP_COST] > budget:
             continue
         required = skill.get(REQUIRED_EQUIPMENT)
         if required and (not weapon or not weapon[DURABILITY] or weapon[CATEGORY] != required):
@@ -151,7 +163,7 @@ def escort_priority(candidate: ThreatenedAlly) -> tuple:
 
 def escort_choice(battle, actor, allies, enemies, actions, raon):
     attack_ap = basic_attack_cost(battle)
-    forecasts = [(unit, list(attack_options(unit, attack_ap=attack_ap))) for unit in enemies]
+    forecasts = [(unit, list(attack_options(unit, battle=battle))) for unit in enemies]
     threats = partial(threat_count, forecasts)
 
     def available(effect, ally):
@@ -206,9 +218,14 @@ def interception(battle, actor, allies, enemies):
     def approach_enemy(enemy: dict):
         return approach(battle, actor, [enemy], [actor[ATTACK_RANGE]])
 
+    def movement_limit(enemy: dict) -> int:
+        if MOVE_DISTANCE in enemy:
+            return enemy[MOVE_DISTANCE]
+        return max(0, forecast_enemy_ap(enemy, battle) or 0)
+
     step = interception_step(
         actor, allies, enemies, formation_distance=FORMATION_DISTANCE,
-        movement=lambda enemy: enemy.get(MOVE_DISTANCE, enemy.get(MAX_AP, 0)),
+        movement=movement_limit,
         approach=approach_enemy,
     )
     if step is not None:

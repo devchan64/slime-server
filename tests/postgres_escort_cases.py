@@ -129,6 +129,30 @@ class EscortTests(TestCase):
         board["blocked"] = [cell(1)]
         self.assertEqual(self.choice()[0], "escort_rally_guard")
 
+    def test_guard_forecast_uses_enemy_balance_and_penalty_without_consuming_them(self):
+        self.battle.update(apRecoveryPolicyVersion=2, recoveryBasisPoints=5000)
+        self.enemy.update(ap=1, maxAp=5, nextTurnApRecoveryPenalty=1)
+        self.assertEqual(self.choice(), "ATTACK")
+        self.enemy.update(ap=2)
+        self.assertEqual(self.choice()[0], "escort_protect")
+        self.battle.update(apRecoveryPolicyVersion=1, recoveryBasisPoints=4000)
+        self.assertEqual(self.choice(), "ATTACK")
+        self.enemy.update(basicAttackAvailable=False, battleSkillActions=dict(
+            shot=dict(effect="physical_damage", apCost=2, minimumRange=2, maximumRange=2,
+                      powerBasisPoints=10000)))
+        self.assertEqual(self.choice(), "ATTACK")
+        self.enemy.update(nextTurnApRecoveryPenalty=0)
+        self.assertEqual(self.choice()[0], "escort_protect")
+
+    def test_interception_fallback_respects_enemy_recovery(self):
+        self.enemy.update(position=cell(5), range=[1, 1], ap=0, maxAp=6)
+        self.battle.update(apRecoveryPolicyVersion=2, recoveryBasisPoints=4000)
+        self.assertEqual(self.choice(), "GUARD")
+        self.enemy.update(ap=1)
+        self.assertEqual(self.choice().position, cell(2))
+        self.enemy.update(ap=-3, move=3)
+        self.assertEqual(self.choice().position, cell(2))
+
     def test_attack_skill_uses_max_ap_and_usable_equipment(self):
         skill = dict(effect="physical_damage", requiredEquipment="longsword", minimumRange=2,
                      maximumRange=2, apCost=3, powerBasisPoints=10000, requiresFeedingAnatomy=True)
