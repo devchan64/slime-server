@@ -2,12 +2,13 @@
 from app.domain import game_states
 
 from app.story_companions import display_fields
-from app.postgres_game_movement import routes
+from app.postgres_game_movement import BATTLEFIELD, routes
 from app.postgres_game_tactics import hit_target, skill_choice, skill_damage
-from slime_engine.geometry import distance, point
+from slime_engine.geometry import cells_in_range, point
 from slime_engine.combat import resolve_hit_damage
 
 
+ATTACK_RANGE = "range"
 ALLY = "ally"
 HUMAN = "human"
 
@@ -167,13 +168,8 @@ def restore_result(result, battle, player_id):
 
 
 def basic_options(battle, actor, origin):
-    near, far = actor["range"]
-    board = battle["battlefield"]
-    x, y = point(origin)
-    cells = [dict(column=a, row=b)
-             for b in range(max(0, y-far), min(board["rows"], y+far+1))
-             for a in range(max(0, x-far), min(board["columns"], x+far+1))
-             if near <= distance((x, y), (a, b)) <= far]
+    near, far = actor[ATTACK_RANGE]
+    cells = cells_in_range(origin, battle[BATTLEFIELD], near, far)
     attacks = []
     for target in battle["units"]:
         if target["side"] == "enemy" and target["hp"] > 0 and target["position"] in cells:

@@ -1,5 +1,6 @@
 """잠금 맵과 발행 대상 원장에서 기본 채널을 구성한다."""
 from app.domain import game_states
+from app.domain.map_obstacles import object_obstacles
 import argparse
 from slime_engine.geometry import distance as distance, point as point
 from slime_engine.terrain import enumerate_bridge_cells
@@ -32,10 +33,7 @@ def field_cells(terrain, tiles, gates, codes, properties):
         x, y = point(obj["position"])
         if obj["kind"] == "ward-tower":
             blocked.add((x, y))
-        attrs = obj | properties.get(obj.get("textureKey"), {})
-        if attrs.get("billboardBlocksMovement"):
-            blocked.update((x+i, y+j) for i in range(attrs["groundFootprintColumns"])
-                           for j in range(attrs["groundFootprintRows"]))
+        blocked.update(object_obstacles(obj, properties))
     return {(x, y) for y in range(height) for x in range(width)} - blocked
 
 

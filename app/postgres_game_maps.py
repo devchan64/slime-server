@@ -1,9 +1,14 @@
 """잠금 에셋으로 필드·도시의 이동 가능 위치와 양방향 연결을 구성한다."""
 from app import rule_codes
+from app.domain.map_obstacles import object_obstacles
+from slime_engine.geometry import rectangle_cells
 
 from app.rule_errors import RuleError
 from app.waypoints import waypoint_arrival
 
+BUILDING_ORIGIN = "origin"
+BUILDING_WIDTH = "width"
+BUILDING_HEIGHT = "height"
 WORLD_UNAVAILABLE = rule_codes.WORLD_UNAVAILABLE
 TOWER_NEIGHBORS = ((0, 1), (1, 0), (0, -1), (-1, 0))
 
@@ -106,20 +111,10 @@ def town_map(name, layout, properties, facility_index):
     buildings = [city_building(b, properties, facility_index) for b in layout["buildings"]]
     facilities = []
     for b in buildings:
-        origin = b["origin"]
-        cells.difference_update(
-            (origin["column"] + x, origin["row"] + y) for x in range(b["width"]) for y in range(b["height"])
-        )
+        cells.difference_update(rectangle_cells(b[BUILDING_ORIGIN], b[BUILDING_WIDTH], b[BUILDING_HEIGHT]))
         facilities.append({k: b[k] for k in ("facilityId", "name", "entrance") if k in b})
     for obj in layout.get("objects", []):
-        attrs = obj | properties.get(obj.get("textureKey"), {})
-        if attrs.get("billboardBlocksMovement"):
-            origin = obj["position"]
-            cells.difference_update(
-                (origin["column"] + x, origin["row"] + y)
-                for x in range(attrs["groundFootprintColumns"])
-                for y in range(attrs["groundFootprintRows"])
-            )
+        cells.difference_update(object_obstacles(obj, properties))
     return {
         "name": name,
         "town": True,
