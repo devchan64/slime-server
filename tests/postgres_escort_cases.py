@@ -175,6 +175,28 @@ class EscortTests(TestCase):
         self.assertNotIn("guard", self.actor)
         self.assertEqual(self.battle["spectatorActions"][-1]["action"], "END_TURN")
 
+    def test_interception_respects_explicit_movement_and_ap_fallbacks(self):
+        self.enemy.update(position=cell(5), range=[1, 1], move=2, maxAp=5)
+
+        def intercept():
+            return escort_ai.interception(self.battle, self.actor, [self.hero], [self.enemy])
+
+        self.assertEqual(intercept(), "GUARD")
+        self.enemy["move"] = 3
+        self.assertEqual(intercept().position, cell(2))
+        self.actor["ap"] = 1
+        self.assertEqual(intercept(), "GUARD")
+        self.actor["ap"] = 0
+        self.assertEqual(intercept(), "END_TURN")
+
+    def test_overlapping_enemy_attacks_count_as_one_threat(self):
+        self.enemy.update(maxAp=5, battleSkillActions=dict(
+            ranged=dict(effect="physical_damage", apCost=2, minimumRange=1, maximumRange=3),
+        ))
+        forecasts = [(self.enemy, list(escort_ai.attack_options(self.enemy)))]
+        self.assertEqual(len(forecasts[0][1]), 2)
+        self.assertEqual(escort_ai.threat_count(forecasts, self.hero["position"]), 1)
+
     def test_intercept_stays_near_allies(self):
         self.enemy.update(position=cell(5), range=[1, 1], maxAp=3)
         self.assertEqual(self.choice().position, cell(2))
