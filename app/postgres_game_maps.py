@@ -1,6 +1,6 @@
 """잠금 에셋으로 필드·도시의 이동 가능 위치와 양방향 연결을 구성한다."""
 from app import rule_codes
-from app.domain.field_terrain import HEIGHT_MOVEMENT, TERRAIN
+from app.domain.field_terrain import EDGES, HEIGHT_MOVEMENT, TERRAIN
 from app.domain.map_obstacles import OBJECTS, object_obstacles
 from slime_engine.field import tower_start
 from slime_engine.geometry import COLUMNS, ROWS, board_cells, point, rectangle_cells
@@ -115,7 +115,7 @@ def town_map(name, layout, properties, facility_index):
         "terrain": terrain,
         "buildings": buildings,
         "cells": cells,
-        "edges": set(),
+        EDGES: set(),
         "tiles": layout[TERRAIN_ROWS],
         "codes": dict(TERRAIN_CODES),
         "connections": layout[CONNECTIONS],
@@ -124,6 +124,14 @@ def town_map(name, layout, properties, facility_index):
         "slots": {},
         "sizes": {},
     }
+
+
+def blocked_edge_view(edges: set[frozenset[tuple[int, int]]]) -> list[dict]:
+    """양방향 차단 경계를 좌표 순으로 고정해 같은 지도는 항상 같은 응답을 만든다."""
+    return [
+        dict(start=dict(column=x1, row=y1), end=dict(column=x2, row=y2))
+        for (x1, y1), (x2, y2) in sorted(sorted(edge) for edge in edges)
+    ]
 
 
 def link_maps(maps, cities, policy):
@@ -171,6 +179,9 @@ def link_maps(maps, cities, policy):
             terrainCodes=field["codes"],
             **field["spawn"],
         )
+        # 이전 지도에서 경계가 누락된 경우와 명시적으로 전부 허용한 경우를 구분한다.
+        if EDGES in field:
+            field["view"].update(blockedEdges=blocked_edge_view(field[EDGES]))
     for field in maps.values():
         for gate in field[CONNECTIONS]:
             waypoint_arrival(field["view"], gate, maps[gate[TARGET]]["view"])

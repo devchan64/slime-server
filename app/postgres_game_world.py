@@ -9,7 +9,7 @@ from slime_engine.facing import DEFAULT_FACING
 from slime_engine.field_spawn import spawn_candidates
 from slime_engine.field import OBJECT_KIND, WARD_TOWER, tower_cells
 from slime_engine.geometry import COLUMNS, ROWS, board_cells, distance as distance, point as point
-from slime_engine.terrain import BRIDGES, ELEVATIONS, FIELD_BLOCKED_TILES as BLOCKED, field_blocked_cells
+from slime_engine.terrain import BRIDGES, ELEVATIONS, RAMPS, FIELD_BLOCKED_TILES as BLOCKED, field_blocked_cells
 import random
 from uuid import uuid4
 
@@ -92,7 +92,7 @@ def create_monsters(name, groups, encounters, terrain, spawn, cells, sizes=None,
 def field_visuals(terrain, tiles, properties):
     """이동 판정과 같은 잠금 원장에서 공개 필드의 표시 정보를 구성한다."""
     view = {key: terrain[key] for key in (
-        MOVEMENT_VERSION, ELEVATIONS, BRIDGES, "ambientTint", "terrainEffects",
+        MOVEMENT_VERSION, ELEVATIONS, BRIDGES, RAMPS, "ambientTint", "terrainEffects",
     ) if key in terrain}
     view.update({key: tiles[key] for key in (
         "cliffTextureKey", "cliffOverrides", "groundOverrides", "groundDecals",

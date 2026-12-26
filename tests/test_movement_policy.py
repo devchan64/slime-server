@@ -10,7 +10,8 @@ import yaml
 from app.field_movement import can_step, charge
 from app.postgres_game_movement import approach, move, preview, surface
 from app.rule_errors import RuleError
-from app.postgres_game_world import field_cells
+from app.postgres_game_maps import link_maps
+from app.postgres_game_world import field_cells, field_visuals
 from app.terrain_costs import TERRAIN_COST_LEDGER, release_costs
 
 
@@ -21,6 +22,24 @@ class MovementPolicyTests(TestCase):
 
     def load(self):
         return release_costs({TERRAIN_COST_LEDGER: yaml.safe_dump(self.source).encode()})
+
+    def test_public_edges_and_ramps_match_field_movement(self):
+        start, middle, end = [dict(column=x, row=0) for x in range(3)]
+        terrain = dict(columns=3, rows=1, terrainMovementVersion=1, elevations=[[0, 1, 1]],
+                       ramps=[dict(start=start, end=middle)])
+        field = dict(terrain=terrain, tiles=["ggg"], codes=dict(g="grass"), spawn={}, connections=[],
+                     cells={(0, 0), (1, 0), (2, 0)}, edges={frozenset(((2, 0), (1, 0)))})
+        link_maps(dict(sample=field), {}, {})
+        view = field["view"] | field_visuals(terrain, {}, {})
+        self.assertTrue(can_step(field, start, middle))
+        self.assertEqual(view["ramps"], [dict(start=start, end=middle)])
+        self.assertFalse(can_step(field, middle, end))
+        self.assertFalse(can_step(field, end, middle))
+        self.assertEqual(view["blockedEdges"], [dict(start=middle, end=end)])
+        field["edges"].clear()
+        link_maps(dict(sample=field), {}, {})
+        self.assertEqual(field["view"]["blockedEdges"], [])
+        self.assertTrue(can_step(field, end, middle))
 
     def test_battle_preview_approach_and_charge_share_base_ap(self):
         self.rows["grass"]["ap"].update(baseCost=3, extraChanceBasisPoints=0)

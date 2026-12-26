@@ -10,6 +10,7 @@ from slime_engine.terrain import (
 )
 
 CELLS = "cells"
+EDGES = "edges"
 SPAWN_CELLS = "spawn_cells"
 
 
