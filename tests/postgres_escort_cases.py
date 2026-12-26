@@ -6,7 +6,8 @@ from unittest import TestCase
 
 from app import escort_ai
 from app.postgres_game_combat import automatic_action, automatic_turn, player_auto_step
-from app.postgres_game_tactics import hit_target
+from app.guard_links import release_broken_links
+from app.postgres_game_tactics import GUILD_THRUST, equip_guild_novice, hit_target
 from app.story_companions import companion_unit
 
 
@@ -182,3 +183,25 @@ class EscortTests(TestCase):
         self.actor["position"] = cell(1)
         self.enemy["maxAp"] = 2
         self.assertEqual(self.choice(), "GUARD")
+
+
+class GuardForecastTests(TestCase):
+    def test_intercept_uses_ward_range_and_guards_doubled_defense(self):
+        actor = dict(id="loan:1", owner="loan:1", sourceKind="GUILD", side="ally",
+                     attack=19, position=cell(0))
+        equip_guild_novice(actor)
+        skill = actor["battleSkillActions"][GUILD_THRUST]
+        guard = dict(position=cell(2), defense=2, hp=6)
+        ward = dict(position=cell(1), defense=99)
+        enemies = [(actor, [(1, 1, skill)])]
+        self.assertEqual(escort_ai.incoming_risk(enemies, guard, False, ward), (5, 0))
+        self.assertEqual(guard["position"], cell(2))
+
+    def test_broken_link_does_not_clear_replacement(self):
+        ward = dict(id=1, hp=10, protectedById=3, position=cell(0))
+        guard = dict(id=2, hp=10, protectingId=1, position=cell(1))
+        battle = dict(units=[ward, guard], battlefield=dict(elevations=[[0, 2]]))
+        release_broken_links(battle)
+        self.assertNotIn("protectingId", guard)
+        self.assertEqual(ward["protectedById"], 3)
+        self.assertEqual(hit_target(battle, ward), (ward, 1))

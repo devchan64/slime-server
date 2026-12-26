@@ -1,11 +1,11 @@
 """공개 원장으로 구성하는 1인 필드 전투. 실행 중인 전투는 시작 시점의 수치를 사용한다."""
 from operator import itemgetter
-from slime_engine.targeting import ATTACK_RANGE, in_attack_range, preferred_target
+from slime_engine.targeting import ATTACK_RANGE, PROTECTED_BY_ID, PROTECTING_ID, in_attack_range, preferred_target
 from app.domain.action_points import AP, AP_COST, ATTACK_COST, RECOVERY_PENALTY
 from slime_engine.costs import BATTLE_STEP_AP
 from app.domain.battle_footprint import APPEARANCE, ID, UNITS
 from app.domain.battle_stats import (
-    ATTACK_PERCENT, ATTACK_VALUE, BODY, DEFENSE_VALUE, HP, MAIN_HAND, SUPPORT_LEVEL,
+    ATTACK_PERCENT, ATTACK_VALUE, BODY, DEFENSE_VALUE, GUARDING, HP, MAIN_HAND, SUPPORT_LEVEL,
     WEAR_LOSS, WEAR_POLICY, exact_hp, hit_damage, monster_attack, roll_weapon_wear,
 )
 from app.domain.rewards import COINS
@@ -527,7 +527,7 @@ def clear_previous_guard(battle):
         return
     for unit in battle["units"]:
         if unit["side"] == "ally" and not battle.get("continuingTurn"):
-            for key in ("protectingId", "protectedById", "guard"):
+            for key in (PROTECTING_ID, PROTECTED_BY_ID, GUARDING):
                 unit.pop(key, None)
 
 

@@ -5,7 +5,7 @@ from app.domain.battle_stats import (
 )
 from slime_engine.costs import BASIS_POINTS, scale_amount
 from app.guard_links import (
-    adjacent as adjacent,
+    PROTECT, RALLY, SWAP, adjacent as adjacent, hit_target as hit_target,
     release_broken_links as release_broken_links,
 )
 
@@ -16,10 +16,10 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from app.battle_damage import roll_attack_damage
 from app.postgres_game_inventory import catalog
-from app.domain.battle_footprint import size_rank
+from app.domain.battle_footprint import ID, size_rank
 from app.postgres_game_movement import BATTLEFIELD, POSITION, occupied
 from slime_engine.geometry import cardinal_step, distance, grid_distance, point, within_range
-from slime_engine.targeting import skill_range
+from slime_engine.targeting import PROTECTED_BY_ID, PROTECTING_ID, skill_range
 from slime_engine.battle_routes import advance_unit
 from slime_engine.costs import CARRY_OVER_POLICY, recovered_ap
 from app.domain.action_points import AP, MAX_AP, RECOVERY_PENALTY, RECOVERY_POLICY
@@ -121,34 +121,19 @@ def capture_tactics(unit, data):
         if action["status"] == "confirmed"
         and action["skillId"] in loadout
         and skills.get(action["skillId"], 0) >= action["requiredLevel"]
-        and action["effect"]
+        and action[EFFECT]
         in (
             "physical_damage",
             "magic_damage",
             "healing",
             "physical_drain",
-            "protect",
-            "rally_guard",
-            "swap_positions",
+            PROTECT,
+            RALLY,
+            SWAP,
         )
         and (not action["requiresFeedingAnatomy"] or data.get("feedingAnatomy") is True)
     }
     unit.update(ap=maximum, maxAp=maximum, spiritHundredths=spirit, battleSkillActions=actions)
-
-
-def hit_target(battle, target):
-    guard = target.get("protectedById")
-    if guard:
-        for unit in battle["units"]:
-            if (
-                unit["id"] == guard
-                and unit.get("protectingId") == target["id"]
-                and unit["hp"]
-                and unit["side"] == target["side"]
-                and adjacent(battle, unit, target)
-            ):
-                return unit, 2
-    return target, 1
 
 
 def skill_choice(battle, actor, rule):
@@ -161,10 +146,10 @@ def skill_choice(battle, actor, rule):
     weapon = actor["equipment"]["slots"].get("main_hand")
     if required and (not weapon or weapon["category"] != required or not weapon["currentDurability"]):
         return None
-    effect = action["effect"]
+    effect = action[EFFECT]
     healing = effect == "healing"
-    friendly = healing or effect in ("protect", "rally_guard", "swap_positions")
-    if effect == "swap_positions" and battle.get("swapTurn") == battle["turnId"]:
+    friendly = healing or effect in (PROTECT, RALLY, SWAP)
+    if effect == SWAP and battle.get("swapTurn") == battle["turnId"]:
         return None
     options = []
     for target in battle["units"]:
@@ -175,13 +160,13 @@ def skill_choice(battle, actor, rule):
         steps = grid_distance(actor[POSITION], target[POSITION])
         if not within_range(steps, *skill_range(action)):
             continue
-        if effect in ("protect", "swap_positions") and not adjacent(battle, actor, target):
+        if effect in (PROTECT, SWAP) and not adjacent(battle, actor, target):
             continue
-        if effect == "protect" and any(
-            u.get("protectingId") or u.get("protectedById") for u in (actor, target)
+        if effect == PROTECT and any(
+            u.get(PROTECTING_ID) or u.get(PROTECTED_BY_ID) for u in (actor, target)
         ):
             continue
-        if effect == "rally_guard" and target.get("guard"):
+        if effect == RALLY and target.get("guard"):
             continue
         if friendly:
             fraction = Fraction(exact_hp(target), target["maxHp"])
@@ -236,19 +221,19 @@ def skill_damage(actor: dict, action: dict, target: dict, multiplier: int, *, in
 
 def execute_skill(battle, actor, action, target, action_id, *, hit=None):
     actor["ap"] -= action["apCost"]
-    if action["effect"] == "protect":
-        actor["protectingId"] = target["id"]
-        target["protectedById"] = actor["id"]
+    if action[EFFECT] == PROTECT:
+        actor[PROTECTING_ID] = target[ID]
+        target[PROTECTED_BY_ID] = actor[ID]
         return
-    if action["effect"] == "swap_positions":
+    if action[EFFECT] == SWAP:
         actor["position"], target["position"] = target["position"], actor["position"]
         battle["swapTurn"] = battle["turnId"]
         release_broken_links(battle)
         return
-    if action["effect"] == "rally_guard":
+    if action[EFFECT] == RALLY:
         target["guard"] = True
         return
-    if action["effect"] == HEALING:
+    if action[EFFECT] == HEALING:
         heal(target, healing_power(actor, action))
         return
     intended = target

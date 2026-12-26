@@ -5,6 +5,8 @@ from app.domain.battle_stats import HEALING, effective_healing, exact_hp
 from dataclasses import dataclass
 from fractions import Fraction
 
+from app.guard_links import INTERCEPT_DEFENSE_MULTIPLIER, PROTECT, RALLY, SWAP
+from slime_engine.targeting import PROTECTED_BY_ID, PROTECTING_ID
 from app import story_companions as companions
 from app.postgres_game_movement import SCALE, approach, routes
 from app.postgres_game_tactics import adjacent, skill_choice, skill_damage
@@ -14,9 +16,6 @@ from app.domain.battle_footprint import POSITION
 from slime_engine.combat import Risk as Risk, damage_risk as damage_risk
 
 HALF_HEALTH = Fraction(1, 2)
-PROTECT = "protect"
-SWAP = "swap_positions"
-RALLY = "rally_guard"
 DAMAGE_EFFECTS = frozenset(("physical_damage", "magic_damage", "physical_drain"))
 ALWAYS = "ALWAYS"
 MOVE = "MOVE"
@@ -56,14 +55,17 @@ def attack_options(enemy):
         yield (*skill_range(skill), skill)
 
 
-def damage_cap(enemy, options, victim, multiplier):
-    separation = gap(enemy["position"], victim["position"])
+def damage_cap(enemy, options, victim, multiplier, *, intended=None):
+    """사거리와 거리별 위력은 공격 대상, 방어력과 방어 태세는 실제 피격자 기준이다."""
+    if intended is None:
+        intended = victim
+    separation = gap(enemy[POSITION], intended[POSITION])
     maximum = 0
     for low, high, skill in options:
         if not within_range(separation, low, high):
             continue
         if skill:
-            damage = skill_damage(enemy, skill, victim, multiplier)
+            damage = skill_damage(enemy, skill, victim, multiplier, intended=intended)
         else:
             damage = hit_damage(enemy[ATTACK_VALUE], victim[DEFENSE_VALUE] * multiplier, victim.get(GUARDING, False))
         maximum = max(maximum, damage)
@@ -76,8 +78,8 @@ def incoming_risk(enemies, target, randomized, protected=None):
     for enemy, options in enemies:
         cap = damage_cap(enemy, options, target, 1)
         if protected:
-            intercept = dict(target, position=protected["position"])
-            cap = max(cap, damage_cap(enemy, options, intercept, 2))
+            intercepted = damage_cap(enemy, options, target, INTERCEPT_DEFENSE_MULTIPLIER, intended=protected)
+            cap = max(cap, intercepted)
         if cap:
             caps.append(cap)
     return damage_risk(caps, (exact_hp(target) + 99) // 100, randomized)
@@ -159,14 +161,14 @@ def escort_choice(battle, actor, allies, enemies, actions, raon):
     can_attack = actor.get("basicAttackAvailable", True) and any(
         in_attack_range(actor, actor[POSITION], enemy) for enemy in enemies
     )
-    targets = [u for u in allies if not u.get("protectedById") and threats(u["position"])]
+    targets = [u for u in allies if not u.get(PROTECTED_BY_ID) and threats(u["position"])]
     for ally in sorted(targets, key=lambda u: (health_ratio(u), -threats(u["position"]), u["id"])):
         wounded = health_ratio(ally) <= HALF_HEALTH
         urgent = wounded or threats(ally["position"]) > 1
         if not raon and not urgent and can_attack:
             continue
         protect = available(PROTECT, ally)
-        if healthy and not actor.get("protectedById") and not ally.get("protectingId"):
+        if healthy and not actor.get(PROTECTED_BY_ID) and not ally.get(PROTECTING_ID):
             swap = available(SWAP, ally)
             if raon:
                 contact = raon_contact(actor, ally, forecasts, "damageRandom" in battle, swap, protect)
@@ -215,7 +217,7 @@ def interception(battle, actor, allies, enemies):
 
 def finished_escort(battle, actor, raon):
     """마지막 확정 행동을 사용해 자동 전투 재조회에서도 같은 턴에 다시 교대하지 않는다."""
-    if actor.get("protectingId"):
+    if actor.get(PROTECTING_ID):
         return True
     log = battle.get("spectatorActions")
     if not log:

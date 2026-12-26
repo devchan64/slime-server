@@ -15,7 +15,7 @@ from slime_engine.spawn import SPAWNS
 from slime_engine.routes import path_cells
 from app.postgres_game_tactics import hit_target, skill_choice, skill_damage
 from slime_engine.geometry import cells_in_range, point
-from slime_engine.targeting import ATTACK_RANGE
+from slime_engine.targeting import ATTACK_RANGE, PROTECTED_BY_ID, PROTECTING_ID
 from slime_engine.costs import FollowUp, follow_up_availability
 from app.domain.battle_footprint import ID, POSITION, UNITS
 from app.domain.battle_stats import HP
@@ -291,7 +291,7 @@ def add_client_fields(view, battle, viewer, player_name, *, arrivals=None):
                     guard=bool(raw.get("guard")), maxHp=raw.get("maxHp", max(1, raw["hp"])))
         if not ally:
             unit.update(enemy_name_fields(raw))
-        for key in ("storyOpponent", "protectingId", "protectedById", "facing", "basicAttackAvailable"):
+        for key in ("storyOpponent", PROTECTING_ID, PROTECTED_BY_ID, "facing", "basicAttackAvailable"):
             if key in raw:
                 unit[key] = raw[key]
         if ally:

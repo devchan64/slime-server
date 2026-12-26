@@ -2,6 +2,7 @@
 from app import rule_codes
 from functools import lru_cache
 from operator import itemgetter
+from app.domain.battle_footprint import BATTLEFIELD as BATTLEFIELD
 from app.domain.battle_footprint import ID, POSITION, UNITS, SIZE_RANK as SIZE_RANK, footprint, size_rank as size_rank
 from app.domain.action_points import AP, RECOVERY_POLICY
 from app.domain.battle_stats import HP
@@ -20,6 +21,7 @@ from app.content_release import collect
 from slime_engine.battlefield import (
     MOVEMENT_TILES as CODES, TILES, permits_battle_step as can_step,
 )
+from slime_engine.targeting import PROTECTED_BY_ID, PROTECTING_ID
 from slime_engine.spawn import SIDE as SIDE, plan_formation
 from slime_engine.geometry import BLOCKED
 from app.rule_errors import require
@@ -28,7 +30,6 @@ from slime_engine.facing import movement_facings
 
 SEED = "seed"
 COUNTER = "counter"
-BATTLEFIELD = "battlefield"
 MOVEMENT_RANDOM = "movementRandom"
 ALLY = "ally"
 
@@ -106,7 +107,7 @@ def move(battle, actor, dest):
             charges.append(dict(position=cell, cost=charge.cost, balanceAfter=charge.balance_after))
         traversed.append(cell.copy())
         actor[POSITION] = cell
-        if actor.get("protectingId") or actor.get("protectedById"):
+        if actor.get(PROTECTING_ID) or actor.get(PROTECTED_BY_ID):
             from app.guard_links import release_broken_links
             release_broken_links(battle)
     if MOVEMENT_RANDOM in battle and actor is battle[UNITS][battle.get("actorIndex",0)]:

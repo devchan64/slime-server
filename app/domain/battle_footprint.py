@@ -6,6 +6,7 @@ from slime_engine.units import (
 )
 from .health_precision import read_health_hundredths
 
+BATTLEFIELD = "battlefield"
 UNITS = "units"
 ID = "id"
 POSITION = "position"

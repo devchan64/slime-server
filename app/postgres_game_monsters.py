@@ -89,7 +89,7 @@ def decide(battle, actor, targets):
         options.append((damage, ATTACK_COST, PHYSICAL_ACTIVITY, ACTION_ATTACK))
     for key,skill in attacks.items():
         if within_range(steps, *skill_range(skill)):
-            damage = skill_damage(actor,skill,recipient,factor)
+            damage = skill_damage(actor, skill, recipient, factor, intended=target)
             if options and options[0][:3] == (damage,skill["apCost"], PHYSICAL_ACTIVITY) and not skill["drainBasisPoints"]:
                 continue
             options.append((damage,skill["apCost"],key,(key,skill,target)))
