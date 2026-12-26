@@ -28,7 +28,7 @@ from app.postgres_game_tactics import GUILD_THRUST, guild_spear, skill_choice, e
 from app.postgres_game_world import field_visuals
 from slime_engine.geometry import point, distance
 from app.rule_errors import RuleError, require
-from slime_engine.battlefield import EXPLICIT_LAYOUT, OBSTACLE_LAYOUT, explicit_grid, validate_spawns
+from slime_engine.battlefield import EXPLICIT_LAYOUT, OBSTACLE_LAYOUT, validate_explicit_field
 from slime_engine.spawn import SPAWNS, select_battle_positions
 from app.domain.field_terrain import MOVEMENT_VERSION, RAMP_MOVEMENT
 from slime_engine.terrain import RAMPS
@@ -151,12 +151,12 @@ def compatible_battle(db, player, world, battle, field=None, *, worker=False):
     return dict(battle, format=FORMAT)
 
 
-def _validate_arena_spawns(raw: dict) -> None:
+def _validate_arena_source(raw: dict) -> None:
     """신규 명시적 전장만 추첨 전에 검사한다. 이전 전장은 기존 후보 목록을 유지한다."""
     if raw.get(OBSTACLE_LAYOUT) != EXPLICIT_LAYOUT:
         return
     try:
-        validate_spawns(raw, *explicit_grid(raw))
+        validate_explicit_field(raw)
     except ValueError as error:
         raise RuleError(WORLD_UNAVAILABLE, str(error)) from error
 
@@ -167,7 +167,7 @@ def arena(field, identifier, *, fixed=False):
     with open_verified_map_read_snapshot() as snapshot:
         require(field["lock"] == snapshot[1], WORLD_UNAVAILABLE, "맵 잠금이 변경되었습니다.")
         raw = read_verified_map_source_document(BATTLEFIELD_PATH.format(identifier))["data"]
-        _validate_arena_spawns(raw)
+        _validate_arena_source(raw)
         if fixed:
             properties = read_verified_map_source_document(DISPLAY_PROPERTIES)["data"]
             visuals = field_visuals({}, raw, properties)

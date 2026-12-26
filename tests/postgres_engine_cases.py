@@ -26,7 +26,7 @@ class EngineCompatibility(TestCase):
         self.assertEqual(board["allySpawns"], [cell(1, 0), cell(0, 0)])
         self.assertEqual(board["enemySpawns"], [cell(2, 1), cell(3, 1)])
 
-    def test_explicit_arena_rejects_blocked_spawn_before_surface_and_retries(self):
+    def test_explicit_arena_rejects_invalid_spawn_and_ground_before_surface_and_retries(self):
         from unittest.mock import patch
         from app import postgres_game_combat as combat
         from app.rule_errors import RuleError
@@ -45,6 +45,13 @@ class EngineCompatibility(TestCase):
             read.assert_called_once()
             surface.assert_not_called()
             raw["terrain"][0] = "gggg"
+            tile = dict(position=cell(0, 0), textureKey="grass")
+            raw["groundOverrides"] = [tile, tile]
+            with self.assertRaisesRegex(RuleError, "지면 외형 좌표") as failure:
+                combat.arena(dict(lock="sample"), "shore")
+            self.assertEqual(failure.exception.code, combat.WORLD_UNAVAILABLE)
+            surface.assert_not_called()
+            raw["groundOverrides"] = [tile]
             board = combat.arena(dict(lock="sample"), "shore")
             self.assertEqual(board["allySpawns"], [cell(1, 0), cell(0, 0), cell(0, 1), cell(1, 1)])
 
