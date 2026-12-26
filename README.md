@@ -461,6 +461,8 @@ docker compose -f compose.postgres.yaml -f compose.fields.yaml up --build -d
 
 #### 전투 이동과 지형 비용
 
+`python -m app.game_ledger`와 발행 검사는 행동력 원장의 공격·방어 비용과 AP당 무게가 양의 정수인지 확인한다. 장비 무게는 중복 장비를 한 번만 합산한 뒤 내림한다. `scope`와 `rounding`을 지정하면 각각 `equipped_unique_instances`와 `floor_total_weight`만 허용한다. 이월 여부에는 불리언을 사용한다.
+
 행동력 원장의 `apPerAttributePoint`는 신체·영성 합계 1점당 AP 증가량이다. 소수점까지 합산해 계수를 곱한 뒤 내림하고 장비 감점을 뺀 뒤 `minimumEffectiveAp`를 하한으로 적용한다. 두 값은 0 이상의 정수이며 생략하면 각각 1과 0이다.
 
 지형 비용이 있는 전투는 같은 원장의 `carryOverAp`와 `recoveryBasisPoints`를 생성 시 고정한다. 기본값은 이월 사용과 5000(50%)이다. 0~10000 사이의 정수로 회복률을 설정하며 최대 AP에 비율을 곱해 내림한 뒤 페널티를 뺀다. 회복량은 0 이상이며 이월을 끄면 잔액을 0으로 초기화한 뒤 회복한다.

@@ -2,6 +2,7 @@
 from pathlib import Path
 
 from app.config_documents import read_managed_yaml_document
+from app.domain.action_points import ACTION_POINTS_DOCUMENT, validate_action_point_rules
 
 DEFAULT_LEDGER = Path(__file__).resolve().parents[1] / "ledger"
 
@@ -17,6 +18,11 @@ def load_game_ledger(root=DEFAULT_LEDGER):
         identifier, data = read_managed_yaml_document(path)
         if identifier in documents:
             raise ValueError(f"중복 관리 ID {identifier}")
+        if identifier == ACTION_POINTS_DOCUMENT:
+            try:
+                validate_action_point_rules(data)
+            except ValueError as error:
+                raise ValueError(f"{path} 원장 오류. {error}") from error
         documents[identifier] = data
         paths.add(path)
         if isinstance(data, dict) and "includes" in data:

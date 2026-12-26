@@ -5,6 +5,14 @@ from slime_engine.targeting import AP_COST as AP_COST
 from slime_engine.terrain_costs import AP as AP
 
 ACTION_POINTS = "actionPoints"
+ACTION_POINTS_DOCUMENT = "config.equipment.action-points"
+GRAMS_PER_AP = "weightGramsPerAp"
+AP_PER_ATTRIBUTE_POINT = "apPerAttributePoint"
+MINIMUM_EFFECTIVE_AP = "minimumEffectiveAp"
+WEIGHT_RULES = {
+    "rounding": "floor_total_weight",
+    "scope": "equipped_unique_instances",
+}
 BASIC_ATTACK_AP_COST = "basicAttackApCost"
 ATTACK_COST = 3
 LEGACY_ATTACK_COST = 3
@@ -52,6 +60,24 @@ def battle_recovery_settings(catalog: dict) -> dict:
         RECOVERY_POLICY: CARRY_OVER_POLICY if carry else RESET_BALANCE_POLICY,
         RECOVERY_BASIS_POINTS: rate,
     }
+
+
+def validate_action_point_rules(rules: dict) -> None:
+    """편집 후보와 배포본에서 전투를 만들기 전에 지원하는 계산 방식과 입력 범위를 확인한다."""
+    if not isinstance(rules, dict):
+        raise ValueError("행동력 설정은 객체여야 합니다.")
+    weight = rules.get(GRAMS_PER_AP)
+    if type(weight) is not int or weight <= 0:
+        raise ValueError(f"{GRAMS_PER_AP} 값은 양의 정수여야 합니다.")
+    for field in (AP_PER_ATTRIBUTE_POINT, MINIMUM_EFFECTIVE_AP):
+        if field in rules and (type(rules[field]) is not int or rules[field] < 0):
+            raise ValueError(f"{field} 값은 0 이상의 정수여야 합니다.")
+    for field, supported in WEIGHT_RULES.items():
+        if field in rules and rules[field] != supported:
+            raise ValueError(f"지원하지 않는 장비 중량 계산 방식입니다. {field}에는 {supported}를 사용하세요.")
+    catalog = {ACTION_POINTS: rules}
+    battle_action_costs(catalog)
+    battle_recovery_settings(catalog)
 
 
 def next_turn_ap(unit: dict, battle: dict | None = None) -> int:

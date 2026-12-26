@@ -39,6 +39,36 @@ class PublicationTests(TestCase):
                 publish(files, Path(folder))
             self.assertEqual(target.read_bytes(), b"changed")
 
+    def test_action_point_policy_is_checked_before_publication(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            name = "ledger/items/equipment/action-points.yaml"
+            identifier = "config.equipment.action-points"
+            (root / "deploy").mkdir()
+            (root / "deploy/game-ledger.json").write_text(json.dumps({name: identifier}))
+            path = root / name
+            path.parent.mkdir(parents=True)
+
+            def validate(settings):
+                path.write_text(json.dumps(dict(managementId=identifier, data=settings)))
+                return approved_ledger(root)
+
+            legacy = dict(weightGramsPerAp=10000)
+            self.assertEqual(validate(legacy), {name: identifier})
+            valid = dict(legacy, basicAttackApCost=4, guardApCost=2, apPerAttributePoint=0,
+                         minimumEffectiveAp=2, carryOverAp=False, recoveryBasisPoints=0)
+            self.assertEqual(validate(valid), {name: identifier})
+            for field, value in [("weightGramsPerAp", 0), ("basicAttackApCost", True),
+                                 ("guardApCost", -1), ("apPerAttributePoint", 1.5),
+                                 ("minimumEffectiveAp", False), ("carryOverAp", 1),
+                                 ("recoveryBasisPoints", 10001), ("rounding", "ceil"),
+                                 ("scope", "all_slots")]:
+                with self.subTest(field=field), self.assertRaisesRegex(ValueError, "action-points"):
+                    validate(valid | {field: value})
+            for invalid in ({}, []):
+                with self.assertRaisesRegex(ValueError, "action-points"):
+                    validate(invalid)
+
     def test_unapproved_inputs(self):
         with TemporaryDirectory() as folder:
             root = Path(folder)

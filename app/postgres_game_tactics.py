@@ -27,16 +27,16 @@ from slime_engine.targeting import (
     PROTECTED_BY_ID, PROTECTING_ID, RecoveryChoice, SkillTarget, preferred_recovery, preferred_skill_target, skill_range,
 )
 from slime_engine.battle_routes import advance_unit
-from app.domain.action_points import ACTION_POINTS, AP, AP_COST, MAX_AP, RECOVERY_PENALTY, next_turn_ap as next_turn_ap
+from app.domain.action_points import (
+    ACTION_POINTS, AP, AP_COST, AP_PER_ATTRIBUTE_POINT, GRAMS_PER_AP, MAX_AP, MINIMUM_EFFECTIVE_AP,
+    RECOVERY_PENALTY, next_turn_ap as next_turn_ap,
+)
 from app.domain.player_precision import (
     ATTRIBUTES, ATTRIBUTE_POINT_FRACTION_SCALE, SPIRIT_ATTRIBUTE, read_attribute_hundredths,
 )
 
 
 LEGACY_WEIGHTS = "legacyWeights"
-GRAMS_PER_AP = "weightGramsPerAp"
-AP_PER_ATTRIBUTE_POINT = "apPerAttributePoint"
-MINIMUM_EFFECTIVE_AP = "minimumEffectiveAp"
 AUTOMATIC_PATTERN_RULE_LIMIT = 10
 ALWAYS = "ALWAYS"
 SELF_HP = "SELF_HP"
