@@ -9,20 +9,26 @@ export SLIME_REALTIME_ORIGINS="${SLIME_REALTIME_ORIGINS:-http://127.0.0.1:8080,h
 secrets="$PWD/.local/dev-game"
 python=.venv/bin/python
 readonly setup_record="$secrets/ready"
+readonly engine_tool=vendor/engine_distribution.py
+readonly engine_requirements=requirements.txt
 readonly engine_verifier=slime_engine.verify_install
 
 game_setup_inputs() {
-    sha256sum requirements.txt requirements-postgres.txt vendor/SHA256SUMS vendor/slime_engine-*.whl
+    sha256sum "$engine_requirements" requirements-postgres.txt vendor/SHA256SUMS vendor/slime_engine-*.whl
 }
 
 verify_game_setup() {
     # 기록에 적힌 경로를 따라가지 않고 현재 설치 입력 전체를 같은 순서로 대조한다.
-    [[ -x "$python" && -f "$setup_record" ]] &&
-        game_setup_inputs | cmp -s - "$setup_record" &&
-        "$python" -m "$engine_verifier" vendor || {
-            echo "게임 Setup 기록과 엔진 설치본을 확인하세요. bash scripts/dev_game.sh setup" >&2
-            return 1
-        }
+    if [[ ! -x "$python" ]]; then
+        echo '게임 가상환경이 없습니다. bash scripts/dev_game.sh setup' >&2
+        return 1
+    fi
+    "$python" -I -S -B "$engine_tool" "$engine_requirements" || return 1
+    "$python" -I -B -m "$engine_verifier" vendor || return 1
+    if [[ ! -f "$setup_record" ]] || ! game_setup_inputs | cmp -s - "$setup_record"; then
+        echo '엔진 검증은 통과했지만 게임 Setup 기록이 없거나 설치 입력과 다릅니다. bash scripts/dev_game.sh setup' >&2
+        return 1
+    fi
 }
 
 if [[ $# == 0 || ${1-} == help || ${1-} == --help || ${1-} == -h || ${2-} == --help || ${2-} == -h ]]; then
@@ -54,10 +60,11 @@ case "${1:-}" in
       exec "$python" -m app.postgres_accounts --create "${2:?로그인 이름이 필요합니다}"
     fi
     [[ -s "$DB_PASSWORD_FILE" ]] || { echo "game-db를 먼저 시작하세요."; exit 1; }
+    python3 -I -S -B "$engine_tool" "$engine_requirements"
     if [[ ! -x "$python" ]]; then python3 -m venv .venv; fi
-    (cd vendor && sha256sum -c SHA256SUMS)
-    "$python" -m pip install -r requirements.txt -r requirements-postgres.txt
-    "$python" -m "$engine_verifier" vendor
+    "$python" -m pip install -r "$engine_requirements" -r requirements-postgres.txt
+    "$python" -I -S -B "$engine_tool" "$engine_requirements" --repair
+    "$python" -I -B -m "$engine_verifier" vendor
     "$python" -m app.content_release
     "$python" -m app.story_release --assets "$SLIME_STORY_ASSET_ROOT"
     "$python" -m app.dev_game_setup

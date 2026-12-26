@@ -29,3 +29,5 @@
 저장소 루트에서 `.venv/bin/python -m slime_engine.verify_install vendor`를 실행하면 엔진 배포본과 현재 Python 설치 파일을 대조한다. 버전이 같아도 파일이 손상된 경우에는 `.venv/bin/python -m pip install --no-index --no-deps --force-reinstall ./vendor/slime_engine-*.whl`로 다시 설치하고 재검사한다. 이전 버전의 모듈이 남았다면 새 가상환경에서 의존성을 설치한다.
 
 로컬 PostgreSQL 개발 환경에서는 `bash scripts/dev_game.sh check`로 엔진과 마지막 Setup 기록을 함께 확인한다. 이 명령은 DB에 연결하거나 서비스를 시작하지 않는다. 의존성이 바뀌면 API와 worker를 종료한 상태에서 개발 DB를 준비하고 `bash scripts/dev_game.sh setup`을 실행한다. 이 작업은 의존성 설치와 개발 DB 초기화를 포함한다. 기록 파일을 직접 고치지 않는다.
+
+엔진을 갱신할 때는 `vendor/`에 Wheel, `SHA256SUMS`, `engine_distribution.py`를 함께 반영한다. 개발용 Setup은 가상환경을 만들기 전에 설치 목록과 배포본을 대조한다. 일반 설치가 같은 버전의 손상된 소스를 건너뛰면 해당 Wheel만 오프라인으로 한 번 재설치한다. 추가 소스가 있거나 재검사에 실패하면 콘텐츠 발행 전에 중단한다. `check`는 자동 복구하지 않으며 설치본과 기록 중 어디에서 실패했는지 표시한다.

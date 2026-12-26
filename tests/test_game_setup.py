@@ -51,3 +51,21 @@ class GameSetupTests(TestCase):
     def test_wheel_change_invalidates_record(self):
         self.wheel.write_bytes(b"changed")
         self.assertNotEqual(self.check_setup().returncode, 0)
+
+    def test_check_distinguishes_stale_record_from_engine_mismatch(self):
+        self.record.write_bytes(b"old")
+        result = self.check_setup()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("엔진 검증은 통과".encode(), result.stderr)
+        self.assertEqual(self.record.read_bytes(), b"old")
+
+    def test_wrong_pin_stops_setup_before_pip_or_database(self):
+        (self.record.parent / "admin").write_text("fixture")
+        (self.root / INPUTS[0]).write_text("./vendor/slime_engine-0.0.1-py3-none-any.whl\n")
+        self.python.write_text('#!/bin/sh\necho UNEXPECTED >&2\nexit 99\n')
+        before = self.record.read_bytes()
+        result = subprocess.run(["bash", LAUNCHER, "setup"], cwd=self.root, capture_output=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("엔진 경로".encode(), result.stderr)
+        self.assertNotIn(b"UNEXPECTED", result.stderr)
+        self.assertEqual(self.record.read_bytes(), before)
