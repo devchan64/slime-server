@@ -12,9 +12,9 @@ from app.field_movement import can_step, charge
 from app.repositories.commands import record_command
 from app.repositories.players import append_state, save_progress
 from app.rule_errors import require
-from slime_core import game_states
-from slime_core.battle_facing import facing_toward
-from slime_core.player import advance_cursor, advance_version
+from app.domain import game_states
+from slime_engine.facing import facing_toward
+from app.domain.player import advance_cursor, advance_version
 
 FIELD_MOVE = "field_move"
 

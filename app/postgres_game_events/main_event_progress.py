@@ -4,8 +4,8 @@ from app.postgres_game_events.main_records import (
     MainEventProgress as MainEventProgress,
     MAIN_PROGRESS_RECORD_ADAPTER as MAIN_PROGRESS_RECORD_ADAPTER,
 )
-from slime_core.player import advance_version
-from slime_core.rewards import COINS, apply_currency_reward
+from app.domain.player import advance_version
+from app.domain.rewards import COINS, apply_currency_reward
 from copy import deepcopy
 from .quest_limits import require_quest_capacity
 from uuid import uuid4

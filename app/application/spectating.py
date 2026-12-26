@@ -14,8 +14,8 @@ from app.repositories.commands import record_command
 from app.repositories.players import save_progress
 from app.rule_errors import require
 from app.spectator_view import matches
-from slime_core import game_states
-from slime_core.player import advance_player
+from app.domain import game_states
+from app.domain.player import advance_player
 
 
 def active_room(db, player, bid, write=False):

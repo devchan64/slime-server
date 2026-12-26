@@ -1,31 +1,13 @@
-"""플레이어 상태 버전과 접속 스트림 커서의 변경 규칙."""
+"""기존 호출 경로를 유지한다. 새 코드는 소유 모듈에서 직접 가져온다."""
 
-DATA = "data"
-VERSION = "version"
-HEAD = "head"
-EPOCH = "epoch"
-CHANNEL = "channel"
-
-
-def advance_version(data: dict) -> None:
-    """오프라인 정산처럼 스트림 없이 저장하는 변경에도 버전은 필요하다."""
-    data[VERSION] += 1
-
-
-def advance_cursor(player: dict) -> None:
-    """이벤트가 없는 커서 증가분은 다음 조회에서 전체 상태로 복구한다."""
-    player[HEAD] += 1
-
-
-def advance_player(player: dict) -> None:
-    """한 명령에서 상태 변경과 스트림 진행을 한 번씩 확정한다."""
-    version = player[DATA][VERSION] + 1
-    advance_cursor(player)
-    player[DATA][VERSION] = version
-
-
-def enter_channel(player: dict, destination: str) -> None:
-    """채널 이동 직후 커서는 0이다. 이동 명령을 확정하면 1이 된다."""
-    player[CHANNEL] = destination
-    player[EPOCH] += 1
-    player[HEAD] = 0
+from app.domain.player import (
+    DATA as DATA,
+    VERSION as VERSION,
+    HEAD as HEAD,
+    EPOCH as EPOCH,
+    CHANNEL as CHANNEL,
+    advance_version as advance_version,
+    advance_cursor as advance_cursor,
+    advance_player as advance_player,
+    enter_channel as enter_channel,
+)

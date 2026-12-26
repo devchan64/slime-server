@@ -2,7 +2,7 @@
 
 from app import rule_codes
 from app.rule_errors import require
-from slime_core.rewards import can_consume
+from app.domain.rewards import can_consume
 
 
 def debit(data: dict, group: str, key: str, count: int) -> None:

@@ -1,6 +1,5 @@
-"""방어력 및 방어 태세를 적용해 한 번의 명중 피해를 계산한다."""
+"""기존 호출 경로를 유지한다. 새 코드는 소유 모듈에서 직접 가져온다."""
 
-
-def resolve_hit_damage(attack, defense, guarding, *, minimum_damage, guard_divisor):
-    damage = max(minimum_damage, attack - defense)
-    return max(minimum_damage, damage // guard_divisor) if guarding else damage
+from slime_engine.combat import (
+    resolve_hit_damage as resolve_hit_damage,
+)

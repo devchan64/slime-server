@@ -159,3 +159,15 @@ app/application/**
 !app/repositories/
 app/repositories/**
 !app/repositories/*.py
+
+!app/domain/
+app/domain/**
+!app/domain/*.py
+!slime_engine/
+slime_engine/**
+!slime_engine/*.py
+!slime_engine/LICENSE
+!slime-engine.lock.json
+!scripts/
+scripts/**
+!scripts/verify_engine.py

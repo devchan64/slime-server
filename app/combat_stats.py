@@ -1,6 +1,6 @@
 """장착과 내구도, 스킬 숙련도를 반영한 공격·방어력."""
 
-from slime_core.player_precision import read_attribute_hundredths
+from app.domain.player_precision import read_attribute_hundredths
 
 
 def player_stats(data):

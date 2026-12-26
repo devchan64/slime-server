@@ -15,7 +15,7 @@ from app.achievement_catalog import (
     load_catalog as load_catalog,
     CATALOG as CATALOG,
 )
-from slime_core import game_states
+from app.domain import game_states
 from functools import lru_cache
 import re
 from app.postgres_game_inventory import catalog

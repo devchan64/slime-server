@@ -1,6 +1,6 @@
 """기간 의뢰의 수령·납품 전이. 호출자가 인증·잠금·시설 접근·저장을 담당한다."""
-from slime_core.player import advance_version
-from slime_core.rewards import COINS, apply_currency_reward
+from app.domain.player import advance_version
+from app.domain.rewards import COINS, apply_currency_reward
 from copy import deepcopy
 from .facility_access import CITIZENSHIP_TIME_ADAPTER, require_facility_citizenship
 from .content import NPC_DEFINITION_CATALOG

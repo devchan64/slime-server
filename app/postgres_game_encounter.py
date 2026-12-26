@@ -1,6 +1,6 @@
 """필드 조우와 전투 명령을 플레이어·채널·전투 순서로 잠그고 정산한다."""
 
-from slime_core import game_states
+from app.domain import game_states
 from app.application.encounters import (
     execute as execute,
 )

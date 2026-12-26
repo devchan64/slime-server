@@ -3,7 +3,7 @@ from app import rule_codes
 from copy import deepcopy
 
 from app.postgres_game_movement import footprint
-from app.postgres_game_world import point
+from slime_engine.geometry import point
 from app.rule_errors import require
 
 ALLY = "ally"

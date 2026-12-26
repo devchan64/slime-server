@@ -1,6 +1,6 @@
 """기존 필드포인트 호출 경로를 유지한다."""
 
-from slime_core.field_points import (
+from app.domain.field_points import (
     FP_MAX,
     FP_PER_MINUTE,
     FIELD_POINT_PRECISION_VERSION,

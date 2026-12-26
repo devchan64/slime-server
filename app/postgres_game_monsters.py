@@ -3,14 +3,14 @@ from app.monster_profiles import (
     profiles as profiles,
     validate_encounters as validate_encounters,
 )
-from slime_core.vitality import starting_health
+from app.domain.vitality import starting_health
 from app.postgres_game_movement import approach
 
 
 from app.postgres_game_inventory import catalog
 from app.postgres_game_tactics import capture_tactics, exact_hp, hit_target, skill_choice, skill_damage
-from app.postgres_game_world import distance, point
-from slime_core.combat import resolve_hit_damage
+from slime_engine.geometry import distance, point
+from slime_engine.combat import resolve_hit_damage
 
 
 def equip_monster(unit, species, variant=None):

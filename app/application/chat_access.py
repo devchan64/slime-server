@@ -12,7 +12,7 @@ from app.channel_jobs import database_time
 from app.db import connect
 from app.postgres_game import FORMAT
 from app.rule_errors import require
-from slime_core import game_states
+from app.domain import game_states
 
 
 def policy(api):

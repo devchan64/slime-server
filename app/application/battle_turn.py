@@ -22,14 +22,14 @@ from app.postgres_game_inventory import wear_weapon
 from app.postgres_game_maps import safe_start_position
 from app.postgres_game_story import finish_story_battle
 from app.postgres_game_support import deploy, settle_support
-from app.postgres_game_world import distance, point
+from slime_engine.geometry import distance, point
 from app.rule_errors import require
-from slime_core import game_states
-from slime_core.health_precision import read_health_hundredths, write_health_hundredths
-from slime_core.player import advance_version
-from slime_core.player_precision import read_attribute_hundredths
-from slime_core.rewards import COINS, apply_currency_reward
-from slime_core.vitality import maximum_health, reached_recovery_threshold
+from app.domain import game_states
+from app.domain.health_precision import read_health_hundredths, write_health_hundredths
+from app.domain.player import advance_version
+from app.domain.player_precision import read_attribute_hundredths
+from app.domain.rewards import COINS, apply_currency_reward
+from app.domain.vitality import maximum_health, reached_recovery_threshold
 
 
 def save_world(db, channel, world):

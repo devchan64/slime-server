@@ -2,7 +2,7 @@
 
 from app.application.player_view import snapshot
 from app.repositories.players import append_state, save_progress
-from slime_core.player import advance_player
+from app.domain.player import advance_player
 
 
 def publish(db, session, player, now):

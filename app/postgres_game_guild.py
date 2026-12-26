@@ -24,7 +24,7 @@ from app.loan_formation import total_cp as total_cp
 from app.player_rest import rested as rested
 from app.postgres_game_party import Command
 from app.postgres_game_players import access_token
-from slime_core.vitality import recovery_hundredths as recovery_hundredths
+from app.domain.vitality import recovery_hundredths as recovery_hundredths
 
 router = APIRouter()
 

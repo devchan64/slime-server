@@ -1,7 +1,7 @@
 """도시 시설 방문 검증과 도시별 정제 계약."""
-from slime_core.rewards import COINS, pay_cost
+from app.domain.rewards import COINS, pay_cost
 from app import rule_codes
-from slime_core import game_states
+from app.domain import game_states
 from functools import lru_cache
 from hashlib import sha256
 import json

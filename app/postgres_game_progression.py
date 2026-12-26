@@ -1,11 +1,11 @@
 """성장 비용과 잔고 처리. 저장과 버전 증가는 명령 발행 시 한 번만 수행한다."""
 from app import rule_codes
-from slime_core import game_states
+from app.domain import game_states
 from app.rule_errors import require
 from app.postgres_game_inventory import catalog
-from slime_core.player_precision import capture_attribute_precision
+from app.domain.player_precision import capture_attribute_precision
 
-from slime_core.player_precision import growth_cost, GROWTH_COST_DIVISOR as GROWTH_COST_DIVISOR
+from app.domain.player_precision import growth_cost, GROWTH_COST_DIVISOR as GROWTH_COST_DIVISOR
 
 ATTRIBUTES = ("body", "intellect", "spirit")
 

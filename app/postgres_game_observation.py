@@ -14,11 +14,11 @@ from app.postgres_game_scouting_history import (
     read_scouting_repeat_attempts,
     record_scouting_attempt_result,
 )
-from app.postgres_game_world import distance, point
+from slime_engine.geometry import distance, point
 from app.rule_errors import require
-from slime_core import game_states
-from slime_core.health_precision import read_health_hundredths
-from slime_core.rewards import apply_currency_reward
+from app.domain import game_states
+from app.domain.health_precision import read_health_hundredths
+from app.domain.rewards import apply_currency_reward
 
 
 @lru_cache(maxsize=1)

@@ -1,0 +1,44 @@
+"""엔진 교체 전부터 사용한 서버 판정과 저장 상태의 호환 예시."""
+from unittest import TestCase
+
+from app.battle_damage import roll_attack_damage
+from app.postgres_game_movement import can_step, draw, footprint, routes
+from app.field_movement import can_step as field_step
+
+
+def cell(x, y):
+    return dict(column=x, row=y)
+
+
+class EngineCompatibility(TestCase):
+    def test_random_streams_and_old_battles(self):
+        state = dict(seed="sample", counter=0)
+        battle = dict(damageRandom=state.copy())
+        self.assertEqual([roll_attack_damage(battle, 8) for _ in range(5)], [2, 5, 4, 3, 5])
+        self.assertEqual([draw(state) for _ in range(5)], [2675, 9529, 3998, 8925, 3344])
+        self.assertEqual(battle["damageRandom"]["counter"], 5)
+        self.assertEqual(state["counter"], 5)
+        self.assertEqual(roll_attack_damage({}, 8), 8)
+
+    def test_terrain_defaults_and_size_fallback(self):
+        board = dict(columns=3, rows=2, elevations=[[0, 1, 2], [0, 0, 0]])
+        field = dict(terrain=board, cells={(1, 0)}, edges=set())
+        self.assertTrue(can_step(board, cell(0, 0), cell(1, 0)))
+        self.assertFalse(field_step(field, cell(0, 0), cell(1, 0)))
+        self.assertEqual(footprint(dict(appearance="giant"), cell(2, 1), board),
+                         {(1, 0), (1, 1), (2, 0), (2, 1)})
+        with self.assertRaises(KeyError):
+            footprint(dict(sizeClass="unknown"), cell(1, 1), board)
+
+    def test_expected_and_conservative_cost_without_draw(self):
+        board = dict(columns=2, rows=2, blocked=[], elevations=[[0, 0], [0, 0]],
+                     tiles=["ab", "aa"], apCosts={
+                         "a": dict(baseCost=1, extraChanceBasisPoints=0, extraCost=0),
+                         "b": dict(baseCost=1, extraChanceBasisPoints=5000, extraCost=3)})
+        hero = dict(id="hero", position=cell(0, 0))
+        battle = dict(units=[hero], battlefield=board, movementRandom=dict(counter=0))
+        for conservative, direct in [(False, 25000), (True, 40000)]:
+            paths = list(routes(battle, hero, conservative=conservative))
+            self.assertIn((20000, cell(1, 1), ((0, 1), (1, 1))), paths)
+            self.assertIn((direct, cell(1, 0), ((1, 0),)), paths)
+        self.assertEqual(battle["movementRandom"]["counter"], 0)

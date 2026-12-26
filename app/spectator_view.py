@@ -6,9 +6,9 @@ from app.postgres_game_battle_view import (
     story_opponent_appearance,
 )
 from app.postgres_game_combat import FORMAT
-from app.postgres_game_movement import SIZE_RANK
-from slime_core import game_states
-from slime_core.health_precision import read_health_hundredths
+from app.domain.battle_footprint import SIZE_RANK
+from app.domain import game_states
+from app.domain.health_precision import read_health_hundredths
 
 
 def matches(world, battle):

@@ -16,8 +16,8 @@ from app.postgres_game_achievements import project_retired_attachments
 from app.postgres_game_economy import cards, names
 from app.postgres_game_inventory import catalog, history
 from app.rule_errors import require
-from slime_core import game_states
-from slime_core.rewards import COINS, apply_currency_reward
+from app.domain import game_states
+from app.domain.rewards import COINS, apply_currency_reward
 
 CLAIMED = "CLAIMED"
 STORED = "STORED"

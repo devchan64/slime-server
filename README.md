@@ -2,7 +2,7 @@
 
 문서 버전: main
 
-공개 샘플 월드에서 계정을 만들고 이동·전투·탐사를 할 수 있다. `app/`의 API가 로그인과 플레이어별 권한을 확인하고 worker가 탐사 보상을 정산한다. 두 프로세스는 같은 SQLite 파일을 사용한다. `slime_core/`에는 공통 게임 규칙이 있다.
+공개 샘플 월드에서 계정을 만들고 이동·전투·탐사를 할 수 있다. `app/`의 API가 로그인과 플레이어별 권한을 확인하고 worker가 탐사 보상을 정산한다. 두 프로세스는 같은 SQLite 파일을 사용한다. 격자와 전투 계산은 `slime_engine/`, 서버 게임 규칙은 `app/domain/`에 있다.
 
 ## 실행 환경 선택
 
@@ -22,7 +22,7 @@
 | 조회와 복구 | `app/application/player_view.py`의 `snapshot`, `app/application/save_slots.py`의 `lock_approved_restore_payload` | 공개 상태와 복구 자료는 별도로 만든다. 승인된 복구 자료를 잠그는 함수는 재산을 변경하지 않는다. |
 | 주기 작업 | `app/postgres_worker.py`의 `run`, `app/application/worker_jobs.py`의 `advance_channel` | 선점한 작업의 임대와 채널 버전을 확인한다. 실패하면 해당 트랜잭션만 되돌린다. |
 
-공통 계산은 표준 라이브러리와 `slime_core/`만 사용한다. HP와 능력치의 원본은 0.01 단위이며 정수 프로필의 초기 HP는 `starting_health`로 계산한다. `app/application/`은 처리 순서를 정하고 `app/repositories/`는 호출자가 연 연결을 사용한다. 같은 명령의 상태·영수증·이벤트를 따로 커밋하지 않는다.
+서버 도메인은 표준 라이브러리와 `slime_engine/`만 사용한다. `slime_core/`는 기존 Python 호출 경로를 유지한다. HP와 능력치의 원본은 0.01 단위이며 정수 프로필의 초기 HP는 `starting_health`로 계산한다. `app/application/`은 처리 순서를 정하고 `app/repositories/`는 호출자가 연 연결을 사용한다. 같은 명령의 상태·영수증·이벤트를 따로 커밋하지 않는다.
 
 재전송 규칙을 변경할 때는 요청 필드 순서와 기본값 생략 여부를 먼저 확인한다. 이동과 전투는 저장한 응답을 돌려준다. 파티와 관전은 같은 요청인지 확인한 뒤 최신 상태를 조회한다. 대리 사냥은 일반 명령이 정리된 뒤에도 별도 영수증을 조회한다.
 
@@ -621,3 +621,11 @@ PostgreSQL 필드 캐릭터의 현지 시민권과 도시 에셋이 필요하다
 - 전투 시작 때 참전한 대여 동료마다 10면 주사위 한 면을 배정한다. 정산할 재료 한 개마다 한 번 굴려 해당 동료의 소유 계정이나 길드에 지급하고 나머지는 플레이어가 받는다. 코인은 분배하지 않는다. 결과는 `rewardDistribution`에서 확인한다.
 - 계정 보상은 7일간 보관한다. `GET /v1/accounts/me/rewards`로 목록을 조회하고 다음 페이지는 `after`에 보상 ID를 지정한다. `POST /v1/accounts/me/rewards/{rid}/claim`으로 개별 수령하거나 `POST /v1/accounts/me/rewards/claim-all`로 일괄 수령한다.
 - 기존 편성을 공개 서버에서 처음 확인하거나 새로 편성하면 접속 기록을 시작한다. 캐릭터를 확인하는 인증 요청과 실시간 상태 동기화가 기록을 갱신한다. 마지막 기록에서 30초의 연결 유예와 24시간이 지나면 worker가 매분 최대 100명씩 처리한다. 재접속 때도 기한을 확인한다. 유효 계약은 만료 시각을 앞당겨 정원을 반환하고 `game.party_loan_releases`에 원래 만료 시각을 남긴다. 편성 해제 사유는 `me.lastPartyDisband`에서 확인한다.
+
+## Python 엔진 관리
+
+격자 좌표·방향·점유 셀, 교량과 경로 탐색, 전투 배치와 피해 추첨의 원본은 공개 `slime-engine` 저장소의 `python/slime_engine/`이다. 체급·체력·보상은 서버 도메인이 결정한다. 서버는 지형 원장을 읽고 이동 비용을 정하며 추첨 순번과 결과를 함께 저장한다.
+
+서버에는 Python 엔진 1.0.0의 소스와 라이선스가 포함된다. 별도 저장소나 pip 설치 없이 사용할 수 있다. `python scripts/verify_engine.py`는 `slime-engine.lock.json`과 파일 목록, SHA-256, 버전을 대조한다. community와 postgres-game 이미지도 빌드 중 이 검사를 실행한다.
+
+엔진을 갱신할 때는 원본 저장소에서 Python 테스트와 `npm test`를 통과한 버전으로 `python/export_snapshot.py`를 실행한다. 출력의 `slime_engine/` 디렉터리와 `slime-engine.lock.json`을 함께 교체한다. 폐기된 파일이 남지 않았는지 검사하고 서버 일반 테스트와 `bash scripts/test_postgres.sh`를 실행한다. 기존 호출 경로는 `slime_core/`에서 다시 내보내며 새 코드에서는 계산을 소유한 모듈을 직접 가져온다.

@@ -1,7 +1,7 @@
 """PostgreSQL 공개 월드. 채널과 플레이어는 공개 샘플 형식만 처리한다."""
-from slime_core.player import advance_version
+from app.domain.player import advance_version
 from app import rule_codes
-from slime_core import game_states
+from app.domain import game_states
 from hashlib import sha256
 import json
 
@@ -12,8 +12,8 @@ from app.battle_preparation_deadlines import synchronize_battle_preparation_dead
 from app.game_config import FORMAT, load_world
 from app.postgres_accounts import require_player
 from app.rule_errors import require
-from slime_core.combat import resolve_hit_damage
-from slime_core.movement import permits_adjacent_step
+from slime_engine.combat import resolve_hit_damage
+from slime_engine.terrain import permits_adjacent_step
 
 def channel_id(world):
     return "community:" + world["channel"]

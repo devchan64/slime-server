@@ -1,14 +1,14 @@
 """필드 휴식과 응급처치. 정산 시각과 HP를 같은 트랜잭션에서 저장한다."""
-from slime_core.vitality import maximum_health, reached_recovery_threshold
+from app.domain.vitality import maximum_health, reached_recovery_threshold
 from app import rule_codes
-from slime_core import game_states
+from app.domain import game_states
 from psycopg.types.json import Jsonb
 
 from app.player_rest import rested, settle as settle
 from app.postgres_game_inventory import catalog, debit
 from app.rule_errors import require
-from slime_core.health_precision import read_health_hundredths, write_health_hundredths
-from slime_core.player_precision import read_attribute_hundredths
+from app.domain.health_precision import read_health_hundredths, write_health_hundredths
+from app.domain.player_precision import read_attribute_hundredths
 
 
 def rest(db, player, fields, now, start):

@@ -6,7 +6,7 @@ from app import rule_codes
 from app.account_ownership import account_owner
 from app.costume_policy import policy
 from app.rule_errors import require
-from slime_core import game_states
+from app.domain import game_states
 
 
 def access(player):

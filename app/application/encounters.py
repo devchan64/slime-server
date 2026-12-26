@@ -12,10 +12,10 @@ from app.db import connect
 from app.postgres_game_combat import BATTLE_GUIDANCE, BATTLE_REVIEW, compatible_battle
 from app.postgres_game_inventory import catalog
 from app.postgres_game_tactics import capture_tactics
-from app.postgres_game_world import distance, point
+from slime_engine.geometry import distance, point
 from app.repositories.commands import record_command
 from app.rule_errors import require
-from slime_core import game_states
+from app.domain import game_states
 
 ACTION = "action"
 ACTION_DEFAULTS = (("actionId", None), ("endTurn", True), ("enabled", None))

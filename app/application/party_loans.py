@@ -8,7 +8,7 @@ from app.application.player_view import snapshot
 from app.application.sessions import lock_roster
 from app.channel_jobs import database_time
 from app.rule_errors import require
-from slime_core import game_states
+from app.domain import game_states
 
 
 def remove(db, body, token, loan, request):

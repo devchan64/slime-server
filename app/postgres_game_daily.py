@@ -1,5 +1,5 @@
 """캐릭터별 일일 로그인 보상. 호출자는 플레이어 잠금·트랜잭션을 소유한다."""
-from slime_core import game_states
+from app.domain import game_states
 from copy import deepcopy
 from datetime import datetime
 from zoneinfo import ZoneInfo

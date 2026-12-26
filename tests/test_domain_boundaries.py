@@ -7,8 +7,11 @@ from pathlib import Path
 from unittest import TestCase
 
 SERVER_ROOT = Path(__file__).resolve().parents[1]
-DOMAIN_PACKAGE = "slime_core"
-SERVER_PACKAGES = (DOMAIN_PACKAGE, "app")
+ENGINE_PACKAGE = "slime_engine"
+COMPAT_PACKAGE = "slime_core"
+SERVER_PACKAGE = "app"
+DOMAIN_PACKAGE = "app.domain"
+SERVER_PACKAGES = (ENGINE_PACKAGE, COMPAT_PACKAGE, SERVER_PACKAGE)
 DATABASE_DRIVERS = {"psycopg", "sqlite3"}
 HTTP_FRAMEWORKS = {"fastapi", "starlette", "uvicorn"}
 APPLICATION_PREFIX = "app.application."
@@ -79,9 +82,17 @@ class DomainBoundaryTests(TestCase):
         for name, imports in dependency_graph().items():
             roots = {module.partition(".")[0] for module in imports}
             with self.subTest(module=name):
-                if name.partition(".")[0] == DOMAIN_PACKAGE:
-                    allowed = (sys.stdlib_module_names - DATABASE_DRIVERS) | {DOMAIN_PACKAGE}
+                root = name.partition(".")[0]
+                if root == SERVER_PACKAGE:
+                    self.assertNotIn(COMPAT_PACKAGE, roots)
+                allowed = (sys.stdlib_module_names - DATABASE_DRIVERS) | {ENGINE_PACKAGE}
+                if root == ENGINE_PACKAGE:
                     self.assertFalse(roots - allowed, roots - allowed)
+                if root == COMPAT_PACKAGE or name == DOMAIN_PACKAGE or name.startswith(DOMAIN_PACKAGE + "."):
+                    for module in imports:
+                        if module == DOMAIN_PACKAGE or module.startswith(DOMAIN_PACKAGE + "."):
+                            continue
+                        self.assertIn(module.partition(".")[0], allowed, module)
                 if name.startswith((APPLICATION_PREFIX, REPOSITORY_PREFIX)):
                     self.assertFalse(roots & HTTP_FRAMEWORKS, roots & HTTP_FRAMEWORKS)
                 if name.startswith(REPOSITORY_PREFIX):

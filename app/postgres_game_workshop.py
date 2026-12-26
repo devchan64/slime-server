@@ -9,7 +9,7 @@ from app.workshop_quotes import (
     quote_token as quote_token,
     public_quote as public_quote,
 )
-from slime_core.rewards import COINS, pay_cost
+from app.domain.rewards import COINS, pay_cost
 from app import rule_codes
 
 from uuid import uuid4

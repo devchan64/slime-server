@@ -15,8 +15,8 @@ from app.postgres_game_inventory import consume, equip
 from app.repositories.commands import record_command
 from app.repositories.players import append_state, save_progress
 from app.rule_errors import require
-from slime_core import game_states
-from slime_core.player import advance_player
+from app.domain import game_states
+from app.domain.player import advance_player
 
 
 def execute(token, body, operation, cid=None, facility=None, fields=None, card=None):

@@ -4,8 +4,8 @@ from typing import TypedDict
 
 from app.world_table import CommunityWorldTable
 
-from slime_core.movement import permits_adjacent_step
-from slime_core.rewards import apply_currency_reward
+from slime_engine.terrain import permits_adjacent_step
+from app.domain.rewards import apply_currency_reward
 
 
 class WorldPosition(TypedDict):

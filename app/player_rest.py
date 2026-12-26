@@ -2,10 +2,10 @@
 
 from app import rule_codes
 from app.rule_errors import require
-from slime_core import game_states
-from slime_core.health_precision import read_health_hundredths, write_health_hundredths
-from slime_core.player_precision import read_attribute_hundredths
-from slime_core.vitality import (
+from app.domain import game_states
+from app.domain.health_precision import read_health_hundredths, write_health_hundredths
+from app.domain.player_precision import read_attribute_hundredths
+from app.domain.vitality import (
     SECONDS_PER_MINUTE,
     elapsed_rest_minutes,
     maximum_health,

@@ -15,10 +15,10 @@ from app.postgres_game_inventory import bag, catalog
 from app.postgres_game_points import FP_MAX
 from app.postgres_game_story import view as story_view
 from app.rule_errors import require
-from slime_core import game_states
-from slime_core.health_precision import read_health_hundredths
-from slime_core.player_precision import read_attribute_hundredths
-from slime_core.vitality import maximum_health
+from app.domain import game_states
+from app.domain.health_precision import read_health_hundredths
+from app.domain.player_precision import read_attribute_hundredths
+from app.domain.vitality import maximum_health
 
 
 def material_label(*values):
@@ -212,7 +212,7 @@ def snapshot(db, session, player):
         and data.get("position")
         and "body" in data.get("attributes", {})
     ):
-        from slime_core.vitality import recovery_hundredths
+        from app.domain.vitality import recovery_hundredths
 
         me["fieldRest"]["recoveryPerMinute"] = (
             recovery_hundredths(read_attribute_hundredths(data, "body"), rest_field, data["position"]) / 100

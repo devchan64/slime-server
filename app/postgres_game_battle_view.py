@@ -1,11 +1,11 @@
 """저장 전투를 변경하지 않고 참가자의 전장과 행동 선택지를 구성한다."""
-from slime_core import game_states
+from app.domain import game_states
 
 from app.story_companions import display_fields
 from app.postgres_game_movement import routes
 from app.postgres_game_tactics import hit_target, skill_choice, skill_damage
-from app.postgres_game_world import distance, point
-from slime_core.combat import resolve_hit_damage
+from slime_engine.geometry import distance, point
+from slime_engine.combat import resolve_hit_damage
 
 
 ALLY = "ally"

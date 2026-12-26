@@ -1,6 +1,6 @@
 """샘플 필드의 개인 전투를 월드 상태 버전과 함께 저장한다."""
 from app.config_documents import read_managed_yaml_data
-from slime_core.combat import resolve_hit_damage
+from slime_engine.combat import resolve_hit_damage
 
 
 def load_encounter(path, surface):

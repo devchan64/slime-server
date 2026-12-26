@@ -3,7 +3,7 @@ from app.item_catalog import (
     catalog as catalog,
 )
 from app.stock import debit as debit
-from slime_core.vitality import maximum_health, reached_recovery_threshold
+from app.domain.vitality import maximum_health, reached_recovery_threshold
 from app import rule_codes
 
 import secrets
@@ -12,8 +12,8 @@ from uuid import uuid4
 from psycopg.types.json import Jsonb
 
 from app.rule_errors import require
-from slime_core.health_precision import read_health_hundredths, write_health_hundredths
-from slime_core.player_precision import read_attribute_hundredths
+from app.domain.health_precision import read_health_hundredths, write_health_hundredths
+from app.domain.player_precision import read_attribute_hundredths
 
 
 MAIN_HAND = "main_hand"

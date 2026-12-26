@@ -23,13 +23,13 @@ from app.postgres_game_maps import safe_start_position
 from app.postgres_game_population import check_seat
 from app.postgres_game_progression import allocate, grow_skill
 from app.postgres_game_recovery import first_aid, rest, settle, sync_town
-from app.postgres_game_world import point
+from slime_engine.geometry import point
 from app.repositories.commands import record_command
 from app.rule_errors import require
-from slime_core import game_states
-from slime_core.field_points import grant_login_points, recover
-from slime_core.player_precision import ATTRIBUTE_PRECISION_POLICY_VERSION
-from slime_core.vitality import starting_health
+from app.domain import game_states
+from app.domain.field_points import grant_login_points, recover
+from app.domain.player_precision import ATTRIBUTE_PRECISION_POLICY_VERSION
+from app.domain.vitality import starting_health
 
 SEOUL = ZoneInfo("Asia/Seoul")
 

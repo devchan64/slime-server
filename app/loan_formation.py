@@ -8,8 +8,8 @@ from app import rule_codes
 from app.content_release import collect
 from app.player_rest import rested
 from app.rule_errors import require
-from slime_core import game_states
-from slime_core.health_precision import read_health_hundredths
+from app.domain import game_states
+from app.domain.health_precision import read_health_hundredths
 
 NOVICE = "guild:novice"
 

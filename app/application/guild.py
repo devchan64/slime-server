@@ -23,17 +23,17 @@ from app.loan_formation import (
 from app.longsword_identifiers import project_longsword_identifiers
 from app.player_rest import rested
 from app.rule_errors import RuleError, require
-from slime_core import game_states
-from slime_core.health_precision import (
+from app.domain import game_states
+from app.domain.health_precision import (
     capture_health_precision,
     display_health_ceiling,
     read_health_hundredths,
 )
-from slime_core.player_precision import (
+from app.domain.player_precision import (
     capture_attribute_precision,
     read_attribute_hundredths,
 )
-from slime_core.vitality import maximum_health, starting_health
+from app.domain.vitality import maximum_health, starting_health
 
 PAGE = 30
 

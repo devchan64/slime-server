@@ -6,7 +6,7 @@ from app import channel_jobs
 from app.application.battle_turn import recover_defeated, respawn
 from app.db import worker_channel_transaction
 from app.field_movement import roam
-from slime_core import game_states
+from app.domain import game_states
 
 
 def tick_field(session, channel, field):

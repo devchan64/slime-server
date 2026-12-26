@@ -1,6 +1,8 @@
 """잠금 맵과 발행 대상 원장에서 기본 채널을 구성한다."""
-from slime_core import game_states
+from app.domain import game_states
 import argparse
+from slime_engine.geometry import distance as distance, point as point
+from slime_engine.terrain import enumerate_bridge_cells
 import random
 from uuid import uuid4
 
@@ -16,14 +18,6 @@ TERRAIN_COST_LEDGER = "movement/terrain-costs.yaml"
 BLOCKED = {"cactus", "boulder", "wall", "water", "shallow-water", "deep-water"}
 
 
-def point(cell):
-    return cell["column"], cell["row"]
-
-
-def distance(a, b):
-    return abs(a[0]-b[0]) + abs(a[1]-b[1])
-
-
 def field_cells(terrain, tiles, gates, codes, properties):
     width, height = terrain["columns"], terrain["rows"]
     if len(tiles["rows"]) != height or any(len(row) != width for row in tiles["rows"]):
@@ -32,11 +26,8 @@ def field_cells(terrain, tiles, gates, codes, properties):
     blocked.update((x, y) for y, row in enumerate(tiles["rows"])
                    for x, code in enumerate(row) if codes[code] in BLOCKED)
     for bridge in terrain.get("bridges", []):
-        x, y = point(bridge["start"])
-        ex, ey = point(bridge["end"])
-        dx, dy = (ex > x)-(ex < x), (ey > y)-(ey < y)
-        for i in range(1, abs(ex-x)+abs(ey-y)):
-            blocked.discard((x+i*dx, y+i*dy))
+        for cell in enumerate_bridge_cells(bridge)[1:-1]:
+            blocked.discard(point(cell))
     for obj in tiles.get("objects", []):
         x, y = point(obj["position"])
         if obj["kind"] == "ward-tower":

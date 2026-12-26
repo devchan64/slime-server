@@ -1,5 +1,5 @@
 """실시간 연결이 유지된 전투만 한 번에 한 행동씩 진행한다."""
-from slime_core import game_states
+from app.domain import game_states
 import logging
 
 from app.rule_errors import RuleError

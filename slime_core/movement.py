@@ -1,14 +1,8 @@
-"""사각 격자의 거리와 인접 셀 진입 판정."""
+"""기존 호출 경로를 유지한다. 새 코드는 소유 모듈에서 직접 가져온다."""
 
-
-def grid_distance(start, end):
-    return abs(start["column"] - end["column"]) + abs(start["row"] - end["row"])
-
-
-def permits_adjacent_step(start, end, surface):
-    if grid_distance(start, end) != 1:
-        return False
-    for position in (start, end):
-        if not (0 <= position["column"] < surface["columns"] and 0 <= position["row"] < surface["rows"]):
-            return False
-    return end not in surface.get("blocked", [])
+from slime_engine.geometry import (
+    grid_distance as grid_distance,
+)
+from slime_engine.terrain import (
+    permits_adjacent_step as permits_adjacent_step,
+)

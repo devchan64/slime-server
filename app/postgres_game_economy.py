@@ -1,5 +1,5 @@
 """도시별 시민권 가격과 길드 매입. 가격 기준은 한국 시각 매일 04시다."""
-from slime_core.rewards import COINS, apply_currency_reward, pay_cost
+from app.domain.rewards import COINS, apply_currency_reward, pay_cost
 from app import rule_codes
 import calendar
 from datetime import datetime, timedelta

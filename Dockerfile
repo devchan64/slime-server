@@ -30,6 +30,11 @@ COPY app/postgres_game_events/*.py ./app/postgres_game_events/
 COPY ledger/story/garam-main.json ./ledger/story/
 COPY map-data.lock.yaml .
 RUN python -m app.story_release
+COPY app/domain/*.py ./app/domain/
+COPY slime_engine/ ./slime_engine/
+COPY slime-engine.lock.json ./
+COPY scripts/verify_engine.py ./scripts/
+RUN python scripts/verify_engine.py
 COPY slime_core/ ./slime_core/
 COPY --chmod=644 slime_core/*.py ./slime_core/
 COPY config/ ./config/
@@ -45,6 +50,11 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt && useradd --system --uid 10001 slime && install -d -o slime /var/lib/slime
 COPY LICENSE ./LICENSE
 COPY app/__init__.py app/channel_addresses.py app/runtime_options.py app/login_credentials.py app/config_documents.py app/community_*.py app/world_table.py app/game_ledger.py ./app/
+COPY app/domain/*.py ./app/domain/
+COPY slime_engine/ ./slime_engine/
+COPY slime-engine.lock.json ./
+COPY scripts/verify_engine.py ./scripts/
+RUN python scripts/verify_engine.py
 COPY slime_core/ ./slime_core/
 COPY config/ ./config/
 COPY ledger/ ./ledger/

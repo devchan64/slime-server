@@ -4,7 +4,7 @@ from app.hunt_drops import (
     adjusted as adjusted,
 )
 from app import rule_codes
-from slime_core import game_states
+from app.domain import game_states
 
 from app.postgres_game_achievements import has_completed_species_hunt, prepare
 from app.monster_profiles import profiles

@@ -16,7 +16,7 @@ from app.postgres_game_party_reward_ledger import (
 from app.postgres_game_party_reward_report import build_party_reward_report
 from app.repositories.reward_deposits import deposit_guild_support_rewards
 from app.rule_errors import require
-from slime_core import game_states
+from app.domain import game_states
 
 
 def reward_snapshot(battle, loans):

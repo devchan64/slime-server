@@ -5,50 +5,18 @@ import secrets
 
 from app import rule_codes
 from app.postgres_game_points import recover
-from app.postgres_game_world import distance, point
+from slime_engine.geometry import distance, point, square_cells
+from slime_engine.terrain import (
+    enumerate_bridge_cells as enumerate_bridge_cells,
+    find_bridge_surface,
+    resolve_bridge_step,
+    surface_height,
+)
 from app.rule_errors import require
-from slime_core import game_states
-from slime_core.battle_facing import facing_toward
+from app.domain import game_states
+from slime_engine.facing import facing_toward
 
 ROAD = "road"
-
-
-def enumerate_bridge_cells(current_bridge_record):
-    current_start_cell = current_bridge_record["start"]
-    current_end_cell = current_bridge_record["end"]
-    current_column_delta = current_end_cell["column"] - current_start_cell["column"]
-    current_row_delta = current_end_cell["row"] - current_start_cell["row"]
-    current_span_length = abs(current_column_delta) + abs(current_row_delta)
-    current_column_step = (current_column_delta > 0) - (current_column_delta < 0)
-    current_row_step = (current_row_delta > 0) - (current_row_delta < 0)
-    return [
-        dict(
-            column=current_start_cell["column"] + current_column_step * current_step_index,
-            row=current_start_cell["row"] + current_row_step * current_step_index,
-        )
-        for current_step_index in range(current_span_length + 1)
-    ]
-
-
-def find_bridge_surface(current_cell_position, current_map_definition):
-    return next(
-        (
-            current_bridge_record
-            for current_bridge_record in current_map_definition.get("bridges", [])
-            if current_cell_position in enumerate_bridge_cells(current_bridge_record)[1:-1]
-        ),
-        None,
-    )
-
-
-def resolve_bridge_step(current_start_cell, current_end_cell, current_map_definition):
-    for current_cell_position in (current_start_cell, current_end_cell):
-        current_bridge_record = find_bridge_surface(current_cell_position, current_map_definition)
-        if current_bridge_record:
-            current_bridge_cells = enumerate_bridge_cells(current_bridge_record)
-            if current_start_cell not in current_bridge_cells or current_end_cell not in current_bridge_cells:
-                return False
-    return True
 
 
 def can_step(field, start, end):
@@ -61,13 +29,7 @@ def can_step(field, start, end):
     if not resolve_bridge_step(start, end, terrain):
         return False
 
-    def elevation(pos):
-        bridge = find_bridge_surface(pos, terrain)
-        if bridge:
-            return bridge["elevation"]
-        return terrain["elevations"][pos["row"]][pos["column"]] if "elevations" in terrain else 0
-
-    delta = abs(elevation(start) - elevation(end))
+    delta = abs(surface_height(terrain, start) - surface_height(terrain, end))
     version = terrain.get("terrainMovementVersion", 1)
     if version == 2:
         return delta <= 1
@@ -144,14 +106,9 @@ def roam(world, field, now):
                 if distance(point(pos), point(movement["origin"])) > movement["radius"]:
                     continue
                 span = 2 if size in ("large", "huge") else 1
-                left = min(x + dx, field["terrain"]["columns"] - span)
-                top = min(y + dy, field["terrain"]["rows"] - span)
+                cells = square_cells(pos, field["terrain"], span)
                 spawn = field["spawn"]
-                if any(
-                    distance((left + i, top + j), point(spawn["startPoint"])) <= spawn["safeRadius"]
-                    for i in range(span)
-                    for j in range(span)
-                ):
+                if any(distance(cell, point(spawn["startPoint"])) <= spawn["safeRadius"] for cell in cells):
                     continue
                 occupied.discard((x, y))
                 occupied.add(point(pos))

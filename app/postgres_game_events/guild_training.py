@@ -3,8 +3,8 @@ from app.postgres_game_events.training_records import (
     GuildTrainingDefinition as GuildTrainingDefinition,
     GuildTrainingProgress as GuildTrainingProgress,
 )
-from slime_core.player import advance_version
-from slime_core.rewards import COINS, apply_currency_reward
+from app.domain.player import advance_version
+from app.domain.rewards import COINS, apply_currency_reward
 from copy import deepcopy
 from .quest_limits import require_quest_capacity
 from pathlib import Path

@@ -8,8 +8,8 @@ from math import prod
 from app import story_companions as companions
 from app.postgres_game_movement import SCALE, approach, routes
 from app.postgres_game_tactics import adjacent, exact_hp, skill_choice, skill_damage
-from app.postgres_game_world import distance, point
-from slime_core.combat import resolve_hit_damage
+from slime_engine.geometry import distance, point
+from slime_engine.combat import resolve_hit_damage
 
 HALF_HEALTH = Fraction(1, 2)
 PROTECT = "protect"

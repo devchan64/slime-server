@@ -3,7 +3,7 @@ from app.combat_stats import (
     player_stats as player_stats,
 )
 from app import rule_codes
-from slime_core import game_states
+from app.domain import game_states
 
 from app import escort_ai, story_companions as companions
 from app.postgres_game_battle_view import add_client_fields
@@ -17,11 +17,12 @@ from app.map_asset_source import open_verified_map_read_snapshot, read_verified_
 from app.postgres_game_inventory import catalog
 from app.postgres_game_monsters import equip_monster, decide
 from app.postgres_game_tactics import GUILD_THRUST, guild_spear, skill_choice, execute_skill, exact_hp, hit_target, recover_ap, release_broken_links
-from app.postgres_game_world import point, distance, field_visuals
+from app.postgres_game_world import field_visuals
+from slime_engine.geometry import point, distance
 from app.rule_errors import require
-from slime_core.battle_spawn_positions import select_battle_positions
-from slime_core.combat import resolve_hit_damage
-from slime_core.health_precision import read_health_hundredths, write_health_hundredths
+from slime_engine.spawn import select_battle_positions
+from slime_engine.combat import resolve_hit_damage
+from app.domain.health_precision import read_health_hundredths, write_health_hundredths
 
 MOVE_ACTION = escort_ai.MOVE
 FORMAT = "solo-field-1"

@@ -2,7 +2,7 @@
 
 from psycopg.types.json import Jsonb
 
-from slime_core.player import CHANNEL, DATA, EPOCH, HEAD
+from app.domain.player import CHANNEL, DATA, EPOCH, HEAD
 
 FIELD_STREAM = "field-1"
 PLAYER_ID = "id"

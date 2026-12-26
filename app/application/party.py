@@ -6,8 +6,8 @@ from psycopg.types.json import Jsonb
 from app import rule_codes
 from app.repositories.players import save_progress
 from app.rule_errors import RuleError, require
-from slime_core import game_states
-from slime_core.player import advance_player
+from app.domain import game_states
+from app.domain.player import advance_player
 
 
 def save_player(db, player):

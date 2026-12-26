@@ -12,9 +12,9 @@ from app.postgres_game_coop import expire as expire_party
 from app.postgres_game_loan_presence import release_inactive
 from app.postgres_game_messages import prune_expired_direct_messages
 from app.postgres_game_retention import prune_events
-from slime_core import game_states
-from slime_core.player import advance_version
-from slime_core.rewards import apply_currency_reward
+from app.domain import game_states
+from app.domain.player import advance_version
+from app.domain.rewards import apply_currency_reward
 
 
 def advance_channel(session, channel, job):

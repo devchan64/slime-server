@@ -1,16 +1,16 @@
 """대여 계약의 전투 시작 및 종료를 전투 명령과 같은 트랜잭션으로 처리한다."""
-from slime_core.vitality import maximum_health
+from app.domain.vitality import maximum_health
 from app import rule_codes
-from slime_core import game_states
+from app.domain import game_states
 
 from psycopg.types.json import Jsonb
 
 from app.postgres_game_combat import player_stats
 from app import story_companions as companions
 from app.rule_errors import require, RuleError
-from slime_core.battle_spawn_positions import select_battle_positions
-from slime_core.player_precision import read_attribute_hundredths
-from slime_core.health_precision import read_health_hundredths, write_health_hundredths
+from slime_engine.spawn import select_battle_positions
+from app.domain.player_precision import read_attribute_hundredths
+from app.domain.health_precision import read_health_hundredths, write_health_hundredths
 
 
 def deploy(db, player, battle, now, fields):

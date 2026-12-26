@@ -1,44 +1,23 @@
-"""플레이어와 동료의 체력 한도, 필드 휴식의 시간·위치 규칙."""
+"""기존 호출 경로를 유지한다. 새 코드는 소유 모듈에서 직접 가져온다."""
 
-from .health_precision import HEALTH_POINT_FRACTION_SCALE, read_health_hundredths
-from .movement import grid_distance
-from .player_precision import ATTRIBUTE_POINT_FRACTION_SCALE
-
-BASE_HEALTH = 5
-HEALTH_PER_BODY = 5
-PRESENCE_GRACE_SECONDS = 30
-ACTIVITY_LIMIT_SECONDS = 300
-SECONDS_PER_MINUTE = 60
-SAFE_ZONE_MULTIPLIER = 2
-SPAWN = "spawn"
-START_POINT = "startPoint"
-SAFE_RADIUS = "safeRadius"
-
-
-def maximum_health(body_hundredths: int) -> int:
-    """신체 수치의 소수 부분을 반영한 뒤 마지막에만 정수 HP로 내린다."""
-    return BASE_HEALTH + body_hundredths * HEALTH_PER_BODY // ATTRIBUTE_POINT_FRACTION_SCALE
-
-
-def starting_health(body_points: int) -> int:
-    """초기 프로필과 NPC의 신체 수치는 정수 단위다."""
-    return BASE_HEALTH + body_points * HEALTH_PER_BODY
-
-
-def reached_recovery_threshold(health: dict, maximum: int) -> bool:
-    return read_health_hundredths(health) * 2 >= maximum * HEALTH_POINT_FRACTION_SCALE
-
-
-def rest_deadline(last_seen: float, last_activity: float) -> float:
-    return min(last_seen + PRESENCE_GRACE_SECONDS, last_activity + ACTIVITY_LIMIT_SECONDS)
-
-
-def elapsed_rest_minutes(start: float, now: float, deadline: float) -> int:
-    return max(0, int((min(now, deadline) - start) // SECONDS_PER_MINUTE))
-
-
-def recovery_hundredths(body: int, field: dict, position: dict) -> int:
-    """분당 회복량도 0.01 HP 단위다. 안전 지대 경계는 내부에 포함한다."""
-    spawn = field[SPAWN]
-    safe = grid_distance(position, spawn[START_POINT]) <= spawn[SAFE_RADIUS]
-    return body * (SAFE_ZONE_MULTIPLIER if safe else 1)
+from app.domain.vitality import (
+    HEALTH_POINT_FRACTION_SCALE as HEALTH_POINT_FRACTION_SCALE,
+    ATTRIBUTE_POINT_FRACTION_SCALE as ATTRIBUTE_POINT_FRACTION_SCALE,
+    read_health_hundredths as read_health_hundredths,
+    grid_distance as grid_distance,
+    BASE_HEALTH as BASE_HEALTH,
+    HEALTH_PER_BODY as HEALTH_PER_BODY,
+    PRESENCE_GRACE_SECONDS as PRESENCE_GRACE_SECONDS,
+    ACTIVITY_LIMIT_SECONDS as ACTIVITY_LIMIT_SECONDS,
+    SECONDS_PER_MINUTE as SECONDS_PER_MINUTE,
+    SAFE_ZONE_MULTIPLIER as SAFE_ZONE_MULTIPLIER,
+    SPAWN as SPAWN,
+    START_POINT as START_POINT,
+    SAFE_RADIUS as SAFE_RADIUS,
+    maximum_health as maximum_health,
+    starting_health as starting_health,
+    reached_recovery_threshold as reached_recovery_threshold,
+    rest_deadline as rest_deadline,
+    elapsed_rest_minutes as elapsed_rest_minutes,
+    recovery_hundredths as recovery_hundredths,
+)

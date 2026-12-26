@@ -15,7 +15,7 @@ from app.postgres_game import FORMAT
 from app.postgres_game_combat import FORMAT as SOLO
 from app.repositories.commands import record_command
 from app.rule_errors import require
-from slime_core import game_states
+from app.domain import game_states
 
 CHAT_PREFIX = "chat:"
 

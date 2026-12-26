@@ -1,11 +1,11 @@
 """공개 서버에서 확인한 접속만으로 대여 정원을 반환한다. 호출 전에 플레이어를 잠근다."""
-from slime_core.player import advance_player
-from slime_core.vitality import maximum_health, reached_recovery_threshold
+from app.domain.player import advance_player
+from app.domain.vitality import maximum_health, reached_recovery_threshold
 
 from psycopg.types.json import Jsonb
 from app.channel_jobs import database_time
-from slime_core.health_precision import read_health_hundredths, write_health_hundredths
-from slime_core.player_precision import read_attribute_hundredths
+from app.domain.health_precision import read_health_hundredths, write_health_hundredths
+from app.domain.player_precision import read_attribute_hundredths
 
 OFFLINE_SECONDS = 86400
 GRACE = 30

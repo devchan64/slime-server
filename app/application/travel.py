@@ -18,9 +18,9 @@ from app.repositories.commands import record_command
 from app.repositories.players import append_state, save_travel
 from app.rule_errors import require
 from app.waypoints import waypoint_arrival
-from slime_core import game_states
-from slime_core.player import advance_player, enter_channel
-from slime_core.rewards import COINS, pay_cost
+from app.domain import game_states
+from app.domain.player import advance_player, enter_channel
+from app.domain.rewards import COINS, pay_cost
 
 
 def source(db, player, maps):

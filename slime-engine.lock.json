@@ -1,0 +1,14 @@
+{
+  "version": "1.0.0",
+  "files": {
+    "LICENSE": "de6639af2876de2980f6124b92afdad00beb888f7ed336454df4a90763440a1f",
+    "__init__.py": "614555121aa3c0d36d8490f3b2fff68f787875967f361e6940b7e53d138ec7f0",
+    "combat.py": "f062d947bfc9b3907b3d4bdd9e449a7f4af10d29f3dc71dfc0f021d7388f80ce",
+    "facing.py": "00c46874b267df1611a40201692a276548e8f0d1d9d9d9e8ccc849806254922f",
+    "geometry.py": "f835871c1793eb5b08a268cb84e7f4db136ccefdd73169088eef06de3513c1e2",
+    "routes.py": "54f165b43c12c8b17f1eb629f0d39776756e8b888cf7d8869739b211b51c292a",
+    "simulation.py": "ec87eeab4386822a0d8b0f0528db4b6fa228d048dee725c443615153c6fa0c68",
+    "spawn.py": "705551cc08a16c0355961d36e053afdde612b7b3e87f7abdb7cd9a1182c5b481",
+    "terrain.py": "9c5cd6f08f5b465d042b76eaa8fbcc108e1073ec871f3697042bbd2eee5f6229"
+  }
+}

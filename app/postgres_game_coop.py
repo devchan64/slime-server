@@ -1,8 +1,8 @@
 """기존 파티의 조우 예약, 준비 확인, 참가자별 상태 동기화."""
 from app.repositories.players import save_progress
-from slime_core.player import advance_version
+from app.domain.player import advance_version
 from app import rule_codes
-from slime_core import game_states
+from app.domain import game_states
 from uuid import uuid4
 
 from psycopg.types.json import Jsonb
@@ -10,10 +10,10 @@ from app.channel_jobs import database_time
 from app.postgres_game_combat import FORMAT, eligible, start, player_stats
 from app.postgres_game_movement import fit_spawns
 from app.postgres_game_support import deploy_party
-from app.postgres_game_world import distance, point
+from slime_engine.geometry import distance, point
 from app.rule_errors import require
-from slime_core.battle_spawn_positions import select_battle_positions
-from slime_core.health_precision import read_health_hundredths
+from slime_engine.spawn import select_battle_positions
+from app.domain.health_precision import read_health_hundredths
 
 
 def lock_members(db, channel, ids, party_id, current=None, *, cleanup=False):
@@ -227,7 +227,7 @@ def settle_party(db, players, field, world, battle, outcome, now):
 def command(db, player, field, world, battle, action, now):
     from app.application.battle_turn import perform
     from app.postgres_game_tactics import exact_hp
-    from slime_core.health_precision import write_health_hundredths
+    from app.domain.health_precision import write_health_hundredths
     ids = battle["participants"]
     pid = player["id"]
     require(action.turnId==battle["turnId"],rule_codes.STALE_TURN,"현재 턴을 확인하세요.")

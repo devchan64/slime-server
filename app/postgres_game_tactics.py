@@ -11,10 +11,11 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from app.battle_damage import roll_attack_damage
 from app.postgres_game_inventory import catalog
-from app.postgres_game_movement import size_rank, footprint, can_step, occupied
-from app.postgres_game_world import distance, point
-from slime_core.combat import resolve_hit_damage
-from slime_core.player_precision import read_attribute_hundredths
+from app.domain.battle_footprint import footprint, size_rank
+from app.postgres_game_movement import can_step, occupied
+from slime_engine.geometry import distance, point
+from slime_engine.combat import resolve_hit_damage
+from app.domain.player_precision import read_attribute_hundredths
 
 
 AUTOMATIC_PATTERN_RULE_LIMIT = 10
