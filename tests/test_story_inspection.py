@@ -74,3 +74,16 @@ class InspectionTests(TestCase):
         self.assertEqual(data, before)
         del saved["evidence"]
         self.assertFalse(view(data).get("findings"))
+
+
+class RecordComparisonTest(TestCase):
+    def test_preview_uses_only_current_rows_in_confirmation_order(self):
+        from app.postgres_game_story import comparison_records
+
+        bindings = {"records": {"a": ["A", "first"], "b": ["B", "second"], "future": ["C", "hidden"]}}
+        step = {"action": "VERIFY_WITNESS", "onConfirmRecords": ["b", "a"]}
+        self.assertEqual(comparison_records(step, bindings), [
+            {"title": "B", "text": "second"}, {"title": "A", "text": "first"},
+        ])
+        self.assertEqual(comparison_records(dict(step, recordVisibility="confirmed"), bindings), [])
+        self.assertEqual(comparison_records(dict(step, action="OTHER"), bindings), [])

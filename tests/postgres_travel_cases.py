@@ -85,6 +85,14 @@ class TravelTests(TestCase):
             for gate in field["connections"]:
                 self.assertIn((gate["column"], gate["row"]), cells, (name, gate["id"]))
             reachable[name] = cells
+        from app.story_first_hunt import DESTINATIONS, Stop
+        for stop, (name, x, y) in DESTINATIONS.items():
+            self.assertIn(name, visited)
+            self.assertIn((x, y), reachable[name], stop)
+        for stop, facility in ((Stop.GUILD, "iseulon-guild"), (Stop.SHOP, "iseulon-bookshop")):
+            name, x, y = DESTINATIONS[stop]
+            building = next(item for item in maps[name]["facilities"] if item["facilityId"] == facility)
+            self.assertEqual(building["entrance"], dict(column=x, row=y))
         for scene, record in release()[0]["scenes"].items():
             bindings = record.get("bindings", {})
             targets = list(bindings.get("positions", {}).values())
@@ -131,7 +139,7 @@ class TravelTests(TestCase):
 
     def test_story_steps(self):
         for option in (0, -1):
-            data = {"achievementSeasonId": "initial"}
+            data = dict(achievementSeasonId="initial", achievements={}, seasonalAchievements={}, coins=0)
             seen = set()
             for _ in range(800):
                 step = view(data)
@@ -177,7 +185,7 @@ class TravelTests(TestCase):
                     None,
                     {"data": data},
                     {"name": pos["mapId"]},
-                    SimpleNamespace(action=action, stepRequestId=step["requestId"]),
+                    SimpleNamespace(action=action, stepRequestId=step["requestId"], requestId=step["requestId"]),
                     0,
                 )
             self.assertEqual(step["status"], "COMPLETED")

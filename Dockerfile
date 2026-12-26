@@ -25,7 +25,7 @@ CMD ["python", "-m", "uvicorn", "app.postgres_auth_api:create_auth_api", "--fact
 FROM postgres-auth AS postgres-game
 # 게임 이미지의 최상위 Python 모듈은 .dockerignore의 명시적 허용 목록으로 제한한다.
 COPY --chmod=644 app/*.py ./app/
-COPY --chmod=644 app/depot-main.json ./app/
+COPY --chmod=644 app/depot-main.json app/first-hunt-main.json ./app/
 COPY app/application/*.py ./app/application/
 COPY app/repositories/*.py ./app/repositories/
 COPY app/story_engine/*.py ./app/story_engine/

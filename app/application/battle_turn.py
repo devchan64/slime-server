@@ -6,10 +6,11 @@ from uuid import uuid4
 
 from psycopg.types.json import Jsonb
 
-from app import rule_codes
+from app import rule_codes, story_first_hunt
 from app.battle_commands import Action
 from app.postgres_game_battle_view import attach_final_action
 from app.postgres_game_combat import (
+    ENEMY_SIDE,
     clear_previous_guard,
     eligible,
     loot,
@@ -75,8 +76,10 @@ def grant_result(db, player, field, monster, battle, outcome, result, now):
         "INSERT INTO game.rewards(battle,player,xp,coins) VALUES (%s,%s,0,%s)",
         (battle["id"], pid, result["coins"]),
     )
+    defeated_species = set()
     for unit in battle["units"]:
-        if unit["side"] == "enemy" and not unit["hp"]:
+        if unit["side"] == ENEMY_SIDE and not unit["hp"]:
+            defeated_species.add(unit["appearance"])
             db.execute(
                 """INSERT INTO game.hunt_ledger(player,monster_instance_id,monster_type_id,battle_id,
                 spawn_id,map_id,quantity,result,created) VALUES (%s,%s,%s,%s,%s,%s,1,%s,%s)""",
@@ -93,6 +96,8 @@ def grant_result(db, player, field, monster, battle, outcome, result, now):
             )
     from app.postgres_game_achievements import settle_battle
 
+    if outcome == game_states.BATTLE_WIN:
+        story_first_hunt.ensure_practice_fiber(data, defeated_species, result["materials"])
     settle_battle(data, pid, battle, now)
     data[COINS] = apply_currency_reward(data[COINS], result["coins"])
     for item in result["materials"]:

@@ -48,6 +48,9 @@ ledger/**
 !app/escort_ai.py
 !app/story_continuation.py
 !app/story_depot.py
+!app/story_first_hunt.py
+!app/story_journey.py
+!app/first-hunt-main.json
 !app/depot-main.json
 !app/story_live.py
 !app/story_engine/

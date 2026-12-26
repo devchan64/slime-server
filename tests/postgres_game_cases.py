@@ -2520,6 +2520,105 @@ class GameTests(TestCase):
             self.assertEqual(after["lastResult"], saved["lastResult"])
             self.assertEqual(after["garamPlayback"], saved["garamPlayback"])
 
+    def test_story_escort_payment_and_training(self):
+        """일회용 DB에서 첫 구간을 달성한 신규 캐릭터로 실제 시설 명령과 재접속을 검증한다."""
+        from time import time
+        from psycopg.types.json import Jsonb
+        from app.application.world_entry import initial
+        from app.map_asset_source import MAP_ASSET_ROOT_DIRECTORY
+        from app.postgres_game_achievements import settle_battle
+        from app.postgres_game_economy import refresh_prices
+        from app.postgres_game_story import release
+        from app.postgres_game_world import initialize, load_worlds
+        from app.story_engine import StoryPlaybackState
+        from copy import deepcopy
+
+        if not MAP_ASSET_ROOT_DIRECTORY.is_dir():
+            self.skipTest("공개 맵 에셋 필요")
+        maps = {}
+        worlds = load_worlds(maps)
+        self.client.app.state.fields = maps
+        scene = "CS-GARAM-SC0003"
+        checkpoint = StoryPlaybackState(scene, release()[1][scene].digest, "doyunWalk", sequence=6)
+        data = deepcopy(initial())
+        data.update(mode="FIELD", name="가람", achievementSeasonId="initial", version=0, cpGeneral=data["cp"],
+                    cpSeasonal=0, hp=10, lastMapId="meadow", position=dict(column=16, row=0),
+                    garamPlayback=dict(sceneId=scene, checkpoint=checkpoint.save_story_checkpoint()),
+                    materials={"protein-jelly": 1}, skillGrowthBaselines=data["skills"].copy(),
+                    citizenships=[dict(playerId=self.player, cityId="iseulon", source="initial",
+                                       startsAt=time()-60, expiresAt=time()+86400)])
+        for species, skill in (("slime", "physical_activity"), ("reed-crawler", "longsword_technique")):
+            settle_battle(data, self.player, dict(id=str(uuid4()), units=[dict(side="enemy", appearance=species, hp=0)],
+                                                skillUses={self.player: {skill:1}}), time())
+        with connect() as db:
+            initialize(db, worlds)
+            refresh_prices(db)
+            db.execute("INSERT INTO game.players(id,channel,data) VALUES (%s,'meadow',%s)", (self.player, Jsonb(data)))
+
+        def me():
+            return self.client.get("/v1/game/state").json()["me"]
+
+        def post(url, **args):
+            body = dict(requestId=str(uuid4()), expectedVersion=me()["version"], **args)
+            if "npcId" in args:
+                del body["requestId"]
+            response = self.client.post(url, json=body)
+            self.assertEqual(response.status_code, 200, response.text[:350])
+            return body
+
+        story = "/v1/game/story/prologue"
+
+        def confirm(expected):
+            step = me()["storyPrologue"]
+            self.assertEqual(step["stepId"], expected)
+            return post(story, action=step["action"], stepRequestId=step["requestId"])
+
+        def visit(x, y):
+            with connect() as db:
+                db.execute("UPDATE game.players SET data=jsonb_set(data,'{position}',%s) WHERE id=%s",
+                           (Jsonb(dict(column=x, row=y)), self.player))
+
+        confirm("doyunWalk")
+        confirm("start")
+        confirm("road")
+        post("/v1/maps/transitions", connectionId="gate-north")
+        paid = confirm("delivery")
+        self.assertEqual(self.client.post(story, json=paid).status_code, 200)
+        self.login()
+        self.assertEqual(me()["coins"], 150)
+        self.assertEqual(self.client.post(story, json=dict(paid, requestId=str(uuid4()),
+                                                          expectedVersion=me()["version"])).status_code, 409)
+        confirm("payment")
+        confirm("jelly")
+        visit(12, 13)
+        confirm("guild")
+        for action in ("accept", "complete"):
+            post("/v1/game/main-events/main-guild-dissection-practice/" + action, npcId="iseulon-registrar")
+        post("/v1/accounts/me/skill-cards/monster-dissection-card/use")
+        self.assertEqual(me()["coins"], 151)
+        confirm("training")
+        confirm("lesson")
+        confirm("detour")
+        visit(23, 15)
+        confirm("shop")
+        shop = "/v1/game/bookshops/iseulon-bookshop/"
+        for _ in range(2):
+            post("/v2/players/me/skills", skill="literacy")
+        cards = self.client.get(shop+"skill-cards").json()["catalog"]
+        lore = next(item for item in cards if item["cardId"] == "monster-lore-card")
+        post(shop+"skill-card-purchases", **{key:lore[key] for key in ("cardId","priceP","definitionVersion")})
+        post("/v1/accounts/me/skill-cards/monster-lore-card/use")
+        post("/v2/players/me/skills", skill="monster_lore")
+        confirm("study")
+        self.login()
+        player = me()
+        self.assertEqual(player["coins"], 151-lore["priceP"])
+        self.assertEqual(player["skills"]["monster_lore"], 1)
+        self.assertEqual(player["skills"]["monster_dissection"], 0)
+        self.assertEqual(player["skillGrowthBaselines"]["monster_dissection"], 0)
+        self.assertEqual(player["skillGrowthBaselines"]["monster_lore"], 0)
+        self.assertEqual(player["storyPrologue"]["stepId"], "rabbit")
+
     def test_travel_and_story(self):
         from app.map_asset_source import MAP_ASSET_ROOT_DIRECTORY
         from app.postgres_game_world import initialize, load_worlds
