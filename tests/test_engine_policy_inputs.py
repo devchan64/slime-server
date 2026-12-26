@@ -1,0 +1,59 @@
+"""같은 엔진 설치본에서 입력 정책을 바꿔도 이전 호출의 상태가 남지 않는지 확인한다."""
+
+from fractions import Fraction
+from unittest import TestCase
+
+from slime_engine.costs import cumulative_growth_cost, growth_cost
+from slime_engine.escort import DamageCaps, guard_risks
+from slime_engine.field_encounter import exploration_chance, exploration_range, scouting_range
+from slime_engine.production import MaterialScore, QualitySlot, production_quality
+from slime_engine.recovery import recovery_window
+from slime_engine.targeting import SkillTarget, preferred_skill_target
+
+from app.domain.player_precision import GROWTH_COST_DIVISOR
+from app.postgres_game_observation import cumulative
+from app.postgres_game_tactics import skill_damage
+
+
+class EnginePolicyInputTests(TestCase):
+    def test_growth_cost_and_scouting_share_the_same_curve(self):
+        for divisor, next_cost in [(4, 25), (5, 20)]:
+            self.assertEqual(growth_cost(9, divisor=divisor), next_cost)
+            total = sum(growth_cost(index, divisor=divisor) for index in range(10))
+            self.assertEqual(cumulative_growth_cost(10, divisor=divisor), total)
+        self.assertEqual(cumulative(10), cumulative_growth_cost(10, divisor=GROWTH_COST_DIVISOR))
+
+    def test_level_table_changes_the_range_at_the_inclusive_boundary(self):
+        for unlock, expected in [(3, 6), (4, 2)]:
+            rows = [dict(minimumLevel=1, tiles=2), dict(minimumLevel=unlock, tiles=6)]
+            self.assertEqual(scouting_range(3, rows), expected)
+
+    def test_skill_scaling_and_target_priority_come_from_the_caller(self):
+        actor = dict(attack=12)
+        target = dict(defense=2)
+        for rate, expected in [(10000, 10), (15000, 16)]:
+            action = dict(effect="physical_damage", powerBasisPoints=rate)
+            self.assertEqual(skill_damage(actor, action, target, 1), expected)
+        near, far = dict(id="near"), dict(id="far")
+        for priority, expected in [(1, near), (0, far)]:
+            options = [SkillTarget(near, 1, 1), SkillTarget(far, 2, priority)]
+            self.assertIs(preferred_skill_target(options), expected)
+
+    def test_exploration_caps_and_guard_damage_distribution(self):
+        for distance, chance in [(2, 50), (6, 80)]:
+            policy = dict(maximumRange=distance, baseSuccessPercent=40,
+                          levelSuccessBonus=10, maximumSuccessPercent=chance)
+            self.assertEqual(exploration_range(5, policy), distance)
+            self.assertEqual(exploration_chance(5, policy), chance)
+        attacks = [DamageCaps(direct=1, intercepted=4)]
+        for randomized, expected in [(False, 1), (True, Fraction(1, 2))]:
+            risk = guard_risks(attacks, hp_hundredths=300, randomized=randomized)
+            self.assertEqual(risk.direct.knockout, 0)
+            self.assertEqual(risk.protecting.knockout, expected)
+
+    def test_slot_weight_and_recovery_deadline_are_inputs(self):
+        for weight, expected in [(1, 2), (3, Fraction(5, 2))]:
+            slots = [QualitySlot(1, [MaterialScore(1, 1)]), QualitySlot(weight, [MaterialScore(1, 3)])]
+            self.assertEqual(production_quality(slots), expected)
+        self.assertEqual(recovery_window(0, 180, deadline=119), (1, 60))
+        self.assertEqual(recovery_window(0, 180, deadline=120), (2, 120))
