@@ -7394,7 +7394,7 @@
             },
             {
               "op": "say",
-              "picture": "yard-wheel-marks",
+              "picture": "yard-inspection",
               "actor": "라온",
               "text": "바퀴 자국이 나란히 두 줄 남았어. 수레 밑은 그늘이라 좀 늦게 마르거든."
             }
@@ -7463,7 +7463,7 @@
           "screens": {
             "step-01": "empty-yard",
             "step-02": "empty-yard",
-            "step-03": "yard-wheel-marks",
+            "step-03": "yard-inspection",
             "step-04": "empty-yard",
             "step-05": "yard-worn-fitting"
           }
@@ -7513,11 +7513,6 @@
           "kind": "scene",
           "alt": "라온이 수레가 멈췄던 곳을 가리키자 주인공이 돌아본다.",
           "asset": "cs-garam-ep01-art-120-main"
-        },
-        "yard-wheel-marks": {
-          "kind": "scene",
-          "alt": "두 줄의 바퀴 자국에 짙은 정차 흔적이 나란히 남아 있다.",
-          "asset": "cs-garam-ep01-art-121-main"
         },
         "yard-worn-fitting": {
           "kind": "scene",
@@ -10760,10 +10755,6 @@
     "cs-garam-ep01-art-120-main": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-120-main.webp",
       "sha256": "ad153504276e995251c07867a208b1fb15b4732c10e33f662954f420cd3b45a8"
-    },
-    "cs-garam-ep01-art-121-main": {
-      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-121-main.webp",
-      "sha256": "f7fafd8442dc90baddacf11450fc316ec712364c9ef0325af58d18bc2df7be63"
     },
     "cs-garam-ep01-art-122-main": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-122-main.webp",
