@@ -139,3 +139,39 @@ class EngineCompatibility(TestCase):
             self.assertEqual(move["expectedApCost"], 1.5)
             self.assertNotIn("path", own["movementOptions"][0])
             self.assertEqual(battle, original)
+
+
+class BattleBridgeTests(TestCase):
+    def setUp(self):
+        from unittest.mock import patch
+
+        costs = patch("app.postgres_game_movement.costs", return_value=(1, dict(grass=1, water=None, road=2)))
+        costs.start()
+        self.addCleanup(costs.stop)
+
+    def test_short_legacy_bridge_preserves_both_endpoints(self):
+        from app.postgres_game_movement import surface
+
+        bridge = dict(start=cell(0, 0), end=cell(1, 0))
+        board = surface(dict(terrain=["gg"], elevations=["12"], bridges=[bridge]))
+        self.assertEqual(board["bridges"], [[cell(0, 0), cell(1, 0)]])
+        self.assertEqual(board["tiles"], [["grass", "grass"]])
+        self.assertEqual(board["elevations"], [[1, 2]])
+
+    def test_reversed_bridge_replaces_only_deck_and_unblocks_it(self):
+        from app.postgres_game_movement import surface
+
+        bridge = dict(start=cell(2, 0), end=cell(0, 0), elevation=2)
+        board = surface(dict(terrain=["gwg"], elevations=["103"], bridges=[bridge]))
+        self.assertEqual(board["bridges"], [[cell(2, 0), cell(1, 0), cell(0, 0)]])
+        self.assertEqual(board["tiles"], [["grass", "road", "grass"]])
+        self.assertEqual(board["elevations"], [[1, 2, 3]])
+        self.assertEqual(board["blocked"], [])
+
+    def test_zero_length_and_diagonal_are_rejected(self):
+        from app.postgres_game_movement import surface
+
+        for end in (cell(0, 0), cell(1, 1)):
+            bridge = dict(start=cell(0, 0), end=end)
+            with self.subTest(end=end), self.assertRaisesRegex(ValueError, "시작점과 끝점"):
+                surface(dict(terrain=["gg", "gg"], elevations=["11", "11"], bridges=[bridge]))
