@@ -15,6 +15,16 @@ class StoryReleaseTests(TestCase):
     def setUpClass(cls):
         cls.doc, cls.graphs = load_release()
 
+    def test_regular_story_includes_every_scene_through_epilogue(self):
+        # 실행본에 장면이 남아 있어도 중간 종료나 순서 변경은 허용하지 않는다.
+        expected = ["opening", *(f"CS-GARAM-SC{number:04d}" for number in range(1, 414))]
+        self.assertEqual(list(self.graphs), expected)
+        self.assertEqual(self.doc["releaseEnd"], {"sceneId": expected[-1], "beatIndex": 17})
+        for scene, successor in zip(expected, [*expected[1:], None]):
+            exits = {step["nextScene"] for step in self.graphs[scene].steps.values()
+                     if step["op"] == "complete"}
+            self.assertEqual(exits, {successor}, scene)
+
     def test_replay_to_release_end(self):
         for option in (0, -1):
             choices = {}
