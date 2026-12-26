@@ -11,6 +11,7 @@ from app.domain.action_points import (
     AP, AP_COST, RECOVERY_PENALTY, basic_attack_cost, battle_action_costs, can_accumulate_ap, guard_cost,
 )
 from app.domain.battle_footprint import APPEARANCE, ID, POSITION, UNITS
+from app.domain.battle_skills import SKILL_ID
 from app.domain.battle_stats import (
     BASIC_ATTACK_AVAILABLE, EQUIPMENT,
     ATTACK_PERCENT, ATTACK_VALUE, BODY, DEFENSE_VALUE, GUARDING, HP, HP_OFFSET, MAIN_HAND, SUPPORT_LEVEL,
@@ -62,7 +63,6 @@ DISSECTION_LEVEL = "dissectionLevel"
 LOOT_ROLLS = "lootRolls"
 ACTOR_INDEX = "actorIndex"
 SKILL_USES = "skillUses"
-SKILL_ID = "skillId"
 TURN_ID = "turnId"
 ROUND_STARTED = "roundStarted"
 CONTINUING_TURN = "continuingTurn"

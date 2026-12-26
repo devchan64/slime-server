@@ -3,11 +3,9 @@
 from slime_engine.targeting import PROTECTED_BY_ID, PROTECTING_ID, guard_adjacent, intercepting_guard
 
 from app.domain.battle_footprint import BATTLEFIELD, ID, UNITS
+from app.domain.battle_skills import PROTECT as PROTECT, RALLY as RALLY, SWAP as SWAP
 from app.domain.battle_stats import HP
 
-PROTECT = "protect"
-RALLY = "rally_guard"
-SWAP = "swap_positions"
 INTERCEPT_DEFENSE_MULTIPLIER = 2
 
 

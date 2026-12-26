@@ -69,6 +69,35 @@ class PublicationTests(TestCase):
                 with self.assertRaisesRegex(ValueError, "action-points"):
                     validate(invalid)
 
+    def test_confirmed_actions_are_checked_before_publication(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            name = "ledger/skills/actions.yaml"
+            identifier = "config.skills.actions"
+            (root / "deploy").mkdir()
+            (root / "deploy/game-ledger.json").write_text(json.dumps({name: identifier}))
+            path = root / name
+            path.parent.mkdir(parents=True)
+
+            def validate(action):
+                data = dict(actions=dict(sample=action))
+                path.write_text(json.dumps(dict(managementId=identifier, data=data)))
+                return approved_ledger(root)
+
+            valid = dict(status="confirmed", skillId="sample", name="타격", effect="physical_damage",
+                         requiredLevel=1, apCost=1, minimumRange=0, maximumRange=2, powerBasisPoints=15000,
+                         requiresFeedingAnatomy=False, requiredEquipment=None, drainBasisPoints=0)
+            self.assertEqual(validate(valid), {name: identifier})
+            self.assertEqual(validate(dict(valid, defenseBasisPoints=0)), {name: identifier})
+            self.assertEqual(validate(dict(status="draft", skillId="sample")), {name: identifier})
+            for field, value in [("apCost", -1), ("apCost", 0), ("apCost", True), ("requiredLevel", 0),
+                                 ("powerBasisPoints", 1.5), ("minimumRange", 3), ("maximumRange", 0),
+                                 ("minimumRange", -1), ("defenseBasisPoints", -1), ("drainBasisPoints", 10001),
+                                 ("requiresFeedingAnatomy", 1), ("requiredEquipment", []), ("name", " "),
+                                 ("effect", "unsupported"), ("skillId", None)]:
+                with self.subTest(field=field, value=value), self.assertRaisesRegex(ValueError, "sample"):
+                    validate(valid | {field: value})
+
     def test_unapproved_inputs(self):
         with TemporaryDirectory() as folder:
             root = Path(folder)

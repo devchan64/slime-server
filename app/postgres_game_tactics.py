@@ -1,6 +1,10 @@
 """플레이어와 대여 동료의 전투 시작 AP와 장착 스킬을 고정한다."""
 from app.combat_stats import CATEGORY, DURABILITY, PHYSICAL_ACTIVITY, SKILLS, SLOTS
 from app.domain import battle_priorities
+from app.domain.battle_skills import (
+    ACTIONS, BATTLE_SKILL_EFFECTS, CONFIRMED_SKILL, DAMAGE_EFFECTS, DEFENSE_RATE, EFFECT, MAGIC_DAMAGE,
+    PHYSICAL_DAMAGE, PHYSICAL_DRAIN as PHYSICAL_DRAIN, REQUIRED_LEVEL, REQUIRES_FEEDING_ANATOMY, SKILL_ID, STATUS,
+)
 from app.domain.battle_stats import (
     BODY, EQUIPMENT, MAIN_HAND, REQUIRED_EQUIPMENT,
     ATTACK_VALUE, DEFENSE_VALUE, GUARDING, SPIRIT, hit_damage,
@@ -89,18 +93,9 @@ class AutomaticBattlePattern(BaseModel):
 
 
 SKILL_ACTIONS = "battleSkillActions"
-REQUIRES_FEEDING_ANATOMY = "requiresFeedingAnatomy"
 FEEDING_ANATOMY = "feedingAnatomy"
 ADJACENT_POWER = "adjacentPowerBasisPoints"
-DEFENSE_RATE = "defenseBasisPoints"
-EFFECT = "effect"
-MAGIC_DAMAGE = "magic_damage"
 SPEARMANSHIP = "spearmanship"
-PHYSICAL_DAMAGE = "physical_damage"
-PHYSICAL_DRAIN = "physical_drain"
-DAMAGE_EFFECTS = frozenset((PHYSICAL_DAMAGE, MAGIC_DAMAGE, PHYSICAL_DRAIN))
-BATTLE_SKILL_EFFECTS = (*DAMAGE_EFFECTS, HEALING, PROTECT, RALLY, SWAP)
-CONFIRMED_SKILL = "confirmed"
 AUTOMATIC_PATTERN = "automaticPattern"
 GUILD_THRUST = "spear_thrust"
 
@@ -156,10 +151,10 @@ def capture_tactics(unit: dict, data: dict) -> None:
     loadout = data.get("battleSkillLoadout", [])
     actions = {
         key: action
-        for key, action in rules["actions"].items()
-        if action["status"] == CONFIRMED_SKILL
-        and action["skillId"] in loadout
-        and skills.get(action["skillId"], 0) >= action["requiredLevel"]
+        for key, action in rules[ACTIONS].items()
+        if action[STATUS] == CONFIRMED_SKILL
+        and action[SKILL_ID] in loadout
+        and skills.get(action[SKILL_ID], 0) >= action[REQUIRED_LEVEL]
         and action[EFFECT] in BATTLE_SKILL_EFFECTS
         and (not action[REQUIRES_FEEDING_ANATOMY] or data.get(FEEDING_ANATOMY) is True)
     }
