@@ -16,10 +16,10 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from app.battle_damage import roll_attack_damage
 from app.postgres_game_inventory import catalog
-from app.domain.battle_footprint import footprint, size_rank
-from app.postgres_game_movement import BATTLEFIELD, POSITION, can_step, occupied
+from app.domain.battle_footprint import size_rank
+from app.postgres_game_movement import BATTLEFIELD, POSITION, occupied
 from slime_engine.geometry import cardinal_step, distance, point
-from slime_engine.terrain import advance_straight
+from slime_engine.battle_routes import advance_unit
 from app.domain.player_precision import ATTRIBUTE_POINT_FRACTION_SCALE, read_attribute_hundredths
 
 
@@ -203,12 +203,7 @@ def push_destination(battle, actor, target, intended):
     blocked = occupied(battle, target)
     steps = 3 + size_rank(actor) - size_rank(target)
 
-    def can_enter(current, destination):
-        if footprint(target, destination, board) & blocked:
-            return False
-        return can_step(board, current, destination)
-
-    return advance_straight(origin, direction, steps, board, can_enter)
+    return advance_unit(board, target, direction, steps, blocked)
 
 
 def recover_ap(unit, battle=None):

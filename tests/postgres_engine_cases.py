@@ -292,6 +292,19 @@ class EngineCompatibility(TestCase):
         charges = battle["lastMovement"]["movementCharges"]
         self.assertEqual([(item["cost"], item["balanceAfter"]) for item in charges], [(1, 3), (3, 0)])
 
+    def test_routes_and_push_share_only_living_blockers(self):
+        from app.postgres_game_tactics import push_destination
+
+        board = dict(columns=5, rows=1, elevations=[[0] * 5], blocked=[])
+        actor = dict(id="attacker", hp=1, position=cell(0, 0))
+        target = dict(id="target", hp=1, position=cell(1, 0))
+        fallen = dict(id="fallen", hp=0, position=cell(2, 0))
+        blocker = dict(id="blocker", hp=1, position=cell(3, 0))
+        battle = dict(battlefield=board, units=[actor, target, fallen, blocker])
+        self.assertEqual(push_destination(battle, actor, target, target), cell(2, 0))
+        self.assertEqual([pos for _, pos, _ in routes(battle, target)], [cell(1, 0), cell(2, 0)])
+        self.assertEqual(target["position"], cell(1, 0))
+
     def test_public_battle_shares_one_search_only_for_current_viewer(self):
         from copy import deepcopy
         from unittest.mock import patch
@@ -305,7 +318,7 @@ class EngineCompatibility(TestCase):
         battle = dict(id="battle", status=BATTLE_ACTIVE, monsterId="m", version=1, turnId=1,
                       battlefield=board, units=[hero], participants=["hero"], movementRandom=dict(counter=0))
         original = deepcopy(battle)
-        with patch("app.postgres_game_movement.weighted_routes", wraps=weighted_routes) as search:
+        with patch("slime_engine.battle_routes.weighted_routes", wraps=weighted_routes) as search:
             observer = public_battle(battle, "observer")
             self.assertNotIn("movementOptions", observer)
             self.assertEqual(observer["tactics"]["moves"], [])

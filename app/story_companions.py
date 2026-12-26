@@ -2,8 +2,8 @@
 from app import rule_codes
 from copy import deepcopy
 
-from app.postgres_game_movement import footprint
-from slime_engine.geometry import point
+from slime_engine.battle_routes import occupied_cells
+from slime_engine.geometry import BLOCKED, point
 from slime_engine.spawn import SPAWNS
 from app.rule_errors import require
 
@@ -113,9 +113,7 @@ def restore_party(battle, *, creating=False):
     for key in encounter_party(scene):
         if key in present:
             continue
-        taken = {point(pos) for pos in board.get("blocked", [])}
-        for unit in units:
-            taken.update(footprint(unit, unit["position"], board))
+        taken = occupied_cells(board, board.get(BLOCKED, []), units)
         position = next((pos for pos in board.get(SPAWNS[ALLY], []) if point(pos) not in taken), None)
         if not position or sum(u["side"] == ALLY for u in units) >= MAX_ALLIES:
             require(not creating, FORMATION_ERROR, "동행자의 시작 칸을 확인하세요.")

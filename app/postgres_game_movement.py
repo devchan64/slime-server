@@ -3,10 +3,12 @@ from app import rule_codes
 from functools import lru_cache
 from operator import itemgetter
 from app.domain.battle_footprint import ID, POSITION, UNITS, SIZE_RANK as SIZE_RANK, footprint, size_rank as size_rank
+from app.domain.battle_stats import HP
+from slime_engine.battle_routes import AP_COSTS, battle_routes, cost_at, forecast_route, occupied_cells
 from slime_engine.costs import (
-    BASIS_POINTS as SCALE, BASE_COST, CHANCE, EXTRA_COST, forecast_path, forecast_step, roll_extra_cost,
+    BASIS_POINTS as SCALE, BASE_COST, CHANCE, EXTRA_COST, roll_extra_cost,
 )
-from slime_engine.routes import best_approach, first_arrivals, path_cells, weighted_routes
+from slime_engine.routes import best_approach, first_arrivals, path_cells
 from slime_engine.simulation import movement_roll
 from secrets import token_hex
 
@@ -17,14 +19,13 @@ from slime_engine.battlefield import (
     MOVEMENT_TILES as CODES, TILES, movement_surface, permits_battle_step as can_step, terrain_cells,
 )
 from slime_engine.spawn import SIDE as SIDE, plan_formation
-from slime_engine.geometry import BLOCKED, point
+from slime_engine.geometry import BLOCKED
 from app.rule_errors import require
 from slime_engine.facing import movement_facings
 
 
 SEED = "seed"
 COUNTER = "counter"
-AP_COSTS = "apCosts"
 AP = "ap"
 BATTLEFIELD = "battlefield"
 MOVEMENT_RANDOM = "movementRandom"
@@ -66,33 +67,16 @@ def initialize_movement(battle):
 
 def occupied(battle, actor):
     board = battle[BATTLEFIELD]
-    cells = {point(p) for p in board[BLOCKED]}
-    for unit in battle[UNITS]:
-        if unit["id"] != actor["id"] and unit["hp"]:
-            cells.update(footprint(unit, unit[POSITION], board))
-    return cells
-
-
-def cost_at(board, pos):
-    x, y = point(pos)
-    return board[AP_COSTS][board[TILES][y][x]]
+    # 전투 이동은 행동자와 쓰러진 유닛을 제외한다. 동행자 복원은 전원을 유지한다.
+    others = (unit for unit in battle[UNITS] if unit[ID] != actor[ID] and unit[HP])
+    return occupied_cells(board, board[BLOCKED], others)
 
 
 def routes(battle, actor, *, limit=None, conservative=False):
-    """누적 비용, 걸음 수, 행·열 순서로 경로를 생성한다."""
-    board = battle[BATTLEFIELD]
-    blocked = occupied(battle, actor)
-
-    def step_cost(origin, destination):
-        if not can_step(board, origin, destination) or footprint(actor, destination, board) & blocked:
-            return None
-        if AP_COSTS not in board:
-            return SCALE
-        forecast = forecast_step(cost_at(board, destination))
-        # 보수적 경로는 최악의 비용을 확보한다. 두 값은 같은 배율의 정수다.
-        return forecast.maximum * SCALE if conservative else forecast.weighted
-
-    yield from weighted_routes(actor[POSITION], step_cost, limit=limit)
+    """남은 걸음 수 안에서 도달 가능한 경로를 선택한 비용 기준으로 탐색한다."""
+    yield from battle_routes(
+        battle[BATTLEFIELD], actor, occupied(battle, actor), limit=limit, conservative=conservative,
+    )
 
 
 def approach(battle, actor, targets, ranges):
@@ -177,8 +161,7 @@ def preview(battle, actor, *, arrivals=None):
         arrivals = preview_paths(battle, actor)
     result = []
     for _, pos, path in arrivals:
-        rules = (board[AP_COSTS][board[TILES][y][x]] for x, y in path)
-        forecast = forecast_path(rules)
+        forecast = forecast_route(board, path)
         result.append(dict(
             position=pos,
             minimumApCost=forecast.minimum,
