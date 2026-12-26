@@ -175,3 +175,25 @@ class BattleBridgeTests(TestCase):
             bridge = dict(start=cell(0, 0), end=end)
             with self.subTest(end=end), self.assertRaisesRegex(ValueError, "시작점과 끝점"):
                 surface(dict(terrain=["gg", "gg"], elevations=["11", "11"], bridges=[bridge]))
+
+
+class FieldGridCompatibility(TestCase):
+    def test_bridge_opens_interior_before_objects_and_view_keeps_row_order(self):
+        from app.postgres_game_maps import link_maps
+        from app.postgres_game_world import field_cells
+
+        terrain = dict(columns=4, rows=2, blocked=[[1, 0], [0, 1], [4, 0]],
+                       bridges=[dict(start=cell(0, 0), end=cell(3, 0))])
+        tiles = dict(rows=["wwww", "...."], objects=[
+            dict(kind="ward-tower", position=cell(2, 0)),
+            dict(kind="tree", textureKey="oak", position=cell(3, 1), billboardBlocksMovement=False),
+        ])
+        properties = dict(oak=dict(billboardBlocksMovement=True, groundFootprintColumns=2,
+                                   groundFootprintRows=1, position=cell(1, 1)))
+        codes = {"w": "water", ".": "grass"}
+        cells = field_cells(terrain, tiles, {}, codes, properties)
+        self.assertEqual(cells, {(1, 0), (1, 1), (2, 1)})
+        field = dict(terrain=terrain, cells=cells, connections=[], tiles=tiles["rows"], codes=codes, spawn={})
+        link_maps(dict(sample=field), {}, {})
+        self.assertEqual(field["view"]["blocked"],
+                         [cell(0, 0), cell(2, 0), cell(3, 0), cell(0, 1), cell(3, 1)])
