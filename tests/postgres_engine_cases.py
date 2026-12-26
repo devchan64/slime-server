@@ -26,6 +26,28 @@ class EngineCompatibility(TestCase):
         self.assertEqual(board["allySpawns"], [cell(1, 0), cell(0, 0)])
         self.assertEqual(board["enemySpawns"], [cell(2, 1), cell(3, 1)])
 
+    def test_explicit_arena_rejects_blocked_spawn_before_surface_and_retries(self):
+        from unittest.mock import patch
+        from app import postgres_game_combat as combat
+        from app.rule_errors import RuleError
+
+        raw = dict(columns=4, rows=3, terrain=["bggg", "gggg", "gggg"], obstacleLayout="explicit",
+                   allySpawns=[[1, 0], [0, 0], [0, 1], [1, 1]], enemySpawns=[[2, 2], [3, 2], [3, 1], [2, 1]])
+        with (
+            patch.object(combat, "open_verified_map_read_snapshot") as snapshot,
+            patch.object(combat, "read_verified_map_source_document", return_value=dict(data=raw)) as read,
+            patch.object(combat, "surface", return_value={}) as surface,
+        ):
+            snapshot.return_value.__enter__.return_value = (None, "sample")
+            with self.assertRaisesRegex(RuleError, "차단 칸") as failure:
+                combat.arena(dict(lock="sample"), "shore", fixed=True)
+            self.assertEqual(failure.exception.code, combat.WORLD_UNAVAILABLE)
+            read.assert_called_once()
+            surface.assert_not_called()
+            raw["terrain"][0] = "gggg"
+            board = combat.arena(dict(lock="sample"), "shore")
+            self.assertEqual(board["allySpawns"], [cell(1, 0), cell(0, 0), cell(0, 1), cell(1, 1)])
+
     def test_field_visuals_apply_manual_anchors_only_to_registered_scenery(self):
         from app.postgres_game_world import field_visuals
 
