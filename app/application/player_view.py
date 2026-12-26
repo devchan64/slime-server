@@ -16,14 +16,22 @@ from app.postgres_game_points import FP_MAX
 from app.postgres_game_progression import SKILL_BASELINES, growth_quotes
 from app.postgres_game_observation import exploration_options, scouting_options
 from app.combat_stats import SKILLS
-from app.player_rest import MODE
+from app.player_rest import MAP_ID, MODE, POSITION, SETTLED_AT, STARTED_AT, TOWN_MAP_ID
 from app.postgres_game_story import view as story_view
 from app.rule_errors import require
 from app.domain import game_states
 from app.domain.health_precision import HEALTH_POINT_FRACTION_SCALE
 from app.domain.battle_stats import BODY, HP
 from app.domain.player_precision import ATTRIBUTES, read_attribute_hundredths
-from app.domain.vitality import player_health
+from app.domain.player import VERSION
+from app.domain.rewards import COINS
+from app.domain.vitality import PENDING, SECONDS_PER_MINUTE, SPAWN, player_health, recovery_hundredths
+
+PUBLIC_PLAYER_FIELDS = (
+    "name", MODE, POSITION, HP, "fp", COINS, VERSION, ATTRIBUTES, SKILL_BASELINES,
+    "cp", "sp", "achievementSeasonId", MAP_ID, "fieldFacing", PENDING,
+    "lastPartyDisband", "costumeAppearance",
+)
 
 
 def material_label(*values):
@@ -131,6 +139,31 @@ def last_battle_result(db, player, data):
     return result
 
 
+def public_player_fields(data: dict) -> dict:
+    """저장 필드가 늘어도 공개 목록에 추가하기 전에는 응답에 포함하지 않는다."""
+    return {key: data[key] for key in PUBLIC_PLAYER_FIELDS if key in data}
+
+
+def field_rest_preview(data: dict, fields: dict, *, current_map_id: str) -> dict:
+    """정산 없이 다음 회복 시각을 표시한다. 마지막 맵을 확인할 수 없으면 회복량은 생략한다."""
+    settled_at = data.get(SETTLED_AT)
+    preview = dict(
+        active=data.get(STARTED_AT) is not None,
+        automatic=bool(data.get(TOWN_MAP_ID)),
+        startedAt=data.get(STARTED_AT),
+        nextRecoveryAt=None if settled_at is None else settled_at + SECONDS_PER_MINUTE,
+    )
+    rest_field = fields.get(data.get(MAP_ID, current_map_id))
+    position = data.get(POSITION)
+    if not rest_field or not rest_field.get(SPAWN) or not position or BODY not in data.get(ATTRIBUTES, {}):
+        return preview
+
+    body = read_attribute_hundredths(data, BODY)
+    recovery = recovery_hundredths(body, rest_field, position)
+    preview.update(recoveryPerMinute=recovery / HEALTH_POINT_FRACTION_SCALE)
+    return preview
+
+
 def snapshot(db, session, player):
     """잠금 중인 플레이어와 같은 트랜잭션에서 채널·파티·전투를 공개 형식으로 조립한다."""
     from app.postgres_game_achievements import skill_definitions
@@ -148,29 +181,7 @@ def snapshot(db, session, player):
     )
     world = row["data"]
     data = player["data"]
-    me = {
-        key: data[key]
-        for key in (
-            "name",
-            "mode",
-            "position",
-            "hp",
-            "fp",
-            "coins",
-            "version",
-            "attributes",
-            SKILL_BASELINES,
-            "cp",
-            "sp",
-            "achievementSeasonId",
-            "lastMapId",
-            "fieldFacing",
-            "healthRecoveryPending",
-            "lastPartyDisband",
-            "costumeAppearance",
-        )
-        if key in data
-    }
+    me = public_player_fields(data)
     from app.channel_jobs import database_time
     from app.runtime_fields import runtime_fields
 
@@ -188,7 +199,7 @@ def snapshot(db, session, player):
         health = player_health(data)
         me.update(maxHp=health.maximum_hp, healthDepleted=health.depleted, healthFull=health.full)
     me.update(
-        lastMapId=data.get("lastMapId", map_id),
+        lastMapId=data.get(MAP_ID, map_id),
         lastPosition=data.get("lastPosition", data.get("position")),
         xp=data.get("xp", 0),
         cpGeneral=data.get("cpGeneral", data.get("cp", 0)),
@@ -203,25 +214,7 @@ def snapshot(db, session, player):
             for m in data["personalMarkers"]
             if m["mapId"] == player["channel"] and m["createdAt"] <= now < m["expiresAt"]
         ]
-    settled = data.get("fieldRestSettledAt")
-    me["fieldRest"] = dict(
-        active=data.get("fieldRestStartedAt") is not None,
-        automatic=bool(data.get("townRecoveryMapId")),
-        startedAt=data.get("fieldRestStartedAt"),
-        nextRecoveryAt=None if settled is None else settled + 60,
-    )
-    rest_field = fields.get(data.get("lastMapId", map_id))
-    if (
-        rest_field
-        and rest_field.get("spawn")
-        and data.get("position")
-        and "body" in data.get("attributes", {})
-    ):
-        from app.domain.vitality import recovery_hundredths
-
-        me["fieldRest"]["recoveryPerMinute"] = (
-            recovery_hundredths(read_attribute_hundredths(data, BODY), rest_field, data["position"]) / HEALTH_POINT_FRACTION_SCALE
-        )
+    me.update(fieldRest=field_rest_preview(data, fields, current_map_id=map_id))
     me.update(
         automaticPattern=data.get("automaticPattern"),
         skills=data.get("skills", {}),
