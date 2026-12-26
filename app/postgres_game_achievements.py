@@ -16,6 +16,13 @@ from app.achievement_catalog import (
     CATALOG as CATALOG,
 )
 from app.domain import game_states
+from app.domain.battle_skills import (
+    ACTIONS, CONFIRMED_SKILL, DAMAGE_EFFECTS, DEFENSE_RATE, EFFECT, NAME, REQUIRED_LEVEL,
+    REQUIRES_FEEDING_ANATOMY, SKILL_ID, STATUS, defense_rate,
+)
+from app.domain.battle_stats import DRAIN, POWER, REQUIRED_EQUIPMENT
+from app.domain.action_points import AP_COST
+from slime_engine.targeting import MAXIMUM_RANGE, MINIMUM_RANGE
 from functools import lru_cache
 import re
 from app.postgres_game_inventory import catalog
@@ -319,16 +326,26 @@ def settle_battle(data, pid, battle, now):
                      current_target_identifier=key, current_event_quantity=count)
 
 
-def skill_definitions():
+SKILL_ACTION_FIELDS = (
+    NAME, REQUIRED_LEVEL, AP_COST, POWER, REQUIRED_EQUIPMENT,
+    EFFECT, MINIMUM_RANGE, MAXIMUM_RANGE, DRAIN, REQUIRES_FEEDING_ANATOMY,
+)
+
+
+def skill_definitions() -> dict:
+    """장착 전 안내는 현재 카탈로그를 사용한다. 진행 중인 전투는 저장한 동작 정의를 따로 읽는다."""
     result = {}
-    fields = ("name", "requiredLevel", "apCost", "powerBasisPoints", "requiredEquipment",
-              "effect", "minimumRange", "maximumRange", "drainBasisPoints", "requiresFeedingAnatomy")
     for key, spec in skills().items():
         values = {k: v for k, v in spec.items() if k != "english"}
         ko = dict(name=spec["name"], description=spec["description"])
-        actions = [dict(actionId=aid, **{k: action.get(k) for k in fields})
-                   for aid, action in catalog()["actions"].items()
-                   if action["skillId"] == key and action.get("status") == "confirmed"]
+        actions = []
+        for action_id, action in catalog()[ACTIONS].items():
+            if action[SKILL_ID] != key or action.get(STATUS) != CONFIRMED_SKILL:
+                continue
+            entry = dict(actionId=action_id, **{field: action.get(field) for field in SKILL_ACTION_FIELDS})
+            if action[EFFECT] in DAMAGE_EFFECTS:
+                entry[DEFENSE_RATE] = defense_rate(action)
+            actions.append(entry)
         result[key] = dict(values, id=key, translations=dict(ko=ko, en=spec["english"]), actions=actions)
     return result
 

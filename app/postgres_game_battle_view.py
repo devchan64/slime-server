@@ -3,6 +3,7 @@ from app.domain.field_terrain import MOVEMENT_VERSION
 from app.domain.battle_stats import ATTACK_VALUE, BASIC_ATTACK_AVAILABLE, DEFENSE_VALUE, GUARDING, hit_damage
 from app.domain.battle_stats import HEALING, healing_power
 from app.domain import game_states
+from app.domain.battle_skills import DEFENSE_RATE, NAME, SKILL_ID, defense_rate
 from app import rule_codes
 from app.domain.action_points import (
     AP, AP_AFTER, AP_COST, MAX_AP, basic_attack_cost, guard_cost, EXPECTED_AP_COST, MAXIMUM_AP_COST, MINIMUM_AP_COST, RECOVERY_POLICY,
@@ -229,8 +230,11 @@ def skill_options(battle, actor):
             else:
                 option["escortEffect"] = skill[EFFECT]
             targets.append(option)
-        result.append(dict(actionId=key, skillId=skill["skillId"], name=skill.get("name") or key,
-                           effect=skill[EFFECT], apCost=skill["apCost"], targets=targets))
+        entry = dict(actionId=key, skillId=skill[SKILL_ID], name=skill.get(NAME) or key,
+                     effect=skill[EFFECT], apCost=skill[AP_COST], targets=targets)
+        if skill[EFFECT] in DAMAGE_EFFECTS:
+            entry[DEFENSE_RATE] = defense_rate(skill)
+        result.append(entry)
     return result
 
 

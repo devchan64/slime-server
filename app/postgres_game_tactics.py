@@ -1,8 +1,10 @@
 """플레이어와 대여 동료의 전투 시작 AP와 장착 스킬을 고정한다."""
+from copy import deepcopy
+
 from app.combat_stats import CATEGORY, DURABILITY, PHYSICAL_ACTIVITY, SKILLS, SLOTS
 from app.domain import battle_priorities
 from app.domain.battle_skills import (
-    ACTIONS, BATTLE_SKILL_EFFECTS, CONFIRMED_SKILL, DAMAGE_EFFECTS, DEFENSE_RATE, EFFECT, MAGIC_DAMAGE,
+    ACTIONS, BATTLE_SKILL_EFFECTS, CONFIRMED_SKILL, DAMAGE_EFFECTS, DEFENSE_RATE as DEFENSE_RATE, EFFECT, MAGIC_DAMAGE, defense_rate,
     PHYSICAL_DAMAGE, PHYSICAL_DRAIN as PHYSICAL_DRAIN, REQUIRED_LEVEL, REQUIRES_FEEDING_ANATOMY, SKILL_ID, STATUS,
 )
 from app.domain.battle_stats import (
@@ -150,7 +152,7 @@ def capture_tactics(unit: dict, data: dict) -> None:
     )
     loadout = data.get("battleSkillLoadout", [])
     actions = {
-        key: action
+        key: deepcopy(action)
         for key, action in rules[ACTIONS].items()
         if action[STATUS] == CONFIRMED_SKILL
         and action[SKILL_ID] in loadout
@@ -285,7 +287,7 @@ def skill_damage(actor: dict, action: dict, target: dict, multiplier: int, *, in
     return hit_damage(
         power, target[DEFENSE_VALUE], target.get(GUARDING, False),
         attack_units_per_point=ATTRIBUTE_POINT_FRACTION_SCALE, attack_basis_points=scale,
-        defense_multiplier=multiplier, defense_basis_points=action.get(DEFENSE_RATE, BASIS_POINTS),
+        defense_multiplier=multiplier, defense_basis_points=defense_rate(action),
     )
 
 

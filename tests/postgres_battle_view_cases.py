@@ -158,6 +158,35 @@ class BattleViewTests(TestCase):
         self.assertEqual(denied.exception.code, "INVALID_ATTACK")
         self.assertEqual(self.saved, before)
 
+    def test_saved_defense_rate_survives_catalog_changes_and_matches_damage(self):
+        from unittest.mock import patch
+        from app import postgres_game_achievements as achievements, postgres_game_tactics as tactics
+
+        action = dict(skillId="sample", name="샘플", status="confirmed", requiredLevel=1,
+                      effect="physical_damage", apCost=1, powerBasisPoints=10000, drainBasisPoints=0,
+                      minimumRange=1, maximumRange=1, requiresFeedingAnatomy=False, defenseBasisPoints=2500)
+        rules = dict(actions=dict(cut=action), actionPoints=dict(weightGramsPerAp=10000))
+        data = dict(attributes=dict(body=5), skills=dict(sample=1), battleSkillLoadout=["sample"])
+        self.actor.update(attack=10, equipment=dict(slots={}))
+        self.saved["units"][1].update(defense=8)
+        with patch.object(tactics, "catalog", return_value=rules):
+            tactics.capture_tactics(self.actor, data)
+        action.update(defenseBasisPoints=0)
+        self.assertEqual(self.actor["battleSkillActions"]["cut"]["defenseBasisPoints"], 2500)
+        spec = dict(name="샘플", description="설명", english={})
+        with patch.object(achievements, "skills", return_value=dict(sample=spec)), \
+                patch.object(achievements, "catalog", return_value=rules):
+            self.assertEqual(achievements.skill_definitions()["sample"]["actions"][0]["defenseBasisPoints"], 0)
+            del action["defenseBasisPoints"]
+            self.assertEqual(achievements.skill_definitions()["sample"]["actions"][0]["defenseBasisPoints"], 10000)
+        preview, = public_battle(self.saved, "hero")["tactics"]["skillActions"]
+        self.assertEqual(preview["defenseBasisPoints"], 2500)
+        self.assertEqual(preview["targets"][0]["damage"], 8)
+        command = Action(battleId=self.saved["id"], turnId=4, type="SKILL", actionId="cut",
+                         targetId="enemy", endTurn=False)
+        turn(self.saved, command, dict(hp=8))
+        self.assertEqual(self.saved["units"][1]["hp"], 2)
+
     def test_basic_attack_checks_range_on_ward_and_damage_on_guard(self):
         self.actor.update(attack=10)
         ward = self.saved["units"][1]

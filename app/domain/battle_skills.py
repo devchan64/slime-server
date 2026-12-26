@@ -28,6 +28,11 @@ LEGACY_TWO_HANDED_SWORD = "two_handed_sword"
 MAX_SAFE_INTEGER = 2**53 - 1
 
 
+def defense_rate(action: dict) -> int:
+    """피해 계산과 안내에 사용하는 방어력 반영률이다. 명시한 0은 완전 관통이다."""
+    return action.get(DEFENSE_RATE, BASIS_POINTS)
+
+
 def _validate_action(action: dict) -> None:
     """미확정 동작은 조회에 필요한 식별자와 상태만 검사하고 전투 후보에서 제외한다."""
     if not isinstance(action, dict):
