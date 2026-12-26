@@ -20,7 +20,9 @@ from app.db import connect
 from app.postgres_game_maps import attach_world_catalog, city_facilities, gates_for, link_maps, town_map
 from app.map_asset_source import open_verified_map_read_snapshot, read_verified_map_source_document, validate_map_asset_sources
 
-TERRAIN_COST_LEDGER = "movement/terrain-costs.yaml"
+from app.terrain_costs import field_cost_view, release_costs
+
+FIELD_TILE_CODES = "field_tiles/codes.yaml"
 TOWER_TEXTURE = "ward-tower-v1"
 
 
@@ -110,12 +112,6 @@ def load_worlds(fields_out=None):
     def asset(path):
         return read_verified_map_source_document(path)["data"]
 
-    costs = ledger(TERRAIN_COST_LEDGER)
-    # 필드 정산과 경로 안내가 같은 FP 규칙을 사용한다. 전투 AP는 전달하지 않는다.
-    fp_by_tile = {row["tileId"]: row["fp"] for row in costs["rows"]}
-    movement_costs = dict(version=costs["version"], rows=[
-        dict(tileId=tile, fp=fp) for tile, fp in fp_by_tile.items()
-    ])
     index = ledger("monster_spawns/index.yaml")
     maps = index["includes"]["maps"]
     encounters = {key: ledger("monster_encounters/" + path) for key, path in
@@ -129,7 +125,9 @@ def load_worlds(fields_out=None):
         towns = asset("city_layouts/index.yaml")["includes"]["layouts"]
         if maps.keys() != fields.keys() or maps.keys() & towns.keys():
             raise ValueError("필드와 배치 목록 불일치")
-        codes = asset("field_tiles/codes.yaml")
+        codes = asset(FIELD_TILE_CODES)
+        costs = release_costs(files, field_tiles=codes.values())
+        movement_costs = field_cost_view(costs)
         if fields_out is not None:
             facility_index = city_facilities(ledger)
             arenas = asset("battlefield_encounters.yaml")["mapBattlefields"]
@@ -171,8 +169,8 @@ def load_worlds(fields_out=None):
                                             connections=connections, spawn_cells=spawn_cells,
                                             edges=edges, spawn=spawn, sizes=sizes, slots=slots,
                                             arenas=arenas[name], species=species, drops=drops, lock=snapshot[1],
-                                            costVersion=costs["version"],
-                                            costs=fp_by_tile)
+                                            costVersion=costs.version,
+                                            costs=costs.fp)
             worlds[name] = dict(mapDefinitionId=name, version=0, status=game_states.CHANNEL_OPEN, spawnVersion=index["version"],
                                 monsters=monsters, parties={}, invitations=[], reservations={}, messages=[])
         if fields_out is not None:

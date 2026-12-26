@@ -6,17 +6,18 @@ from app.domain.battle_footprint import ID, POSITION, UNITS, SIZE_RANK as SIZE_R
 from app.domain.battle_stats import HP
 from slime_engine.battle_routes import AP_COSTS, battle_routes, cost_at, forecast_route, occupied_cells
 from slime_engine.costs import (
-    BASIS_POINTS as SCALE, BASE_COST, CHANCE, EXTRA_COST, roll_extra_cost,
+    BASIS_POINTS as SCALE, roll_extra_cost,
 )
 from slime_engine.routes import best_approach, first_arrivals, path_cells
 from slime_engine.simulation import movement_roll
 from secrets import token_hex
 
-import yaml
+from app.terrain_costs import release_costs
+from slime_engine.terrain_costs import battle_cost_surface
 
 from app.content_release import collect
 from slime_engine.battlefield import (
-    MOVEMENT_TILES as CODES, TILES, movement_surface, permits_battle_step as can_step, terrain_cells,
+    MOVEMENT_TILES as CODES, TILES, permits_battle_step as can_step,
 )
 from slime_engine.spawn import SIDE as SIDE, plan_formation
 from slime_engine.geometry import BLOCKED
@@ -34,29 +35,14 @@ ALLY = "ally"
 
 @lru_cache(maxsize=1)
 def costs():
-    raw = yaml.safe_load(collect()["ledger/movement/terrain-costs.yaml"])["data"]
-    rows = {row["tileId"]: row["ap"] for row in raw["rows"]}
-    if raw["rollTarget"] != "destination_tile" or not set(CODES.values()) <= rows.keys():
-        raise ValueError("전투 지형 이동 비용을 확인하세요.")
-    for row in rows.values():
-        if row is not None and (row[BASE_COST] != 1 or not 0 <= row[CHANCE] <= SCALE
-                                or row[EXTRA_COST] < 0):
-            raise ValueError("지원하지 않는 전투 이동 비용입니다.")
-    return raw["version"], rows
+    table = release_costs(collect())
+    return table.version, table.ap
 
 
 def surface(raw: dict) -> dict:
-    """엔진이 상판까지 반영한 지형에 서버 비용표와 통행 불가 칸을 고정한다."""
+    """전투가 시작할 때 사용할 AP 규칙을 캐시와 분리해 저장한다."""
     version, rows = costs()
-    board = movement_surface(raw)
-    tiles = board[TILES]
-    blocked = [
-        dict(column=column, row=row)
-        for column, row, tile in terrain_cells(tiles)
-        if rows[tile] is None
-    ]
-    return dict(board, blocked=blocked, costVersion=version,
-                apCosts={tile: rows[tile] for line in tiles for tile in line})
+    return battle_cost_surface(raw, version, rows)
 
 
 def initialize_movement(battle):

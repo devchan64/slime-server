@@ -30,6 +30,14 @@ class FieldSteps(TestCase):
         self.assertTrue(can_step(self.field, self.start, self.end))
         self.assertFalse(can_step(self.field, self.end, dict(column=1, row=1)))
 
+    def test_bridge_metadata_keeps_the_road_cost(self):
+        self.field["terrain"]["bridges"] = [dict(start=self.start, end=dict(column=2, row=0), elevation=1)]
+        self.field["costs"]["road"] = dict(baseCost=1, extraCost=0, extraChanceBasisPoints=0)
+        data = dict(position=self.start, fp=5, fpUpdatedAt=0, fpLoginDate=None)
+        charge(self.field, "field", data, dict(self.end, label="deck"), 0, "bridge")
+        self.assertEqual(data["lastMovementCost"]["tileId"], "road")
+        self.assertEqual(data["fp"], 4)
+
     def test_fp_recovery_and_roll(self):
         data = dict(position=self.start, fp=0, fpUpdatedAt=0, fpLoginDate=None)
         with self.assertRaises(RuleError):

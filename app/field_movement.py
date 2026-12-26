@@ -15,10 +15,14 @@ from slime_engine.terrain import (
 )
 from app.rule_errors import require
 from app.domain import game_states
-from app.domain.field_terrain import ROAD, TERRAIN, overlaps_safe_zone
+from app.domain.field_terrain import TERRAIN, overlaps_safe_zone
+from slime_engine.battlefield import TILES
+from slime_engine.terrain_costs import field_tile_at
 from app.domain.vitality import SPAWN
 from slime_engine.facing import DOWN, FACING_VECTORS, LEFT, RIGHT, UP, facing_toward
 
+CODES = "codes"
+COSTS = "costs"
 CELLS = "cells"
 EDGES = "edges"
 ROAM_ORDER = (UP, RIGHT, DOWN, LEFT)
@@ -33,8 +37,8 @@ def can_step(field: dict, start: dict, end: dict) -> bool:
 
 
 def charge(field, name, data, pos, now, request_id):
-    x, y = point(pos)
     if field.get("town"):
+        point(pos)  # 무료 이동도 영수증을 기록하기 전에 좌표를 확인한다.
         data["lastMovementCost"] = dict(
             cost=0,
             mapId=name,
@@ -45,8 +49,8 @@ def charge(field, name, data, pos, now, request_id):
             balanceAfter=data.get("fp"),
         )
         return
-    tile = ROAD if find_bridge_surface(pos, field[TERRAIN]) else field["codes"][field["tiles"][y][x]]
-    cost = field["costs"][tile]
+    tile = field_tile_at(field[TERRAIN], field[TILES], field[CODES], pos)
+    cost = field[COSTS][tile]
     require(cost, rule_codes.UNREACHABLE, "통행할 수 없는 지형입니다.")
     recover(data, now)
     before = data["fp"]

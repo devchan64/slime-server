@@ -193,6 +193,21 @@ class EngineCompatibility(TestCase):
         with self.assertRaises(KeyError):
             footprint(dict(sizeClass="unknown"), cell(1, 1), board)
 
+    def test_release_costs_do_not_leak_between_battles_and_field_view(self):
+        from app.content_release import collect
+        from app.postgres_game_movement import surface
+        from app.terrain_costs import field_cost_view, release_costs
+
+        table = release_costs(collect())
+        view = field_cost_view(table)
+        self.assertTrue(all(set(row) == {"tileId", "fp"} for row in view["rows"]))
+        grass = next(row for row in view["rows"] if row["tileId"] == "grass")
+        grass["fp"]["baseCost"] = 99
+        self.assertEqual(table.fp["grass"]["baseCost"], 1)
+        first = surface(dict(terrain=["g"]))
+        first["apCosts"]["grass"]["baseCost"] = 99
+        self.assertEqual(surface(dict(terrain=["g"]))["apCosts"]["grass"]["baseCost"], 1)
+
     def test_expected_and_conservative_cost_without_draw(self):
         board = dict(columns=2, rows=2, blocked=[], elevations=[[0, 0], [0, 0]],
                      tiles=["ab", "aa"], apCosts={

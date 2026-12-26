@@ -1,5 +1,6 @@
 """필드 배치와 전투 이동에서 공유하는 지형 정책."""
 
+from slime_engine.battlefield import ROAD as ROAD, TERRAIN as TERRAIN
 from slime_engine.bridges import validate_field_bridges
 from slime_engine.geometry import COLUMNS, ROWS, distance, point, square_cells
 from slime_engine.terrain import (
@@ -9,9 +10,6 @@ from slime_engine.terrain import (
 
 from slime_engine.units import footprint_width
 from .vitality import SAFE_RADIUS, START_POINT
-
-TERRAIN = "terrain"
-ROAD = "road"
 
 
 def field_terrain_for_movement(source: dict) -> dict:
