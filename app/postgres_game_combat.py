@@ -57,6 +57,9 @@ DROPS = "drops"
 DISSECTION_LEVEL = "dissectionLevel"
 LOOT_ROLLS = "lootRolls"
 ACTOR_INDEX = "actorIndex"
+ROUND_STARTED = "roundStarted"
+CONTINUING_TURN = "continuingTurn"
+BATTLE_STATUS = "status"
 MOVE_ACTION = escort_ai.MOVE
 APPROACH_ACTION = "APPROACH"
 FORMAT = "solo-field-1"
@@ -287,8 +290,24 @@ def start(player, field, monster, now):
     return battle
 
 
+def starts_round(battle: dict) -> bool:
+    """첫 참가자의 첫 행동에서만 전 라운드의 방어·보호가 끝난다."""
+    return not (battle.get(ACTOR_INDEX, 0) or battle.get(ROUND_STARTED) or battle.get(CONTINUING_TURN))
+
+
+def projected_turn(battle: dict) -> dict:
+    """조회에서는 동료 복원과 방어 만료를 사본에만 적용한다. 종료된 전투의 마지막 상태는 유지한다."""
+    projected = companions.projected_battle(battle)
+    if projected.get(BATTLE_STATUS) != BATTLE_ACTIVE or not starts_round(projected):
+        return projected
+    if projected is battle:
+        projected = {**battle, UNITS: [unit.copy() for unit in battle[UNITS]]}
+    clear_previous_guard(projected)
+    return projected
+
+
 def public_battle(battle, viewer=None, player_name=None):
-    battle = companions.projected_battle(battle)
+    battle = projected_turn(battle)
     view = {key: battle[key] for key in ("id", "status", "version", "turnId", "monsterId", "battlefield")}
     view["units"] = [
         {
@@ -478,7 +497,7 @@ def automatic_approach(battle, actor, targets):
 
 def player_auto_step(battle):
     """현재 전투를 변경하지 않고 사거리 안의 적을 우선해 다음 명령을 고른다."""
-    battle = companions.projected_battle(battle)
+    battle = projected_turn(battle)
     hero = battle["units"][battle.get(ACTOR_INDEX, 0)]
     require(AP in hero, rule_codes.INVALID_AUTOMATION, "AP 전투에서만 사용할 수 있습니다.")
     enemies = [u for u in battle["units"] if u["side"] == ENEMY_SIDE and u["hp"]]
@@ -564,11 +583,11 @@ def automatic_turn(battle, actor, targets, guard=False):
     return damage if victim == 0 else 0
 
 
-def clear_previous_guard(battle):
-    if battle.get(ACTOR_INDEX, 0) or battle.get("roundStarted"):
+def clear_previous_guard(battle: dict) -> None:
+    if not starts_round(battle):
         return
-    for unit in battle["units"]:
-        if unit["side"] == "ally" and not battle.get("continuingTurn"):
+    for unit in battle[UNITS]:
+        if unit[SIDE] == ALLY_SIDE:
             for key in (PROTECTING_ID, PROTECTED_BY_ID, GUARDING):
                 unit.pop(key, None)
 
@@ -633,10 +652,10 @@ def turn(battle, action, data):
                   action_id=action.actionId if action.type == game_states.ACTION_SKILL else None, **hit)
     if (not getattr(action, "endTurn", True) and action.type in (MOVE_ACTION, game_states.ACTION_ATTACK, "SKILL")
             and hero.get(AP, 0) > 0 and any(u["hp"] for u in enemies)):
-        battle["continuingTurn"] = True
+        battle[CONTINUING_TURN] = True
         write_health_hundredths(data, exact_hp(hero), hero["maxHp"])
         return None
-    battle.pop("continuingTurn", None)
+    battle.pop(CONTINUING_TURN, None)
     if len(battle.get("participants", [])) > 1:
         return party_turn_end(battle, enemies)
     for ally in battle["units"][1:]:

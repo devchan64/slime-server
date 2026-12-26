@@ -173,6 +173,35 @@ class BattleViewTests(TestCase):
         self.assertEqual((ward["hp"], guard["hp"]), (10, 7))
         self.assertEqual(action_log(self.saved)[-1]["targetId"], "guard")
 
+    def test_turn_start_preview_drops_expired_protection_only_for_a_new_round(self):
+        protect = dict(skillId="escort_tactics", effect="protect", minimumRange=1, maximumRange=1, apCost=2)
+        self.actor.update(guard=True, protectingId="partner", battleSkillActions=dict(protect=protect),
+                          automaticPattern=dict(version=1, rules=[
+                              dict(condition="ALWAYS", action="SKILL", actionId="protect", targetId="partner"),
+                          ]))
+        partner = dict(id="partner", side="ally", hp=7, maxHp=10, protectedById="hero",
+                       position=dict(column=0, row=0))
+        self.saved["units"].append(partner)
+        for mode in (dict(continuingTurn=True), dict(roundStarted=True)):
+            ongoing = self.saved | mode
+            view = public_battle(ongoing, "hero")
+            self.assertTrue(view["units"][0]["guard"])
+            self.assertEqual(view["tactics"]["skillActions"][0]["targets"], [])
+            self.assertEqual(player_auto_step(ongoing)["type"], "END_TURN")
+
+        before = deepcopy(self.saved)
+        view = public_battle(self.saved, "hero")
+        self.assertFalse(view["units"][0]["guard"])
+        self.assertNotIn("protectedById", view["units"][2])
+        self.assertEqual(view["tactics"]["skillActions"][0]["targets"],
+                         [dict(targetId="partner", escortEffect="protect")])
+        command = player_auto_step(self.saved)
+        self.assertEqual(command, dict(type="SKILL", actionId="protect", targetId="partner"))
+        self.assertEqual(self.saved, before)
+        turn(self.saved, Action(battleId=self.saved["id"], turnId=4, endTurn=False, **command), dict(hp=8))
+        self.assertEqual(self.actor["ap"], 3)
+        self.assertEqual(partner["protectedById"], "hero")
+
     def test_guard_checks_saved_price_before_clearing_links_or_recording_actions(self):
         self.saved.update(guardApCost=2, participants=["hero", "partner"], actorIndex=0)
         self.saved["units"].insert(1, dict(id="partner", side="ally", hp=3))
