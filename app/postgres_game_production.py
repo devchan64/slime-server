@@ -8,11 +8,36 @@ from copy import deepcopy
 from fractions import Fraction
 
 from slime_engine.costs import scale_amount_up
+from slime_engine.production import MaterialScore, QualitySlot, production_quality
+
+from app.hunt_drops import MATERIAL_ID
 
 from app.postgres_game_inventory import catalog, debit
 from app.rule_errors import require
 
 
+BATCH_ID = "batchId"
+BATCHES = "productionBatches"
+BATCH_SOURCE = "production_batch"
+SOURCE = "source"
+PRODUCTION_RESULT = "productionResult"
+PRODUCT_ID = "productId"
+MATERIAL = "material"
+USAGE = "usage"
+QUANTITY = "quantity"
+QUALITY = "quality"
+ALLOWED_MATERIALS = "allowedMaterialIds"
+REFINED_MATERIALS = "refinedMaterials"
+GRADE = "grade"
+GRADE_SCORES = "gradeScores"
+CONTRIBUTION_WEIGHT = "contributionWeight"
+LEVEL_POLICY = "level-policy"
+SECOND_LEVEL_THRESHOLD = "secondLevelThreshold"
+PERFORMANCE = "performance"
+ITEMS = "items"
+LEVELS = "levels"
+VERSION = "version"
+REQUESTED_BATCHES = "requestedBatches"
 NUMERATOR = "numerator"
 DENOMINATOR = "denominator"
 
@@ -85,56 +110,79 @@ def inputs(values, key):
     return result
 
 
+def _batch_scores(item, chosen, stock, origins) -> list[MaterialScore]:
+    """견적용 선택 목록에서만 배치를 꺼낸다. 출처는 요청 순서와 무관하게 배치 ID 순으로 남긴다."""
+    scores = []
+    for batch_id in sorted(chosen):
+        batch = stock.get(batch_id)
+        if not batch or batch[PRODUCTION_RESULT][PRODUCT_ID] != item:
+            continue
+        amount = chosen.pop(batch_id)
+        result = batch[PRODUCTION_RESULT]
+        require(amount <= batch[QUANTITY] and result[USAGE] == MATERIAL,
+                rule_codes.INVALID_RECIPE, "사용 가능한 중간재 배치를 선택하세요.")
+        quality = result[QUALITY]
+        scores.append(MaterialScore(amount, Fraction(quality[NUMERATOR], quality[DENOMINATOR])))
+        origins.append(dict(materialId=item, quantity=amount, sourceBatchId=batch_id))
+    return scores
+
+
+def _inventory_scores(part, total, selection, policy, needed, origins) -> list[MaterialScore]:
+    """선택을 생략한 경우에만 기본 재료를 채운다. 명시적으로 선택한 재료는 한 슬롯에만 배정한다."""
+    default = part[MATERIAL_ID]
+    scores = []
+    for item in part.get(ALLOWED_MATERIALS, [default]):
+        if selection is None:
+            amount = total if item == default else 0
+        else:
+            amount = selection.pop(item, 0)
+        if not amount:
+            continue
+        grade = catalog()[REFINED_MATERIALS].get(item, {}).get(GRADE)
+        scores.append(MaterialScore(amount, policy[GRADE_SCORES][grade] if grade else 1))
+        needed.append(dict(materialId=item, quantity=amount))
+        origins.append(dict(materialId=item, quantity=amount, sourceBatchId=None))
+    return scores
+
+
+def _production_result(key: str, quality: Fraction, policy: dict) -> dict:
+    threshold = policy[SECOND_LEVEL_THRESHOLD]
+    level = 2 if quality >= Fraction(threshold[NUMERATOR], threshold[DENOMINATOR]) else 1
+    perf = policies()[PERFORMANCE][ITEMS][key]
+    return dict(
+        productId=key, usage=perf[USAGE], itemLevel=level,
+        levelPolicyVersion=policy[VERSION], performanceVersion=perf[VERSION],
+        quality=dict(numerator=quality.numerator, denominator=quality.denominator),
+        performance=perf[LEVELS][str(level)],
+    )
+
+
 def select(data, kind, key, spec, count, materials, batches):
+    """재료 배정과 품질을 견적에 고정한다. 선택 검증이 실패해도 보유 재고는 바뀌지 않는다."""
     version, parts = slots(kind, key, spec)
-    selection = inputs(materials, "materialId")
-    chosen = inputs(batches, "batchId")
-    stock = {b["batchId"]: b for b in data.get("productionBatches", [])}
-    policy = policies()["level-policy"]
-    weighted, weight = Fraction(0), 0
+    selection = inputs(materials, MATERIAL_ID) if materials else None
+    chosen = inputs(batches, BATCH_ID)
+    stock = {batch[BATCH_ID]: batch for batch in data.get(BATCHES, [])}
+    policy = policies()[LEVEL_POLICY]
+    quality_slots = []
     needed, origins = [], []
     for part in parts:
-        item = part["materialId"]
-        total = part["quantity"] * count
-        quantity, score = 0, Fraction(0)
-        if part["source"] == "production_batch":
-            for bid in sorted(list(chosen)):
-                batch = stock.get(bid)
-                if not batch or batch["productionResult"]["productId"] != item:
-                    continue
-                amount = chosen.pop(bid)
-                require(amount <= batch["quantity"] and batch["productionResult"]["usage"] == "material",
-                        rule_codes.INVALID_RECIPE, "사용 가능한 중간재 배치를 선택하세요.")
-                quality = batch["productionResult"]["quality"]
-                score += amount * Fraction(quality[NUMERATOR], quality[DENOMINATOR])
-                quantity += amount
-                origins.append(dict(materialId=item, quantity=amount, sourceBatchId=bid))
+        total = part[QUANTITY] * count
+        if part[SOURCE] == BATCH_SOURCE:
+            scores = _batch_scores(part[MATERIAL_ID], chosen, stock, origins)
         else:
-            for mid in part.get("allowedMaterialIds", [item]):
-                amount = selection.pop(mid, 0) if materials else (total if mid == item else 0)
-                if not amount:
-                    continue
-                quantity += amount
-                grade = catalog()["refinedMaterials"].get(mid, {}).get("grade")
-                score += amount * (policy["gradeScores"][grade] if grade else 1)
-                needed.append(dict(materialId=mid, quantity=amount))
-                origins.append(dict(materialId=mid, quantity=amount, sourceBatchId=None))
-        require(quantity == total, rule_codes.INVALID_RECIPE, "레시피의 재료와 수량을 확인하세요.")
-        weighted += score / total * part["contributionWeight"]
-        weight += part["contributionWeight"]
+            scores = _inventory_scores(part, total, selection, policy, needed, origins)
+        require(sum(score.quantity for score in scores) == total,
+                rule_codes.INVALID_RECIPE, "레시피의 재료와 수량을 확인하세요.")
+        quality_slots.append(QualitySlot(part[CONTRIBUTION_WEIGHT], scores))
+
     require(not selection and not chosen, rule_codes.INVALID_RECIPE, "레시피에 없는 재료입니다.")
     result = dict(recipeId=key, recipeVersion=version, requiredMaterials=needed, materialOrigins=origins)
     if batches:
-        result["requestedBatches"] = [b.model_dump() for b in batches]
-    if weight:
-        quality = weighted / weight
-        threshold = policy["secondLevelThreshold"]
-        level = 1 + int(quality >= Fraction(threshold[NUMERATOR], threshold[DENOMINATOR]))
-        perf = policies()["performance"]["items"][key]
-        result["productionResult"] = dict(productId=key, usage=perf["usage"], itemLevel=level,
-            levelPolicyVersion=policy["version"], performanceVersion=perf["version"],
-            quality=dict(numerator=quality.numerator, denominator=quality.denominator),
-            performance=perf["levels"][str(level)])
+        result[REQUESTED_BATCHES] = [batch.model_dump() for batch in batches]
+    quality = production_quality(quality_slots)
+    if quality is not None:
+        result[PRODUCTION_RESULT] = _production_result(key, quality, policy)
     return result
 
 
