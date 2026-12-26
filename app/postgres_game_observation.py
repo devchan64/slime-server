@@ -10,13 +10,20 @@ from app.content_release import collect
 from app.monster_profiles import profiles
 from app.postgres_game_inventory import catalog
 from app.postgres_game_points import recover
-from app.postgres_game_progression import growth_cost
+from app.domain.player_precision import GROWTH_COST_DIVISOR
+from app.domain.field_terrain import CELLS
+from app.hunt_drops import MATERIALS, MATERIAL_ID
+from app.player_rest import PENDING
+from slime_engine.costs import cumulative_growth_cost
 from app.postgres_game_scouting_history import (
     read_scouting_repeat_attempts,
     record_scouting_attempt_result,
 )
-from slime_engine.geometry import grid_distance, point
-from slime_engine.field_encounter import count_band, scouting_chance, scouting_range, within_field_range
+from slime_engine.geometry import COLUMN, ROW, grid_distance, point
+from slime_engine.field_encounter import (
+    count_band, exploration_chance, exploration_range, risk_grade,
+    scouting_chance, scouting_range, within_field_range,
+)
 from app.domain.battle_footprint import POSITION
 from app.domain.field_encounter import FIELD_SLOTS, INSTANCE_ID, STATE, find_monster
 from app.domain.field_points import BALANCE
@@ -27,10 +34,24 @@ from app.domain.vitality import SPAWN
 from app.rule_errors import require
 from app.domain import game_states
 from app.domain.health_precision import read_health_hundredths
-from app.domain.rewards import apply_currency_reward
+from app.domain.rewards import COINS, apply_currency_reward
 
 
-MAXIMUM_RANGE = "maximumRange"
+RATIO_DENOMINATOR = "ratioDenominator"
+GRADE_BOUNDARIES = "gradeBoundaries"
+RISK_GRADES = ("LOW", "EVEN", "HIGH")
+HIGHEST_RISK = "VERY_HIGH"
+UNKNOWN_RISK = "UNKNOWN"
+REWARDS = "rewards"
+SKILL_ID = "skillId"
+EXPLORATION_COOLDOWNS = "explorationCooldowns"
+SUCCESS_COOLDOWN = "successCooldownSeconds"
+FAILURE_COOLDOWN = "failureCooldownSeconds"
+MINERAL = "mineral"
+QUANTITY = "quantity"
+MONEY_AMOUNT = "moneyP"
+MATERIAL_REWARD = "material"
+MONEY_REWARD = "money"
 MINIMUM_USE_LEVEL = "minimumUseLevel"
 LITERACY = "literacy"
 LITERACY_REQUIRED = "literacyRequired"
@@ -86,40 +107,48 @@ def observe(db, player, fields, body, now, kind):
     return dict(scouting=scout(db, player, world, fields, field, body.monsterId, now))
 
 
+def _grant_exploration_reward(data: dict, kind: str, spec: dict) -> dict:
+    """탐색에 성공한 플레이어의 재고 또는 잔액을 갱신하고 영수증 항목을 반환한다."""
+    if kind == MINERAL:
+        stock = data.setdefault(MATERIALS, {})
+        item = spec[MATERIAL_ID]
+        stock[item] = stock.get(item, 0) + spec[QUANTITY]
+        return dict(kind=MATERIAL_REWARD, itemId=item, quantity=spec[QUANTITY])
+
+    data[COINS] = apply_currency_reward(data[COINS], spec[MONEY_AMOUNT])
+    return dict(kind=MONEY_REWARD, amountP=spec[MONEY_AMOUNT])
+
+
 def explore(data, field, pos, kind, now):
+    """조건을 모두 통과하면 FP를 차감한다. 추첨에 실패해도 해당 자원과 위치에 대기시간이 남는다."""
     policy = rules()[0]
-    require(point(pos) in field["cells"], rule_codes.EXPLORATION_TARGET_BLOCKED, "통행 가능한 셀을 지정하세요.")
+    require(point(pos) in field[CELLS], rule_codes.EXPLORATION_TARGET_BLOCKED, "통행 가능한 셀을 지정하세요.")
     require(not safe(field, pos), rule_codes.SKILL_SAFE_ZONE, "안전지대 밖에서 탐색하세요.")
-    spec = policy["rewards"][kind]
-    level = data["skills"].get(spec["skillId"], 0)
-    require(level >= policy["minimumUseLevel"] and data["skills"].get("literacy", 0) >= policy["literacyRequired"],
+    spec = policy[REWARDS][kind]
+    skills = data[SKILLS]
+    level = skills.get(spec[SKILL_ID], 0)
+    require(level >= policy[MINIMUM_USE_LEVEL] and skills.get(LITERACY, 0) >= policy[LITERACY_REQUIRED],
             rule_codes.EXPLORATION_SKILL_REQUIRED, "탐색과 문해 레벨을 확인하세요.")
-    require(within_field_range(data[POSITION], pos, min(policy[MAXIMUM_RANGE], 1 + level)),
+    require(within_field_range(data[POSITION], pos, exploration_range(level, policy)),
             rule_codes.EXPLORATION_OUT_OF_RANGE, "탐색 가능한 거리를 벗어났습니다.")
-    key = f"{field['name']}:{kind}:{pos['column']}:{pos['row']}"
-    history = {k: v for k, v in data.get("explorationCooldowns", {}).items() if v > now}
+
+    key = f"{field[MAP_NAME]}:{kind}:{pos[COLUMN]}:{pos[ROW]}"
+    history = {k: v for k, v in data.get(EXPLORATION_COOLDOWNS, {}).items() if v > now}
     require(key not in history, rule_codes.EXPLORATION_COOLDOWN, "재탐색 대기시간이 남아 있습니다.")
-    require(data["fp"] >= policy["fpCost"], rule_codes.FP_REQUIRED, "탐색에 필요한 FP가 부족합니다.")
-    data["fp"] -= policy["fpCost"]
-    success = randbelow(100) < min(policy["maximumSuccessPercent"],
-                                   policy["baseSuccessPercent"] + (level - 1) * policy["levelSuccessBonus"])
-    history[key] = now + policy["successCooldownSeconds" if success else "failureCooldownSeconds"]
-    data["explorationCooldowns"] = history
-    reward = None
-    if success and kind == "mineral":
-        stock = data.setdefault("materials", {})
-        item = spec["materialId"]
-        stock[item] = stock.get(item, 0) + spec["quantity"]
-        reward = dict(kind="material", itemId=item, quantity=spec["quantity"])
-    elif success:
-        data["coins"] = apply_currency_reward(data["coins"], spec["moneyP"])
-        reward = dict(kind="money", amountP=spec["moneyP"])
-    return dict(mapId=field["name"], position=pos, resourceKind=kind, succeeded=success,
-                fpCost=policy["fpCost"], nextAttemptAt=history[key], reward=reward)
+    cost = policy[FP_COST]
+    require(data[BALANCE] >= cost, rule_codes.FP_REQUIRED, "탐색에 필요한 FP가 부족합니다.")
+
+    data[BALANCE] -= cost
+    success = randbelow(100) < exploration_chance(level, policy)
+    history[key] = now + policy[SUCCESS_COOLDOWN if success else FAILURE_COOLDOWN]
+    data[EXPLORATION_COOLDOWNS] = history
+    reward = _grant_exploration_reward(data, kind, spec) if success else None
+    return dict(mapId=field[MAP_NAME], position=pos, resourceKind=kind, succeeded=success,
+                fpCost=cost, nextAttemptAt=history[key], reward=reward)
 
 
-def cumulative(level):
-    return sum(growth_cost(i) for i in range(level))
+def cumulative(level: int) -> int:
+    return cumulative_growth_cost(level, divisor=GROWTH_COST_DIVISOR)
 
 
 def combat_points(data):
@@ -165,16 +194,19 @@ def participants(db, player, world, fields, field, now):
             yield dict(loan["snapshot"], **health)
 
 
-def grade(team, encounter):
+def grade(team, encounter) -> str:
+    """쓰러졌거나 회복을 기다리는 팀원은 아군 전력에서 제외한다."""
     risk = rules()[2]
-    allies = sum(combat_points(p) for p in team if read_health_hundredths(p) > 0 and not p.get("healthRecoveryPending"))
-    enemies = encounter["enemyCount"] * enemy_points(encounter)
-    if not allies:
-        return "VERY_HIGH" if enemies else "UNKNOWN"
-    for name, bound in zip(("LOW", "EVEN", "HIGH"), risk["gradeBoundaries"], strict=True):
-        if enemies * risk["ratioDenominator"] < allies * bound:
-            return name
-    return "VERY_HIGH"
+    allies = sum(
+        combat_points(member) for member in team
+        if read_health_hundredths(member) > 0 and not member.get(PENDING)
+    )
+    enemies = encounter[ENEMY_COUNT] * enemy_points(encounter)
+    return risk_grade(
+        allies, enemies, denominator=risk[RATIO_DENOMINATOR],
+        boundaries=risk[GRADE_BOUNDARIES], grades=RISK_GRADES,
+        highest=HIGHEST_RISK, unknown=UNKNOWN_RISK,
+    )
 
 
 def scout(db, player, world, fields, field, mid, now):

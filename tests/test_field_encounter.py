@@ -59,3 +59,35 @@ class FieldEncounterTests(TestCase):
             self.assertNotIn("scoutingRepeatHistory", data)
             self.assertEqual(data["fp"], 0)
             self.assertEqual(draw.call_count, 2)
+
+
+class ObservationPolicyTests(TestCase):
+    def test_exploration_charges_only_accepted_attempts_and_reopens_at_expiry(self):
+        field = dict(name="map", cells={(4, 0)}, spawn=dict(startPoint=cell(0), safeRadius=1))
+        for kind in ("mineral", "treasure"):
+            skills = dict(literacy=2, mineral_exploration=1, treasure_exploration=1)
+            data = dict(fp=4, position=cell(2), skills=skills, coins=1)
+            with self.subTest(kind=kind), patch.object(observation, "randbelow", side_effect=[50, 49]):
+                failed = observation.explore(data, field, cell(4), kind, 100)
+                self.assertIsNone(failed["reward"])
+                self.assertEqual((data["fp"], failed["nextAttemptAt"]), (2, 130))
+                before = deepcopy(data)
+                with self.assertRaises(RuleError) as error:
+                    observation.explore(data, field, cell(4), kind, 129)
+                self.assertEqual(error.exception.code, rule_codes.EXPLORATION_COOLDOWN)
+                self.assertEqual(data, before)
+                success = observation.explore(data, field, cell(4), kind, 130)
+                self.assertEqual((data["fp"], success["nextAttemptAt"]), (0, 86530))
+                if kind == "mineral":
+                    self.assertEqual(data["materials"], {"iron-ore": 1})
+                else:
+                    self.assertEqual(data["coins"], 6)
+
+    def test_risk_boundaries_exclude_recovering_members(self):
+        team = [dict(hp=1), dict(hp=0), dict(hp=1, healthRecoveryPending=True)]
+        with patch.object(observation, "combat_points", return_value=4), patch.object(
+            observation, "enemy_points", return_value=1
+        ):
+            for count, grade in [(2, "LOW"), (3, "EVEN"), (5, "HIGH"), (8, "VERY_HIGH")]:
+                self.assertEqual(observation.grade(team, dict(enemyCount=count)), grade)
+            self.assertEqual(observation.grade([], dict(enemyCount=0)), "UNKNOWN")

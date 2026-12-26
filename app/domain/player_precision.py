@@ -1,4 +1,6 @@
 """플레이어 기본 능력치의 정확한 0.01 단위 원본과 스냅샷."""
+from slime_engine.costs import growth_cost as engine_growth_cost
+
 ATTRIBUTE_PRECISION_POLICY_VERSION = 2
 ATTRIBUTE_POINT_FRACTION_SCALE = 100
 PLAYER_ATTRIBUTE_FIELD_NAMES = ('body','intellect','spirit')
@@ -37,9 +39,6 @@ def read_attribute_hundredths(current_player_record,current_attribute_name):
 GROWTH_COST_DIVISOR = 4
 
 
-def growth_cost(count):
-    """1~20단계는 1~100, 이후에도 같은 제곱식으로 증가한다."""
-    if type(count) is not int or count < 0:
-        raise ValueError("성장 횟수는 0 이상의 정수여야 합니다.")
-    step = count + 1
-    return max(step, step * step // GROWTH_COST_DIVISOR)
+def growth_cost(count: int) -> int:
+    """이미 성장한 횟수로 다음 한 단계의 비용을 구한다."""
+    return engine_growth_cost(count, divisor=GROWTH_COST_DIVISOR)
