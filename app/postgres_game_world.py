@@ -7,7 +7,7 @@ import argparse
 from slime_engine.billboard import display_record
 from slime_engine.facing import DEFAULT_FACING
 from slime_engine.geometry import BLOCKED as BLOCKED_CELLS, COLUMNS, ROWS, board_cells, distance as distance, point as point
-from slime_engine.terrain import BRIDGES, enumerate_bridge_cells
+from slime_engine.terrain import BRIDGES, ELEVATIONS, elevation_grid, enumerate_bridge_cells
 import random
 from uuid import uuid4
 
@@ -92,7 +92,7 @@ def create_monsters(name, groups, encounters, terrain, spawn, cells, sizes=None,
 def field_visuals(terrain, tiles, properties):
     """이동 판정과 같은 잠금 원장에서 공개 필드의 표시 정보를 구성한다."""
     view = {key: terrain[key] for key in (
-        MOVEMENT_VERSION, "elevations", BRIDGES, "ambientTint", "terrainEffects",
+        MOVEMENT_VERSION, ELEVATIONS, BRIDGES, "ambientTint", "terrainEffects",
     ) if key in terrain}
     view.update({key: tiles[key] for key in (
         "cliffTextureKey", "cliffOverrides", "groundOverrides", "groundDecals",
@@ -164,8 +164,8 @@ def load_worlds(fields_out=None):
                     fields_out[name] = city
             else:
                 terrain = asset(f"terrain/maps/{name}.yaml")
-                if "elevations" in terrain:
-                    terrain["elevations"] = [[int(h) for h in row] for row in terrain["elevations"]]
+                if ELEVATIONS in terrain:
+                    terrain[ELEVATIONS] = elevation_grid(terrain, terrain[COLUMNS], terrain[ROWS])
                 tiles = asset(f"field_tiles/{name}.yaml")
                 gates = asset("field_waypoints/" + fields[name])
                 connections = gates_for(terrain, gates)

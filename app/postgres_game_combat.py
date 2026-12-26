@@ -31,7 +31,7 @@ from app.rule_errors import RuleError, require
 from slime_engine.battlefield import EXPLICIT_LAYOUT, OBSTACLE_LAYOUT, validate_explicit_field, validate_obstacle_links
 from slime_engine.spawn import SPAWNS, select_battle_positions
 from app.domain.field_terrain import MOVEMENT_VERSION, RAMP_MOVEMENT
-from slime_engine.terrain import RAMPS
+from slime_engine.terrain import RAMPS, ElevationGridError
 from app.domain.health_precision import read_health_hundredths, write_health_hundredths
 
 EQUIPMENT = "equipment"
@@ -173,12 +173,16 @@ def arena(field, identifier, *, fixed=False):
             properties = read_verified_map_source_document(DISPLAY_PROPERTIES)["data"]
             visuals = field_visuals({}, raw, properties)
             visuals.update(name=raw.get("name", identifier), sourceMapId=field["name"], selection=FIXED_SELECTION)
+    try:
+        terrain = surface(raw)
+    except ElevationGridError as error:
+        raise RuleError(WORLD_UNAVAILABLE, str(error)) from error
     return dict(
         **visuals,
         id=identifier,
         columns=raw["columns"],
         rows=raw["rows"],
-        **surface(raw),
+        **terrain,
         terrainMovementVersion=raw.get(MOVEMENT_VERSION, RAMP_MOVEMENT),
         ramps=raw.get(RAMPS, []),
         **{key: [dict(column=x, row=y) for x, y in raw[key]] for key in SPAWNS.values()},

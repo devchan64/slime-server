@@ -9,7 +9,7 @@ from slime_engine.costs import (
 from slime_engine.routes import best_approach, first_arrivals, path_cells, weighted_routes
 from slime_engine.simulation import movement_roll
 from slime_engine.terrain import (
-    BRIDGES, ELEVATION, ELEVATIONS, contains, enumerate_bridge_cells, grid_height, is_bridge_span,
+    BRIDGES, ELEVATION, contains, elevation_grid, enumerate_bridge_cells, grid_height, is_bridge_span,
     permits_bridge_edge, permits_elevation_change,
 )
 from app.domain.field_terrain import HEIGHT_MOVEMENT, MOVEMENT_VERSION, ROAD, TERRAIN
@@ -62,7 +62,7 @@ def surface(raw: dict) -> dict:
     """전장 사본의 상판에만 도로와 고도를 덮어쓴다. 인접한 양 끝만 있는 과거 교량도 유지한다."""
     version, rows = costs()
     tiles = [[CODES[code] for code in line] for line in raw[TERRAIN]]
-    heights = [[int(value) for value in line] for line in raw[ELEVATIONS]]
+    heights = elevation_grid(raw, len(tiles[0]), len(tiles))
     bridges = []
     for bridge in raw.get(BRIDGES, []):
         if not is_bridge_span(point(bridge[START]), point(bridge[END]), require_deck=False):

@@ -4,6 +4,7 @@ from app.domain.field_terrain import HEIGHT_MOVEMENT, TERRAIN
 from app.domain.map_obstacles import OBJECTS, object_obstacles
 from slime_engine.facing import DOWN, FACING_VECTORS, LEFT, RIGHT, UP
 from slime_engine.geometry import COLUMNS, ROWS, board_cells, rectangle_cells
+from slime_engine.terrain import ELEVATIONS, ElevationGridError, elevation_grid
 from slime_engine.layout import CONNECTIONS, DIRECTION, TARGET, edge_position, matches_direction
 
 from app.rule_errors import RuleError
@@ -95,14 +96,14 @@ def town_map(name, layout, properties, facility_index):
     cells = {
         (x, y) for y, row in enumerate(layout["terrainRows"]) for x, c in enumerate(row) if c not in "whqb"
     }
-    # 높이 원장이 없는 평지 도시도 같은 이동 규칙과 크기의 격자를 제공한다.
-    elevations = layout.get("elevations")
-    if elevations is None:
-        elevations = [[0] * width for _ in range(height)]
-    if len(elevations) != height or any(len(row) != width for row in elevations):
-        raise ValueError(f"{name} 도시 높이 격자 크기가 맞지 않습니다.")
+    # 이전 도시 문서에서는 명시적인 null도 평지로 저장했다.
+    source = {} if layout.get(ELEVATIONS) is None else layout
+    try:
+        elevations = elevation_grid(source, width, height)
+    except ElevationGridError as error:
+        raise ValueError(f"{name} 도시 높이 격자 오류: {error}") from error
     terrain = dict(columns=width, rows=height, terrainMovementVersion=CITY_MOVEMENT_VERSION,
-                   elevations=[[int(value) for value in row] for row in elevations])
+                   elevations=elevations)
     buildings = [city_building(b, properties, facility_index) for b in layout["buildings"]]
     facilities = []
     for b in buildings:
