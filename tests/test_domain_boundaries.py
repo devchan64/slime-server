@@ -10,14 +10,13 @@ import slime_engine
 
 SERVER_ROOT = Path(__file__).resolve().parents[1]
 ENGINE_PACKAGE = "slime_engine"
-COMPAT_PACKAGE = "slime_core"
+REMOVED_PACKAGE = "slime_core"
 IMPORT_CALLS = {"import_module", "__import__"}
 CONSUMER_DIRS = ("app", "scripts", "tests")
 SERVER_PACKAGE = "app"
 DOMAIN_PACKAGE = "app.domain"
 PACKAGE_ROOTS = {
     ENGINE_PACKAGE: Path(slime_engine.__file__).resolve().parent,
-    COMPAT_PACKAGE: SERVER_ROOT / COMPAT_PACKAGE,
     SERVER_PACKAGE: SERVER_ROOT / SERVER_PACKAGE,
 }
 DATABASE_DRIVERS = {"psycopg", "sqlite3"}
@@ -91,6 +90,11 @@ def direct_import_names(node: ast.AST):
 
 
 class DomainBoundaryTests(TestCase):
+    def test_removed_package_stays_out_of_distribution(self):
+        self.assertFalse(list((SERVER_ROOT / REMOVED_PACKAGE).rglob("*.py")))
+        for filename in ("Dockerfile", ".dockerignore"):
+            self.assertNotIn(REMOVED_PACKAGE, (SERVER_ROOT / filename).read_text(encoding="utf-8"))
+
     def test_consumers_use_owner_modules(self):
         """실행 코드 외에 테스트·도구의 지연 import와 문자열로 지정한 모듈 경로도 검사한다."""
         for directory in CONSUMER_DIRS:
@@ -98,7 +102,7 @@ class DomainBoundaryTests(TestCase):
                 tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
                 for node in ast.walk(tree):
                     for module in direct_import_names(node):
-                        self.assertNotEqual(module.partition(".")[0], COMPAT_PACKAGE, (path, node.lineno))
+                        self.assertNotEqual(module.partition(".")[0], REMOVED_PACKAGE, (path, node.lineno))
 
     def test_relative_and_delayed_imports_are_checked(self):
         tree = ast.parse("from . import rules\ndef run():\n    from .. import api")
@@ -113,12 +117,10 @@ class DomainBoundaryTests(TestCase):
             roots = {module.partition(".")[0] for module in imports}
             with self.subTest(module=name):
                 root = name.partition(".")[0]
-                if root == SERVER_PACKAGE:
-                    self.assertNotIn(COMPAT_PACKAGE, roots)
                 allowed = (sys.stdlib_module_names - DATABASE_DRIVERS) | {ENGINE_PACKAGE}
                 if root == ENGINE_PACKAGE:
                     self.assertFalse(roots - allowed, roots - allowed)
-                if root == COMPAT_PACKAGE or name == DOMAIN_PACKAGE or name.startswith(DOMAIN_PACKAGE + "."):
+                if name == DOMAIN_PACKAGE or name.startswith(DOMAIN_PACKAGE + "."):
                     for module in imports:
                         if module == DOMAIN_PACKAGE or module.startswith(DOMAIN_PACKAGE + "."):
                             continue

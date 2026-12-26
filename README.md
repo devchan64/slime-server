@@ -22,7 +22,7 @@
 | 조회와 복구 | `app/application/player_view.py`의 `snapshot`, `app/application/save_slots.py`의 `lock_approved_restore_payload` | 공개 상태와 복구 자료는 별도로 만든다. 승인된 복구 자료를 잠그는 함수는 재산을 변경하지 않는다. |
 | 주기 작업 | `app/postgres_worker.py`의 `run`, `app/application/worker_jobs.py`의 `advance_channel` | 선점한 작업의 임대와 채널 버전을 확인한다. 실패하면 해당 트랜잭션만 되돌린다. |
 
-서버 도메인은 표준 라이브러리와 `slime_engine`만 사용한다. `slime_core/`는 기존 Python 호출 경로를 유지한다. HP와 능력치의 원본은 0.01 단위이며 정수 프로필의 초기 HP는 `starting_health`로 계산한다. `app/application/`은 처리 순서를 정하고 `app/repositories/`는 호출자가 연 연결을 사용한다. 같은 명령의 상태·영수증·이벤트를 따로 커밋하지 않는다.
+서버 도메인은 표준 라이브러리와 `slime_engine`만 사용한다. 기존 `slime_core` 호출은 [Python 모듈 전환 안내](PYTHON_MIGRATION.md)에 따라 변경한다. HP와 능력치의 원본은 0.01 단위이며 정수 프로필의 초기 HP는 `starting_health`로 계산한다. `app/application/`은 처리 순서를 정하고 `app/repositories/`는 호출자가 연 연결을 사용한다. 같은 명령의 상태·영수증·이벤트를 따로 커밋하지 않는다.
 
 재전송 규칙을 변경할 때는 요청 필드 순서와 기본값 생략 여부를 먼저 확인한다. 이동과 전투는 저장한 응답을 돌려준다. 파티와 관전은 같은 요청인지 확인한 뒤 최신 상태를 조회한다. 대리 사냥은 일반 명령이 정리된 뒤에도 별도 영수증을 조회한다.
 
@@ -633,4 +633,4 @@ PostgreSQL 필드 캐릭터의 현지 시민권과 도시 에셋이 필요하다
 
 서버 루트에서 설치한다. `requirements.txt`는 `vendor/`에 포함된 Wheel을 직접 지정한다. 엔진 저장소나 별도 패키지 인덱스가 필요하지 않다. 다른 Python 의존성은 기존처럼 pip로 설치한다. Docker와 개발 환경 setup은 설치 전 `vendor/SHA256SUMS`로 Wheel을 검증한다.
 
-엔진을 변경할 때는 원본 저장소의 배포 절차에 따라 `python/build_wheel.py`를 실행한다. 검증된 Wheel 한 개와 SHA256SUMS를 함께 교체하고 requirements.txt의 파일명을 맞춘다. 가상환경에 다시 설치한 뒤 `python -m unittest discover -s tests`와 `bash scripts/test_postgres.sh`를 실행한다. `slime_core`는 기존 호출용으로 유지하며 새 코드에서는 소유 모듈을 직접 가져온다.
+엔진을 변경할 때는 원본 저장소의 배포 절차에 따라 `python/build_wheel.py`를 실행한다. 검증된 Wheel 한 개와 SHA256SUMS를 함께 교체하고 requirements.txt의 파일명을 맞춘다. 가상환경에 다시 설치한 뒤 `python -m unittest discover -s tests`와 `bash scripts/test_postgres.sh`를 실행한다. 격자와 전투 계산은 `slime_engine`에서, 서버 규칙은 `app.domain`에서 직접 가져온다.
