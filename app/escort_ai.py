@@ -196,7 +196,7 @@ def escort_choice(battle, actor, allies, enemies, actions, raon):
 
 def interception(battle, actor, allies, enemies):
     """아군 가까이 온 적을 우선 저지하고, 선제 이동 시 대형을 벗어나지 않는다."""
-    if actor[AP] < basic_attack_cost(battle):
+    if not actor.get(BASIC_ATTACK_AVAILABLE, True) or actor[AP] < basic_attack_cost(battle):
         return GUARD if actor[AP] >= guard_cost(battle) else END_TURN
     if any(in_attack_range(actor, actor[POSITION], enemy) for enemy in enemies):
         return ATTACK

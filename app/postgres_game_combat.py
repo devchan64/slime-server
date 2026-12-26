@@ -406,7 +406,10 @@ def automatic_action(battle, actor, target):
     if guild_spear(actor):
         choice = skill_choice(battle, actor, dict(actionId=GUILD_THRUST))
         return choice or (APPROACH_ACTION if not reachable and ap > 0 else escort_ai.END_TURN)
+    basic_enabled = actor.get(BASIC_ATTACK_AVAILABLE, True)
     if not pattern:
+        if not basic_enabled:
+            return escort_ai.END_TURN
         if reachable:
             return game_states.ACTION_ATTACK if ap >= attack_cost else escort_ai.END_TURN
         return APPROACH_ACTION if ap > 0 else escort_ai.END_TURN
@@ -436,7 +439,9 @@ def automatic_action(battle, actor, target):
             choice = skill_choice(battle, actor, rule)
             if choice:
                 return choice
-        if (action == game_states.ACTION_ATTACK and ap < attack_cost) or (action == APPROACH_ACTION and ap <= 0):
+        if action == game_states.ACTION_ATTACK and (not basic_enabled or ap < attack_cost):
+            continue
+        if action == APPROACH_ACTION and ap <= 0:
             continue
         if (
             action == "END_TURN"
@@ -549,8 +554,12 @@ def turn(battle, action, data):
     # 비용 부족으로 거절할 때는 이전 턴의 보호 관계와 동료 배치를 그대로 둔다.
     cost = 0
     if action.type in (game_states.ACTION_ATTACK, escort_ai.GUARD):
-        cost = basic_attack_cost(battle) if action.type == game_states.ACTION_ATTACK else guard_cost(battle)
         current = battle[UNITS][battle.get(ACTOR_INDEX, 0)]
+        if action.type == game_states.ACTION_ATTACK:
+            require(current.get(BASIC_ATTACK_AVAILABLE, True), rule_codes.INVALID_ATTACK, "기본 공격을 사용할 수 없습니다.")
+            cost = basic_attack_cost(battle)
+        else:
+            cost = guard_cost(battle)
         require(AP not in current or current[AP] >= cost, rule_codes.INSUFFICIENT_AP, "행동력이 부족합니다.")
     companions.restore_party(battle)
     hero = battle[UNITS][battle.get(ACTOR_INDEX, 0)]
@@ -580,7 +589,8 @@ def turn(battle, action, data):
         require(
             target and in_range(hero, hero["position"], target), rule_codes.OUT_OF_RANGE, "공격 대상을 확인하세요."
         )
-        hit["damage"] = strike(battle, hero, target)
+        target, multiplier = hit_target(battle, target)
+        hit["damage"] = strike(battle, hero, target, target.get(GUARDING, False), multiplier)
     elif action.type == MOVE_ACTION:
         dest = action.position and action.position.model_dump()
         movement = move(battle, hero, dest)

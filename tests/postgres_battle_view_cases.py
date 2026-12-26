@@ -34,6 +34,7 @@ class BattleViewTests(TestCase):
         prices.update(basicAttackApCost=1)
         tactics = public_battle(self.saved, "hero")["tactics"]
         self.assertEqual(tactics["attacks"][0]["apCost"], 4)
+        self.assertNotIn("actualTargetId", tactics["attacks"][0])
         arrival = next(move for move in tactics["moves"] if move["position"] == dict(column=2, row=1))
         self.assertEqual(arrival["apAfter"], 3)
         self.assertEqual(arrival["attacks"], [])
@@ -61,6 +62,45 @@ class BattleViewTests(TestCase):
             self.saved.update(basicAttackApCost=price)
             with self.assertRaises(ValueError):
                 player_auto_step(self.saved)
+
+    def test_disabled_basic_attack_preserves_skills_and_rejects_commands_before_changes(self):
+        skill = dict(skillId="sample", effect="physical_damage", apCost=1, requiredEquipment=None,
+                     minimumRange=1, maximumRange=1, powerBasisPoints=15000)
+        self.actor.update(basicAttackAvailable=False, guard=True, ap=2,
+                          equipment=dict(slots={}), battleSkillActions=dict(sample=skill))
+        tactics = public_battle(self.saved, "hero")["tactics"]
+        self.assertNotIn("attackBlocker", tactics)
+        self.assertEqual(tactics["skillActions"][0]["targets"][0]["targetId"], "enemy")
+        self.actor.update(ap=5)
+        tactics = public_battle(self.saved, "hero")["tactics"]
+        self.assertEqual(tactics["attacks"], [])
+        self.assertEqual(tactics["attackRange"], [])
+        self.assertTrue(tactics["moves"])
+        self.assertFalse(any(move["attacks"] or move["attackRange"] for move in tactics["moves"]))
+        self.assertEqual(player_auto_step(self.saved)["type"], "END_TURN")
+        self.actor.update(automaticPattern=dict(version=1, rules=[dict(condition="ALWAYS", action="ATTACK")]))
+        before = deepcopy(self.saved)
+        self.assertEqual(player_auto_step(self.saved)["type"], "END_TURN")
+        action = Action(battleId=self.saved["id"], turnId=4, type="ATTACK", targetId="enemy")
+        with self.assertRaises(RuleError) as denied:
+            turn(self.saved, action, {})
+        self.assertEqual(denied.exception.code, "INVALID_ATTACK")
+        self.assertEqual(self.saved, before)
+
+    def test_basic_attack_checks_range_on_ward_and_damage_on_guard(self):
+        self.actor.update(attack=10)
+        ward = self.saved["units"][1]
+        guard = dict(ward, id="guard", position=dict(column=2, row=1), protectingId="enemy", defense=2, guard=True)
+        ward.update(protectedById="guard")
+        self.saved["units"].append(guard)
+        before = deepcopy(self.saved)
+        option, = public_battle(self.saved, "hero")["tactics"]["attacks"]
+        self.assertEqual(self.saved, before)
+        self.assertEqual((option["targetId"], option["actualTargetId"], option["damage"]), ("enemy", "guard", 3))
+        action = Action(battleId=self.saved["id"], turnId=4, type="ATTACK", targetId="enemy", endTurn=False)
+        turn(self.saved, action, {"hp": 8})
+        self.assertEqual((ward["hp"], guard["hp"]), (10, 7))
+        self.assertEqual(action_log(self.saved)[-1]["targetId"], "guard")
 
     def test_guard_checks_saved_price_before_clearing_links_or_recording_actions(self):
         self.saved.update(guardApCost=2, participants=["hero", "partner"], actorIndex=0)

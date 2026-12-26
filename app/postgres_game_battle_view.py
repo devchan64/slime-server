@@ -1,6 +1,6 @@
 """저장 전투를 변경하지 않고 참가자의 전장과 행동 선택지를 구성한다."""
 from app.domain.field_terrain import MOVEMENT_VERSION
-from app.domain.battle_stats import ATTACK_VALUE, DEFENSE_VALUE, hit_damage
+from app.domain.battle_stats import ATTACK_VALUE, BASIC_ATTACK_AVAILABLE, DEFENSE_VALUE, GUARDING, hit_damage
 from app.domain.battle_stats import HEALING, healing_power
 from app.domain import game_states
 from app import rule_codes
@@ -189,6 +189,9 @@ def restore_result(result, battle, player_id):
 
 
 def basic_options(battle, actor, origin):
+    """선택할 대상은 사거리로 정하고 피해는 대신 맞는 호위자의 방어 상태까지 반영한다."""
+    if not actor.get(BASIC_ATTACK_AVAILABLE, True):
+        return [], []
     near, far = actor[ATTACK_RANGE]
     cells = cells_in_range(origin, battle[BATTLEFIELD], near, far)
     coordinates = set(map(point, cells))
@@ -196,10 +199,15 @@ def basic_options(battle, actor, origin):
     for target in battle[UNITS]:
         if target[SIDE] != ENEMY or target[HP] <= 0 or point(target[POSITION]) not in coordinates:
             continue
-        maximum = hit_damage(actor[ATTACK_VALUE], target[DEFENSE_VALUE], False)
+        actual, multiplier = hit_target(battle, target)
+        maximum = hit_damage(actor[ATTACK_VALUE], actual[DEFENSE_VALUE], actual.get(GUARDING, False),
+                             defense_multiplier=multiplier)
         bounds = damage_bounds(maximum, DAMAGE_RANDOM in battle)
-        attacks.append(dict(targetId=target[ID], damage=bounds.maximum, apCost=basic_attack_cost(battle),
-                            minimumDamage=bounds.minimum))
+        option = dict(targetId=target[ID], apCost=basic_attack_cost(battle),
+                      damage=bounds.maximum, minimumDamage=bounds.minimum)
+        if actual is not target:
+            option.update(actualTargetId=actual[ID])
+        attacks.append(option)
     return cells, attacks
 
 
@@ -239,7 +247,7 @@ def player_tactics(battle, actor, viewer, options, *, arrivals=None):
     tactics["attackRange"] = cells
     if actor.get(AP, attack_cost) >= attack_cost:
         tactics["attacks"] = attacks
-    else:
+    elif actor.get(BASIC_ATTACK_AVAILABLE, True):
         tactics["attackBlocker"] = rule_codes.INSUFFICIENT_AP
     tactics["skillActions"] = skill_options(battle, actor)
     if actor.get(AP, 1) <= 0:
@@ -303,7 +311,7 @@ def add_client_fields(view, battle, viewer, player_name, *, arrivals=None):
                     guard=bool(raw.get("guard")), maxHp=raw.get("maxHp", max(1, raw["hp"])))
         if not ally:
             unit.update(enemy_name_fields(raw))
-        for key in ("storyOpponent", PROTECTING_ID, PROTECTED_BY_ID, "facing", "basicAttackAvailable"):
+        for key in ("storyOpponent", PROTECTING_ID, PROTECTED_BY_ID, "facing", BASIC_ATTACK_AVAILABLE):
             if key in raw:
                 unit[key] = raw[key]
         if ally and AP in raw and MAX_AP in raw:
