@@ -4,7 +4,14 @@ from functools import lru_cache
 
 import yaml
 
+from slime_engine.costs import scale_amount
+
 from app.content_release import collect
+
+DIFFICULTY_BY_SPECIES = "difficultyBySpecies"
+EFFICIENCY_BY_DIFFICULTY = "efficiencyBasisPointsByDifficulty"
+MATERIALS = "materials"
+DROP_CHANCE = "chanceBasisPoints"
 
 
 @lru_cache(maxsize=1)
@@ -21,15 +28,16 @@ def release():
     return index["version"], encounters, drops["version"], materials, read("monsters/dissection.yaml")
 
 
-def adjusted(drop, species, level):
+def adjusted(drop: dict, species: str, level: int) -> dict:
+    """숙련도가 표 범위를 넘으면 마지막 배율을 적용하고 원본 드롭 표는 유지한다."""
     policy = release()[4]
-    difficulty = policy["difficultyBySpecies"][species]
-    values = policy["efficiencyBasisPointsByDifficulty"][str(difficulty)]
-    rate = values[min(level, len(values) - 1)]
+    difficulty = policy[DIFFICULTY_BY_SPECIES][species]
+    rates = policy[EFFICIENCY_BY_DIFFICULTY][str(difficulty)]
+    rate = rates[min(level, len(rates) - 1)]
     return dict(
         drop,
         materials=[
-            dict(item, chanceBasisPoints=item["chanceBasisPoints"] * rate // 10000)
-            for item in drop["materials"]
+            dict(item, chanceBasisPoints=scale_amount(item[DROP_CHANCE], rate))
+            for item in drop[MATERIALS]
         ],
     )

@@ -9,6 +9,7 @@ from zoneinfo import ZoneInfo
 
 import yaml
 from psycopg.types.json import Jsonb
+from slime_engine.costs import scale_amount_nearest
 
 from app.channel_jobs import database_time
 from app.content_release import collect
@@ -17,6 +18,10 @@ from app.postgres_game_inventory import catalog, debit
 from app.postgres_game_production import policies, group, names
 from app.rule_errors import require
 
+ISSUANCE_PRICE = "issuanceBasePriceP"
+CARD_PRICE = "basePriceP"
+POLICY_VERSION = "version"
+QUOTE_SECONDS = "quoteSeconds"
 SEOUL = ZoneInfo("Asia/Seoul")
 SNAPSHOT_LOCK = 73916
 
@@ -80,9 +85,9 @@ def city_rate(db, city, now):
 def quote(db, city, now):
     _, end = window(now)
     policy = citizenship_policy()
-    price = (policy["issuanceBasePriceP"] * city_rate(db, city, now) + 5000) // 10000
-    return dict(policyVersion=policy["version"], cityId=city, priceP=price, serverTime=now,
-                expiresAt=min(now + policy["quoteSeconds"], end))
+    price = scale_amount_nearest(policy[ISSUANCE_PRICE], city_rate(db, city, now))
+    return dict(policyVersion=policy[POLICY_VERSION], cityId=city, priceP=price, serverTime=now,
+                expiresAt=min(now + policy[QUOTE_SECONDS], end))
 
 
 def purchase(db, player, facility, body):
@@ -118,7 +123,7 @@ def sale_quote(key, count):
         policy = policies()["refined-material-prices"]
     unit = policy["prices"].get(key)
     require(unit and 1 <= count <= limit, rule_codes.GUILD_SALE_REJECTED, "매입 품목과 거래 수량을 확인하세요.")
-    return dict(policyVersion=policy["version"], materialId=key, quantity=count, unitPriceP=unit,
+    return dict(policyVersion=policy[POLICY_VERSION], materialId=key, quantity=count, unitPriceP=unit,
                 totalPriceP=unit * count, maximumQuantity=limit)
 
 
@@ -130,7 +135,7 @@ def materials(data):
             if count > 0 and key in catalog()[stock]:
                 items.append(dict(materialId=key, quantity=count, nameTranslations=names(catalog()[stock][key]),
                                   unitPriceP=sale_quote(key, 1)["unitPriceP"]))
-    return dict(playerVersion=data["version"], policyVersion=policy["version"],
+    return dict(playerVersion=data["version"], policyVersion=policy[POLICY_VERSION],
                 maximumQuantity=policy["maximumQuantity"], items=sorted(items, key=lambda r: r["materialId"]))
 
 
@@ -220,7 +225,7 @@ def bookshop(db, player, facility, now):
             rule_codes.BOOKSHOP_ACCESS_REQUIRED, "현지 시민권을 확인하세요.")
     rate = city_rate(db, city, now)
     return [dict(card_info(data, key, spec), owned=key in data.get("skillCards", {}),
-                 priceP=(rate * spec["basePriceP"] + 5000) // 10000)
+                 priceP=scale_amount_nearest(spec[CARD_PRICE], rate))
             for key, spec in cards().items() if not spec.get("purchaseFacilityIds") or facility in spec["purchaseFacilityIds"]]
 
 

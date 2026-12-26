@@ -48,3 +48,14 @@ class ScalingTests(TestCase):
         ):
             self.assertEqual(economy.quote(None, "sample", 0)["priceP"], 1)
             self.assertEqual(economy.quote(None, "sample", 0)["priceP"], 2)
+
+    def test_bookshop_rounds_without_losing_large_integer_precision(self):
+        player = dict(id=1, data=dict(citizenships=[
+            dict(playerId=1, cityId="sample", source="initial", startsAt=0, expiresAt=2)
+        ]))
+        with patch.object(economy, "facilities", return_value={"shop": dict(cityId="sample")}), \
+             patch.object(economy, "city_rate", return_value=15000), \
+             patch.object(economy, "cards", return_value={"book": dict(basePriceP=2**60 + 1)}), \
+             patch.object(economy, "card_info", return_value={}):
+            books = economy.bookshop(None, player, "shop", 1)
+        self.assertEqual(books[0]["priceP"], 3 * 2**59 + 2)
