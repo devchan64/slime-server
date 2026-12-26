@@ -28,7 +28,7 @@ from app.postgres_game_tactics import GUILD_THRUST, guild_spear, skill_choice, e
 from app.postgres_game_world import field_visuals
 from slime_engine.geometry import point, distance
 from app.rule_errors import RuleError, require
-from slime_engine.battlefield import EXPLICIT_LAYOUT, OBSTACLE_LAYOUT, validate_explicit_field
+from slime_engine.battlefield import EXPLICIT_LAYOUT, OBSTACLE_LAYOUT, validate_explicit_field, validate_obstacle_links
 from slime_engine.spawn import SPAWNS, select_battle_positions
 from app.domain.field_terrain import MOVEMENT_VERSION, RAMP_MOVEMENT
 from slime_engine.terrain import RAMPS
@@ -156,7 +156,8 @@ def _validate_arena_source(raw: dict) -> None:
     if raw.get(OBSTACLE_LAYOUT) != EXPLICIT_LAYOUT:
         return
     try:
-        validate_explicit_field(raw)
+        _, _, blocked = validate_explicit_field(raw)
+        validate_obstacle_links(raw, blocked)
     except ValueError as error:
         raise RuleError(WORLD_UNAVAILABLE, str(error)) from error
 

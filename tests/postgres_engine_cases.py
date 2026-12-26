@@ -55,6 +55,32 @@ class EngineCompatibility(TestCase):
             board = combat.arena(dict(lock="sample"), "shore")
             self.assertEqual(board["allySpawns"], [cell(1, 0), cell(0, 0), cell(0, 1), cell(1, 1)])
 
+    def test_arena_requires_one_obstacle_per_blocked_cell_before_rendering(self):
+        from unittest.mock import patch
+        from app import postgres_game_combat as combat
+        from app.rule_errors import RuleError
+
+        raw = dict(columns=4, rows=3, terrain=["ggbg", "gggg", "gggg"], obstacleLayout="explicit",
+                   allySpawns=[[1, 0], [0, 0], [0, 1], [1, 1]], enemySpawns=[[2, 2], [3, 2], [3, 1], [2, 1]])
+        rock = dict(position=cell(2, 0), role="obstacle", blockedCells=[[2, 0]])
+        with (
+            patch.object(combat, "open_verified_map_read_snapshot") as snapshot,
+            patch.object(combat, "read_verified_map_source_document", return_value=dict(data=raw)) as read,
+            patch.object(combat, "surface", return_value={}) as surface,
+        ):
+            snapshot.return_value.__enter__.return_value = (None, "sample")
+            for objects in ([], [rock, rock], [dict(rock, position=None)]):
+                raw["objects"] = objects
+                with self.subTest(objects=objects):
+                    with self.assertRaises(RuleError) as failure:
+                        combat.arena(dict(lock="sample"), "shore")
+                    self.assertEqual(failure.exception.code, combat.WORLD_UNAVAILABLE)
+            surface.assert_not_called()
+            raw["objects"] = [rock]
+            combat.arena(dict(lock="sample"), "shore")
+            surface.assert_called_once_with(raw)
+            self.assertEqual(read.call_count, 4)
+
     def test_field_visuals_apply_manual_anchors_only_to_registered_scenery(self):
         from app.postgres_game_world import field_visuals
 
