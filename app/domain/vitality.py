@@ -1,5 +1,6 @@
 """플레이어와 동료의 체력 한도, 필드 휴식의 시간·위치 규칙."""
 
+from slime_engine.health import HealthState
 from slime_engine.recovery import SECONDS_PER_MINUTE as SECONDS_PER_MINUTE, recovery_window
 from .battle_stats import BODY
 from .health_precision import HEALTH_POINT_FRACTION_SCALE, read_health_hundredths, write_health_hundredths
@@ -12,6 +13,7 @@ HEALTH_PER_BODY = 5
 PRESENCE_GRACE_SECONDS = 30
 ACTIVITY_LIMIT_SECONDS = 300
 PENDING = "healthRecoveryPending"
+SOLO_RECOVERY_AT = "soloRecoveryAt"
 SETTLED_AT = "fieldRestSettledAt"
 SAFE_ZONE_MULTIPLIER = 2
 SPAWN = "spawn"
@@ -28,6 +30,12 @@ def maximum_health(body_hundredths: int) -> int:
 def starting_health(body_points: int) -> int:
     """초기 프로필과 NPC의 신체 수치는 정수 단위다."""
     return maximum_health(body_points * ATTRIBUTE_POINT_FRACTION_SCALE)
+
+
+def player_health(data: dict) -> HealthState:
+    """공개 상태 조회와 회복 가능 여부를 같은 실제 HP로 판정한다."""
+    maximum = maximum_health(read_attribute_hundredths(data, BODY))
+    return HealthState(read_health_hundredths(data), maximum)
 
 
 def reached_recovery_threshold(health: dict, maximum: int) -> bool:

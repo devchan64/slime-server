@@ -1,14 +1,12 @@
 """필드 휴식과 응급처치. 정산 시각과 HP를 같은 트랜잭션에서 저장한다."""
-from app.domain.vitality import maximum_health, reached_recovery_threshold
 from app import rule_codes
 from app.domain import game_states
 from psycopg.types.json import Jsonb
 
 from app.player_rest import rested, settle as settle
-from app.postgres_game_inventory import catalog, debit
+from app.postgres_game_inventory import RESTORATION_HP, apply_healing, catalog, debit, require_healing_room
 from app.rule_errors import require
-from app.domain.health_precision import read_health_hundredths, write_health_hundredths
-from app.domain.player_precision import read_attribute_hundredths
+
 
 
 def rest(db, player, fields, now, start):
@@ -54,9 +52,7 @@ def first_aid(data, batch_id):
             and skills.get("literacy", 0) >= policy["literacyRequired"],
             rule_codes.FIRST_AID_SKILL_REQUIRED, "응급처치와 문해 레벨을 확인하세요.")
     key, count = policy["consumableId"], policy["consumedOnSuccess"]
-    maximum = maximum_health(read_attribute_hundredths(data, "body"))
-    health = read_health_hundredths(data)
-    require(health < maximum * 100, rule_codes.HEALTH_ALREADY_FULL, "이미 최대 HP입니다.")
+    health = require_healing_room(data)
     bonus = 0
     if batch_id is None:
         require(data.get("consumables", {}).get(key, 0) >= count,
@@ -73,10 +69,7 @@ def first_aid(data, batch_id):
         batch["quantity"] -= count
         if not batch["quantity"]:
             batches.remove(batch)
-    write_health_hundredths(data, health + 100 * (policy["restorationHp"] + bonus), maximum)
-    if reached_recovery_threshold(data, maximum):
-        data["healthRecoveryPending"] = False
-        data.pop("soloRecoveryAt", None)
+    apply_healing(data, health, policy[RESTORATION_HP] + bonus)
 
 
 def sync_town(data, fields, now):

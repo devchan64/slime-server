@@ -30,13 +30,12 @@ from app.domain import game_states
 from app.domain.battle_footprint import SIZE
 from app.domain.field_terrain import TERRAIN, monster_spawn_cells
 from slime_engine.field_spawn import spawn_candidates
-from app.domain.health_precision import read_health_hundredths, write_health_hundredths
+from app.domain.battle_stats import HP
+from app.domain.health_precision import HEALTH_POINT_FRACTION_SCALE, read_health_hundredths, write_health_hundredths
 from app.domain.player import DATA, advance_version
 from slime_engine.recovery import recovery_window
 from app.domain.rewards import COINS, apply_currency_reward
-from app.domain.vitality import SPAWN, recover_offline_health
-
-SOLO_RECOVERY_AT = "soloRecoveryAt"
+from app.domain.vitality import SOLO_RECOVERY_AT, SPAWN, recover_offline_health
 
 
 def save_world(db, channel, world):
@@ -102,10 +101,10 @@ def grant_result(db, player, field, monster, battle, outcome, result, now):
         inventory[key] = inventory.get(key, 0) + item["quantity"]
     if (
         outcome == game_states.BATTLE_SURRENDER
-        and read_health_hundredths(data) > 100
+        and read_health_hundredths(data) > HEALTH_POINT_FRACTION_SCALE
         and secrets.randbelow(100) < 20
     ):
-        write_health_hundredths(data, 100, data["hp"])
+        write_health_hundredths(data, HEALTH_POINT_FRACTION_SCALE, data[HP])
     if outcome == game_states.BATTLE_LOSS or read_health_hundredths(data) <= 0:
         pos = safe_start_position(field)
         data.update(position=pos, lastPosition=pos, healthRecoveryPending=True, soloRecoveryAt=now)

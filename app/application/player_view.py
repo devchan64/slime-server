@@ -16,9 +16,10 @@ from app.postgres_game_points import FP_MAX
 from app.postgres_game_story import view as story_view
 from app.rule_errors import require
 from app.domain import game_states
-from app.domain.health_precision import read_health_hundredths
-from app.domain.player_precision import read_attribute_hundredths
-from app.domain.vitality import maximum_health
+from app.domain.health_precision import HEALTH_POINT_FRACTION_SCALE
+from app.domain.battle_stats import BODY, HP
+from app.domain.player_precision import ATTRIBUTES, read_attribute_hundredths
+from app.domain.vitality import player_health
 
 
 def material_label(*values):
@@ -178,10 +179,9 @@ def snapshot(db, session, player):
         view.update(name=labels["ko"], nameTranslations=labels)
     if "fp" in data:
         me["fpMax"] = FP_MAX
-    if "hp" in data and "body" in data.get("attributes", {}):
-        maximum = maximum_health(read_attribute_hundredths(data, "body"))
-        health = read_health_hundredths(data)
-        me.update(maxHp=maximum, healthDepleted=health <= 0, healthFull=health >= maximum * 100)
+    if HP in data and BODY in data.get(ATTRIBUTES, {}):
+        health = player_health(data)
+        me.update(maxHp=health.maximum_hp, healthDepleted=health.depleted, healthFull=health.full)
     me.update(
         lastMapId=data.get("lastMapId", map_id),
         lastPosition=data.get("lastPosition", data.get("position")),
@@ -215,7 +215,7 @@ def snapshot(db, session, player):
         from app.domain.vitality import recovery_hundredths
 
         me["fieldRest"]["recoveryPerMinute"] = (
-            recovery_hundredths(read_attribute_hundredths(data, "body"), rest_field, data["position"]) / 100
+            recovery_hundredths(read_attribute_hundredths(data, BODY), rest_field, data["position"]) / HEALTH_POINT_FRACTION_SCALE
         )
     me.update(
         automaticPattern=data.get("automaticPattern"),

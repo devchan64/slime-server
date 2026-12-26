@@ -1,12 +1,16 @@
 """HP 정수 부분과 비공개 0.01 잔여분을 정확하게 읽고 변경한다."""
-from slime_engine.health import HP_SCALE as HEALTH_POINT_FRACTION_SCALE, battle_health
+from slime_engine.health import HP_SCALE as HEALTH_POINT_FRACTION_SCALE, battle_health, stored_health
+
+from .battle_stats import HP
 
 HEALTH_PRECISION_POLICY_VERSION = 1
-HEALTH_PRECISION_FIELD_NAMES = frozenset({'healthPrecisionPolicyVersion', 'hpFractionHundredths'})
+PRECISION_VERSION = "healthPrecisionPolicyVersion"
+FRACTION = "hpFractionHundredths"
+HEALTH_PRECISION_FIELD_NAMES = frozenset({PRECISION_VERSION, FRACTION})
 
 
 def read_health_hundredths(current_health_record):
-    current_integer_health = current_health_record.get('hp')
+    current_integer_health = current_health_record.get(HP)
     if type(current_integer_health) is not int or current_integer_health < 0:
         raise ValueError('HP 정수 부분은 0 이상의 정수여야 합니다.')
     current_present_fields = HEALTH_PRECISION_FIELD_NAMES.intersection(current_health_record)
@@ -14,8 +18,8 @@ def read_health_hundredths(current_health_record):
         return current_integer_health * HEALTH_POINT_FRACTION_SCALE
     if current_present_fields != HEALTH_PRECISION_FIELD_NAMES:
         raise ValueError('HP 정밀도 버전과 소수 잔여분이 함께 필요합니다.')
-    current_policy_version = current_health_record['healthPrecisionPolicyVersion']
-    current_fraction_value = current_health_record['hpFractionHundredths']
+    current_policy_version = current_health_record[PRECISION_VERSION]
+    current_fraction_value = current_health_record[FRACTION]
     if type(current_policy_version) is not int or current_policy_version != HEALTH_PRECISION_POLICY_VERSION:
         raise ValueError('지원하지 않는 HP 정밀도 정책입니다.')
     if type(current_fraction_value) is not int or not 0 <= current_fraction_value < HEALTH_POINT_FRACTION_SCALE:
@@ -25,18 +29,17 @@ def read_health_hundredths(current_health_record):
 
 def write_health_hundredths(current_health_record, current_health_hundredths, current_maximum_health):
     """모든 입력을 확인한 뒤 상한을 적용한다. 초과 회복은 비축하지 않는다."""
-    if type(current_health_hundredths) is not int or current_health_hundredths < 0:
-        raise ValueError('내부 HP는 0 이상의 0.01 단위 정수여야 합니다.')
-    if type(current_maximum_health) is not int or current_maximum_health <= 0:
-        raise ValueError('최대 HP는 양의 정수여야 합니다.')
+    stored = stored_health(current_health_hundredths, current_maximum_health)
     read_health_hundredths(current_health_record)
-    current_bounded_health = min(current_health_hundredths, current_maximum_health * HEALTH_POINT_FRACTION_SCALE)
-    current_integer_health, current_fraction_value = divmod(current_bounded_health, HEALTH_POINT_FRACTION_SCALE)
-    if not HEALTH_PRECISION_FIELD_NAMES.intersection(current_health_record) and current_fraction_value == 0:
-        current_health_record['hp'] = current_integer_health
+    # 정수만 저장하던 기록은 첫 소수 회복이 생길 때 정밀도 필드를 추가한다.
+    if PRECISION_VERSION not in current_health_record and stored.remainder == 0:
+        current_health_record[HP] = stored.whole
         return
-    current_health_record.update(hp=current_integer_health,
-        healthPrecisionPolicyVersion=HEALTH_PRECISION_POLICY_VERSION, hpFractionHundredths=current_fraction_value)
+    current_health_record.update(
+        hp=stored.whole,
+        healthPrecisionPolicyVersion=HEALTH_PRECISION_POLICY_VERSION,
+        hpFractionHundredths=stored.remainder,
+    )
 
 
 def change_health_hundredths(current_health_record, current_health_change, current_maximum_health):

@@ -6,7 +6,7 @@ from app.stock import debit as debit
 from app.combat_stats import DURABILITY, LOADOUT, SLOTS
 from app.domain.battle_stats import BODY, MAIN_HAND as MAIN_HAND, WEAR_LOSS, WEAR_POLICY, roll_weapon_wear
 from app.domain.player import DATA
-from app.domain.vitality import maximum_health, reached_recovery_threshold
+from app.domain.vitality import PENDING, SOLO_RECOVERY_AT, player_health, reached_recovery_threshold
 from app import rule_codes
 
 import secrets
@@ -15,11 +15,13 @@ from uuid import uuid4
 from psycopg.types.json import Jsonb
 
 from app.rule_errors import require
-from app.domain.health_precision import read_health_hundredths, write_health_hundredths
+from app.domain.health_precision import write_health_hundredths
+from slime_engine.health import HP_SCALE, HealthState
 from app.domain.player_precision import ATTRIBUTES, ATTRIBUTE_POINT_FRACTION_SCALE, read_attribute_hundredths
 from slime_engine.costs import attribute_limit
 
 
+RESTORATION_HP = "restorationHp"
 BASE_CAPACITY_GRAMS = 20_000
 GRAMS_PER_BODY_POINT = 5_000
 WEIGHT_GRAMS = "weightG"
@@ -104,7 +106,7 @@ def bag(data, include_refining=False):
 def set_action(item, spec, performance=None):
     effect = spec.get("effect")
     if effect == "restore_hp":
-        hp = spec["restorationHp"] if performance is None else performance["restoration_hp_value"]
+        hp = spec[RESTORATION_HP] if performance is None else performance["restoration_hp_value"]
         item["useAction"] = dict(type="RESTORE_HP", restorationHp=hp, consumedOnSuccess=1)
     elif effect in ("place_route_marker", "place_light_marker"):
         seconds = spec["validSeconds"] if performance is None else performance["effect_duration_seconds"]
@@ -122,7 +124,7 @@ def consume(data, key, channel, now, rid):
                             createdAt=now, expiresAt=now + action["validSeconds"]))
         data["personalMarkers"] = markers
     else:
-        heal(data, action["restorationHp"])
+        heal(data, action[RESTORATION_HP])
     if "batchId" in item:
         stock = data["productionBatches"]
         batch = next(b for b in stock if b["batchId"] == item["batchId"])
@@ -133,14 +135,25 @@ def consume(data, key, channel, now, rid):
         debit(data, "consumables", key, 1)
 
 
-def heal(data, amount):
-    maximum = maximum_health(read_attribute_hundredths(data, "body"))
-    health = read_health_hundredths(data)
-    require(health < maximum * 100, rule_codes.HEALTH_ALREADY_FULL, "이미 최대 HP입니다.")
-    write_health_hundredths(data, health + 100 * amount, maximum)
-    if reached_recovery_threshold(data, maximum):
-        data["healthRecoveryPending"] = False
-        data.pop("soloRecoveryAt", None)
+def require_healing_room(data: dict) -> HealthState:
+    """소모품을 차감하기 전에 최대 HP 도달 여부를 검사한다."""
+    health = player_health(data)
+    require(not health.full, rule_codes.HEALTH_ALREADY_FULL, "이미 최대 HP입니다.")
+    return health
+
+
+def apply_healing(data: dict, health: HealthState, amount: int) -> None:
+    """같은 명령에서 확인한 실제 HP에 정수 회복량을 더한다. 절반 이상이면 패배 회복 대기를 끝낸다."""
+    restored = health.current_hundredths + HP_SCALE * amount
+    write_health_hundredths(data, restored, health.maximum_hp)
+    if reached_recovery_threshold(data, health.maximum_hp):
+        data[PENDING] = False
+        data.pop(SOLO_RECOVERY_AT, None)
+
+
+def heal(data: dict, amount: int) -> None:
+    health = require_healing_room(data)
+    apply_healing(data, health, amount)
 
 
 def owned(db, pid, iid):
