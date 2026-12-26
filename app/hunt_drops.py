@@ -17,6 +17,7 @@ MINIMUM_QUANTITY = "minimum"
 MAXIMUM_QUANTITY = "maximum"
 SURRENDER_LOSS_CHANCE = BASIS_POINTS // 2
 DROP_CHANCE = "chanceBasisPoints"
+FIXED_DROP_CHANCE = "fixedDropChance"
 
 
 @lru_cache(maxsize=1)
@@ -33,6 +34,16 @@ def release():
     return index["version"], encounters, drops["version"], materials, read("monsters/dissection.yaml")
 
 
+def material_chance(item: dict, dissection_rate: int) -> int:
+    """기존 원장과 저장 전투는 고정 확률을 명시하지 않으면 해체 배율을 유지한다."""
+    fixed = item.get(FIXED_DROP_CHANCE, False)
+    if type(fixed) is not bool:
+        raise ValueError("재료의 고정 드롭 여부는 참 또는 거짓이어야 합니다.")
+    if fixed:
+        return item[DROP_CHANCE]
+    return scale_amount(item[DROP_CHANCE], dissection_rate)
+
+
 def adjusted(drop: dict, species: str, level: int) -> dict:
     """숙련도가 표 범위를 넘으면 마지막 배율을 적용하고 원본 드롭 표는 유지한다."""
     policy = release()[4]
@@ -42,7 +53,7 @@ def adjusted(drop: dict, species: str, level: int) -> dict:
     return dict(
         drop,
         materials=[
-            dict(item, chanceBasisPoints=scale_amount(item[DROP_CHANCE], rate))
+            dict(item, chanceBasisPoints=material_chance(item, rate))
             for item in drop[MATERIALS]
         ],
     )
