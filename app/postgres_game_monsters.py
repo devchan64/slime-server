@@ -4,7 +4,7 @@ from app.domain.action_points import AP, ATTACK_COST
 from app.domain.game_states import ACTION_ATTACK
 from app.combat_stats import PHYSICAL_ACTIVITY
 from app.domain.battle_stats import ATTACK_VALUE, DEFENSE_VALUE, GUARDING, hit_damage
-from app.domain.battle_stats import ATTACK_PERCENT, HEALING, MAX_HP, effective_healing, exact_hp, monster_attack
+from app.domain.battle_stats import ATTACK_PERCENT, HEALING, exact_hp, monster_attack
 from app.monster_profiles import (
     profiles as profiles,
     validate_encounters as validate_encounters,
@@ -14,10 +14,13 @@ from app.postgres_game_movement import approach
 
 
 from app.postgres_game_inventory import catalog
-from app.postgres_game_tactics import DAMAGE_EFFECTS, EFFECT, SKILL_ACTIONS, capture_tactics, hit_target, skill_choice, skill_damage
+from app.postgres_game_tactics import (
+    DAMAGE_EFFECTS, EFFECT, SKILL_ACTIONS, automatic_healing, capture_tactics, hit_target, skill_damage,
+)
 from slime_engine.geometry import grid_distance, within_range
 from slime_engine.targeting import ATTACK_RANGE, skill_range
-from app.domain.battle_footprint import POSITION
+from app.domain.battle_footprint import POSITION, UNITS
+from slime_engine.spawn import SIDE
 
 
 def equip_monster(unit, species, variant=None):
@@ -55,7 +58,7 @@ def equip_monster(unit, species, variant=None):
 
 
 def decide(battle, actor, targets):
-    healing, attacks = [], {}
+    healing_skills, attacks = {}, {}
     ranges = [actor[ATTACK_RANGE]] if actor["basicAttackAvailable"] else []
     for key, skill in actor[SKILL_ACTIONS].items():
         if skill["apCost"] > actor["ap"]:
@@ -64,18 +67,15 @@ def decide(battle, actor, targets):
         if skill["requiredEquipment"] and (not weapon or not weapon["currentDurability"]):
             continue
         if skill[EFFECT] == HEALING:
-            for unit in battle["units"]:
-                if unit["side"] != actor["side"] or exact_hp(unit) * 2 > unit[MAX_HP] * HP_SCALE:
-                    continue
-                choice = skill_choice(battle,actor,dict(actionId=key,condition="ALWAYS",targetId=unit["id"]))
-                if choice:
-                    amount = effective_healing(actor, skill, unit)
-                    healing.append((-amount,skill["apCost"],unit["id"],key,choice))
+            healing_skills[key] = skill
         elif skill[EFFECT] in DAMAGE_EFFECTS:
             attacks[key] = skill
             ranges.append(skill_range(skill))
-    if healing:
-        return min(healing)[-1], None
+    if healing_skills:
+        allies = [unit for unit in battle[UNITS] if unit[SIDE] == actor[SIDE]]
+        healing = automatic_healing(battle, actor, allies, healing_skills)
+        if healing:
+            return healing, None
     plan = approach(battle,actor,targets,ranges) if ranges and actor["ap"] > 0 else None
     if not plan:
         return "END_TURN", None

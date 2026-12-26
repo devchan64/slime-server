@@ -1,7 +1,7 @@
 """전투에 저장된 사거리·스킬·지형만으로 호위자의 다음 한 행동을 예측한다."""
 from app.domain.action_points import ATTACK_COST as ATTACK_COST
 from app.domain.battle_stats import ATTACK_VALUE, DEFENSE_VALUE, GUARDING, hit_damage
-from app.domain.battle_stats import HEALING, MAX_HP, effective_healing, exact_hp
+from app.domain.battle_stats import exact_hp, health_ratio
 from dataclasses import dataclass
 from fractions import Fraction
 
@@ -10,15 +10,15 @@ from slime_engine.targeting import PROTECTED_BY_ID, PROTECTING_ID
 from app import story_companions as companions
 from app.postgres_game_movement import SCALE, approach, routes
 from app.battle_damage import DAMAGE_RANDOM
-from app.postgres_game_tactics import DAMAGE_EFFECTS, EFFECT, SKILL_ACTIONS, adjacent, skill_choice, skill_damage
+from app.postgres_game_tactics import (
+    ALWAYS, DAMAGE_EFFECTS, EFFECT, HALF_HEALTH, SKILL_ACTIONS, adjacent, automatic_healing, skill_choice, skill_damage,
+)
 from slime_engine.geometry import grid_distance, within_range
 from slime_engine.targeting import ATTACK_RANGE, in_attack_range, skill_range
 from app.domain.battle_footprint import POSITION
 from slime_engine.health import HP_SCALE, battle_health
 from slime_engine.combat import Risk as Risk, damage_risk as damage_risk
 
-HALF_HEALTH = Fraction(1, 2)
-ALWAYS = "ALWAYS"
 MOVE = "MOVE"
 ATTACK = "ATTACK"
 END_TURN = "END_TURN"
@@ -34,10 +34,6 @@ class EscortStep:
 
 def gap(a, b):
     return grid_distance(a, b)
-
-
-def health_ratio(unit):
-    return Fraction(exact_hp(unit), unit[MAX_HP] * HP_SCALE)
 
 
 def attack_options(enemy):
@@ -128,18 +124,7 @@ def approach_ally(battle, actor, ally, protection_cost, threat_count):
 
 
 def healing_choice(battle, actor, allies):
-    choices = []
-    for key, skill in actor[SKILL_ACTIONS].items():
-        if skill[EFFECT] != HEALING:
-            continue
-        for unit in [actor, *allies]:
-            if health_ratio(unit) > HALF_HEALTH:
-                continue
-            choice = skill_choice(battle, actor, dict(actionId=key, condition=ALWAYS, targetId=unit["id"]))
-            if choice:
-                restored = effective_healing(actor, skill, unit)
-                choices.append((-restored, skill["apCost"], unit["id"], key, choice))
-    return min(choices)[-1] if choices else None
+    return automatic_healing(battle, actor, [actor, *allies], actor[SKILL_ACTIONS])
 
 
 def escort_choice(battle, actor, allies, enemies, actions, raon):

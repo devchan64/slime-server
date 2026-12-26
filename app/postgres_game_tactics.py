@@ -1,9 +1,10 @@
 """플레이어와 대여 동료의 전투 시작 AP와 장착 스킬을 고정한다."""
 from app.domain.battle_stats import (
     ATTACK_VALUE, DEFENSE_VALUE, GUARDING, SPIRIT, hit_damage,
-    DRAIN, HEALING, POWER, exact_hp as exact_hp, heal as heal, healing_power,
+    DRAIN, HEALING, HP, POWER, effective_healing, health_ratio, exact_hp as exact_hp, heal as heal, healing_power,
 )
 from slime_engine.health import damage_loss
+from slime_engine.spawn import SIDE
 from slime_engine.costs import BASIS_POINTS, scale_amount
 from app.guard_links import (
     PROTECT, RALLY, SWAP, adjacent as adjacent, hit_target as hit_target,
@@ -17,17 +18,25 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from app.battle_damage import roll_attack_damage
 from app.postgres_game_inventory import catalog
-from app.domain.battle_footprint import ID, size_rank
+from app.domain.battle_footprint import ID, UNITS, size_rank
 from app.postgres_game_movement import BATTLEFIELD, POSITION, occupied
 from slime_engine.geometry import cardinal_step, distance, grid_distance, point, within_range
-from slime_engine.targeting import PROTECTED_BY_ID, PROTECTING_ID, skill_range
+from slime_engine.targeting import PROTECTED_BY_ID, PROTECTING_ID, RecoveryChoice, preferred_recovery, skill_range
 from slime_engine.battle_routes import advance_unit
 from slime_engine.costs import CARRY_OVER_POLICY, recovered_ap
-from app.domain.action_points import AP, MAX_AP, RECOVERY_PENALTY, RECOVERY_POLICY
+from app.domain.action_points import AP, AP_COST, MAX_AP, RECOVERY_PENALTY, RECOVERY_POLICY
 from app.domain.player_precision import ATTRIBUTE_POINT_FRACTION_SCALE, read_attribute_hundredths
 
 
 AUTOMATIC_PATTERN_RULE_LIMIT = 10
+ALWAYS = "ALWAYS"
+SELF_HP = "SELF_HP"
+ALLY_HP = "ALLY_HP"
+CONDITION = "condition"
+HP_PERCENT = "hpPercent"
+ACTION_ID = "actionId"
+TARGET_ID = "targetId"
+HALF_HEALTH = Fraction(1, 2)
 
 
 class AutomaticBattleRule(BaseModel):
@@ -48,7 +57,7 @@ class AutomaticBattleRule(BaseModel):
 
     @model_validator(mode='after')
     def validate_pattern_rule(self):
-        if (self.condition == 'ALWAYS') != (self.hpPercent is None):
+        if (self.condition == ALWAYS) != (self.hpPercent is None):
             raise ValueError('HP 조건에만 1~100의 비율이 필요합니다.')
         if (self.action == 'SKILL') != (self.actionId is not None):
             raise ValueError('스킬 행동에만 액션 ID가 필요합니다.')
@@ -64,7 +73,7 @@ class AutomaticBattlePattern(BaseModel):
 
     @model_validator(mode='after')
     def validate_pattern_termination(self):
-        if self.rules[-1].condition != 'ALWAYS' or self.rules[-1].action != 'END_TURN':
+        if self.rules[-1].condition != ALWAYS or self.rules[-1].action != 'END_TURN':
             raise ValueError('마지막 규칙은 항상 턴 종료여야 합니다.')
         return self
 
@@ -131,26 +140,49 @@ def capture_tactics(unit, data):
     unit.update(ap=maximum, maxAp=maximum, spiritHundredths=spirit, battleSkillActions=actions)
 
 
+def health_threshold(rule: dict) -> Fraction:
+    return Fraction(rule[HP_PERCENT], 100)
+
+
+def automatic_healing(
+    battle: dict, actor: dict, allies: list[dict], skills: dict[str, dict],
+) -> RecoveryChoice | None:
+    """체력이 절반 이하인 아군의 회복 후보만 평가한다. AP와 체력은 실행 시 변경한다."""
+    choices = []
+    for key, skill in skills.items():
+        if skill[EFFECT] != HEALING:
+            continue
+        for unit in allies:
+            if health_ratio(unit) > HALF_HEALTH:
+                continue
+            rule = dict(actionId=key, condition=ALWAYS, targetId=unit[ID])
+            choice = skill_choice(battle, actor, rule)
+            if choice:
+                choices.append(choice)
+
+    return preferred_recovery(choices, restored=lambda skill, target: effective_healing(actor, skill, target))
+
+
 def skill_choice(battle, actor, rule):
-    action = actor.get("battleSkillActions", {}).get(rule.get("actionId"))
-    if rule.get("actionId") == GUILD_THRUST and not guild_spear(actor):
+    action = actor.get(SKILL_ACTIONS, {}).get(rule.get(ACTION_ID))
+    if rule.get(ACTION_ID) == GUILD_THRUST and not guild_spear(actor):
         return None
-    if not action or actor["ap"] < action["apCost"]:
+    if not action or actor[AP] < action[AP_COST]:
         return None
     required = action["requiredEquipment"]
     weapon = actor["equipment"]["slots"].get("main_hand")
     if required and (not weapon or weapon["category"] != required or not weapon["currentDurability"]):
         return None
     effect = action[EFFECT]
-    healing = effect == "healing"
+    healing = effect == HEALING
     friendly = healing or effect in (PROTECT, RALLY, SWAP)
     if effect == SWAP and battle.get("swapTurn") == battle["turnId"]:
         return None
     options = []
-    for target in battle["units"]:
-        if "targetId" in rule and target["id"] != rule["targetId"]:
+    for target in battle[UNITS]:
+        if TARGET_ID in rule and target[ID] != rule[TARGET_ID]:
             continue
-        if not target["hp"] or (target["side"] == actor["side"]) != friendly:
+        if not target[HP] or (target[SIDE] == actor[SIDE]) != friendly:
             continue
         steps = grid_distance(actor[POSITION], target[POSITION])
         if not within_range(steps, *skill_range(action)):
@@ -164,16 +196,16 @@ def skill_choice(battle, actor, rule):
         if effect == RALLY and target.get("guard"):
             continue
         if friendly:
-            fraction = Fraction(exact_hp(target), target["maxHp"])
-            if (healing and fraction >= 100) or (
-                rule["condition"] == "ALLY_HP" and fraction > rule["hpPercent"]
+            fraction = health_ratio(target)
+            if (healing and fraction >= 1) or (
+                rule[CONDITION] == ALLY_HP and fraction > health_threshold(rule)
             ):
                 continue
-            if healing and rule["condition"] == "SELF_HP" and target is not actor:
+            if healing and rule[CONDITION] == SELF_HP and target is not actor:
                 continue
-        options.append((fraction if friendly else 0, steps, target["id"], target))
+        options.append((fraction if friendly else 0, steps, target[ID], target))
     if options:
-        return rule["actionId"], action, min(options)[-1]
+        return rule[ACTION_ID], action, min(options)[-1]
 
 
 def push_destination(battle, actor, target, intended):

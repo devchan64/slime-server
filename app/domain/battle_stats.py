@@ -1,10 +1,11 @@
 """전투 시작 능력치와 스킬 적용량. 전투 HP는 올림한 정수에서 오프셋을 뺀 값이다."""
 
 from collections.abc import Callable
+from fractions import Fraction
 
 from slime_engine.combat import resolve_hit_damage
 from slime_engine.costs import BASIS_POINTS, scale_amount
-from slime_engine.health import HP_SCALE, battle_health, effective_recovery, exact_health
+from slime_engine.health import HP_SCALE, battle_health, effective_recovery, exact_health, health_ratio as exact_health_ratio
 
 WEAR_POLICY = "equipmentWearPolicy"
 WEAR_CHANCE = "chanceBasisPoints"
@@ -57,6 +58,11 @@ def hit_damage(
 def exact_hp(unit: dict) -> int:
     """이전 전투의 오프셋 없는 HP는 정수로 해석한다."""
     return exact_health(unit[HP], unit.get(HP_OFFSET, 0))
+
+
+def health_ratio(unit: dict) -> Fraction:
+    """전투의 남은 체력 비율을 표시 HP로 반올림하지 않고 비교한다."""
+    return exact_health_ratio(exact_hp(unit), unit[MAX_HP])
 
 
 def heal(unit: dict, amount: int) -> None:

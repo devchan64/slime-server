@@ -205,3 +205,29 @@ class GuardForecastTests(TestCase):
         self.assertNotIn("protectingId", guard)
         self.assertEqual(ward["protectedById"], 3)
         self.assertEqual(hit_target(battle, ward), (ward, 1))
+
+
+class AutomaticHealingTests(TestCase):
+    def test_both_controllers_use_exact_half_and_cheapest_equal_heal(self):
+        from app.postgres_game_monsters import decide
+        from app.postgres_game_tactics import skill_choice
+
+        skill = dict(effect="healing", requiredEquipment=None, minimumRange=1, maximumRange=2,
+                     apCost=3, powerBasisPoints=10000)
+        actor = dict(id="caster", side="ally", position=cell(0), hp=8, maxHp=8, ap=3,
+                     spiritHundredths=500, equipment=dict(slots={}), basicAttackAvailable=False,
+                     battleSkillActions=dict(strong=skill, cheap=dict(skill, apCost=2)))
+        ally = dict(id="ward", side="ally", position=cell(1), hp=5, maxHp=9, hpOffset=50)
+        battle = dict(units=[actor, ally])
+        before = deepcopy(battle)
+        rule = dict(actionId="cheap", condition="ALLY_HP", hpPercent=50)
+        expected = skill_choice(battle, actor, rule)
+        self.assertEqual(expected[0], "cheap")
+        self.assertEqual(escort_ai.healing_choice(battle, actor, [ally]), expected)
+        self.assertEqual(decide(battle, actor, []), (expected, None))
+        self.assertEqual(battle, before)
+
+        ally["hpOffset"] = 49
+        self.assertIsNone(skill_choice(battle, actor, rule))
+        self.assertIsNone(escort_ai.healing_choice(battle, actor, [ally]))
+        self.assertEqual(decide(battle, actor, []), ("END_TURN", None))

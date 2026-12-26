@@ -5,8 +5,8 @@ from app.domain.action_points import AP, AP_COST, ATTACK_COST, RECOVERY_PENALTY
 from slime_engine.costs import BATTLE_STEP_AP
 from app.domain.battle_footprint import APPEARANCE, ID, UNITS
 from app.domain.battle_stats import (
-    ATTACK_PERCENT, ATTACK_VALUE, BODY, DEFENSE_VALUE, GUARDING, HP, HP_OFFSET, MAX_HP, MAIN_HAND, SUPPORT_LEVEL,
-    WEAR_LOSS, WEAR_POLICY, exact_hp, hit_damage, monster_attack, roll_weapon_wear,
+    ATTACK_PERCENT, ATTACK_VALUE, BODY, DEFENSE_VALUE, GUARDING, HP, HP_OFFSET, MAIN_HAND, SUPPORT_LEVEL,
+    WEAR_LOSS, WEAR_POLICY, exact_hp, health_ratio, hit_damage, monster_attack, roll_weapon_wear,
 )
 from app.domain.rewards import COINS
 from app.combat_stats import (
@@ -28,7 +28,10 @@ from app.battle_damage import DAMAGE_RANDOM, initialize_damage_random, roll_atta
 from app.map_asset_source import open_verified_map_read_snapshot, read_verified_map_source_document
 from app.postgres_game_inventory import catalog
 from app.postgres_game_monsters import equip_monster, decide
-from app.postgres_game_tactics import GUILD_THRUST, guild_spear, skill_choice, execute_skill, hit_target, recover_ap, release_broken_links
+from app.postgres_game_tactics import (
+    ALWAYS, CONDITION, GUILD_THRUST, HP_PERCENT as HP_PERCENT, SELF_HP, execute_skill, guild_spear,
+    health_threshold, hit_target, recover_ap, release_broken_links, skill_choice,
+)
 from app.postgres_game_world import field_visuals
 from slime_engine.geometry import point, distance
 from app.rule_errors import RuleError, require
@@ -50,7 +53,6 @@ DISSECTION_LEVEL = "dissectionLevel"
 LOOT_ROLLS = "lootRolls"
 MOVE_ACTION = escort_ai.MOVE
 APPROACH_ACTION = "APPROACH"
-HP_PERCENT = "hpPercent"
 FORMAT = "solo-field-1"
 FIXED_SELECTION = "fixed"
 BATTLEFIELD_PATH = "terrain/battlefields/{}.yaml"
@@ -410,15 +412,15 @@ def automatic_action(battle, actor, target):
         "자동전투 패턴을 확인하세요.",
     )
     for rule in pattern["rules"]:
-        condition = rule["condition"]
-        if condition != "ALWAYS":
+        condition = rule[CONDITION]
+        if condition != ALWAYS:
             group = (
                 [actor]
-                if condition == "SELF_HP"
+                if condition == SELF_HP
                 else [u for u in battle["units"] if u["side"] == actor["side"]]
             )
             if not any(
-                u[HP] and exact_hp(u) <= u[MAX_HP] * rule[HP_PERCENT]
+                u[HP] and health_ratio(u) <= health_threshold(rule)
                 for u in group
             ):
                 continue
@@ -552,7 +554,7 @@ def turn(battle, action, data):
         require(definition, rule_codes.SKILL_UNAVAILABLE, "장착 스킬을 확인하세요.")
         require(hero[AP] >= definition[AP_COST], rule_codes.INSUFFICIENT_AP, "행동력이 부족합니다.")
         choice = skill_choice(battle, hero, dict(actionId=action.actionId, targetId=action.targetId,
-                                                 condition="ALWAYS"))
+                                                 condition=ALWAYS))
         require(choice, rule_codes.SKILL_UNAVAILABLE, "장착 스킬, 행동력, 장비와 대상을 확인하세요.")
         _, skill, target = choice
         target = execute_skill(battle, hero, skill, target, action.actionId, hit=hit) or target
