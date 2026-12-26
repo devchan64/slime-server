@@ -14,7 +14,9 @@ from app.postgres_game_movement import approach
 
 from app.postgres_game_inventory import catalog
 from app.postgres_game_tactics import capture_tactics, hit_target, skill_choice, skill_damage
-from slime_engine.geometry import distance, point
+from slime_engine.geometry import grid_distance, within_range
+from slime_engine.targeting import ATTACK_RANGE, skill_range
+from app.domain.battle_footprint import POSITION
 
 
 def equip_monster(unit, species, variant=None):
@@ -53,7 +55,7 @@ def equip_monster(unit, species, variant=None):
 
 def decide(battle, actor, targets):
     healing, attacks = [], {}
-    ranges = [actor["range"]] if actor["basicAttackAvailable"] else []
+    ranges = [actor[ATTACK_RANGE]] if actor["basicAttackAvailable"] else []
     for key, skill in actor["battleSkillActions"].items():
         if skill["apCost"] > actor["ap"]:
             continue
@@ -70,7 +72,7 @@ def decide(battle, actor, targets):
                     healing.append((-amount,skill["apCost"],unit["id"],key,choice))
         elif skill["effect"] in ("physical_damage","magic_damage","physical_drain"):
             attacks[key] = skill
-            ranges.append((skill["minimumRange"],skill["maximumRange"]))
+            ranges.append(skill_range(skill))
     if healing:
         return min(healing)[-1], None
     plan = approach(battle,actor,targets,ranges) if ranges and actor["ap"] > 0 else None
@@ -80,13 +82,13 @@ def decide(battle, actor, targets):
     if first:
         return "MOVE", first
     recipient, factor = hit_target(battle,target)
-    steps = distance(point(actor["position"]),point(target["position"]))
+    steps = grid_distance(actor[POSITION], target[POSITION])
     options = []
-    if actor["basicAttackAvailable"] and actor[AP] >= ATTACK_COST and actor["range"][0] <= steps <= actor["range"][1]:
+    if actor["basicAttackAvailable"] and actor[AP] >= ATTACK_COST and within_range(steps, *actor[ATTACK_RANGE]):
         damage = hit_damage(actor[ATTACK_VALUE], recipient[DEFENSE_VALUE] * factor, recipient.get(GUARDING, False))
         options.append((damage, ATTACK_COST, PHYSICAL_ACTIVITY, ACTION_ATTACK))
     for key,skill in attacks.items():
-        if skill["minimumRange"] <= steps <= skill["maximumRange"]:
+        if within_range(steps, *skill_range(skill)):
             damage = skill_damage(actor,skill,recipient,factor)
             if options and options[0][:3] == (damage,skill["apCost"], PHYSICAL_ACTIVITY) and not skill["drainBasisPoints"]:
                 continue

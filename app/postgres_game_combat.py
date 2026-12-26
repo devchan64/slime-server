@@ -1,4 +1,6 @@
 """공개 원장으로 구성하는 1인 필드 전투. 실행 중인 전투는 시작 시점의 수치를 사용한다."""
+from operator import itemgetter
+from slime_engine.targeting import ATTACK_RANGE, in_attack_range, preferred_target
 from app.domain.action_points import AP, AP_COST, ATTACK_COST, RECOVERY_PENALTY
 from slime_engine.costs import BATTLE_STEP_AP
 from app.domain.battle_footprint import APPEARANCE, ID, UNITS
@@ -243,7 +245,7 @@ def start(player, field, monster, now):
                 maxHp=stats["hp"],
                 attack=power,
                 defense=stats["defense"],
-                range=stats["range"],
+                range=stats[ATTACK_RANGE],
             )
         )
         equip_monster(units[-1], species, encounter.get("skillVariantId"))
@@ -321,8 +323,7 @@ def public_battle(battle, viewer=None, player_name=None):
 
 
 def in_range(unit, pos, target):
-    near, far = unit["range"]
-    return near <= distance(point(pos), point(target["position"])) <= far
+    return in_attack_range(unit, pos, target)
 
 
 def strike(battle, source, target, guard=False, defense_multiplier=1):
@@ -437,12 +438,12 @@ def automatic_action(battle, actor, target):
 
 
 def player_auto_step(battle):
-    """Select one legal command without mutating the active battle."""
+    """현재 전투를 변경하지 않고 사거리 안의 적을 우선해 다음 명령을 고른다."""
     battle = companions.projected_battle(battle)
     hero = battle["units"][battle.get("actorIndex", 0)]
     require(AP in hero, rule_codes.INVALID_AUTOMATION, "AP 전투에서만 사용할 수 있습니다.")
     enemies = [u for u in battle["units"] if u["side"] == ENEMY_SIDE and u["hp"]]
-    target = min(enemies, key=lambda u: (distance(point(hero["position"]), point(u["position"])), u["id"]))
+    target = preferred_target(hero, enemies, priority=itemgetter(ID))
     choice = automatic_action(battle, hero, target)
     if isinstance(choice, escort_ai.EscortStep):
         return dict(type=MOVE_ACTION, position=choice.position)
@@ -454,7 +455,7 @@ def player_auto_step(battle):
     if choice == game_states.ACTION_ATTACK:
         return dict(type=game_states.ACTION_ATTACK, targetId=target["id"])
     if choice == APPROACH_ACTION:
-        plan = approach(battle, hero, enemies, [hero["range"]])
+        plan = approach(battle, hero, enemies, [hero[ATTACK_RANGE]])
         if plan and plan[2]:
             return dict(type=MOVE_ACTION, position=plan[2])
     return dict(type="END_TURN")
@@ -470,7 +471,6 @@ def automatic_turn(battle, actor, targets, guard=False):
     living = [target for target in targets if target["hp"]]
     if not living:
         return 0
-    target = min(living, key=lambda u: distance(point(actor["position"]), point(u["position"])))
     index = battle["units"].index(actor)
     if actor.get("combatSkillPolicy") == 1:
         choice, target = decide(battle, actor, living)
@@ -478,6 +478,7 @@ def automatic_turn(battle, actor, targets, guard=False):
             record_automatic_move(battle, actor, index, target)
             return 0
     else:
+        target = preferred_target(actor, living)
         choice = automatic_action(battle, actor, target)
     if isinstance(choice, escort_ai.EscortStep):
         record_automatic_move(battle, actor, index, choice.position)
@@ -504,7 +505,7 @@ def automatic_turn(battle, actor, targets, guard=False):
         record_action(battle, index, "END_TURN")
         return 0
     if choice == APPROACH_ACTION:
-        plan = approach(battle, actor, living, [actor["range"]])
+        plan = approach(battle, actor, living, [actor[ATTACK_RANGE]])
         if plan and plan[2]:
             record_automatic_move(battle, actor, index, plan[2])
         else:

@@ -127,6 +127,35 @@ class BattleViewTests(TestCase):
         ])
         self.assertEqual(client_field(field), field)
 
+    def test_preview_and_auto_attack_prefer_enemy_beyond_minimum_range(self):
+        from app.postgres_game_combat import in_range, player_auto_step
+
+        self.actor["range"] = [2, 2]
+        close = self.saved["units"][1]
+        far = dict(close, id="far", position=dict(column=0, row=1, label="marked"))
+        self.saved["units"].append(far)
+        before = deepcopy(self.saved)
+        self.assertFalse(in_range(self.actor, self.actor["position"], close))
+        self.assertTrue(in_range(self.actor, self.actor["position"], far))
+        options = public_battle(self.saved, "hero")["tactics"]["attacks"]
+        self.assertEqual([(a["targetId"], a["apCost"]) for a in options], [("far", 3)])
+        self.assertEqual(player_auto_step(self.saved), dict(type="ATTACK", targetId="far"))
+        self.assertEqual(self.saved, before)
+
+    def test_follow_up_attack_uses_both_movement_cost_limits(self):
+        from app.postgres_game_battle_view import player_tactics
+
+        dest = dict(column=2, row=1)
+        options = [dict(position=dest, minimumApCost=2, maximumApCost=4, expectedApCost=3)]
+        arrivals = [(30000, dest, ((1, 1), (2, 1)))]
+        for ap, guaranteed, conditional in ((7, True, False), (5, False, True), (4, False, False)):
+            with self.subTest(ap=ap):
+                self.actor["ap"] = ap
+                tactics = player_tactics(self.saved, self.actor, "hero", options, arrivals=arrivals)
+                move, = tactics["moves"]
+                self.assertEqual(bool(move["attacks"]), guaranteed)
+                self.assertEqual(bool(move.get("conditionalAttacks")), conditional)
+
     def test_variable_ap_preview_includes_base_without_guaranteeing_remaining_ap(self):
         self.saved["battlefield"]["apCosts"]["grass"].update(extraCost=1, extraChanceBasisPoints=500)
         moves = public_battle(self.saved, "hero")["tactics"]["moves"]

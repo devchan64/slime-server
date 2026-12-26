@@ -8,7 +8,9 @@ from fractions import Fraction
 from app import story_companions as companions
 from app.postgres_game_movement import SCALE, approach, routes
 from app.postgres_game_tactics import adjacent, skill_choice, skill_damage
-from slime_engine.geometry import grid_distance
+from slime_engine.geometry import grid_distance, within_range
+from slime_engine.targeting import ATTACK_RANGE, in_attack_range, skill_range
+from app.domain.battle_footprint import POSITION
 from slime_engine.combat import Risk as Risk, damage_risk as damage_risk
 
 HALF_HEALTH = Fraction(1, 2)
@@ -40,8 +42,8 @@ def health_ratio(unit):
 
 def attack_options(enemy):
     """구 사본에서 사거리 정보가 없는 공격은 위협으로 추정하지 않는다."""
-    if enemy.get("basicAttackAvailable", True) and enemy.get("range") and "attack" in enemy:
-        yield (*enemy["range"], None)
+    if enemy.get("basicAttackAvailable", True) and enemy.get(ATTACK_RANGE) and "attack" in enemy:
+        yield (*enemy[ATTACK_RANGE], None)
     weapon = enemy.get("equipment", {}).get("slots", {}).get("main_hand")
     for skill in enemy.get("battleSkillActions", {}).values():
         if skill["effect"] not in DAMAGE_EFFECTS or skill["apCost"] > enemy.get("maxAp", 0):
@@ -51,14 +53,14 @@ def attack_options(enemy):
             continue
         if skill.get("requiresFeedingAnatomy") and not enemy.get("feedingAnatomy"):
             continue
-        yield skill["minimumRange"], skill["maximumRange"], skill
+        yield (*skill_range(skill), skill)
 
 
 def damage_cap(enemy, options, victim, multiplier):
     separation = gap(enemy["position"], victim["position"])
     maximum = 0
     for low, high, skill in options:
-        if not low <= separation <= high:
+        if not within_range(separation, low, high):
             continue
         if skill:
             damage = skill_damage(enemy, skill, victim, multiplier)
@@ -143,7 +145,7 @@ def escort_choice(battle, actor, allies, enemies, actions, raon):
         count = 0
         for enemy, options in forecasts:
             separation = gap(enemy["position"], position)
-            if any(low <= separation <= high for low, high, _ in options):
+            if any(within_range(separation, low, high) for low, high, _ in options):
                 count += 1
         return count
 
@@ -154,9 +156,8 @@ def escort_choice(battle, actor, allies, enemies, actions, raon):
         return None
 
     healthy = health_ratio(actor) > HALF_HEALTH
-    near, far = actor["range"]
     can_attack = actor.get("basicAttackAvailable", True) and any(
-        near <= gap(actor["position"], enemy["position"]) <= far for enemy in enemies
+        in_attack_range(actor, actor[POSITION], enemy) for enemy in enemies
     )
     targets = [u for u in allies if not u.get("protectedById") and threats(u["position"])]
     for ally in sorted(targets, key=lambda u: (health_ratio(u), -threats(u["position"]), u["id"])):
@@ -189,8 +190,7 @@ def interception(battle, actor, allies, enemies):
     """아군 가까이 온 적을 우선 저지하고, 선제 이동 시 대형을 벗어나지 않는다."""
     if actor["ap"] < ATTACK_COST:
         return GUARD if actor["ap"] >= GUARD_COST else END_TURN
-    near, far = actor["range"]
-    if any(near <= gap(actor["position"], enemy["position"]) <= far for enemy in enemies):
+    if any(in_attack_range(actor, actor[POSITION], enemy) for enemy in enemies):
         return ATTACK
     if not allies:
         return None
@@ -200,7 +200,7 @@ def interception(battle, actor, allies, enemies):
         early = separation > FORMATION_DISTANCE
         if early and separation > FORMATION_DISTANCE + enemy.get("move", enemy.get("maxAp", 0)):
             continue
-        plan = approach(battle, actor, [enemy], [actor["range"]])
+        plan = approach(battle, actor, [enemy], [actor[ATTACK_RANGE]])
         if not plan or not plan[2]:
             continue
         cost, key, step, _ = plan

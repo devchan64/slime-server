@@ -15,10 +15,19 @@ from slime_engine.spawn import SPAWNS
 from slime_engine.routes import path_cells
 from app.postgres_game_tactics import hit_target, skill_choice, skill_damage
 from slime_engine.geometry import cells_in_range, point
+from slime_engine.targeting import ATTACK_RANGE
+from slime_engine.costs import FollowUp, follow_up_availability
+from app.domain.battle_footprint import ID, POSITION, UNITS
+from app.domain.battle_stats import HP
+from slime_engine.spawn import SIDE
 
 
 CELLS = "cells"
-ATTACK_RANGE = "range"
+ENEMY = "enemy"
+DAMAGE_RANDOM = "damageRandom"
+ATTACKS = "attacks"
+CONDITIONAL_ATTACKS = "conditionalAttacks"
+AP_AFTER = "apAfter"
 ALLY = "ally"
 HUMAN = "human"
 
@@ -179,12 +188,14 @@ def restore_result(result, battle, player_id):
 def basic_options(battle, actor, origin):
     near, far = actor[ATTACK_RANGE]
     cells = cells_in_range(origin, battle[BATTLEFIELD], near, far)
+    coordinates = set(map(point, cells))
     attacks = []
-    for target in battle["units"]:
-        if target["side"] == "enemy" and target["hp"] > 0 and target["position"] in cells:
-            maximum = hit_damage(actor[ATTACK_VALUE], target[DEFENSE_VALUE], False)
-            attacks.append(dict(targetId=target["id"], damage=maximum, apCost=3,
-                                minimumDamage=1 if "damageRandom" in battle else maximum))
+    for target in battle[UNITS]:
+        if target[SIDE] != ENEMY or target[HP] <= 0 or point(target[POSITION]) not in coordinates:
+            continue
+        maximum = hit_damage(actor[ATTACK_VALUE], target[DEFENSE_VALUE], False)
+        attacks.append(dict(targetId=target[ID], damage=maximum, apCost=ATTACK_COST,
+                            minimumDamage=1 if DAMAGE_RANDOM in battle else maximum))
     return cells, attacks
 
 
@@ -234,15 +245,16 @@ def player_tactics(battle, actor, viewer, options, *, arrivals=None):
         move.update(position=dest, path=path_cells(path), cost=len(path))
         low, high = move.get(MINIMUM_AP_COST, len(path)), move.get(MAXIMUM_AP_COST, len(path))
         move["attackRange"], targets = basic_options(battle, actor, dest)
-        move["attacks"] = []
+        move[ATTACKS] = []
         if AP in actor:
             move[AP_COST] = len(path) if EXPECTED_AP_COST in move else low
             if low == high:
-                move["apAfter"] = actor[AP] - low
-            if actor[AP] >= high + ATTACK_COST:
-                move["attacks"] = targets
-            elif actor[AP] >= low + ATTACK_COST:
-                move["conditionalAttacks"] = targets
+                move[AP_AFTER] = actor[AP] - low
+            availability = follow_up_availability(actor[AP], low, high, ATTACK_COST)
+            if availability is FollowUp.GUARANTEED:
+                move[ATTACKS] = targets
+            elif availability is FollowUp.CONDITIONAL:
+                move[CONDITIONAL_ATTACKS] = targets
         tactics["moves"].append(move)
     return tactics
 

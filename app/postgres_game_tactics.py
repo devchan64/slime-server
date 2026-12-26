@@ -18,7 +18,8 @@ from app.battle_damage import roll_attack_damage
 from app.postgres_game_inventory import catalog
 from app.domain.battle_footprint import size_rank
 from app.postgres_game_movement import BATTLEFIELD, POSITION, occupied
-from slime_engine.geometry import cardinal_step, distance, point
+from slime_engine.geometry import cardinal_step, distance, grid_distance, point, within_range
+from slime_engine.targeting import skill_range
 from slime_engine.battle_routes import advance_unit
 from slime_engine.costs import CARRY_OVER_POLICY, recovered_ap
 from app.domain.action_points import AP, MAX_AP, RECOVERY_PENALTY, RECOVERY_POLICY
@@ -171,8 +172,8 @@ def skill_choice(battle, actor, rule):
             continue
         if not target["hp"] or (target["side"] == actor["side"]) != friendly:
             continue
-        steps = distance(point(actor["position"]), point(target["position"]))
-        if not action["minimumRange"] <= steps <= action["maximumRange"]:
+        steps = grid_distance(actor[POSITION], target[POSITION])
+        if not within_range(steps, *skill_range(action)):
             continue
         if effect in ("protect", "swap_positions") and not adjacent(battle, actor, target):
             continue
