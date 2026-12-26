@@ -1535,7 +1535,37 @@ class GameTests(TestCase):
     def test_solo_combat(self):
         self.solo_combat(prepare_only=False)
 
-    def solo_combat(self, prepare_only):
+    def test_spore_snail_reconnect_and_reward_retry(self):
+        from app.domain.spore_snail import SPECIES
+        from app.postgres_game_achievements import has_completed_species_hunt
+
+        battle_id = self.solo_combat(prepare_only=True, species=SPECIES)
+        route = "/v1/game/battle/commands"
+        for version in range(4):
+            self.login()
+            battle = self.client.get("/v1/game/state").json()["battle"]
+            hero, snail = battle["units"]
+            self.assertEqual(snail["monsterTypeId"], SPECIES)
+            self.assertEqual(snail.get("sporePhase"), (None, "warning", "spent", "spent")[version])
+            self.assertEqual(hero.get("sporePoisonActions"), (None, None, 2, 1)[version])
+            command = dict(requestId=str(uuid4()), expectedVersion=version, action=dict(
+                type="ATTACK", battleId=battle_id, turnId=battle["turnId"], targetId=snail["id"]))
+            with patch("app.postgres_game_combat.roll_attack_damage", side_effect=lambda _, maximum: min(7, maximum)):
+                result = self.client.post(route, json=command)
+            self.assertEqual(result.status_code, 200, result.text)
+            self.assertEqual(result.json(), self.client.post(route, json=command).json())
+        self.assertEqual(result.json()["result"], "WIN")
+        self.login()
+        self.assertIsNone(self.client.get("/v1/game/state").json()["battle"])
+        with connect() as db:
+            saved = db.execute("SELECT data FROM game.players WHERE id=%s", (self.player,)).fetchone()["data"]
+            self.assertTrue(has_completed_species_hunt(saved, SPECIES))
+            self.assertEqual(saved["materials"]["snail-shell"], 1)
+            for table in ("hunt_ledger", "rewards"):
+                count = db.execute(f"SELECT count(*) AS n FROM game.{table} WHERE player=%s", (self.player,))
+                self.assertEqual(count.fetchone()["n"], 1)
+
+    def solo_combat(self, prepare_only, species=None):
         from app.postgres_game_world import initialize
         from app.postgres_game_field import tick_field
         from psycopg.types.json import Jsonb
@@ -1556,11 +1586,21 @@ class GameTests(TestCase):
                                                                  minimum=6, maximum=6)])})
         board = dict(columns=2, rows=1, blocked=[], elevations=[[0,0]],
                      allySpawns=[dict(column=0,row=0)], enemySpawns=[dict(column=1,row=0)])
+        if species:
+            from app.hunt_drops import release
+            from app.monster_profiles import profiles
+            _, encounters, _, drops, _ = release()
+            field["slots"]["beast"]["encounter"] = encounters[species]
+            field["species"] = {species: profiles()[2][species]}
+            field["drops"] = {species: drops[species]}
+            field["sizes"]["beast"] = encounters[species]["sizeClass"]
         self.client.app.state.fields[name] = field
         with connect() as db:
             initialize(db, {name:world})
             data = dict(mode="FIELD", name="visitor", achievementSeasonId="first", version=0, coins=10,
-                        hp=10, attributes=dict(body=1), position=pos)
+                        hp=10, attributes=dict(body=1, intellect=1, spirit=1), position=pos)
+            if species:
+                data.update(hp=30, attributes=dict(body=5, intellect=1, spirit=1), skills=dict(physical_activity=2, monster_dissection=6))
             db.execute("INSERT INTO game.players(id,channel,data) VALUES (%s,%s,%s)", (self.player,name,Jsonb(data)))
         url = "/v1/game/encounters/reserve"
         reserve = dict(requestId=str(uuid4()), expectedVersion=0, monsterId="beast")
