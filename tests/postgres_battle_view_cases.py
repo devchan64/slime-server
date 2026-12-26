@@ -26,6 +26,29 @@ class BattleViewTests(TestCase):
                           units=[self.actor, enemy], battlefield=board,
                           movementRandom=dict(seed="private", counter=0))
 
+    def test_monster_plans_with_affordable_attacks_before_future_melee(self):
+        from app.postgres_game_monsters import decide
+
+        self.saved.update(basicAttackApCost=4)
+        monster = self.saved["units"][1]
+        ranged = dict(skillId="sample", effect="physical_damage", apCost=2, requiredEquipment=None,
+                      minimumRange=2, maximumRange=2, powerBasisPoints=10000, drainBasisPoints=0)
+        monster.update(ap=3, maxAp=4, basicAttackAvailable=True, equipment=dict(slots={}),
+                       battleSkillActions=dict(shot=ranged))
+        far = dict(self.actor, id="other", position=dict(column=0, row=0))
+        self.saved["units"].append(far)
+        before = deepcopy(self.saved)
+        choice, victim = decide(self.saved, monster, [self.actor, far])
+        self.assertEqual(choice, ("shot", ranged, far))
+        self.assertIs(victim, far)
+        self.assertEqual(self.saved, before)
+
+        self.saved["units"].remove(self.actor)
+        monster.update(battleSkillActions={})
+        self.assertEqual(decide(self.saved, monster, [far])[0], "MOVE")
+        monster.update(maxAp=3)
+        self.assertEqual(decide(self.saved, monster, [far]), ("END_TURN", None))
+
     def test_saved_attack_cost_drives_preview_automatic_choice_and_charge(self):
         from app.domain.action_points import battle_action_costs
 
