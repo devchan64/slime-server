@@ -1,6 +1,9 @@
 """공개 원장으로 구성하는 1인 필드 전투. 실행 중인 전투는 시작 시점의 수치를 사용한다."""
 from operator import itemgetter
-from slime_engine.targeting import ATTACK_RANGE, PROTECTED_BY_ID, PROTECTING_ID, in_attack_range, preferred_target
+from slime_engine.geometry import grid_distance, within_range
+from slime_engine.targeting import (
+    ATTACK_RANGE, PROTECTED_BY_ID, PROTECTING_ID, in_attack_range, preferred_target, skill_range,
+)
 from app.domain.action_points import (
     AP, AP_COST, RECOVERY_PENALTY, basic_attack_cost, battle_action_costs, can_accumulate_ap, guard_cost,
 )
@@ -32,7 +35,7 @@ from app.postgres_game_inventory import catalog
 from app.postgres_game_monsters import equip_monster, decide
 from app.postgres_game_tactics import (
     ALWAYS, AUTOMATIC_PATTERN, CONDITION, GUILD_THRUST, HP_PERCENT as HP_PERCENT, SELF_HP, SKILL_ACTIONS, execute_skill, guild_spear,
-    health_threshold, hit_target, recover_ap, release_broken_links, skill_choice,
+    health_threshold, hit_target, meets_skill_requirements, recover_ap, release_broken_links, skill_choice,
 )
 from app.postgres_game_world import field_visuals
 from slime_engine.field_spawn import in_safe_zone
@@ -395,7 +398,6 @@ def wear_support_weapon(battle: dict, unit: dict) -> None:
 
 
 def automatic_action(battle, actor, target):
-    reachable = in_range(actor, actor["position"], target)
     pattern = actor.get(AUTOMATIC_PATTERN)
     attack_cost = basic_attack_cost(battle)
     ap = actor.get(AP, attack_cost)
@@ -410,10 +412,14 @@ def automatic_action(battle, actor, target):
         choice = skill_choice(battle, actor, dict(actionId=GUILD_THRUST))
         if choice:
             return choice
-        thrust_cost = actor[SKILL_ACTIONS][GUILD_THRUST][AP_COST]
-        if not reachable and ap > 0 and can_accumulate_ap(actor, battle, thrust_cost):
-            return APPROACH_ACTION
-        return escort_ai.END_TURN
+        thrust = actor[SKILL_ACTIONS][GUILD_THRUST]
+        if ap <= 0 or not meets_skill_requirements(actor, GUILD_THRUST, thrust):
+            return escort_ai.END_TURN
+        steps = grid_distance(actor[POSITION], target[POSITION])
+        if within_range(steps, *skill_range(thrust)) or not can_accumulate_ap(actor, battle, thrust[AP_COST]):
+            return escort_ai.END_TURN
+        return APPROACH_ACTION
+    reachable = in_range(actor, actor[POSITION], target)
     basic_enabled = actor.get(BASIC_ATTACK_AVAILABLE, True)
     if not pattern:
         if not basic_enabled or not can_accumulate_ap(actor, battle, attack_cost):
@@ -463,12 +469,11 @@ def automatic_action(battle, actor, target):
 def automatic_approach(battle, actor, targets):
     """직접 설정한 접근 지시는 이동만 수행하고 기본 자동 전투는 공격할 여력까지 확인한다."""
     if guild_spear(actor):
-        cost = actor[SKILL_ACTIONS][GUILD_THRUST][AP_COST]
-    elif actor.get(AUTOMATIC_PATTERN):
+        thrust = actor[SKILL_ACTIONS][GUILD_THRUST]
+        return attack_approach(battle, actor, targets, [(skill_range(thrust), thrust[AP_COST])])
+    if actor.get(AUTOMATIC_PATTERN):
         return approach(battle, actor, targets, [actor[ATTACK_RANGE]])
-    else:
-        cost = basic_attack_cost(battle)
-    return attack_approach(battle, actor, targets, [(actor[ATTACK_RANGE], cost)])
+    return attack_approach(battle, actor, targets, [(actor[ATTACK_RANGE], basic_attack_cost(battle))])
 
 
 def player_auto_step(battle):

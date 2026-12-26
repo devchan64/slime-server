@@ -112,7 +112,7 @@ def equip_guild_novice(unit):
                   powerBasisPoints=BASIS_POINTS, adjacentPowerBasisPoints=BASIS_POINTS // 2,
                   defenseBasisPoints=BASIS_POINTS, drainBasisPoints=0, status=CONFIRMED_SKILL,
                   requiredEquipment=None, requiresFeedingAnatomy=False)
-    unit.update(basicAttackAvailable=False, range=[1, 2], battleSkillActions={GUILD_THRUST: action})
+    unit.update(basicAttackAvailable=False, range=list(skill_range(action)), battleSkillActions={GUILD_THRUST: action})
     unit.pop(AUTOMATIC_PATTERN, None)
 
 
@@ -197,7 +197,12 @@ def automatic_healing(
 
 def can_use_skill(actor: dict, key: str, action: dict, budget: int) -> bool:
     """사거리 판정 전에 실행 또는 예측 시점의 AP와 저장된 사용 조건을 검사한다."""
-    if budget < action[AP_COST] or (key == GUILD_THRUST and not guild_spear(actor)):
+    return budget >= action[AP_COST] and meets_skill_requirements(actor, key, action)
+
+
+def meets_skill_requirements(actor: dict, key: str, action: dict) -> bool:
+    """이동이나 AP 회복만으로 충족할 수 없는 사용자·신체·장비 조건을 확인한다."""
+    if key == GUILD_THRUST and not guild_spear(actor):
         return False
     if action.get(REQUIRES_FEEDING_ANATOMY):
         # 구 아군 사본은 생성 시 적합한 동작만 저장하고 신체 조건 자체는 저장하지 않았다.

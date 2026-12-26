@@ -144,6 +144,28 @@ class EscortTests(TestCase):
         self.enemy.update(nextTurnApRecoveryPenalty=0)
         self.assertEqual(self.choice()[0], "escort_protect")
 
+    def test_guild_approach_uses_saved_skill_range(self):
+        self.actor.update(id="loan:1", owner="loan:1", sourceKind="GUILD", ap=5, maxAp=5)
+        self.actor.pop("storyCombatRole")
+        equip_guild_novice(self.actor)
+        thrust = self.actor["battleSkillActions"][GUILD_THRUST]
+        self.battle.update(actorIndex=2)
+        self.enemy.update(position=cell(3))
+        thrust.update(maximumRange=1)
+        self.assertEqual(player_auto_step(self.battle), dict(type="MOVE", position=cell(2)))
+        self.assertEqual(self.choice(), "APPROACH")
+        automatic_turn(self.battle, self.actor, [self.enemy])
+        self.assertEqual(self.actor["position"], cell(2))
+        self.assertEqual(self.choice()[0], GUILD_THRUST)
+
+    def test_guild_does_not_move_for_unusable_thrust(self):
+        self.actor.update(id="loan:1", owner="loan:1", sourceKind="GUILD", ap=5, maxAp=5)
+        self.actor.pop("storyCombatRole")
+        equip_guild_novice(self.actor)
+        self.actor["battleSkillActions"][GUILD_THRUST].update(requiredEquipment="spear")
+        self.enemy.update(position=cell(5))
+        self.assertEqual(self.choice(), "END_TURN")
+
     def test_guild_thrust_reserves_its_own_cost_when_recovery_is_zero(self):
         self.actor.update(id="loan:1", owner="loan:1", sourceKind="GUILD", ap=3, maxAp=5)
         self.actor.pop("storyCombatRole")
