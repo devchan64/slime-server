@@ -12,7 +12,8 @@ from functools import partial
 from app.guard_links import INTERCEPT_DEFENSE_MULTIPLIER, PROTECT, RALLY, SWAP
 from slime_engine.targeting import PROTECTED_BY_ID, PROTECTING_ID
 from app import story_companions as companions
-from app.postgres_game_movement import approach, attack_approach, routes
+from app.postgres_game_movement import MOVEMENT_RANDOM, approach, attack_approach, movement_paths, routes
+from slime_engine.battle_routes import AP_COSTS, reachable_steps
 from app.battle_damage import DAMAGE_RANDOM
 from app.postgres_game_tactics import (
     ALWAYS, DAMAGE_EFFECTS, EFFECT, HALF_HEALTH, SKILL_ACTIONS, automatic_healing, can_use_skill, skill_choice, skill_damage,
@@ -218,9 +219,24 @@ def interception(battle, actor, allies, enemies):
             return enemy[MOVE_DISTANCE]
         return max(0, forecast_enemy_ap(enemy, battle) or 0)
 
+    def can_enter_formation(enemy: dict, limit: int) -> bool:
+        """명시된 이동 거리와 구 전투는 기존 거리 판정을 유지한다. AP 전투는 도착 가능성도 확인한다."""
+        board = battle[BATTLEFIELD]
+        if MOVE_DISTANCE in enemy or MOVEMENT_RANDOM not in battle or AP_COSTS not in board:
+            return True
+        projected = {**enemy, AP: limit}
+        for _, destination, path in movement_paths(battle, projected):
+            if all(gap(destination, ally[POSITION]) > FORMATION_DISTANCE for ally in allies):
+                continue
+            # 마지막 칸의 초과 지출은 허용하되 중도 정지가 확정된 경로는 제외한다.
+            if reachable_steps(board, path, limit) == len(path):
+                return True
+        return False
+
     step = interception_step(
         actor, allies, enemies, formation_distance=FORMATION_DISTANCE,
         movement=movement_limit,
+        can_enter=can_enter_formation,
         approach=approach_enemy,
     )
     if step is not None:

@@ -198,6 +198,24 @@ class EscortTests(TestCase):
         self.battle.update(basicAttackApCost=5, recoveryBasisPoints=6000)
         self.assertEqual(self.choice(), "APPROACH")
 
+    def test_interception_checks_terrain_after_enemy_recovery_without_drawing(self):
+        self.actor.update(ap=5, maxAp=5)
+        self.enemy.update(position=cell(5), range=[1, 1], ap=0, maxAp=3)
+        self.battle.update(movementRandom=dict(seed="sample", counter=7))
+        plain = dict(baseCost=1, extraCost=0, extraChanceBasisPoints=0)
+        mud = dict(baseCost=1, extraCost=1, extraChanceBasisPoints=10000)
+        board = self.battle["battlefield"]
+        board.update(tiles=["ggggmg", "gggggg"], apCosts=dict(g=plain, m=mud))
+        # 적이 세 칸을 가야 대형에 닿는다. 첫 칸에서 반드시 추가 AP를 내면 두 칸만 간다.
+        self.assertEqual(self.choice(), "GUARD")
+        mud.update(extraChanceBasisPoints=9999)
+        self.assertEqual(self.choice().position, cell(2))
+        board.update(tiles=["ggmggg", "gggggg"])
+        mud.update(extraChanceBasisPoints=10000)
+        self.assertEqual(self.choice().position, cell(2))
+        board.update(blocked=[cell(3)])
+        self.assertEqual(self.choice(), "GUARD")
+
     def test_interception_fallback_respects_enemy_recovery(self):
         self.enemy.update(position=cell(5), range=[1, 1], ap=0, maxAp=6)
         self.battle.update(apRecoveryPolicyVersion=2, recoveryBasisPoints=4000)
