@@ -70,18 +70,22 @@ ADJACENT_POWER = "adjacentPowerBasisPoints"
 DEFENSE_RATE = "defenseBasisPoints"
 EFFECT = "effect"
 MAGIC_DAMAGE = "magic_damage"
+SPEARMANSHIP = "spearmanship"
+PHYSICAL_DAMAGE = "physical_damage"
+CONFIRMED_SKILL = "confirmed"
+AUTOMATIC_PATTERN = "automaticPattern"
 GUILD_THRUST = "spear_thrust"
 
 
 def equip_guild_novice(unit):
     """길드에서 빌린 초보자 전용이다. 플레이어의 습득 목록에는 넣지 않는다."""
-    action = dict(name="창 찌르기", skillId="spearmanship", requiredLevel=1, apCost=3,
-                  effect="physical_damage", minimumRange=1, maximumRange=2,
-                  powerBasisPoints=10000, adjacentPowerBasisPoints=5000,
-                  defenseBasisPoints=10000, drainBasisPoints=0, status="confirmed",
+    action = dict(name="창 찌르기", skillId=SPEARMANSHIP, requiredLevel=1, apCost=3,
+                  effect=PHYSICAL_DAMAGE, minimumRange=1, maximumRange=2,
+                  powerBasisPoints=BASIS_POINTS, adjacentPowerBasisPoints=BASIS_POINTS // 2,
+                  defenseBasisPoints=BASIS_POINTS, drainBasisPoints=0, status=CONFIRMED_SKILL,
                   requiredEquipment=None, requiresFeedingAnatomy=False)
     unit.update(basicAttackAvailable=False, range=[1, 2], battleSkillActions={GUILD_THRUST: action})
-    unit.pop("automaticPattern", None)
+    unit.pop(AUTOMATIC_PATTERN, None)
 
 
 def guild_spear(unit):

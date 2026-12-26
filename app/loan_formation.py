@@ -4,6 +4,8 @@ from functools import lru_cache
 
 import yaml
 
+from slime_engine.costs import BASIS_POINTS
+
 from app import rule_codes
 from app.content_release import collect
 from app.player_rest import rested
@@ -11,6 +13,7 @@ from app.rule_errors import require
 from app.domain import game_states
 from app.domain.health_precision import read_health_hundredths
 
+LOAN_TOLERANCE = "toleranceBasisPoints"
 NOVICE = "guild:novice"
 
 
@@ -51,9 +54,12 @@ def total_cp(data):
     return total
 
 
-def eligible(cp, other):
-    delta = catalog()[0]["toleranceBasisPoints"]
-    return type(other) is int and other >= 0 and (10000 - delta) * cp <= 10000 * other <= (10000 + delta) * cp
+def eligible(cp: int, other: object) -> bool:
+    """허용 범위의 양 끝을 포함한다. 비교 전에 CP를 반올림하지 않는다."""
+    delta = catalog()[0][LOAN_TOLERANCE]
+    if type(other) is not int or other < 0:
+        return False
+    return (BASIS_POINTS - delta) * cp <= BASIS_POINTS * other <= (BASIS_POINTS + delta) * cp
 
 
 def growth_status(cp, record):

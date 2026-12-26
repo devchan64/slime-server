@@ -113,3 +113,20 @@ class BattleDrawTests(TestCase):
         with patch("secrets.randbelow", side_effect=[1, RuntimeError]), self.assertRaises(RuntimeError):
             loot(battle, "WIN")
         self.assertEqual(battle["lootRolls"], ["previous"])
+
+
+class RateBoundaryTests(TestCase):
+    def test_loan_tolerance_preserves_fractional_boundaries(self):
+        from app import loan_formation
+
+        with patch.object(loan_formation, "catalog", return_value=(dict(toleranceBasisPoints=1000),)):
+            self.assertTrue(loan_formation.eligible(10, 9))
+            self.assertTrue(loan_formation.eligible(10, 11))
+            self.assertFalse(loan_formation.eligible(11, 9))
+            self.assertFalse(loan_formation.eligible(11, 13))
+            self.assertFalse(loan_formation.eligible(1, True))
+
+    def test_city_rates_keep_empty_default_limits_and_half_up_rounding(self):
+        self.assertEqual(economy.rates(dict(a=0, b=0)), dict(a=20000, b=20000))
+        self.assertEqual(economy.rates(dict(a=0, b=1)), dict(a=10000, b=30000))
+        self.assertEqual(economy.rates(dict(a=33, b=95)), dict(a=10313, b=29688))

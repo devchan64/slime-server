@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 
 import yaml
 from psycopg.types.json import Jsonb
-from slime_engine.costs import scale_amount_nearest
+from slime_engine.costs import BASIS_POINTS, scale_amount_nearest
 
 from app.channel_jobs import database_time
 from app.content_release import collect
@@ -18,6 +18,9 @@ from app.postgres_game_inventory import catalog, debit
 from app.postgres_game_production import policies, group, names
 from app.rule_errors import require
 
+MIN_CITY_RATE = BASIS_POINTS
+BASE_CITY_RATE = 2 * BASIS_POINTS
+MAX_CITY_RATE = 3 * BASIS_POINTS
 ISSUANCE_PRICE = "issuanceBasePriceP"
 CARD_PRICE = "basePriceP"
 POLICY_VERSION = "version"
@@ -40,12 +43,17 @@ def expiry(now):
     return issue.replace(year=issue.year + 1, day=day).timestamp()
 
 
-def rates(counts):
+def rates(counts: dict[str, int]) -> dict[str, int]:
+    """도시 평균 대비 비율을 정수로 반올림한다. 집계가 비면 모든 도시에 기준 배율을 쓴다."""
     total = sum(counts.values())
     if not total:
-        return dict.fromkeys(counts, 20000)
-    return {city: max(10000, min(30000, (40000 * count * len(counts) + total) // (2 * total)))
-            for city, count in counts.items()}
+        return dict.fromkeys(counts, BASE_CITY_RATE)
+    city_rates = {}
+    for city, count in counts.items():
+        numerator = BASE_CITY_RATE * count * len(counts)
+        rounded = (2 * numerator + total) // (2 * total)
+        city_rates[city] = max(MIN_CITY_RATE, min(MAX_CITY_RATE, rounded))
+    return city_rates
 
 
 def refresh_prices(db):
