@@ -120,6 +120,19 @@ class EngineCompatibility(TestCase):
         legacy["elevations"] = [["1", 2]]
         self.assertEqual(field_terrain_for_movement(legacy)["elevations"], [[1, 2]])
 
+    def test_town_rejects_unregistered_tiles_before_building_the_walkable_set(self):
+        from app.postgres_game_maps import town_map
+
+        layout = dict(columns=5, rows=1, buildings=[], connections=[], startPoint=cell(0, 0))
+        for terrain in (["gwhqx"], ["gwhq"], ["gwhqb", "gwhqb"]):
+            with self.subTest(terrain=terrain), self.assertRaisesRegex(ValueError, "도시 지형"):
+                town_map("sample", dict(layout, terrainRows=terrain), {}, {})
+        source = dict(layout, terrainRows=["gwhqb"])
+        town = town_map("sample", source, {}, {})
+        self.assertEqual(town["cells"], {(0, 0)})
+        town["codes"].clear()
+        self.assertEqual(town_map("sample", source, {}, {})["codes"]["g"], "grass")
+
     def test_town_keeps_legacy_null_flat_and_rejects_fractional_height(self):
         from app.postgres_game_maps import town_map
 

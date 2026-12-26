@@ -4,7 +4,8 @@ from app.domain.field_terrain import HEIGHT_MOVEMENT, TERRAIN
 from app.domain.map_obstacles import OBJECTS, object_obstacles
 from slime_engine.facing import DOWN, FACING_VECTORS, LEFT, RIGHT, UP
 from slime_engine.geometry import COLUMNS, ROWS, board_cells, rectangle_cells
-from slime_engine.terrain import ELEVATIONS, ElevationGridError, elevation_grid
+from slime_engine.city import TERRAIN_CODES, TERRAIN_ROWS, city_grid
+from slime_engine.terrain import ElevationGridError
 from slime_engine.layout import CONNECTIONS, DIRECTION, TARGET, edge_position, matches_direction
 
 from app.rule_errors import RuleError
@@ -92,16 +93,15 @@ def city_building(building, properties, facilities):
 
 
 def town_map(name, layout, properties, facility_index):
-    width, height = layout["columns"], layout["rows"]
-    cells = {
-        (x, y) for y, row in enumerate(layout["terrainRows"]) for x, c in enumerate(row) if c not in "whqb"
-    }
-    # 이전 도시 문서에서는 명시적인 null도 평지로 저장했다.
-    source = {} if layout.get(ELEVATIONS) is None else layout
+    """지형을 먼저 검증하고 건물과 장식이 차지하는 칸을 통행 집합에서 제외한다."""
     try:
-        elevations = elevation_grid(source, width, height)
+        blocked, elevations = city_grid(layout)
     except ElevationGridError as error:
         raise ValueError(f"{name} 도시 높이 격자 오류: {error}") from error
+    except ValueError as error:
+        raise ValueError(f"{name} {error}") from error
+    width, height = layout[COLUMNS], layout[ROWS]
+    cells = set(board_cells(width, height)) - blocked
     terrain = dict(columns=width, rows=height, terrainMovementVersion=CITY_MOVEMENT_VERSION,
                    elevations=elevations)
     buildings = [city_building(b, properties, facility_index) for b in layout["buildings"]]
@@ -118,9 +118,8 @@ def town_map(name, layout, properties, facility_index):
         "buildings": buildings,
         "cells": cells,
         "edges": set(),
-        "tiles": layout["terrainRows"],
-        "codes": dict(d="dry-soil-branches", s="stone", g="grass", p="paving", w="water",
-                      h="shallow-water", q="deep-water", r="reed-bed", v="gravel", b="boulder"),
+        "tiles": layout[TERRAIN_ROWS],
+        "codes": dict(TERRAIN_CODES),
         "connections": layout[CONNECTIONS],
         "facilities": facilities,
         "spawn": {"startPoint": layout["startPoint"], "safeRadius": width + height},
