@@ -3,6 +3,7 @@ from copy import deepcopy
 from fractions import Fraction
 from itertools import product
 from unittest import TestCase
+from unittest.mock import patch
 
 from app import escort_ai
 from app.postgres_game_combat import automatic_action, automatic_turn, player_auto_step
@@ -64,6 +65,19 @@ class EscortTests(TestCase):
         forecast = [(self.enemy, list(escort_ai.attack_options(self.enemy)))]
         self.assertEqual(escort_ai.incoming_risk(forecast, self.actor, False, self.hero), (8, 0))
         self.assertEqual(escort_ai.incoming_risk(forecast * 2, self.actor, False, self.hero), (16, 1))
+
+    def test_protection_reuses_direct_forecast_and_preserves_random_state(self):
+        self.battle.update(damageRandom=dict(seed="sample", counter=7))
+        self.actor.update(hp=6, ap=2)
+        self.enemy.update(attack=12, range=[1, 2])
+        enemies = [(self.enemy, list(escort_ai.attack_options(self.enemy)))]
+        protect = ("protect", dict(apCost=2), self.hero)
+        before = deepcopy(self.battle)
+        with patch.object(escort_ai, "damage_cap", wraps=escort_ai.damage_cap) as cap:
+            escort_ai.raon_contact(self.actor, self.hero, enemies, True, None, protect)
+        # 보호 대상의 원래 위험, 라온 직접 피격, 대신 피격을 각각 한 번만 평가한다.
+        self.assertEqual(cap.call_count, 3)
+        self.assertEqual(self.battle, before)
 
     def test_swap_thresholds_and_stop_after_rescue(self):
         self.hero.update(hp=8, hpOffset=50)

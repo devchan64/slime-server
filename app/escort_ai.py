@@ -5,6 +5,7 @@ from app.domain.battle_stats import BASIC_ATTACK_AVAILABLE, EQUIPMENT, MAIN_HAND
 from app.combat_stats import CATEGORY, DURABILITY, SLOTS
 from app.domain.battle_stats import ATTACK_VALUE, DEFENSE_VALUE, GUARDING, hit_damage
 from app.domain.battle_stats import exact_hp, health_ratio
+from collections.abc import Iterable
 from dataclasses import dataclass
 from fractions import Fraction
 from functools import partial
@@ -18,15 +19,20 @@ from app.postgres_game_tactics import (
     ALWAYS, DAMAGE_EFFECTS, EFFECT, HALF_HEALTH, SKILL_ACTIONS, automatic_healing, skill_choice, skill_damage,
 )
 from slime_engine.geometry import grid_distance
-from slime_engine.escort import attacks_in_range, guard_step, interception_step, threat_count
+from slime_engine.escort import (
+    DamageCaps, Forecast, GuardRisks, attacks_in_range, guard_risks, guard_step,
+    interception_step, threat_count, threatened_allies,
+)
 from slime_engine.targeting import ATTACK_RANGE, in_attack_range, skill_range
 from app.domain.battle_footprint import BATTLEFIELD, ID, POSITION
-from slime_engine.health import HP_SCALE, battle_health
+from slime_engine.health import HP_SCALE
 from slime_engine.combat import Risk as Risk, damage_risk as damage_risk
 
 GUARD = "GUARD"
 GUARD_COST = 1
 FORMATION_DISTANCE = 2
+SWAP_HEALTH_LIMIT = Fraction(3, 4)
+KNOCKOUT_LIMIT = Fraction(1, 2)
 MOVE_DISTANCE = "move"
 REQUIRES_FEEDING_ANATOMY = "requiresFeedingAnatomy"
 FEEDING_ANATOMY = "feedingAnatomy"
@@ -72,38 +78,54 @@ def damage_cap(enemy, options, victim, multiplier, *, intended=None):
     return maximum
 
 
-def incoming_risk(enemies, target, randomized, protected=None):
-    """한 적은 직접 공격과 대신 받는 공격 중 큰 피해로 한 번만 센다."""
-    caps = []
+def forecast_guard_risks(
+    enemies: Iterable[Forecast], target: dict, randomized: bool, protected: dict | None = None,
+) -> GuardRisks:
+    """동일한 방어 태세에서 직접 피격과 대신 피격의 상한을 적마다 한 번씩 평가한다."""
+    attacks = []
     for enemy, options in enemies:
-        cap = damage_cap(enemy, options, target, 1)
+        direct = damage_cap(enemy, options, target, 1)
+        intercepted = 0
         if protected:
             intercepted = damage_cap(enemy, options, target, INTERCEPT_DEFENSE_MULTIPLIER, intended=protected)
-            cap = max(cap, intercepted)
-        if cap:
-            caps.append(cap)
-    return damage_risk(caps, battle_health(exact_hp(target)).displayed, randomized)
+        attacks.append(DamageCaps(direct, intercepted))
+    return guard_risks(attacks, exact_hp(target), randomized)
+
+
+def incoming_risk(enemies, target, randomized, protected=None) -> Risk:
+    """보호 대상이 없으면 직접 피격 위험만 반환한다."""
+    return forecast_guard_risks(enemies, target, randomized, protected).protecting
 
 
 def raon_contact(actor, ally, enemies, randomized, swap, protect):
-    expected, danger = incoming_risk(enemies, ally, randomized)
-    wounded = health_ratio(ally) <= HALF_HEALTH
+    """라온이 교대 후 생존할 수 있는지 먼저 확인하고, 교대가 불리하면 보호를 검토한다."""
+    original = incoming_risk(enemies, ally, randomized)
+    ally_health = health_ratio(ally)
+    wounded = ally_health <= HALF_HEALTH
     if swap:
         guard = actor[AP] > swap[1][AP_COST]
-        if wounded or (guard and health_ratio(ally) <= Fraction(3, 4)):
+        if wounded or (guard and ally_health <= SWAP_HEALTH_LIMIT):
             safe = dict(ally, position=actor[POSITION])
             exposed = dict(actor, position=ally[POSITION], guard=guard)
-            safe_damage, safe_risk = incoming_risk(enemies, safe, randomized)
-            cost, risk = incoming_risk(enemies, exposed, randomized)
-            can_hold = wounded or cost * 4 * HP_SCALE <= exact_hp(actor)
-            if can_hold and safe_damage * 2 < expected and safe_risk <= danger and risk <= danger and risk < HALF_HEALTH:
+            ally_after = incoming_risk(enemies, safe, randomized)
+            actor_after = incoming_risk(enemies, exposed, randomized)
+            can_hold = wounded or actor_after.expected * 4 * HP_SCALE <= exact_hp(actor)
+            if (
+                can_hold and ally_after.expected * 2 < original.expected
+                and ally_after.knockout <= original.knockout
+                and actor_after.knockout <= original.knockout
+                and actor_after.knockout < KNOCKOUT_LIMIT
+            ):
                 return swap
     if protect:
         defender = dict(actor, guard=actor[AP] > protect[1][AP_COST])
-        burden, risk = incoming_risk(enemies, defender, randomized, ally)
-        direct, direct_risk = incoming_risk(enemies, defender, randomized)
-        worthwhile = wounded or burden - direct <= expected + int(defender["guard"])
-        if risk < HALF_HEALTH and (risk < danger or (risk <= danger + direct_risk and worthwhile)):
+        direct, protecting = forecast_guard_risks(enemies, defender, randomized, ally)
+        extra_damage = protecting.expected - direct.expected
+        worthwhile = wounded or extra_damage <= original.expected + int(defender[GUARDING])
+        if protecting.knockout < KNOCKOUT_LIMIT and (
+            protecting.knockout < original.knockout
+            or (protecting.knockout <= original.knockout + direct.knockout and worthwhile)
+        ):
             return protect
     return None
 
@@ -136,10 +158,10 @@ def escort_choice(battle, actor, allies, enemies, actions, raon):
     can_attack = actor.get(BASIC_ATTACK_AVAILABLE, True) and any(
         in_attack_range(actor, actor[POSITION], enemy) for enemy in enemies
     )
-    targets = [u for u in allies if not u.get(PROTECTED_BY_ID) and threats(u[POSITION])]
-    for ally in sorted(targets, key=lambda u: (health_ratio(u), -threats(u[POSITION]), u[ID])):
-        wounded = health_ratio(ally) <= HALF_HEALTH
-        urgent = wounded or threats(ally[POSITION]) > 1
+    for candidate in threatened_allies(allies, threats=threats, health_ratio=health_ratio):
+        ally = candidate.unit
+        wounded = candidate.health_ratio <= HALF_HEALTH
+        urgent = wounded or candidate.threats > 1
         if not raon and not urgent and can_attack:
             continue
         protect = available(PROTECT, ally)
