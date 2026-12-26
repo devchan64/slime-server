@@ -7,13 +7,27 @@ from unittest import TestCase
 
 ISOLATED_GRID_CHECK = """
 import sys
-from slime_engine.terrain import permits_adjacent_step
+from slime_engine.terrain import (
+    permits_adjacent_step, permits_elevation_change, resolve_bridge_step, surface_height,
+)
 
 board = dict(columns=2, rows=2, blocked=[dict(column=1, row=0)])
 start = dict(column=0, row=0)
 for x, y, allowed in [(0, 1, True), (1, 0, False), (1, 1, False), (0, 0, False), (-1, 0, False)]:
     if permits_adjacent_step(start, dict(column=x, row=y), board) is not allowed:
         raise AssertionError((x, y, allowed))
+
+middle = dict(column=1, row=0)
+bridge = dict(start=start, end=dict(column=2, row=0), elevation=2)
+terrain = dict(bridges=[bridge], elevations=[[2, 0, 2], [0, 0, 0]])
+if not resolve_bridge_step(start, middle, terrain):
+    raise AssertionError("교량 진입점에서 상판으로 이동할 수 없습니다.")
+if resolve_bridge_step(dict(column=1, row=1), middle, terrain):
+    raise AssertionError("교량 옆에서 상판으로 진입했습니다.")
+if not permits_elevation_change(
+    terrain, start, middle, height_at=surface_height, use_ramps=False, coordinates_only=False,
+):
+    raise AssertionError("상판 대신 교량 아래 지면을 사용했습니다.")
 if "app" in sys.modules:
     raise AssertionError("격자 계산이 서버를 불러왔습니다.")
 """
