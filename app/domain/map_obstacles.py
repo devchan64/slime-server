@@ -1,14 +1,11 @@
 """도시와 필드에서 같은 텍스처의 통행 차단 규칙을 적용한다."""
 
-from slime_engine.geometry import center_row_edge, rectangle_cells
+from slime_engine.billboard import FOOTPRINT_COLUMNS, FOOTPRINT_ROWS, POSITION, blocked_cells
+from slime_engine.geometry import center_row_edge
 
 OBJECTS = "objects"
 CENTER_BARRIER_SIZE = (3, 2)
-POSITION = "position"
 TEXTURE = "textureKey"
-BLOCKS_MOVEMENT = "billboardBlocksMovement"
-FOOTPRINT_COLUMNS = "groundFootprintColumns"
-FOOTPRINT_ROWS = "groundFootprintRows"
 
 
 def _attributes(obj: dict, properties: dict) -> dict:
@@ -17,9 +14,7 @@ def _attributes(obj: dict, properties: dict) -> dict:
 
 
 def object_obstacles(obj: dict, properties: dict):
-    attrs = _attributes(obj, properties)
-    if attrs.get(BLOCKS_MOVEMENT):
-        yield from rectangle_cells(obj[POSITION], attrs[FOOTPRINT_COLUMNS], attrs[FOOTPRINT_ROWS])
+    yield from blocked_cells(obj, _attributes(obj, properties))
 
 
 def field_blocked_edges(objects: list[dict], properties: dict) -> set[frozenset[tuple[int, int]]]:

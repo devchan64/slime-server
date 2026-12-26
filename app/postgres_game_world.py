@@ -4,6 +4,7 @@ from app.domain.battle_footprint import SIZE
 from app.domain.field_terrain import MOVEMENT_VERSION, overlaps_safe_zone
 from app.domain.map_obstacles import OBJECTS, POSITION, TEXTURE, field_blocked_edges, object_obstacles
 import argparse
+from slime_engine.billboard import display_record
 from slime_engine.facing import DEFAULT_FACING
 from slime_engine.geometry import BLOCKED as BLOCKED_CELLS, COLUMNS, ROWS, board_cells, distance as distance, point as point
 from slime_engine.terrain import BRIDGES, enumerate_bridge_cells
@@ -101,12 +102,10 @@ def field_visuals(terrain, tiles, properties):
         tower = obj[OBJECT_KIND] == WARD_TOWER
         key = TOWER_TEXTURE if tower else obj.get(TEXTURE)
         shared = properties.get(key, {})
-        record = obj | shared
-        if not tower and shared:
-            record.setdefault("billboardBlocksMovement", False)
-            if shared.get("billboardAnchorMode") in ("tile-bottom-center", "tile-intersection"):
-                record["billboardPlacementAnchor"] = "top" if shared["anchorY"] < .5 else "bottom"
-        objects.append(record)
+        if tower or not shared:
+            objects.append(obj | shared)
+        else:
+            objects.append(display_record(obj, shared))
     view[OBJECTS] = objects
     return view
 

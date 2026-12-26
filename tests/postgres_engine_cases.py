@@ -11,6 +11,21 @@ def cell(x, y):
 
 
 class EngineCompatibility(TestCase):
+    def test_field_visuals_apply_manual_anchors_only_to_registered_scenery(self):
+        from app.postgres_game_world import field_visuals
+
+        tree = dict(kind="billboard", textureKey="tree", billboardBlocksMovement=True)
+        tower = dict(kind="ward-tower")
+        unknown = dict(kind="decoration", textureKey="missing")
+        shared = dict(billboardAnchorMode="tile-intersection", anchorY=0.5)
+        properties = {"tree": shared, "ward-tower-v1": shared}
+        result = field_visuals({}, dict(objects=[tree, tower, unknown]), properties)
+        self.assertEqual(result["objects"], [
+            tree | shared | dict(billboardPlacementAnchor="bottom"), tower | shared, unknown,
+        ])
+        self.assertNotIn("billboardPlacementAnchor", tree)
+        self.assertNotIn("billboardBlocksMovement", shared)
+
     def test_random_streams_and_old_battles(self):
         state = dict(seed="sample", counter=0)
         battle = dict(damageRandom=state.copy())
