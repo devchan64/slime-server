@@ -68,6 +68,20 @@ def next_turn_ap(unit: dict, battle: dict | None = None) -> int:
     )
 
 
+def can_accumulate_ap(unit: dict, battle: dict, cost: int) -> bool:
+    """현재 또는 이후 턴에 비용을 낼 수 있는지 본다. 일회성 페널티는 장기 한도에서 제외한다."""
+    if MAX_AP not in unit or unit.get(AP, 0) >= cost:
+        return True
+    maximum = unit[MAX_AP]
+    if maximum < cost:
+        return False
+    # 이월 전투는 매 턴 1 이상 회복하면 여러 턴에 걸쳐 최대치까지 모을 수 있다.
+    gain = next_turn_ap({AP: 0, MAX_AP: maximum}, battle)
+    if battle.get(RECOVERY_POLICY) == CARRY_OVER_POLICY:
+        return gain > 0
+    return gain >= cost
+
+
 def basic_attack_cost(battle: dict) -> int:
     return _positive_cost(battle.get(BASIC_ATTACK_AP_COST, LEGACY_ATTACK_COST))
 

@@ -1,7 +1,9 @@
 """공개 원장으로 구성하는 1인 필드 전투. 실행 중인 전투는 시작 시점의 수치를 사용한다."""
 from operator import itemgetter
 from slime_engine.targeting import ATTACK_RANGE, PROTECTED_BY_ID, PROTECTING_ID, in_attack_range, preferred_target
-from app.domain.action_points import AP, AP_COST, RECOVERY_PENALTY, basic_attack_cost, battle_action_costs, guard_cost
+from app.domain.action_points import (
+    AP, AP_COST, RECOVERY_PENALTY, basic_attack_cost, battle_action_costs, can_accumulate_ap, guard_cost,
+)
 from app.domain.battle_footprint import APPEARANCE, ID, POSITION, UNITS
 from app.domain.battle_stats import (
     BASIC_ATTACK_AVAILABLE, EQUIPMENT,
@@ -29,7 +31,7 @@ from app.map_asset_source import open_verified_map_read_snapshot, read_verified_
 from app.postgres_game_inventory import catalog
 from app.postgres_game_monsters import equip_monster, decide
 from app.postgres_game_tactics import (
-    ALWAYS, CONDITION, GUILD_THRUST, HP_PERCENT as HP_PERCENT, SELF_HP, execute_skill, guild_spear,
+    ALWAYS, CONDITION, GUILD_THRUST, HP_PERCENT as HP_PERCENT, SELF_HP, SKILL_ACTIONS, execute_skill, guild_spear,
     health_threshold, hit_target, recover_ap, release_broken_links, skill_choice,
 )
 from app.postgres_game_world import field_visuals
@@ -406,10 +408,15 @@ def automatic_action(battle, actor, target):
             return choice
     if guild_spear(actor):
         choice = skill_choice(battle, actor, dict(actionId=GUILD_THRUST))
-        return choice or (APPROACH_ACTION if not reachable and ap > 0 else escort_ai.END_TURN)
+        if choice:
+            return choice
+        thrust_cost = actor[SKILL_ACTIONS][GUILD_THRUST][AP_COST]
+        if not reachable and ap > 0 and can_accumulate_ap(actor, battle, thrust_cost):
+            return APPROACH_ACTION
+        return escort_ai.END_TURN
     basic_enabled = actor.get(BASIC_ATTACK_AVAILABLE, True)
     if not pattern:
-        if not basic_enabled:
+        if not basic_enabled or not can_accumulate_ap(actor, battle, attack_cost):
             return escort_ai.END_TURN
         if reachable:
             return game_states.ACTION_ATTACK if ap >= attack_cost else escort_ai.END_TURN

@@ -212,10 +212,12 @@ class EngineCompatibility(TestCase):
         from unittest.mock import patch
         from app import postgres_game_combat as combat
 
-        actor = dict(position=cell(0, 0), range=[1, 1])
-        target = dict(position=cell(2, 0))
+        from app.postgres_game_tactics import equip_guild_novice
+
+        actor = dict(id="loan:1", owner="loan:1", sourceKind="GUILD", side="ally", position=cell(0, 0))
+        equip_guild_novice(actor)
+        target = dict(position=cell(3, 0))
         with (patch.object(combat.escort_ai, "choose", return_value=None),
-              patch.object(combat, "guild_spear", return_value=True),
               patch.object(combat, "skill_choice", return_value=None)):
             for ap, expected in ((-1, "END_TURN"), (0, "END_TURN"), (1, "APPROACH")):
                 with self.subTest(ap=ap):

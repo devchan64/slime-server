@@ -144,6 +144,16 @@ class EscortTests(TestCase):
         self.enemy.update(nextTurnApRecoveryPenalty=0)
         self.assertEqual(self.choice()[0], "escort_protect")
 
+    def test_guild_approach_uses_thrust_price_instead_of_basic_price(self):
+        self.actor.update(id="loan:1", owner="loan:1", sourceKind="GUILD", ap=2, maxAp=5)
+        self.actor.pop("storyCombatRole")
+        equip_guild_novice(self.actor)
+        self.enemy.update(position=cell(5))
+        self.battle.update(basicAttackApCost=1, apRecoveryPolicyVersion=1, recoveryBasisPoints=4000)
+        self.assertEqual(self.choice(), "END_TURN")
+        self.battle.update(basicAttackApCost=5, recoveryBasisPoints=6000)
+        self.assertEqual(self.choice(), "APPROACH")
+
     def test_interception_fallback_respects_enemy_recovery(self):
         self.enemy.update(position=cell(5), range=[1, 1], ap=0, maxAp=6)
         self.battle.update(apRecoveryPolicyVersion=2, recoveryBasisPoints=4000)

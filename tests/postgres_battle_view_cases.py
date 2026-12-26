@@ -26,6 +26,21 @@ class BattleViewTests(TestCase):
                           units=[self.actor, enemy], battlefield=board,
                           movementRandom=dict(seed="private", counter=0))
 
+    def test_automatic_approach_needs_a_reachable_attack_budget(self):
+        from app.postgres_game_monsters import decide
+
+        self.actor.update(ap=2, position=dict(column=0, row=0))
+        enemy = self.saved["units"][1]
+        enemy.update(ap=2, maxAp=5, basicAttackAvailable=True, battleSkillActions={})
+        self.saved.update(basicAttackApCost=4)
+        for version, rate, expected in [(1, 4000, "END_TURN"), (1, 8000, "MOVE"),
+                                        (2, 2000, "MOVE"), (2, 1999, "END_TURN")]:
+            self.saved.update(apRecoveryPolicyVersion=version, recoveryBasisPoints=rate)
+            before = deepcopy(self.saved)
+            self.assertEqual(decide(self.saved, enemy, [self.actor])[0], expected)
+            self.assertEqual(player_auto_step(self.saved)["type"], expected)
+            self.assertEqual(self.saved, before)
+
     def test_monster_plans_with_affordable_attacks_before_future_melee(self):
         from app.postgres_game_monsters import decide
 

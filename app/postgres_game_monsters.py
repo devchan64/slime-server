@@ -1,5 +1,5 @@
 """공개 몬스터 원장을 전투 시작에 고정하고 난수 소모 없이 다음 행동을 선택한다."""
-from app.domain.action_points import AP, AP_COST, MAX_AP, basic_attack_cost
+from app.domain.action_points import AP, AP_COST, basic_attack_cost, can_accumulate_ap
 from app.domain.game_states import ACTION_ATTACK, ACTION_END_TURN, ACTION_MOVE
 from app.combat_stats import DURABILITY, PHYSICAL_ACTIVITY, SLOTS
 from app.domain.battle_stats import BASIC_ATTACK_AVAILABLE, DRAIN, EQUIPMENT, MAIN_HAND, REQUIRED_EQUIPMENT
@@ -110,8 +110,8 @@ def decide(battle: dict, actor: dict, targets: list[dict]) -> tuple:
 
     if actor[BASIC_ATTACK_AVAILABLE]:
         cost = basic_attack_cost(battle)
-        # 지금 쓸 수 있는 스킬이 없을 때만 다음 턴의 기본 공격을 위해 접근한다.
-        if actor[AP] >= cost or (not ranges and actor.get(MAX_AP, cost) >= cost):
+        # 지금 쓸 수 있는 스킬이 없을 때만 이후 턴의 기본 공격을 위해 접근한다.
+        if actor[AP] >= cost or (not ranges and can_accumulate_ap(actor, battle, cost)):
             ranges.append(actor[ATTACK_RANGE])
 
     plan = approach(battle, actor, targets, ranges) if ranges and actor[AP] > 0 else None
