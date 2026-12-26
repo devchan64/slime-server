@@ -461,6 +461,8 @@ docker compose -f compose.postgres.yaml -f compose.fields.yaml up --build -d
 
 #### 전투 이동과 지형 비용
 
+행동력 원장의 `apPerAttributePoint`는 신체·영성 합계 1점당 AP 증가량이다. 소수점까지 합산해 계수를 곱한 뒤 내림하고 장비 감점을 뺀 뒤 `minimumEffectiveAp`를 하한으로 적용한다. 두 값은 0 이상의 정수이며 생략하면 각각 1과 0이다.
+
 새 필드·스토리 전투에서는 `ledger/movement/terrain-costs.yaml`의 AP 비용과 전장 지형을 시작 시점에 저장한다. 지형 비용이 없는 기존 전투는 인접 한 칸 이동과 턴마다 AP를 모두 회복하는 방식을 유지한다.
 
 - `battle.movementOptions`에서 목적지별 `minimumApCost`, `expectedApCost`, `maximumApCost`를 확인한다. `MOVE`의 `position`에 목적지를 보내면 현재 AP만큼의 걸음 수 안에서 예상 비용이 가장 낮은 경로를 선택한다.

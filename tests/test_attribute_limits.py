@@ -9,12 +9,21 @@ from app.postgres_game_inventory import bag
 
 
 class AttributeLimitTests(TestCase):
-    def capture(self, data, slots):
-        rules = dict(actionPoints=dict(weightGramsPerAp=500), actions={}, legacyWeights={("old", 1): 500})
+    def capture(self, data, slots, **ap_rules):
+        rules = dict(actionPoints=dict(weightGramsPerAp=500, **ap_rules), actions={}, legacyWeights={("old", 1): 500})
         unit = dict(equipment=dict(slots=slots))
         with patch.object(tactics, "catalog", return_value=rules):
             tactics.capture_tactics(unit, data)
         return unit
+
+    def test_ledger_limits_apply_to_new_units_only(self):
+        data = dict(attributes=dict(body=1))
+        first = self.capture(data, {}, apPerAttributePoint=3, minimumEffectiveAp=2)
+        heavy = self.capture(data, dict(main_hand=dict(weightG=8000)), apPerAttributePoint=3, minimumEffectiveAp=2)
+        self.assertEqual((first["ap"], first["maxAp"]), (7, 7))
+        self.assertEqual((heavy["ap"], heavy["maxAp"]), (2, 2))
+        with self.assertRaises(ValueError):
+            self.capture(data, {}, minimumEffectiveAp=False)
 
     def test_fractional_attributes_are_combined_before_ap_rounding(self):
         data = dict(attributes=dict(body=1, intellect=1, spirit=1), attributePrecisionPolicyVersion=2,

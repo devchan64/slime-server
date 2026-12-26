@@ -36,6 +36,8 @@ from app.domain.player_precision import (
 
 LEGACY_WEIGHTS = "legacyWeights"
 GRAMS_PER_AP = "weightGramsPerAp"
+AP_PER_ATTRIBUTE_POINT = "apPerAttributePoint"
+MINIMUM_EFFECTIVE_AP = "minimumEffectiveAp"
 AUTOMATIC_PATTERN_RULE_LIMIT = 10
 ALWAYS = "ALWAYS"
 SELF_HP = "SELF_HP"
@@ -139,12 +141,15 @@ def capture_tactics(unit: dict, data: dict) -> None:
     if SPIRIT_ATTRIBUTE in data[ATTRIBUTES]:
         spirit = read_attribute_hundredths(data, SPIRIT_ATTRIBUTE)
     skills = data.get(SKILLS, {})
+    ap_rules = rules[ACTION_POINTS]
     maximum = maximum_ap(
         read_attribute_hundredths(data, BODY) + spirit,
         base_ap=1 + skills.get(PHYSICAL_ACTIVITY, 0),
         units_per_point=ATTRIBUTE_POINT_FRACTION_SCALE,
         weight_grams=_equipped_weight_grams(unit[EQUIPMENT][SLOTS], rules),
-        grams_per_ap=rules[ACTION_POINTS][GRAMS_PER_AP],
+        grams_per_ap=ap_rules[GRAMS_PER_AP],
+        gain_per_point=ap_rules.get(AP_PER_ATTRIBUTE_POINT, 1),
+        minimum_ap=ap_rules.get(MINIMUM_EFFECTIVE_AP, 0),
     )
     loadout = data.get("battleSkillLoadout", [])
     actions = {
