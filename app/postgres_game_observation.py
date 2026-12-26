@@ -95,10 +95,26 @@ def exploration_options(skills: dict) -> dict:
         available = level >= policy[MINIMUM_USE_LEVEL]
         options[kind] = dict(
             skillId=skill,
+            skillAvailable=available,
             range=exploration_range(level, policy) if available else 0,
             successPercent=exploration_chance(level, policy) if available else 0,
         )
     return dict(fpCost=policy[FP_COST], literacyRequired=policy[LITERACY_REQUIRED], options=options)
+
+
+def scouting_options(skills: dict) -> dict:
+    """명령과 같은 거리표를 사용한다. 이전 클라이언트에 제공하는 구간은 원장과 분리한다."""
+    policy = rules()[1]
+    level = skills.get(SCOUTING, 0)
+    minimum = policy[MINIMUM_USE_LEVEL]
+    ranges = policy[RANGES]
+    return dict(
+        minimumUseLevel=minimum,
+        literacyRequired=policy[LITERACY_REQUIRED],
+        fpCost=policy[FP_COST],
+        range=scouting_range(level, ranges) if level >= minimum else 0,
+        ranges=[dict(row) for row in ranges],
+    )
 
 
 def safe(field, position):

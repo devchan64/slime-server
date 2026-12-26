@@ -85,3 +85,27 @@ class EnginePolicyInputTests(TestCase):
             options = observation.exploration_options(dict(mineral_exploration=2))["options"]
             self.assertEqual(options["mineral"]["range"], 6)
             self.assertEqual(options["treasure"]["range"], 0)
+
+    def test_zero_exploration_range_is_not_a_missing_skill(self):
+        from app import postgres_game_observation as observation
+
+        policy = dict(observation.rules()[0], baseRange=0, rangePerLevel=0)
+        with patch.object(observation, "rules", return_value=(policy,)):
+            options = observation.exploration_options(dict(mineral_exploration=1))["options"]
+            self.assertEqual(options["mineral"]["range"], 0)
+            self.assertTrue(options["mineral"]["skillAvailable"])
+            self.assertFalse(options["treasure"]["skillAvailable"])
+
+    def test_scouting_display_uses_longest_unlocked_range_without_exposing_odds(self):
+        from app import postgres_game_observation as observation
+
+        rows = [dict(minimumLevel=3, tiles=6), dict(minimumLevel=1, tiles=2)]
+        policy = dict(observation.rules()[1], ranges=rows, fpCost=4, literacyRequired=3)
+        with patch.object(observation, "rules", return_value=(None, policy)):
+            self.assertEqual(observation.scouting_options({})["range"], 0)
+            self.assertEqual(observation.scouting_options(dict(scouting=2))["range"], 2)
+            view = observation.scouting_options(dict(scouting=3))
+            self.assertEqual(view, dict(minimumUseLevel=1, literacyRequired=3, fpCost=4,
+                                        range=6, ranges=rows))
+            view["ranges"][0]["tiles"] = 99
+            self.assertEqual(observation.scouting_options(dict(scouting=3))["range"], 6)

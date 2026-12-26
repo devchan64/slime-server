@@ -14,7 +14,7 @@ from app.postgres_game_documents import citizenship_summary, permit_summary
 from app.postgres_game_inventory import bag, catalog
 from app.postgres_game_points import FP_MAX
 from app.postgres_game_progression import growth_quotes
-from app.postgres_game_observation import exploration_options
+from app.postgres_game_observation import exploration_options, scouting_options
 from app.combat_stats import SKILLS
 from app.player_rest import MODE
 from app.postgres_game_story import view as story_view
@@ -229,8 +229,9 @@ def snapshot(db, session, player):
     )
     if data.get(ATTRIBUTES) and SKILLS in data:
         me.update(growthQuotes=growth_quotes(data))
-        if data.get(MODE) == game_states.PLAYER_FIELD:
-            me.update(exploration=exploration_options(data[SKILLS]))
+    if data.get(MODE) == game_states.PLAYER_FIELD and SKILLS in data:
+        skills = data[SKILLS]
+        me.update(exploration=exploration_options(skills), scouting=scouting_options(skills))
     definitions = skill_definitions()
     me.update(skillDefinitions={key: definitions[key] for key in me["skills"] if key in definitions})
     from app.postgres_game_economy import permit_payment_options
