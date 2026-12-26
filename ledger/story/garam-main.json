@@ -6982,8 +6982,8 @@
         },
         "eden-reunion": {
           "kind": "scene",
-          "alt": "열린 문에서 미레의 부축을 받은 다미가 손을 내밀자 바닥에 앉은 이든이 돌아본다.",
-          "asset": "cs-garam-ep01-art-032-v1"
+          "alt": "문가에서 미레의 부축을 받는 다미가 이든을 부르자, 바닥에 앉은 이든이 한 손으로 바닥을 짚고 다미를 올려다본다.",
+          "asset": "cs-garam-ep01-art-032-main"
         },
         "relay-rear-guard": {
           "kind": "scene",
@@ -10730,9 +10730,9 @@
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-114-main.webp",
       "sha256": "deb58dc4afd904ee39cefaff578f08c026472417e3610c0c07526a89133257e3"
     },
-    "cs-garam-ep01-art-032-v1": {
-      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-032-v1.webp",
-      "sha256": "59211bd47cd34097cbc03c1137942ed632eff070296207617e5491962d5dae30"
+    "cs-garam-ep01-art-032-main": {
+      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-032-main.webp",
+      "sha256": "ed63f67994d33e95359dd40fded7c0d8197bb9ed65be5b149a37c46fc57e9e42"
     },
     "cs-garam-ep01-art-112-main": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-112-main.webp",
