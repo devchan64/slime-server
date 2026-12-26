@@ -67,6 +67,12 @@ class EngineCompatibility(TestCase):
         self.assertFalse(field_step(field, start, end))
         self.assertTrue(can_step(board, start, end))
 
+    def test_unknown_field_version_does_not_mask_truncated_height_grid(self):
+        terrain = dict(columns=2, rows=1, elevations=[[0]], terrainMovementVersion=99)
+        field = dict(terrain=terrain, cells={(1, 0)}, edges=set())
+        with self.assertRaises(IndexError):
+            field_step(field, cell(0, 0), cell(1, 0))
+
     def test_bridge_deck_height_is_resolved_once(self):
         start, middle, end = cell(0, 0), cell(1, 0), cell(2, 0)
         bridge = dict(start=start, end=end, elevation=2)

@@ -9,7 +9,8 @@ from slime_engine.costs import (
 from slime_engine.routes import best_approach, first_arrivals, path_cells, weighted_routes
 from slime_engine.simulation import movement_roll
 from slime_engine.terrain import (
-    BRIDGES, ELEVATIONS, RAMPS, connects_ramp, contains, enumerate_bridge_cells, permits_bridge_edge,
+    BRIDGES, ELEVATIONS, contains, enumerate_bridge_cells, grid_height, permits_bridge_edge,
+    permits_elevation_change,
 )
 from app.domain.field_terrain import HEIGHT_MOVEMENT, MOVEMENT_VERSION
 from secrets import token_hex
@@ -84,19 +85,18 @@ def initialize_movement(battle):
         battle["apRecoveryPolicyVersion"] = 2
 
 
-def can_step(board, start, end):
+def can_step(board: dict, start: dict, end: dict) -> bool:
     if cardinal_step(start, end) is None or not contains(board, end):
         return False
     for cells in board.get(BRIDGES, []):
         if not permits_bridge_edge(start, end, cells):
             return False
-    x, y = point(start)
-    a, b = point(end)
-    diff = abs(board[ELEVATIONS][y][x] - board[ELEVATIONS][b][a])
     # 저장 전투는 버전이 없으면 높이차, 명시된 다른 버전은 경사로를 사용한다.
-    if board.get(MOVEMENT_VERSION, HEIGHT_MOVEMENT) == HEIGHT_MOVEMENT:
-        return diff <= 1
-    return not diff or connects_ramp(start, end, board.get(RAMPS, []), coordinates_only=False)
+    version = board.get(MOVEMENT_VERSION, HEIGHT_MOVEMENT)
+    return permits_elevation_change(
+        board, start, end, height_at=grid_height,
+        use_ramps=version != HEIGHT_MOVEMENT, coordinates_only=False,
+    )
 
 
 def occupied(battle, actor):
