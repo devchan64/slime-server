@@ -9,14 +9,14 @@ from app.guard_links import INTERCEPT_DEFENSE_MULTIPLIER, PROTECT, RALLY, SWAP
 from slime_engine.targeting import PROTECTED_BY_ID, PROTECTING_ID
 from app import story_companions as companions
 from app.postgres_game_movement import SCALE, approach, routes
-from app.postgres_game_tactics import adjacent, skill_choice, skill_damage
+from app.battle_damage import DAMAGE_RANDOM
+from app.postgres_game_tactics import DAMAGE_EFFECTS, EFFECT, SKILL_ACTIONS, adjacent, skill_choice, skill_damage
 from slime_engine.geometry import grid_distance, within_range
 from slime_engine.targeting import ATTACK_RANGE, in_attack_range, skill_range
 from app.domain.battle_footprint import POSITION
 from slime_engine.combat import Risk as Risk, damage_risk as damage_risk
 
 HALF_HEALTH = Fraction(1, 2)
-DAMAGE_EFFECTS = frozenset(("physical_damage", "magic_damage", "physical_drain"))
 ALWAYS = "ALWAYS"
 MOVE = "MOVE"
 ATTACK = "ATTACK"
@@ -44,8 +44,8 @@ def attack_options(enemy):
     if enemy.get("basicAttackAvailable", True) and enemy.get(ATTACK_RANGE) and "attack" in enemy:
         yield (*enemy[ATTACK_RANGE], None)
     weapon = enemy.get("equipment", {}).get("slots", {}).get("main_hand")
-    for skill in enemy.get("battleSkillActions", {}).values():
-        if skill["effect"] not in DAMAGE_EFFECTS or skill["apCost"] > enemy.get("maxAp", 0):
+    for skill in enemy.get(SKILL_ACTIONS, {}).values():
+        if skill[EFFECT] not in DAMAGE_EFFECTS or skill["apCost"] > enemy.get("maxAp", 0):
             continue
         required = skill.get("requiredEquipment")
         if required and (not weapon or not weapon["currentDurability"] or weapon["category"] != required):
@@ -67,7 +67,8 @@ def damage_cap(enemy, options, victim, multiplier, *, intended=None):
         if skill:
             damage = skill_damage(enemy, skill, victim, multiplier, intended=intended)
         else:
-            damage = hit_damage(enemy[ATTACK_VALUE], victim[DEFENSE_VALUE] * multiplier, victim.get(GUARDING, False))
+            damage = hit_damage(enemy[ATTACK_VALUE], victim[DEFENSE_VALUE], victim.get(GUARDING, False),
+                                defense_multiplier=multiplier)
         maximum = max(maximum, damage)
     return maximum
 
@@ -127,8 +128,8 @@ def approach_ally(battle, actor, ally, protection_cost, threat_count):
 
 def healing_choice(battle, actor, allies):
     choices = []
-    for key, skill in actor["battleSkillActions"].items():
-        if skill["effect"] != HEALING:
+    for key, skill in actor[SKILL_ACTIONS].items():
+        if skill[EFFECT] != HEALING:
             continue
         for unit in [actor, *allies]:
             if health_ratio(unit) > HALF_HEALTH:
@@ -171,13 +172,13 @@ def escort_choice(battle, actor, allies, enemies, actions, raon):
         if healthy and not actor.get(PROTECTED_BY_ID) and not ally.get(PROTECTING_ID):
             swap = available(SWAP, ally)
             if raon:
-                contact = raon_contact(actor, ally, forecasts, "damageRandom" in battle, swap, protect)
+                contact = raon_contact(actor, ally, forecasts, DAMAGE_RANDOM in battle, swap, protect)
             else:
                 contact = swap if swap and wounded and not threats(actor["position"]) else protect
             if contact:
                 return contact
             if urgent and not protect and PROTECT in actions:
-                cost = actor["battleSkillActions"][actions[PROTECT]]["apCost"]
+                cost = actor[SKILL_ACTIONS][actions[PROTECT]]["apCost"]
                 step = approach_ally(battle, actor, ally, cost, threats)
                 if step:
                     return step
@@ -225,7 +226,7 @@ def finished_escort(battle, actor, raon):
     last = log[-1]
     if last.get("turnId") != battle["turnId"] or last.get("actorIndex") != battle["units"].index(actor):
         return False
-    action = actor["battleSkillActions"].get(last.get("actionId"), {})
+    action = actor[SKILL_ACTIONS].get(last.get("actionId"), {})
     return action.get("skillId") == companions.ESCORT or (raon and last.get("action") == ATTACK)
 
 
@@ -250,7 +251,7 @@ def continue_support_turn(actor, last):
         return False
     if actor.get("automaticPattern") or actor.get("storyCompanion"):
         return True
-    skills = actor.get("battleSkillActions", {})
+    skills = actor.get(SKILL_ACTIONS, {})
     if last["action"] == MOVE:
         return any(skill["skillId"] == companions.ESCORT for skill in skills.values())
     return skills.get(last.get("actionId"), {}).get("skillId") == companions.ESCORT
@@ -263,7 +264,7 @@ def choose(battle, actor):
     raon = actor.get("storyCombatRole") == companions.DEFENDER
     if actor.get("storyCompanion") and not raon:
         return None
-    actions = {a["effect"]: key for key, a in actor.get("battleSkillActions", {}).items()
+    actions = {a[EFFECT]: key for key, a in actor.get(SKILL_ACTIONS, {}).items()
                if a["skillId"] == companions.ESCORT}
     if not raon and not actions:
         return None

@@ -75,6 +75,9 @@ EFFECT = "effect"
 MAGIC_DAMAGE = "magic_damage"
 SPEARMANSHIP = "spearmanship"
 PHYSICAL_DAMAGE = "physical_damage"
+PHYSICAL_DRAIN = "physical_drain"
+DAMAGE_EFFECTS = frozenset((PHYSICAL_DAMAGE, MAGIC_DAMAGE, PHYSICAL_DRAIN))
+BATTLE_SKILL_EFFECTS = (*DAMAGE_EFFECTS, HEALING, PROTECT, RALLY, SWAP)
 CONFIRMED_SKILL = "confirmed"
 AUTOMATIC_PATTERN = "automaticPattern"
 GUILD_THRUST = "spear_thrust"
@@ -118,19 +121,10 @@ def capture_tactics(unit, data):
     actions = {
         key: action
         for key, action in rules["actions"].items()
-        if action["status"] == "confirmed"
+        if action["status"] == CONFIRMED_SKILL
         and action["skillId"] in loadout
         and skills.get(action["skillId"], 0) >= action["requiredLevel"]
-        and action[EFFECT]
-        in (
-            "physical_damage",
-            "magic_damage",
-            "healing",
-            "physical_drain",
-            PROTECT,
-            RALLY,
-            SWAP,
-        )
+        and action[EFFECT] in BATTLE_SKILL_EFFECTS
         and (not action["requiresFeedingAnatomy"] or data.get("feedingAnatomy") is True)
     }
     unit.update(ap=maximum, maxAp=maximum, spiritHundredths=spirit, battleSkillActions=actions)
@@ -214,9 +208,11 @@ def skill_damage(actor: dict, action: dict, target: dict, multiplier: int, *, in
         power = 1000 + 2 * actor[SPIRIT]
     else:
         power = actor[ATTACK_VALUE] * ATTRIBUTE_POINT_FRACTION_SCALE
-    defense = scale_amount(target[DEFENSE_VALUE] * multiplier, action.get(DEFENSE_RATE, BASIS_POINTS))
-    attack = scale_amount(power, scale, units_per_point=ATTRIBUTE_POINT_FRACTION_SCALE)
-    return hit_damage(attack, defense, target.get(GUARDING, False))
+    return hit_damage(
+        power, target[DEFENSE_VALUE], target.get(GUARDING, False),
+        attack_units_per_point=ATTRIBUTE_POINT_FRACTION_SCALE, attack_basis_points=scale,
+        defense_multiplier=multiplier, defense_basis_points=action.get(DEFENSE_RATE, BASIS_POINTS),
+    )
 
 
 def execute_skill(battle, actor, action, target, action_id, *, hit=None):

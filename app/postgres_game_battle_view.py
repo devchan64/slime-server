@@ -13,7 +13,9 @@ from app.postgres_game_movement import BATTLEFIELD, TILES, movement_paths
 from slime_engine.battlefield import EXPLICIT_LAYOUT, terrain_cells
 from slime_engine.spawn import SPAWNS
 from slime_engine.routes import path_cells
-from app.postgres_game_tactics import hit_target, skill_choice, skill_damage
+from app.battle_damage import DAMAGE_RANDOM
+from slime_engine.combat import damage_bounds
+from app.postgres_game_tactics import DAMAGE_EFFECTS, EFFECT, SKILL_ACTIONS, hit_target, skill_choice, skill_damage
 from slime_engine.geometry import cells_in_range, point
 from slime_engine.targeting import ATTACK_RANGE, PROTECTED_BY_ID, PROTECTING_ID
 from slime_engine.costs import FollowUp, follow_up_availability
@@ -24,7 +26,6 @@ from slime_engine.spawn import SIDE
 
 CELLS = "cells"
 ENEMY = "enemy"
-DAMAGE_RANDOM = "damageRandom"
 ATTACKS = "attacks"
 CONDITIONAL_ATTACKS = "conditionalAttacks"
 AP_AFTER = "apAfter"
@@ -194,31 +195,32 @@ def basic_options(battle, actor, origin):
         if target[SIDE] != ENEMY or target[HP] <= 0 or point(target[POSITION]) not in coordinates:
             continue
         maximum = hit_damage(actor[ATTACK_VALUE], target[DEFENSE_VALUE], False)
-        attacks.append(dict(targetId=target[ID], damage=maximum, apCost=ATTACK_COST,
-                            minimumDamage=1 if DAMAGE_RANDOM in battle else maximum))
+        bounds = damage_bounds(maximum, DAMAGE_RANDOM in battle)
+        attacks.append(dict(targetId=target[ID], damage=bounds.maximum, apCost=ATTACK_COST,
+                            minimumDamage=bounds.minimum))
     return cells, attacks
 
 
 def skill_options(battle, actor):
     result = []
-    for key, skill in actor.get("battleSkillActions", {}).items():
+    for key, skill in actor.get(SKILL_ACTIONS, {}).items():
         targets = []
         for unit in battle["units"]:
             if not skill_choice(battle, actor, dict(actionId=key, targetId=unit["id"], condition="ALWAYS")):
                 continue
             option = dict(targetId=unit["id"])
-            if skill["effect"] in ("physical_damage", "magic_damage", "physical_drain"):
+            if skill[EFFECT] in DAMAGE_EFFECTS:
                 actual, multiplier = hit_target(battle, unit)
                 maximum = skill_damage(actor, skill, actual, multiplier, intended=unit)
-                option.update(actualTargetId=actual["id"], damage=maximum,
-                              minimumDamage=1 if "damageRandom" in battle else maximum)
-            elif skill["effect"] == HEALING:
+                bounds = damage_bounds(maximum, DAMAGE_RANDOM in battle)
+                option.update(actualTargetId=actual[ID], damage=bounds.maximum, minimumDamage=bounds.minimum)
+            elif skill[EFFECT] == HEALING:
                 option["healing"] = healing_power(actor, skill)
             else:
-                option["escortEffect"] = skill["effect"]
+                option["escortEffect"] = skill[EFFECT]
             targets.append(option)
         result.append(dict(actionId=key, skillId=skill["skillId"], name=skill.get("name") or key,
-                           effect=skill["effect"], apCost=skill["apCost"], targets=targets))
+                           effect=skill[EFFECT], apCost=skill["apCost"], targets=targets))
     return result
 
 

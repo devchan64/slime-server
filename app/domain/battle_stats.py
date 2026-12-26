@@ -42,9 +42,17 @@ def roll_weapon_wear(policy: dict, draw: Callable[[int], int]) -> bool:
     return draw(BASIS_POINTS) < policy[WEAR_CHANCE]
 
 
-def hit_damage(attack: int, defense: int, guarding: bool) -> int:
-    """필드 전투의 미리보기와 실행에 같은 최소 피해와 방어 배율을 적용한다."""
-    return resolve_hit_damage(attack, defense, guarding, minimum_damage=MINIMUM_DAMAGE, guard_divisor=GUARD_DIVISOR)
+def hit_damage(
+    attack: int, defense: int, guarding: bool, *,
+    defense_multiplier: int = 1, defense_basis_points: int = BASIS_POINTS,
+    attack_units_per_point: int = 1, attack_basis_points: int = BASIS_POINTS,
+) -> int:
+    """필드 전투의 최소 피해와 방어 태세를 적용한 추첨 전 상한을 반환한다."""
+    return resolve_hit_damage(
+        attack, defense, guarding, minimum_damage=MINIMUM_DAMAGE, guard_divisor=GUARD_DIVISOR,
+        defense_multiplier=defense_multiplier, defense_basis_points=defense_basis_points,
+        attack_units_per_point=attack_units_per_point, attack_basis_points=attack_basis_points,
+    )
 
 
 def exact_hp(unit: dict) -> int:

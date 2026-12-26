@@ -24,7 +24,7 @@ import secrets
 from string import hexdigits
 from uuid import uuid4
 
-from app.battle_damage import initialize_damage_random, roll_attack_damage
+from app.battle_damage import DAMAGE_RANDOM, initialize_damage_random, roll_attack_damage
 from app.map_asset_source import open_verified_map_read_snapshot, read_verified_map_source_document
 from app.postgres_game_inventory import catalog
 from app.postgres_game_monsters import equip_monster, decide
@@ -62,7 +62,6 @@ ENGAGED_STATE = "ENGAGED"
 ENEMY_SIDE = "enemy"
 ALLY_SIDE = "ally"
 STORY_PREFIX = "story:"
-DAMAGE_RANDOM = "damageRandom"
 
 
 def valid_random(state):
@@ -327,7 +326,7 @@ def in_range(unit, pos, target):
 
 
 def strike(battle, source, target, guard=False, defense_multiplier=1):
-    maximum = hit_damage(source[ATTACK_VALUE], target[DEFENSE_VALUE] * defense_multiplier, guard)
+    maximum = hit_damage(source[ATTACK_VALUE], target[DEFENSE_VALUE], guard, defense_multiplier=defense_multiplier)
     damage = roll_attack_damage(battle, maximum)
     target["hp"] = max(0, target["hp"] - damage)
     release_broken_links(battle)
@@ -515,7 +514,7 @@ def automatic_turn(battle, actor, targets, guard=False):
         actor[AP] -= ATTACK_COST
     target, multiplier = hit_target(battle, target)
     victim = battle["units"].index(target)
-    damage = strike(battle, actor, target, target.get("guard", False) or (guard and victim == 0), multiplier)
+    damage = strike(battle, actor, target, target.get(GUARDING, False) or (guard and victim == 0), multiplier)
     record_action(battle, index, game_states.ACTION_ATTACK, victim, damage=damage)
     if actor["side"] == "ally":
         wear_support_weapon(battle, actor)

@@ -4,6 +4,7 @@ import json
 from unittest import TestCase
 from uuid import uuid4
 
+from app.postgres_game_battle_view import basic_options, skill_options
 from app.postgres_game_battle_view import action_log, attach_final_action, client_field, restore_result
 from app.postgres_game_combat import public_battle, record_action, turn
 from app.postgres_game_encounter import Action
@@ -23,6 +24,21 @@ class BattleViewTests(TestCase):
                           version=8, monsterId="story:sample", storySceneId="sample",
                           units=[self.actor, enemy], battlefield=board,
                           movementRandom=dict(seed="private", counter=0))
+
+    def test_damage_preview_preserves_random_state_and_legacy_fixed_hits(self):
+        skill = dict(skillId="sample", effect="physical_damage", apCost=1, requiredEquipment=None,
+                     minimumRange=1, maximumRange=1, powerBasisPoints=15000)
+        self.actor.update(equipment=dict(slots={}), battleSkillActions=dict(sample=skill))
+        for randomized in (False, True):
+            if randomized:
+                self.saved["damageRandom"] = dict(seed="sample", counter=7)
+            before = deepcopy(self.saved)
+            _, attacks = basic_options(self.saved, self.actor, self.actor["position"])
+            targets = skill_options(self.saved, self.actor)[0]["targets"]
+            for option, maximum in ((attacks[0], 3), (targets[0], 5)):
+                self.assertEqual(option["damage"], maximum)
+                self.assertEqual(option["minimumDamage"], 1 if randomized else maximum)
+            self.assertEqual(self.saved, before)
 
     def test_monster_names_for_player_and_spectator(self):
         from app.postgres_game_spectating import public_view

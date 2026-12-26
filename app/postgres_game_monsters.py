@@ -13,7 +13,7 @@ from app.postgres_game_movement import approach
 
 
 from app.postgres_game_inventory import catalog
-from app.postgres_game_tactics import capture_tactics, hit_target, skill_choice, skill_damage
+from app.postgres_game_tactics import DAMAGE_EFFECTS, EFFECT, SKILL_ACTIONS, capture_tactics, hit_target, skill_choice, skill_damage
 from slime_engine.geometry import grid_distance, within_range
 from slime_engine.targeting import ATTACK_RANGE, skill_range
 from app.domain.battle_footprint import POSITION
@@ -56,13 +56,13 @@ def equip_monster(unit, species, variant=None):
 def decide(battle, actor, targets):
     healing, attacks = [], {}
     ranges = [actor[ATTACK_RANGE]] if actor["basicAttackAvailable"] else []
-    for key, skill in actor["battleSkillActions"].items():
+    for key, skill in actor[SKILL_ACTIONS].items():
         if skill["apCost"] > actor["ap"]:
             continue
         weapon = actor["equipment"]["slots"].get("main_hand")
         if skill["requiredEquipment"] and (not weapon or not weapon["currentDurability"]):
             continue
-        if skill["effect"] == HEALING:
+        if skill[EFFECT] == HEALING:
             for unit in battle["units"]:
                 if unit["side"] != actor["side"] or exact_hp(unit)*2 > unit["maxHp"]*100:
                     continue
@@ -70,7 +70,7 @@ def decide(battle, actor, targets):
                 if choice:
                     amount = effective_healing(actor, skill, unit)
                     healing.append((-amount,skill["apCost"],unit["id"],key,choice))
-        elif skill["effect"] in ("physical_damage","magic_damage","physical_drain"):
+        elif skill[EFFECT] in DAMAGE_EFFECTS:
             attacks[key] = skill
             ranges.append(skill_range(skill))
     if healing:
@@ -85,7 +85,8 @@ def decide(battle, actor, targets):
     steps = grid_distance(actor[POSITION], target[POSITION])
     options = []
     if actor["basicAttackAvailable"] and actor[AP] >= ATTACK_COST and within_range(steps, *actor[ATTACK_RANGE]):
-        damage = hit_damage(actor[ATTACK_VALUE], recipient[DEFENSE_VALUE] * factor, recipient.get(GUARDING, False))
+        damage = hit_damage(actor[ATTACK_VALUE], recipient[DEFENSE_VALUE], recipient.get(GUARDING, False),
+                            defense_multiplier=factor)
         options.append((damage, ATTACK_COST, PHYSICAL_ACTIVITY, ACTION_ATTACK))
     for key,skill in attacks.items():
         if within_range(steps, *skill_range(skill)):
