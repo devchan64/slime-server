@@ -252,10 +252,11 @@ def start(player, field, monster, now):
             )
         )
         equip_monster(units[-1], species, encounter.get("skillVariantId"))
+    battle_catalog = catalog()
     battle = dict(
         id=str(uuid4()),
         format=FORMAT,
-        **battle_action_costs(catalog()),
+        **battle_action_costs(battle_catalog),
         status=BATTLE_ACTIVE,
         version=0,
         turnId=1,
@@ -271,8 +272,8 @@ def start(player, field, monster, now):
         respawnSeconds=slot["group"]["respawnSeconds"],
         startedAt=now,
     )
-    battle["equipmentWearPolicy"] = catalog()["wear"].copy()
-    initialize_movement(battle)
+    battle["equipmentWearPolicy"] = battle_catalog["wear"].copy()
+    initialize_movement(battle, catalog=battle_catalog)
     initialize_damage_random(battle)
     monster.update(state=ENGAGED_STATE, battleId=battle["id"])
     data.pop("spectatorResult", None)

@@ -27,6 +27,20 @@ class EnginePolicyInputTests(TestCase):
         for field in ("basicAttackApCost", "guardApCost"):
             self.assertEqual(prices[field], rules["actionPoints"][field])
 
+    def test_public_recovery_policy_is_saved_on_terrain_battles(self):
+        from app.item_catalog import catalog
+        from app.postgres_game_movement import initialize_movement
+
+        rules = catalog()
+        settings = rules["actionPoints"]
+        battle = dict(battlefield=dict(apCosts={}))
+        initialize_movement(battle, catalog=rules)
+        self.assertEqual(battle["recoveryBasisPoints"], settings["recoveryBasisPoints"])
+        self.assertEqual(battle["apRecoveryPolicyVersion"], 2 if settings["carryOverAp"] else 1)
+        legacy = dict(battlefield={})
+        initialize_movement(legacy, catalog=rules)
+        self.assertEqual(legacy, dict(battlefield={}))
+
     def test_growth_cost_and_scouting_share_the_same_curve(self):
         for divisor, next_cost in [(4, 25), (5, 20)]:
             self.assertEqual(growth_cost(9, divisor=divisor), next_cost)

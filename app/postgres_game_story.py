@@ -368,6 +368,7 @@ def begin_battle(db, player, field, scene, state, encounter, now, fields):
             opponent.update(story_opponent_appearance(opponent), storyOpponent=True)
             opponent["nameTranslations"] = {k: enemy[k] for k in ("ko", "en") if k in enemy}
             opponent["name"] = enemy.get("ko") or "상대"
+    battle_catalog = catalog()
     bid = str(uuid4())
     battle = {
         "id": bid,
@@ -384,11 +385,11 @@ def begin_battle(db, player, field, scene, state, encounter, now, fields):
         "storySceneId": scene,
         "storyRequest": state.current_request_id,
         "startedAt": now,
-        **battle_action_costs(catalog()),
-        "equipmentWearPolicy": catalog()["wear"].copy(),
+        **battle_action_costs(battle_catalog),
+        "equipmentWearPolicy": battle_catalog["wear"].copy(),
     }
     from app.postgres_game_movement import initialize_movement
-    initialize_movement(battle)
+    initialize_movement(battle, catalog=battle_catalog)
     deploy(db, player, battle, now, fields)
     initialize_damage_random(battle)
     db.execute(

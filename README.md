@@ -446,7 +446,7 @@ docker compose -f compose.postgres.yaml -f compose.fields.yaml up --build -d
 2. 1인 조우는 즉시 전투로 진입한다. 상태의 `battle`에 전투 맵, 유닛과 현재 턴이 들어 있다. `POST /v1/game/battle/commands`에는 새 `requestId`, `expectedVersion`(`battle.version`), `action`을 보낸다. 행동마다 `action.battleId`에 `battle.id`, `action.turnId`에 `battle.turnId`를 넣는다.
    재접속 시에도 같은 `battle`을 읽는다. `field`는 화면용 지형이고 기존 `battlefield`는 유지한다. `order[index]`가 현재 유닛이며 `tactics`는 본인 턴의 이동 경로, 공격과 스킬 대상을 담는다. `log`에는 저장된 최근 행동 최대 50건이 들어간다. 과거 기록에는 시각과 피해량이 없을 수 있다. 스토리 전투는 `storySceneId`로 구분한다.
 3. `action.type`은 목적지 이동 `MOVE`(`position`), 인접 적 기본 공격 `ATTACK`(`targetId`), 방어 `GUARD`, 턴 종료 `END_TURN`, 항복 `SURRENDER`를 지원한다. 이동 비용은 도착 칸의 지형에 따라 결정한다. 기본 공격과 방어는 전투 생성 시 `ledger/items/equipment/action-points.yaml`의 `basicAttackApCost`와 `guardApCost`를 저장한다. 현재 각각 3 AP와 1 AP이며 진행 중인 전투에는 저장된 비용을 적용한다. 스킬은 `type`을 `SKILL`로 지정하고 `battle.battleSkillActions`의 키를 `actionId`에, 대상 유닛 ID를 `targetId`에 넣는다. 예를 들어 `fire_bolt`는 4 AP를 쓴다. 장비와 사거리는 시전 시 다시 검사한다.
-   기본적으로 한 행동 뒤 동료와 적이 행동한다. 이동·공격·스킬에 `action.endTurn=false`를 지정하면 AP가 남고 적이 살아 있는 동안 같은 턴에 행동을 이어간다. 이때도 매번 새 `battle.version`을 사용한다. 새 전장에서는 다음 턴에 최대 AP의 절반(소수점 버림)을 회복한다. 같은 명령을 재시도할 때는 요청 ID와 본문을 유지한다.
+   기본적으로 한 행동 뒤 동료와 적이 행동한다. 이동·공격·스킬에 `action.endTurn=false`를 지정하면 AP가 남고 적이 살아 있는 동안 같은 턴에 행동을 이어간다. 이때도 매번 새 `battle.version`을 사용한다. 다음 턴 예상 잔액은 전투에 저장한 회복률과 이월 여부를 적용한 `nextTurnAp`에서 확인한다. 같은 명령을 재시도할 때는 요청 ID와 본문을 유지한다.
 4. 종료 후 `lastResult`에서 결과와 획득량을 조회한다. 처치한 개체별로 사냥 기록과 전리품을 정산한다. 항복 시 획득 재료 손실과 체력 감소 가능성이 있다. 패배 시 안전구간으로 귀환하고 worker가 분 단위로 HP를 회복한다. 최대 HP의 절반 이상 회복하면 이동과 조우가 가능하다.
 5. worker가 원장 대기 시간이 지난 개체를 새 인스턴스 ID로 재배치한다. 이 경로는 새 1인 전투에서 발생한 리스폰만 처리한다. 재접속 시 진행 중인 1인 전투를 이어갈 수 있다. 접속 종료만으로 자동 항복하지 않는다.
 
@@ -463,10 +463,12 @@ docker compose -f compose.postgres.yaml -f compose.fields.yaml up --build -d
 
 행동력 원장의 `apPerAttributePoint`는 신체·영성 합계 1점당 AP 증가량이다. 소수점까지 합산해 계수를 곱한 뒤 내림하고 장비 감점을 뺀 뒤 `minimumEffectiveAp`를 하한으로 적용한다. 두 값은 0 이상의 정수이며 생략하면 각각 1과 0이다.
 
+지형 비용이 있는 전투는 같은 원장의 `carryOverAp`와 `recoveryBasisPoints`를 생성 시 고정한다. 기본값은 이월 사용과 5000(50%)이다. 0~10000 사이의 정수로 회복률을 설정하며 최대 AP에 비율을 곱해 내림한 뒤 페널티를 뺀다. 회복량은 0 이상이며 이월을 끄면 잔액을 0으로 초기화한 뒤 회복한다.
+
 새 필드·스토리 전투에서는 `ledger/movement/terrain-costs.yaml`의 AP 비용과 전장 지형을 시작 시점에 저장한다. 지형 비용이 없는 기존 전투는 인접 한 칸 이동과 턴마다 AP를 모두 회복하는 방식을 유지한다.
 
 - `battle.movementOptions`에서 목적지별 `minimumApCost`, `expectedApCost`, `maximumApCost`를 확인한다. `MOVE`의 `position`에 목적지를 보내면 현재 AP만큼의 걸음 수 안에서 예상 비용이 가장 낮은 경로를 선택한다.
-- 칸마다 진입 직전에 기본 비용을 확인하고 지형에 따라 추가 비용을 추첨한다. 기본 비용을 낼 수 없으면 멈춘다. 마지막 칸에서 추가 비용으로 AP가 음수가 되면 다음 턴 회복량에서 상쇄된다. `battle.lastMovement`에 플레이어의 마지막 요청 위치, 중도 정지 여부와 칸별 차감 결과가 표시된다.
+- 칸마다 진입 직전에 기본 비용을 확인하고 지형에 따라 추가 비용을 추첨한다. 기본 비용을 낼 수 없으면 멈춘다. 이월을 사용하는 전투에서 마지막 칸의 추가 비용으로 AP가 음수가 되면 다음 턴 회복량에서 상쇄된다. `battle.lastMovement`에 플레이어의 마지막 요청 위치, 중도 정지 여부와 칸별 차감 결과가 표시된다.
 - 자동 접근은 플레이어와 대여 동료의 경우 최대 비용을, 몬스터는 예상 비용을 기준으로 경로를 고른다. 교량 상판에는 도로 비용을 적용하고 교량 옆에서 상판으로 진입할 수 없다.
 - 대형·초대형 유닛은 시작 위치와 이동 가능 여부를 2×2칸으로 검사한다. 쓰러진 유닛은 이동을 막지 않는다.
 
@@ -474,7 +476,7 @@ docker compose -f compose.postgres.yaml -f compose.fields.yaml up --build -d
 
 새 필드 전투는 `ledger/monsters/skills.yaml`의 종별 스킬을 사용한다. 조우에 `skillVariantId`가 있으면 `ledger/monsters/skill-variants.yaml`의 능력치, 스킬과 무기를 적용한다. 전투가 시작된 뒤에는 저장한 구성을 유지한다. 기존 전투와 등록되지 않은 외부 샘플 종은 기존 단일 행동을 유지한다.
 
-- 몬스터는 매 턴 AP를 회복하고 이동·공격·스킬을 반복한다. 이동에는 지형별 AP, 기본 공격에는 3 AP를 쓰며 스킬 비용은 행동 원장을 따른다. `battle.units`에서 `ap`, `maxAp`, 변형의 `monsterVariantId`를 확인할 수 있다.
+- 몬스터는 매 턴 AP를 회복하고 이동·공격·스킬을 반복한다. 이동에는 지형별 AP, 기본 공격에는 전투별 비용을 쓰며 스킬 비용은 행동 원장을 따른다. `battle.units`에서 `ap`, `maxAp`, 변형의 `monsterVariantId`를 확인할 수 있다.
 - 체력이 절반 이하인 자신이나 동료를 회복할 수 있으면 실제 회복량이 큰 행동을 우선한다. 공격할 때는 사거리까지 예상 이동 비용이 가장 낮은 대상을 고른다. 최대 피해가 대상의 남은 체력 이하인 공격 중 가장 강한 것을 선택하고, 모두 초과하면 AP 비용을 최소화한다.
 - 장검 변형은 무기가 파손되면 맨손 공격으로 전환한다. 장비 상태는 해당 전투에만 적용된다.
 - API와 worker는 같은 버전으로 갱신한다. 이번 변경에 추가 DB 권한은 필요하지 않다.

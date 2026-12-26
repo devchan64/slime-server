@@ -144,6 +144,39 @@ class BattleViewTests(TestCase):
         log = action_log(self.saved)[-1]
         self.assertEqual((log["apCost"], log["apAfter"]), (2, 0))
 
+    def test_saved_recovery_rate_matches_preview_after_catalog_change(self):
+        from app.postgres_game_movement import initialize_movement
+        from app.postgres_game_tactics import recover_ap
+
+        for carry, version, expected in [(True, 2, 1), (False, 1, 3)]:
+            rules = dict(carryOverAp=carry, recoveryBasisPoints=8000)
+            initialize_movement(self.saved, catalog=dict(actionPoints=rules))
+            rules.update(carryOverAp=not carry, recoveryBasisPoints=0)
+            self.actor.update(ap=-2, nextTurnApRecoveryPenalty=1)
+            before = deepcopy(self.saved)
+            view = public_battle(self.saved, "hero")
+            self.assertEqual(view["apRecoveryPolicyVersion"], version)
+            self.assertEqual(view["units"][0]["nextTurnAp"], expected)
+            self.assertEqual(self.saved, before)
+            recover_ap(self.actor, self.saved)
+            self.assertEqual(self.actor["ap"], expected)
+            self.assertNotIn("nextTurnApRecoveryPenalty", self.actor)
+
+    def test_invalid_recovery_does_not_replace_random_state_or_consume_penalty(self):
+        from app.postgres_game_movement import initialize_movement
+        from app.postgres_game_tactics import recover_ap
+
+        before = deepcopy(self.saved)
+        for rules in [dict(carryOverAp=1), dict(recoveryBasisPoints=True), dict(recoveryBasisPoints=10001)]:
+            with self.assertRaises(ValueError):
+                initialize_movement(self.saved, catalog=dict(actionPoints=rules))
+            self.assertEqual(self.saved, before)
+        self.actor.update(nextTurnApRecoveryPenalty=1)
+        with self.assertRaises(ValueError):
+            recover_ap(self.actor, dict(apRecoveryPolicyVersion=2, recoveryBasisPoints=-1))
+        self.assertEqual(self.actor["nextTurnApRecoveryPenalty"], 1)
+        self.assertEqual(self.actor["ap"], 5)
+
     def test_preview_and_recovery_share_balance_cap_and_one_time_penalty(self):
         from app.postgres_game_tactics import recover_ap
 

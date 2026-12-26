@@ -1,5 +1,6 @@
 """행동 선택·실행·미리보기가 공유하는 전투 행동력 계약."""
 
+from slime_engine.costs import BASIS_POINTS, recover_action_points
 from slime_engine.targeting import AP_COST as AP_COST
 from slime_engine.terrain_costs import AP as AP
 
@@ -13,6 +14,12 @@ LEGACY_GUARD_COST = 1
 MAX_AP = "maxAp"
 AP_AFTER = "apAfter"
 RECOVERY_POLICY = "apRecoveryPolicyVersion"
+RESET_BALANCE_POLICY = 1
+CARRY_OVER_POLICY = 2
+CARRY_OVER_AP = "carryOverAp"
+RECOVERY_BASIS_POINTS = "recoveryBasisPoints"
+DEFAULT_RECOVERY_RATE = 5000
+LEGACY_CARRY_RATE = 5000
 RECOVERY_PENALTY = "nextTurnApRecoveryPenalty"
 MINIMUM_AP_COST = "minimumApCost"
 MAXIMUM_AP_COST = "maximumApCost"
@@ -32,6 +39,33 @@ def battle_action_costs(catalog: dict) -> dict:
         BASIC_ATTACK_AP_COST: _positive_cost(rules.get(BASIC_ATTACK_AP_COST, ATTACK_COST)),
         GUARD_AP_COST: _positive_cost(rules.get(GUARD_AP_COST, GUARD_COST)),
     }
+
+
+def battle_recovery_settings(catalog: dict) -> dict:
+    """이월 여부는 기존 클라이언트가 읽는 정책 번호로, 회복률은 별도 값으로 저장한다."""
+    rules = catalog.get(ACTION_POINTS, {})
+    carry = rules.get(CARRY_OVER_AP, True)
+    rate = rules.get(RECOVERY_BASIS_POINTS, DEFAULT_RECOVERY_RATE)
+    if type(carry) is not bool or type(rate) is not int or not 0 <= rate <= BASIS_POINTS:
+        raise ValueError("행동력 이월 여부와 회복률을 확인하세요.")
+    return {
+        RECOVERY_POLICY: CARRY_OVER_POLICY if carry else RESET_BALANCE_POLICY,
+        RECOVERY_BASIS_POINTS: rate,
+    }
+
+
+def next_turn_ap(unit: dict, battle: dict | None = None) -> int:
+    """조회만으로 페널티를 소모하지 않는다. 미등록 버전은 이전 전투처럼 전량 회복한다."""
+    saved = battle or {}
+    policy = saved.get(RECOVERY_POLICY)
+    carry = policy == CARRY_OVER_POLICY
+    rate = BASIS_POINTS
+    if policy in (RESET_BALANCE_POLICY, CARRY_OVER_POLICY):
+        rate = saved.get(RECOVERY_BASIS_POINTS, LEGACY_CARRY_RATE if carry else BASIS_POINTS)
+    return recover_action_points(
+        unit[AP] if carry else 0, unit[MAX_AP], unit.get(RECOVERY_PENALTY, 0),
+        recovery_basis_points=rate, carry_over=carry,
+    )
 
 
 def basic_attack_cost(battle: dict) -> int:

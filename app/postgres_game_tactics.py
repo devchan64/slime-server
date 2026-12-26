@@ -27,8 +27,7 @@ from slime_engine.targeting import (
     PROTECTED_BY_ID, PROTECTING_ID, RecoveryChoice, SkillTarget, preferred_recovery, preferred_skill_target, skill_range,
 )
 from slime_engine.battle_routes import advance_unit
-from slime_engine.costs import CARRY_OVER_POLICY, recovered_ap
-from app.domain.action_points import ACTION_POINTS, AP, AP_COST, MAX_AP, RECOVERY_PENALTY, RECOVERY_POLICY
+from app.domain.action_points import ACTION_POINTS, AP, AP_COST, MAX_AP, RECOVERY_PENALTY, next_turn_ap as next_turn_ap
 from app.domain.player_precision import (
     ATTRIBUTES, ATTRIBUTE_POINT_FRACTION_SCALE, SPIRIT_ATTRIBUTE, read_attribute_hundredths,
 )
@@ -244,14 +243,6 @@ def push_destination(battle, actor, target, intended):
     steps = 3 + size_rank(actor) - size_rank(target)
 
     return advance_unit(board, target, direction, steps, blocked)
-
-
-def next_turn_ap(unit: dict, battle: dict | None = None) -> int:
-    """현재 잔액에서 턴을 마칠 때의 회복 후 AP다. 조회 시 페널티를 소모하지 않는다."""
-    penalty = unit.get(RECOVERY_PENALTY, 0)
-    policy = battle.get(RECOVERY_POLICY) if battle else None
-    balance = unit[AP] if policy == CARRY_OVER_POLICY else 0
-    return recovered_ap(balance, unit[MAX_AP], penalty, policy=policy)
 
 
 def recover_ap(unit, battle=None):

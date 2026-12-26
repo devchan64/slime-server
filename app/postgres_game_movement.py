@@ -4,12 +4,10 @@ from functools import lru_cache
 from operator import itemgetter
 from app.domain.battle_footprint import BATTLEFIELD as BATTLEFIELD
 from app.domain.battle_footprint import ID, POSITION, UNITS, SIZE_RANK as SIZE_RANK, footprint, size_rank as size_rank
-from app.domain.action_points import AP, RECOVERY_POLICY
+from app.domain.action_points import AP, battle_recovery_settings
 from app.domain.battle_stats import HP
 from slime_engine.battle_routes import AP_COSTS, battle_routes, battle_step_charge, forecast_route, occupied_cells
-from slime_engine.costs import (
-    BASIS_POINTS as SCALE, CARRY_OVER_POLICY,
-)
+from slime_engine.costs import BASIS_POINTS as SCALE
 from slime_engine.routes import best_approach, first_arrivals, path_cells
 from slime_engine.simulation import movement_roll
 from secrets import token_hex
@@ -47,10 +45,12 @@ def surface(raw: dict, *, table: TerrainCosts | None = None) -> dict:
     return battle_cost_surface(raw, version, rows, codes=CODES)
 
 
-def initialize_movement(battle):
+def initialize_movement(battle, *, catalog=None):
+    """지형 비용이 있는 전투만 회복 정책을 저장한다. 검증 실패 시 난수 상태도 만들지 않는다."""
     if AP_COSTS in battle[BATTLEFIELD]:
+        recovery = battle_recovery_settings(catalog if catalog is not None else {})
         battle[MOVEMENT_RANDOM] = dict(seed=token_hex(32), counter=0)
-        battle[RECOVERY_POLICY] = CARRY_OVER_POLICY
+        battle.update(recovery)
 
 
 def occupied(battle, actor):
