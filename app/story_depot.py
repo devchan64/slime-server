@@ -3,6 +3,8 @@ import json
 from pathlib import Path
 
 from app.rule_errors import require
+from slime_engine.geometry import bounded_neighbors
+from slime_engine.routes import visible_region
 
 PLAYBACK = "garamPlayback"
 MAZE = "eventMaze"
@@ -14,6 +16,7 @@ LOADING, EXIT = "A", "E"
 INSTANCE = "DEPOT"
 ESCAPE_INSPECT = "step-02"
 ENTRY_CELL = {key: ENTRY[key] for key in ("column", "row")}
+SIGHT_RADIUS = 3
 DIRECTIONS = {NORTH: (0, -1), SOUTH: (0, 1), EAST: (1, 0), WEST: (-1, 0)}
 ROWS = (
     "#############",
@@ -74,19 +77,19 @@ def partitions(scene, target):
 
 
 def neighbors(cell):
-    x, y = cell
-    for direction, (dx, dy) in DIRECTIONS.items():
-        if 0 <= x + dx < len(ROWS[0]) and 0 <= y + dy < len(ROWS):
-            yield direction, (x + dx, y + dy)
+    yield from bounded_neighbors(cell, len(ROWS[0]), len(ROWS), DIRECTIONS)
 
 
 def visible_cells(cell, closed, explored):
-    visible = {cell}
-    frontier = {cell}
-    for _ in range(3):
-        adjacent = {pos for origin in frontier for _, pos in neighbors(origin)}
-        frontier = {(x, y) for x, y in adjacent - visible - closed if ROWS[y][x] != WALL}
-        visible = visible | adjacent
+    """벽과 닫힌 문은 현재 시야를 막아도 이전에 탐색한 칸은 지도에 남는다."""
+    def adjacent(origin):
+        return (position for _, position in neighbors(origin))
+
+    def opaque(position):
+        x, y = position
+        return position in closed or ROWS[y][x] == WALL
+
+    visible = visible_region(cell, SIGHT_RADIUS, adjacent, opaque)
     return visible.union(map(tuple, explored))
 
 

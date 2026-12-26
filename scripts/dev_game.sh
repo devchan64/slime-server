@@ -36,11 +36,12 @@ case "${1:-}" in
     fi
     [[ -s "$DB_PASSWORD_FILE" ]] || { echo "game-db를 먼저 시작하세요."; exit 1; }
     if [[ ! -x "$python" ]]; then python3 -m venv .venv; fi
+    (cd vendor && sha256sum -c SHA256SUMS)
     "$python" -m pip install -r requirements.txt -r requirements-postgres.txt
     "$python" -m app.content_release
     "$python" -m app.story_release --assets "$SLIME_STORY_ASSET_ROOT"
     "$python" -m app.dev_game_setup
-    sha256sum requirements.txt requirements-postgres.txt > "$secrets/ready.tmp"
+    sha256sum requirements.txt requirements-postgres.txt vendor/SHA256SUMS vendor/slime_engine-*.whl > "$secrets/ready.tmp"
     mv "$secrets/ready.tmp" "$secrets/ready"
     ;;
   api|worker)

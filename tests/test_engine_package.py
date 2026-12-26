@@ -1,29 +1,49 @@
 """공개 배포본의 엔진과 기존 Python 호출 경로를 검사한다."""
 
+from hashlib import sha256
+from importlib.metadata import distribution
 from pathlib import Path
-from shutil import copyfile, copytree
-from tempfile import TemporaryDirectory
+from zipfile import ZipFile
 from unittest import TestCase
 
+import slime_engine
+
 from app.domain import battle_footprint, rewards
-from scripts.verify_engine import LOCK, PACKAGE, ROOT, verify
 from slime_core import battle_footprint as legacy_footprint
 from slime_core import movement, rewards as legacy_rewards
 from slime_engine import geometry, terrain
 
 
-class EnginePackageTests(TestCase):
-    def test_pinned_snapshot(self):
-        verify(ROOT)
+ROOT = Path(__file__).resolve().parents[1]
+VENDOR = ROOT / "vendor"
+PACKAGE = "slime_engine"
+DISTRIBUTION = "slime-engine"
+CHECKSUMS = VENDOR / "SHA256SUMS"
+REQUIREMENTS = ROOT / "requirements.txt"
 
-    def test_changed_snapshot_is_rejected(self):
-        with TemporaryDirectory() as directory:
-            root = Path(directory)
-            copyfile(ROOT / LOCK, root / LOCK)
-            package = copytree(ROOT / PACKAGE, root / PACKAGE)
-            (package / "geometry.py").write_text("", encoding="utf-8")
-            with self.assertRaisesRegex(ValueError, "geometry.py"):
-                verify(root)
+
+class EnginePackageTests(TestCase):
+    def test_only_pinned_wheel_is_distributed(self):
+        digest, filename = CHECKSUMS.read_text(encoding="ascii").split()
+        wheel = VENDOR / filename
+        self.assertEqual(list(VENDOR.glob("*.whl")), [wheel])
+        self.assertEqual(sha256(wheel.read_bytes()).hexdigest(), digest)
+        self.assertIn(f"./vendor/{filename}", REQUIREMENTS.read_text().splitlines())
+        self.assertFalse(list((ROOT / PACKAGE).rglob("*.py")))
+
+    def test_imports_match_installed_wheel(self):
+        installed = distribution(DISTRIBUTION)
+        self.assertEqual(slime_engine.__version__, installed.version)
+        directory = installed.locate_file(PACKAGE).resolve()
+        self.assertEqual(Path(slime_engine.__file__).resolve().parent, directory)
+        wheel = VENDOR / f"{PACKAGE}-{installed.version}-py3-none-any.whl"
+        with ZipFile(wheel) as archive:
+            sources = {name for name in archive.namelist() if name.endswith(".py")}
+            self.assertIn("slime_engine/__init__.py", sources)
+            actual = {path.relative_to(directory.parent).as_posix() for path in directory.rglob("*.py")}
+            self.assertEqual(actual, sources)
+            for name in sources:
+                self.assertEqual(installed.locate_file(name).read_bytes(), archive.read(name), name)
 
     def test_compatibility_imports(self):
         self.assertIs(movement.grid_distance, geometry.grid_distance)

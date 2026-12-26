@@ -2,7 +2,7 @@
 
 문서 버전: main
 
-공개 샘플 월드에서 계정을 만들고 이동·전투·탐사를 할 수 있다. `app/`의 API가 로그인과 플레이어별 권한을 확인하고 worker가 탐사 보상을 정산한다. 두 프로세스는 같은 SQLite 파일을 사용한다. 격자와 전투 계산은 `slime_engine/`, 서버 게임 규칙은 `app/domain/`에 있다.
+공개 샘플 월드에서 계정을 만들고 이동·전투·탐사를 할 수 있다. `app/`의 API가 로그인과 플레이어별 권한을 확인하고 worker가 탐사 보상을 정산한다. 두 프로세스는 같은 SQLite 파일을 사용한다. 격자와 전투 계산은 `slime_engine`, 서버 게임 규칙은 `app/domain/`에 있다.
 
 ## 실행 환경 선택
 
@@ -22,7 +22,7 @@
 | 조회와 복구 | `app/application/player_view.py`의 `snapshot`, `app/application/save_slots.py`의 `lock_approved_restore_payload` | 공개 상태와 복구 자료는 별도로 만든다. 승인된 복구 자료를 잠그는 함수는 재산을 변경하지 않는다. |
 | 주기 작업 | `app/postgres_worker.py`의 `run`, `app/application/worker_jobs.py`의 `advance_channel` | 선점한 작업의 임대와 채널 버전을 확인한다. 실패하면 해당 트랜잭션만 되돌린다. |
 
-서버 도메인은 표준 라이브러리와 `slime_engine/`만 사용한다. `slime_core/`는 기존 Python 호출 경로를 유지한다. HP와 능력치의 원본은 0.01 단위이며 정수 프로필의 초기 HP는 `starting_health`로 계산한다. `app/application/`은 처리 순서를 정하고 `app/repositories/`는 호출자가 연 연결을 사용한다. 같은 명령의 상태·영수증·이벤트를 따로 커밋하지 않는다.
+서버 도메인은 표준 라이브러리와 `slime_engine`만 사용한다. `slime_core/`는 기존 Python 호출 경로를 유지한다. HP와 능력치의 원본은 0.01 단위이며 정수 프로필의 초기 HP는 `starting_health`로 계산한다. `app/application/`은 처리 순서를 정하고 `app/repositories/`는 호출자가 연 연결을 사용한다. 같은 명령의 상태·영수증·이벤트를 따로 커밋하지 않는다.
 
 재전송 규칙을 변경할 때는 요청 필드 순서와 기본값 생략 여부를 먼저 확인한다. 이동과 전투는 저장한 응답을 돌려준다. 파티와 관전은 같은 요청인지 확인한 뒤 최신 상태를 조회한다. 대리 사냥은 일반 명령이 정리된 뒤에도 별도 영수증을 조회한다.
 
@@ -132,6 +132,7 @@ docker compose exec api python -m app.community_accounts /var/lib/slime/world.sq
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
+(cd vendor && sha256sum -c SHA256SUMS)
 python3 -m pip install -r requirements.txt
 mkdir -p -m 700 .local
 export SLIME_DATABASE_PATH="$PWD/.local/community.sqlite3"
@@ -626,6 +627,6 @@ PostgreSQL 필드 캐릭터의 현지 시민권과 도시 에셋이 필요하다
 
 격자 좌표·방향·점유 셀, 교량과 경로 탐색, 전투 배치와 피해 추첨의 원본은 공개 `slime-engine` 저장소의 `python/slime_engine/`이다. 체급·체력·보상은 서버 도메인이 결정한다. 서버는 지형 원장을 읽고 이동 비용을 정하며 추첨 순번과 결과를 함께 저장한다.
 
-서버에는 Python 엔진 1.0.0의 소스와 라이선스가 포함된다. 별도 저장소나 pip 설치 없이 사용할 수 있다. `python scripts/verify_engine.py`는 `slime-engine.lock.json`과 파일 목록, SHA-256, 버전을 대조한다. community와 postgres-game 이미지도 빌드 중 이 검사를 실행한다.
+서버 루트에서 설치한다. `requirements.txt`는 `vendor/`에 포함된 Wheel을 직접 지정한다. 엔진 저장소나 별도 패키지 인덱스가 필요하지 않다. 다른 Python 의존성은 기존처럼 pip로 설치한다. Docker와 개발 환경 setup은 설치 전 `vendor/SHA256SUMS`로 Wheel을 검증한다.
 
-엔진을 갱신할 때는 원본 저장소에서 Python 테스트와 `npm test`를 통과한 버전으로 `python/export_snapshot.py`를 실행한다. 출력의 `slime_engine/` 디렉터리와 `slime-engine.lock.json`을 함께 교체한다. 폐기된 파일이 남지 않았는지 검사하고 서버 일반 테스트와 `bash scripts/test_postgres.sh`를 실행한다. 기존 호출 경로는 `slime_core/`에서 다시 내보내며 새 코드에서는 계산을 소유한 모듈을 직접 가져온다.
+엔진을 변경할 때는 원본 저장소의 배포 절차에 따라 `python/build_wheel.py`를 실행한다. 검증된 Wheel 한 개와 SHA256SUMS를 함께 교체하고 requirements.txt의 파일명을 맞춘다. 가상환경에 다시 설치한 뒤 `python -m unittest discover -s tests`와 `bash scripts/test_postgres.sh`를 실행한다. `slime_core`는 기존 호출용으로 유지하며 새 코드에서는 소유 모듈을 직접 가져온다.

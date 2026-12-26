@@ -6,12 +6,18 @@ from importlib.util import resolve_name
 from pathlib import Path
 from unittest import TestCase
 
+import slime_engine
+
 SERVER_ROOT = Path(__file__).resolve().parents[1]
 ENGINE_PACKAGE = "slime_engine"
 COMPAT_PACKAGE = "slime_core"
 SERVER_PACKAGE = "app"
 DOMAIN_PACKAGE = "app.domain"
-SERVER_PACKAGES = (ENGINE_PACKAGE, COMPAT_PACKAGE, SERVER_PACKAGE)
+PACKAGE_ROOTS = {
+    ENGINE_PACKAGE: Path(slime_engine.__file__).resolve().parent,
+    COMPAT_PACKAGE: SERVER_ROOT / COMPAT_PACKAGE,
+    SERVER_PACKAGE: SERVER_ROOT / SERVER_PACKAGE,
+}
 DATABASE_DRIVERS = {"psycopg", "sqlite3"}
 HTTP_FRAMEWORKS = {"fastapi", "starlette", "uvicorn"}
 APPLICATION_PREFIX = "app.application."
@@ -20,9 +26,9 @@ REPOSITORY_PREFIX = "app.repositories."
 
 def read_module_sources() -> dict[str, Path]:
     modules = {}
-    for package in SERVER_PACKAGES:
-        for path in (SERVER_ROOT / package).rglob("*.py"):
-            name = ".".join(path.relative_to(SERVER_ROOT).with_suffix("").parts)
+    for root in PACKAGE_ROOTS.values():
+        for path in root.rglob("*.py"):
+            name = ".".join(path.relative_to(root.parent).with_suffix("").parts)
             modules[name.removesuffix(".__init__")] = path
     return modules
 

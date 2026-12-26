@@ -13,7 +13,8 @@ CMD ["python", "-m", "app.db"]
 FROM postgres-migrate AS postgres-auth
 USER root
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+COPY vendor/ ./vendor/
+RUN (cd vendor && sha256sum -c SHA256SUMS) && pip install --no-cache-dir -r requirements.txt
 COPY --chmod=644 app/community_accounts.py app/runtime_options.py app/login_credentials.py app/account_ownership.py app/rule_errors.py app/rule_codes.py app/postgres_accounts.py app/postgres_auth_api.py ./app/
 USER slime
 EXPOSE 18080
@@ -31,10 +32,6 @@ COPY ledger/story/garam-main.json ./ledger/story/
 COPY map-data.lock.yaml .
 RUN python -m app.story_release
 COPY app/domain/*.py ./app/domain/
-COPY slime_engine/ ./slime_engine/
-COPY slime-engine.lock.json ./
-COPY scripts/verify_engine.py ./scripts/
-RUN python scripts/verify_engine.py
 COPY slime_core/ ./slime_core/
 COPY --chmod=644 slime_core/*.py ./slime_core/
 COPY config/ ./config/
@@ -47,14 +44,11 @@ CMD ["python", "-m", "uvicorn", "app.postgres_game_api:create_game_api", "--fact
 FROM base AS community
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 SLIME_DATABASE_PATH=/var/lib/slime/world.sqlite3
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt && useradd --system --uid 10001 slime && install -d -o slime /var/lib/slime
+COPY vendor/ ./vendor/
+RUN (cd vendor && sha256sum -c SHA256SUMS) && pip install --no-cache-dir -r requirements.txt && useradd --system --uid 10001 slime && install -d -o slime /var/lib/slime
 COPY LICENSE ./LICENSE
 COPY app/__init__.py app/channel_addresses.py app/runtime_options.py app/login_credentials.py app/config_documents.py app/community_*.py app/world_table.py app/game_ledger.py ./app/
 COPY app/domain/*.py ./app/domain/
-COPY slime_engine/ ./slime_engine/
-COPY slime-engine.lock.json ./
-COPY scripts/verify_engine.py ./scripts/
-RUN python scripts/verify_engine.py
 COPY slime_core/ ./slime_core/
 COPY config/ ./config/
 COPY ledger/ ./ledger/

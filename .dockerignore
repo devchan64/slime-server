@@ -163,11 +163,7 @@ app/repositories/**
 !app/domain/
 app/domain/**
 !app/domain/*.py
-!slime_engine/
-slime_engine/**
-!slime_engine/*.py
-!slime_engine/LICENSE
-!slime-engine.lock.json
-!scripts/
-scripts/**
-!scripts/verify_engine.py
+!vendor/
+vendor/**
+!vendor/slime_engine-*.whl
+!vendor/SHA256SUMS

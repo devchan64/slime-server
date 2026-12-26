@@ -12,8 +12,9 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from app.battle_damage import roll_attack_damage
 from app.postgres_game_inventory import catalog
 from app.domain.battle_footprint import footprint, size_rank
-from app.postgres_game_movement import can_step, occupied
-from slime_engine.geometry import distance, point
+from app.postgres_game_movement import BATTLEFIELD, POSITION, can_step, occupied
+from slime_engine.geometry import cardinal_step, distance, point
+from slime_engine.terrain import advance_straight
 from slime_engine.combat import resolve_hit_damage
 from app.domain.player_precision import read_attribute_hundredths
 
@@ -189,27 +190,21 @@ def skill_choice(battle, actor, rule):
 
 
 def push_destination(battle, actor, target, intended):
-    board = battle["battlefield"]
-    origin = target["position"]
-    x, y = point(actor["position"])
-    aim_x, aim_y = point(intended["position"])
-    dx, dy = aim_x - x, aim_y - y
-    if abs(dx) + abs(dy) != 1:
+    """의도한 상대의 방향으로 실제 피격자를 밀며 체급 차이로 거리를 정한다."""
+    board = battle[BATTLEFIELD]
+    origin = target[POSITION]
+    direction = cardinal_step(actor[POSITION], intended[POSITION])
+    if direction is None:
         return origin
     blocked = occupied(battle, target)
-    position = origin
-    for _ in range(3 + size_rank(actor) - size_rank(target)):
-        x, y = point(position)
-        nx, ny = x + dx, y + dy
-        if not (0 <= nx < board["columns"] and 0 <= ny < board["rows"]):
-            break
-        step = dict(column=nx, row=ny)
-        if footprint(target, step, board) & blocked:
-            break
-        if not can_step(board,position,step):
-            break
-        position = step
-    return position
+    steps = 3 + size_rank(actor) - size_rank(target)
+
+    def can_enter(current, destination):
+        if footprint(target, destination, board) & blocked:
+            return False
+        return can_step(board, current, destination)
+
+    return advance_straight(origin, direction, steps, board, can_enter)
 
 
 def recover_ap(unit, battle=None):

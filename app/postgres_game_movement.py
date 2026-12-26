@@ -4,13 +4,13 @@ from functools import lru_cache
 from app.domain.battle_footprint import SIZE_RANK as SIZE_RANK, footprint, size_rank
 from slime_engine.routes import weighted_routes
 from slime_engine.simulation import movement_roll
-from slime_engine.terrain import enumerate_bridge_cells, permits_bridge_edge
+from slime_engine.terrain import contains, enumerate_bridge_cells, permits_bridge_edge
 from secrets import token_hex
 
 import yaml
 
 from app.content_release import collect
-from slime_engine.geometry import point, distance
+from slime_engine.geometry import cardinal_step, distance, point
 from app.rule_errors import require
 from slime_engine.facing import movement_facings
 
@@ -76,13 +76,13 @@ def initialize_movement(battle):
 
 
 def can_step(board, start, end):
-    x,y = point(start)
-    a,b = point(end)
-    if abs(x-a)+abs(y-b) != 1 or not (0 <= a < board["columns"] and 0 <= b < board["rows"]):
+    if cardinal_step(start, end) is None or not contains(board, end):
         return False
     for cells in board.get("bridges", []):
         if not permits_bridge_edge(start, end, cells):
             return False
+    x, y = point(start)
+    a, b = point(end)
     diff = abs(board["elevations"][y][x] - board["elevations"][b][a])
     if board.get("terrainMovementVersion", 2) == 2:
         return diff <= 1
