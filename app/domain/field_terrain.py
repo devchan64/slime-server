@@ -6,6 +6,7 @@ from .battle_footprint import HUGE, LARGE
 from .vitality import SAFE_RADIUS, START_POINT
 
 TERRAIN = "terrain"
+ROAD = "road"
 MOVEMENT_VERSION = "terrainMovementVersion"
 RAMP_MOVEMENT = 1
 HEIGHT_MOVEMENT = 2

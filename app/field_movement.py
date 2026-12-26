@@ -17,13 +17,12 @@ from slime_engine.terrain import (
 )
 from app.rule_errors import require
 from app.domain import game_states
-from app.domain.field_terrain import HEIGHT_MOVEMENT, MOVEMENT_VERSION, RAMP_MOVEMENT, TERRAIN, overlaps_safe_zone
+from app.domain.field_terrain import HEIGHT_MOVEMENT, MOVEMENT_VERSION, RAMP_MOVEMENT, ROAD, TERRAIN, overlaps_safe_zone
 from app.domain.vitality import SPAWN
 from slime_engine.facing import DOWN, FACING_VECTORS, LEFT, RIGHT, UP, facing_toward
 
 CELLS = "cells"
 EDGES = "edges"
-ROAD = "road"
 ROAM_ORDER = (UP, RIGHT, DOWN, LEFT)
 TURN = "turn"
 

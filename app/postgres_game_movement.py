@@ -9,23 +9,23 @@ from slime_engine.costs import (
 from slime_engine.routes import best_approach, first_arrivals, path_cells, weighted_routes
 from slime_engine.simulation import movement_roll
 from slime_engine.terrain import (
-    BRIDGES, ELEVATIONS, contains, enumerate_bridge_cells, grid_height, permits_bridge_edge,
-    permits_elevation_change,
+    BRIDGES, ELEVATION, ELEVATIONS, contains, enumerate_bridge_cells, grid_height, is_bridge_span,
+    permits_bridge_edge, permits_elevation_change,
 )
-from app.domain.field_terrain import HEIGHT_MOVEMENT, MOVEMENT_VERSION
+from app.domain.field_terrain import HEIGHT_MOVEMENT, MOVEMENT_VERSION, ROAD, TERRAIN
 from secrets import token_hex
 
 import yaml
 
 from app.content_release import collect
 from slime_engine.spawn import find_placement
-from slime_engine.geometry import BLOCKED, cardinal_step, point
+from slime_engine.geometry import BLOCKED, END, START, cardinal_step, point
 from app.rule_errors import require
 from slime_engine.facing import movement_facings
 
 
 # 필드와 전투에서 r, e 코드의 의미가 다르다.
-CODES = dict(g="grass", d="dew", f="flowers", p="road", r="boulder", t="wall", w="water",
+CODES = dict(g="grass", d="dew", f="flowers", p=ROAD, r="boulder", t="wall", w="water",
              a="ash", b="boulder", v="gravel", l="leaf-litter", m="moss", u="mud", c="paving",
              e="reed-bed", s="stone", y="wall", x="wall", h="shallow-water", q="deep-water",
              k="cactus", R="dry-soil-branches", A="wind-swept-grass", B="upland-grass-earth",
@@ -57,24 +57,27 @@ def costs():
     return raw["version"], rows
 
 
-def surface(raw):
+def surface(raw: dict) -> dict:
+    """전장 사본의 상판에만 도로와 고도를 덮어쓴다. 인접한 양 끝만 있는 과거 교량도 유지한다."""
     version, rows = costs()
-    tiles = [[CODES[code] for code in line] for line in raw["terrain"]]
-    heights = [[int(v) for v in line] for line in raw[ELEVATIONS]]
+    tiles = [[CODES[code] for code in line] for line in raw[TERRAIN]]
+    heights = [[int(value) for value in line] for line in raw[ELEVATIONS]]
     bridges = []
     for bridge in raw.get(BRIDGES, []):
-        x, y = point(bridge["start"])
-        a, b = point(bridge["end"])
-        if (x == a) == (y == b):
+        if not is_bridge_span(point(bridge[START]), point(bridge[END]), require_deck=False):
             raise ValueError("교량의 시작점과 끝점을 확인하세요.")
         cells = enumerate_bridge_cells(bridge)
         bridges.append(cells)
         for cell in cells[1:-1]:
-            col, row = point(cell)
-            tiles[row][col] = "road"
-            heights[row][col] = bridge["elevation"]
-    blocked = [dict(column=x, row=y) for y,line in enumerate(tiles) for x,t in enumerate(line)
-               if rows[t] is None]
+            column, row = point(cell)
+            tiles[row][column] = ROAD
+            heights[row][column] = bridge[ELEVATION]
+    blocked = [
+        dict(column=column, row=row)
+        for row, line in enumerate(tiles)
+        for column, tile in enumerate(line)
+        if rows[tile] is None
+    ]
     return dict(tiles=tiles, bridges=bridges, elevations=heights, blocked=blocked, costVersion=version,
                 apCosts={tile: rows[tile] for line in tiles for tile in line})
 
