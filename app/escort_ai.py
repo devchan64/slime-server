@@ -1,15 +1,12 @@
 """전투에 저장된 사거리·스킬·지형만으로 호위자의 다음 한 행동을 예측한다."""
 from dataclasses import dataclass
 from fractions import Fraction
-from typing import NamedTuple
-from itertools import accumulate
-from math import prod
 
 from app import story_companions as companions
 from app.postgres_game_movement import SCALE, approach, routes
 from app.postgres_game_tactics import adjacent, exact_hp, skill_choice, skill_damage
-from slime_engine.geometry import distance, point
-from slime_engine.combat import resolve_hit_damage
+from slime_engine.geometry import grid_distance
+from slime_engine.combat import Risk as Risk, damage_risk as damage_risk, resolve_hit_damage
 
 HALF_HEALTH = Fraction(1, 2)
 PROTECT = "protect"
@@ -32,13 +29,8 @@ class EscortStep:
     position: dict
 
 
-class Risk(NamedTuple):
-    expected: Fraction
-    knockout: Fraction
-
-
 def gap(a, b):
-    return distance(point(a), point(b))
+    return grid_distance(a, b)
 
 
 def health_ratio(unit):
@@ -59,21 +51,6 @@ def attack_options(enemy):
         if skill.get("requiresFeedingAnatomy") and not enemy.get("feedingAnatomy"):
             continue
         yield skill["minimumRange"], skill["maximumRange"], skill
-
-
-def damage_risk(caps: list[int], hp: int, randomized: bool) -> Risk:
-    # 각 적이 한 번씩 공격한다고 보고 생존하는 피해 합계의 경우의 수만 누적한다.
-    if not randomized:
-        return Risk(Fraction(sum(caps)), Fraction(sum(caps) >= hp))
-    expected = Fraction(sum(caps) + len(caps), 2)
-    if sum(caps) < hp or len(caps) >= hp:
-        return Risk(expected, Fraction(len(caps) >= hp))
-    counts = [1]
-    for cap in caps:
-        prefix = list(accumulate(counts, initial=0))
-        counts = [prefix[min(i, len(counts))] - prefix[max(0, i - cap)]
-                  for i in range(min(hp, len(counts) + cap))]
-    return Risk(expected, 1 - Fraction(sum(counts), prod(caps)))
 
 
 def damage_cap(enemy, options, victim, multiplier):

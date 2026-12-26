@@ -5,6 +5,7 @@ import secrets
 
 from app import rule_codes
 from app.postgres_game_points import recover
+from slime_engine.costs import BASE_COST, BASIS_POINTS, roll_extra_cost
 from slime_engine.geometry import distance, point
 from slime_engine.terrain import (
     RAMPS, connects_ramp, contains,
@@ -60,11 +61,9 @@ def charge(field, name, data, pos, now, request_id):
     require(cost, rule_codes.UNREACHABLE, "통행할 수 없는 지형입니다.")
     recover(data, now)
     before = data["fp"]
-    require(before >= cost["baseCost"], rule_codes.INSUFFICIENT_FP, "이동 FP가 부족합니다.")
-    chance = cost["extraChanceBasisPoints"]
-    roll = secrets.randbelow(10000) if chance else None
-    extra = cost["extraCost"] if chance and roll < chance else 0
-    data["fp"] -= cost["baseCost"] + extra
+    require(before >= cost[BASE_COST], rule_codes.INSUFFICIENT_FP, "이동 FP가 부족합니다.")
+    roll, extra = roll_extra_cost(cost, lambda: secrets.randbelow(BASIS_POINTS))
+    data["fp"] -= cost[BASE_COST] + extra
     data["lastMovementCost"] = dict(
         cost,
         roll=roll,

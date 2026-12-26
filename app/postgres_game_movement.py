@@ -2,6 +2,9 @@
 from app import rule_codes
 from functools import lru_cache
 from app.domain.battle_footprint import POSITION, UNITS, SIZE_RANK as SIZE_RANK, footprint, size_rank
+from slime_engine.costs import (
+    BASIS_POINTS as SCALE, BASE_COST, CHANCE, EXTRA_COST, forecast_path, forecast_step, roll_extra_cost,
+)
 from slime_engine.routes import weighted_routes
 from slime_engine.simulation import movement_roll
 from slime_engine.terrain import (
@@ -27,13 +30,11 @@ CODES = dict(g="grass", d="dew", f="flowers", p="road", r="boulder", t="wall", w
              C="upland-rock-grass", D="golden-grain-field", E="tilled-furrows", F="farm-embankment",
              G="fallen-orchard-fruit", H="dirt-road", I="stone-road", J="fractured-bedrock",
              K="angular-quarry-scree")
-SCALE = 10000
 SEED = "seed"
 COUNTER = "counter"
 AP_COSTS = "apCosts"
-CHANCE = "extraChanceBasisPoints"
-BASE_COST = "baseCost"
-EXTRA_COST = "extraCost"
+TILES = "tiles"
+AP = "ap"
 BATTLEFIELD = "battlefield"
 MOVEMENT_RANDOM = "movementRandom"
 SIDE = "side"
@@ -107,7 +108,7 @@ def occupied(battle, actor):
 
 def cost_at(board, pos):
     x, y = point(pos)
-    return board[AP_COSTS][board["tiles"][y][x]]
+    return board[AP_COSTS][board[TILES][y][x]]
 
 
 def routes(battle, actor, *, limit=None, conservative=False):
@@ -120,11 +121,9 @@ def routes(battle, actor, *, limit=None, conservative=False):
             return None
         if AP_COSTS not in board:
             return SCALE
-        rule = cost_at(board, destination)
-        chance = rule[CHANCE]
-        # 아군의 보수적 경로는 추가 비용이 발생할 수 있으면 전액을 확보한다.
-        factor = SCALE if conservative and chance else chance
-        return SCALE * rule[BASE_COST] + factor * rule[EXTRA_COST]
+        forecast = forecast_step(cost_at(board, destination))
+        # 보수적 경로는 최악의 비용을 확보한다. 두 값은 같은 배율의 정수다.
+        return forecast.maximum * SCALE if conservative else forecast.weighted
 
     yield from weighted_routes(actor[POSITION], step_cost, limit=limit)
 
@@ -144,7 +143,7 @@ def approach(battle, actor, targets, ranges):
 
 
 def path_to(battle, actor, dest):
-    limit = actor.get("ap",1) if MOVEMENT_RANDOM in battle else 1
+    limit = actor.get(AP, 1) if MOVEMENT_RANDOM in battle else 1
     for _, pos, path in routes(battle,actor,limit=limit):
         if pos == dest and path:
             return [dict(column=x,row=y) for x,y in path]
@@ -164,17 +163,15 @@ def move(battle, actor, dest):
     traversed = []
     charges = []
     for cell in path:
-        if "ap" in actor:
-            if actor["ap"] < 1:
+        if AP in actor:
+            if actor[AP] < 1:
                 break
             cost = 1
             if MOVEMENT_RANDOM in battle:
-                rule = cost_at(board,cell)
-                chance = rule[CHANCE]
-                if chance and draw(battle[MOVEMENT_RANDOM]) < chance:
-                    cost += rule[EXTRA_COST]
-            actor["ap"] -= cost
-            charges.append(dict(position=cell, cost=cost, balanceAfter=actor["ap"]))
+                _, extra = roll_extra_cost(cost_at(board, cell), lambda: draw(battle[MOVEMENT_RANDOM]))
+                cost += extra
+            actor[AP] -= cost
+            charges.append(dict(position=cell, cost=cost, balanceAfter=actor[AP]))
         traversed.append(cell.copy())
         actor[POSITION] = cell
         if actor.get("protectingId") or actor.get("protectedById"):
@@ -214,15 +211,15 @@ def fit_spawns(battle):
 def preview(battle, actor):
     board = battle[BATTLEFIELD]
     result = {}
-    for _, pos, path in routes(battle, actor, limit=actor["ap"]):
+    for _, pos, path in routes(battle, actor, limit=actor[AP]):
         if not path or point(pos) in result:
             continue
-        rules = [board[AP_COSTS][board["tiles"][y][x]] for x,y in path]
-        result[point(pos)] = dict(position=pos,
-            minimumApCost=sum(r[BASE_COST] + (r[EXTRA_COST] if r[CHANCE] == SCALE else 0)
-                              for r in rules),
-            maximumApCost=sum(r[BASE_COST] + (r[EXTRA_COST] if r[CHANCE] else 0)
-                              for r in rules),
-            expectedApCost=sum(r[BASE_COST]*SCALE + r[CHANCE]*r[EXTRA_COST]
-                               for r in rules)/SCALE)
+        rules = (board[AP_COSTS][board[TILES][y][x]] for x, y in path)
+        forecast = forecast_path(rules)
+        result[point(pos)] = dict(
+            position=pos,
+            minimumApCost=forecast.minimum,
+            maximumApCost=forecast.maximum,
+            expectedApCost=forecast.weighted / SCALE,
+        )
     return list(result.values())
