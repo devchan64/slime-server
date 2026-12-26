@@ -10,18 +10,17 @@ from app.content_release import collect
 from app.monster_profiles import profiles
 from app.postgres_game_inventory import catalog
 from app.postgres_game_points import recover
-from app.domain.player_precision import GROWTH_COST_DIVISOR
+from app.domain.player_precision import total_growth_cost
 from app.domain.field_terrain import CELLS
 from app.hunt_drops import MATERIALS, MATERIAL_ID
 from app.player_rest import PENDING
-from slime_engine.costs import cumulative_growth_cost
 from app.postgres_game_scouting_history import (
     read_scouting_repeat_attempts,
     record_scouting_attempt_result,
 )
 from slime_engine.geometry import COLUMN, ROW, grid_distance, point
 from slime_engine.field_encounter import (
-    count_band, exploration_chance, exploration_range, risk_grade,
+    BASE_RANGE, RANGE_PER_LEVEL, count_band, exploration_chance, exploration_range, risk_grade,
     scouting_chance, scouting_range, within_field_range,
 )
 from app.domain.battle_footprint import POSITION
@@ -67,6 +66,11 @@ COUNT_BAND = "countBand"
 COUNT_MINIMUMS = "countBandMinimums"
 
 
+EXPLORATION_LEDGER = "exploration.yaml"
+SCOUTING_LEDGER = "scouting.yaml"
+DEFAULT_EXPLORATION_RANGE = {BASE_RANGE: 1, RANGE_PER_LEVEL: 1}
+
+
 @lru_cache(maxsize=1)
 def rules():
     files = collect()
@@ -77,7 +81,8 @@ def rules():
     risk = read("scouting-risk.yaml")
     skills = catalog()["skillIndex"]["includes"]["skills"]
     initial = {key: int(read(skills[key])["initial"]) for key in risk["skillIds"]}
-    return read("exploration.yaml"), read("scouting.yaml"), risk, initial
+    exploration = {**DEFAULT_EXPLORATION_RANGE, **read(EXPLORATION_LEDGER)}
+    return exploration, read(SCOUTING_LEDGER), risk, initial
 
 
 def safe(field, position):
@@ -148,7 +153,7 @@ def explore(data, field, pos, kind, now):
 
 
 def cumulative(level: int) -> int:
-    return cumulative_growth_cost(level, divisor=GROWTH_COST_DIVISOR)
+    return total_growth_cost(level)
 
 
 def combat_points(data):

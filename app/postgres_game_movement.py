@@ -61,9 +61,13 @@ def occupied(battle, actor):
 
 
 def routes(battle, actor, *, limit=None, conservative=False):
-    """남은 걸음 수 안에서 도달 가능한 경로를 선택한 비용 기준으로 탐색한다."""
+    """AP 전투는 기본 비용 합을 제한한다. 장거리 접근은 첫 칸만 현재 AP로 검사한다."""
+    uses_ap = MOVEMENT_RANDOM in battle
     yield from battle_routes(
-        battle[BATTLEFIELD], actor, occupied(battle, actor), limit=limit, conservative=conservative,
+        battle[BATTLEFIELD], actor, occupied(battle, actor), conservative=conservative,
+        limit=None if uses_ap else limit,
+        base_ap_budget=limit if uses_ap else None,
+        first_step_ap=actor.get(AP) if uses_ap and limit is None else None,
     )
 
 

@@ -2,14 +2,16 @@
 
 from fractions import Fraction
 from unittest import TestCase
+from unittest.mock import patch
 
-from slime_engine.costs import cumulative_growth_cost, growth_cost
+from slime_engine.costs import GrowthCurve, cumulative_growth_cost, growth_cost
 from slime_engine.escort import DamageCaps, guard_risks
 from slime_engine.field_encounter import exploration_chance, exploration_range, scouting_range
 from slime_engine.production import MaterialScore, QualitySlot, production_quality
 from slime_engine.recovery import recovery_window
 from slime_engine.targeting import SkillTarget, preferred_skill_target
 
+from app.domain import player_precision
 from app.domain.player_precision import GROWTH_COST_DIVISOR
 from app.postgres_game_observation import cumulative
 from app.postgres_game_tactics import skill_damage
@@ -22,6 +24,11 @@ class EnginePolicyInputTests(TestCase):
             total = sum(growth_cost(index, divisor=divisor) for index in range(10))
             self.assertEqual(cumulative_growth_cost(10, divisor=divisor), total)
         self.assertEqual(cumulative(10), cumulative_growth_cost(10, divisor=GROWTH_COST_DIVISOR))
+
+    def test_linear_growth_changes_payment_and_scouting_together(self):
+        with patch.object(player_precision, "GROWTH_CURVE", GrowthCurve.LINEAR):
+            self.assertEqual(player_precision.growth_cost(9), 10)
+            self.assertEqual(cumulative(10), 55)
 
     def test_level_table_changes_the_range_at_the_inclusive_boundary(self):
         for unlock, expected in [(3, 6), (4, 2)]:

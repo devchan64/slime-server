@@ -2,7 +2,6 @@
 from operator import itemgetter
 from slime_engine.targeting import ATTACK_RANGE, PROTECTED_BY_ID, PROTECTING_ID, in_attack_range, preferred_target
 from app.domain.action_points import AP, AP_COST, ATTACK_COST, RECOVERY_PENALTY
-from slime_engine.costs import BATTLE_STEP_AP
 from app.domain.battle_footprint import APPEARANCE, ID, POSITION, UNITS
 from app.domain.battle_stats import (
     BASIC_ATTACK_AVAILABLE, EQUIPMENT,
@@ -398,11 +397,11 @@ def automatic_action(battle, actor, target):
             return choice
     if guild_spear(actor):
         choice = skill_choice(battle, actor, dict(actionId=GUILD_THRUST))
-        return choice or (APPROACH_ACTION if not reachable and ap >= BATTLE_STEP_AP else escort_ai.END_TURN)
+        return choice or (APPROACH_ACTION if not reachable and ap > 0 else escort_ai.END_TURN)
     if not pattern:
         if reachable:
             return game_states.ACTION_ATTACK if ap >= ATTACK_COST else escort_ai.END_TURN
-        return APPROACH_ACTION if ap >= BATTLE_STEP_AP else escort_ai.END_TURN
+        return APPROACH_ACTION if ap > 0 else escort_ai.END_TURN
     require(
         isinstance(pattern, dict)
         and pattern.get("version") == 1
@@ -429,7 +428,7 @@ def automatic_action(battle, actor, target):
             choice = skill_choice(battle, actor, rule)
             if choice:
                 return choice
-        if (action == game_states.ACTION_ATTACK and ap < ATTACK_COST) or (action == APPROACH_ACTION and ap < BATTLE_STEP_AP):
+        if (action == game_states.ACTION_ATTACK and ap < ATTACK_COST) or (action == APPROACH_ACTION and ap <= 0):
             continue
         if (
             action == "END_TURN"
@@ -546,9 +545,13 @@ def turn(battle, action, data):
         return game_states.BATTLE_SURRENDER
     movement = None
     hit = {}
-    cost = {game_states.ACTION_ATTACK: ATTACK_COST, MOVE_ACTION: BATTLE_STEP_AP}.get(action.type, 0)
+    cost = ATTACK_COST if action.type == game_states.ACTION_ATTACK else 0
     if AP in hero:
-        require(not cost or hero[AP] >= cost, rule_codes.INSUFFICIENT_AP, "행동력이 부족합니다.")
+        # 이동의 실제 기본 비용은 경로가 확정된 뒤 목적지마다 검사한다.
+        if action.type == MOVE_ACTION:
+            require(hero[AP] > 0, rule_codes.INSUFFICIENT_AP, "행동력이 부족합니다.")
+        elif cost:
+            require(hero[AP] >= cost, rule_codes.INSUFFICIENT_AP, "행동력이 부족합니다.")
     if action.type == "SKILL":
         definition = hero.get("battleSkillActions", {}).get(action.actionId)
         require(definition, rule_codes.SKILL_UNAVAILABLE, "장착 스킬을 확인하세요.")
@@ -567,7 +570,6 @@ def turn(battle, action, data):
     elif action.type == MOVE_ACTION:
         dest = action.position and action.position.model_dump()
         movement = move(battle, hero, dest)
-        cost = 0
         release_broken_links(battle)
     else:
         require(action.type in ("GUARD", "END_TURN"), rule_codes.INVALID_ACTION, "지원하지 않는 행동입니다.")

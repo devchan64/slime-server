@@ -1,5 +1,5 @@
 """플레이어 기본 능력치의 정확한 0.01 단위 원본과 스냅샷."""
-from slime_engine.costs import growth_cost as engine_growth_cost
+from slime_engine.costs import GrowthCurve, cumulative_growth_cost, growth_cost as engine_growth_cost
 
 ATTRIBUTE_PRECISION_POLICY_VERSION = 2
 ATTRIBUTE_POINT_FRACTION_SCALE = 100
@@ -39,8 +39,14 @@ def read_attribute_hundredths(current_player_record,current_attribute_name):
 
 
 GROWTH_COST_DIVISOR = 4
+GROWTH_CURVE = GrowthCurve.QUADRATIC
 
 
 def growth_cost(count: int) -> int:
     """이미 성장한 횟수로 다음 한 단계의 비용을 구한다."""
-    return engine_growth_cost(count, divisor=GROWTH_COST_DIVISOR)
+    return engine_growth_cost(count, divisor=GROWTH_COST_DIVISOR, curve=GROWTH_CURVE)
+
+
+def total_growth_cost(steps: int) -> int:
+    """정찰의 전투력 평가에도 실제 성장 결제와 같은 곡선을 적용한다."""
+    return cumulative_growth_cost(steps, divisor=GROWTH_COST_DIVISOR, curve=GROWTH_CURVE)

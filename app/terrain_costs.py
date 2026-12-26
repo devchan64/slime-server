@@ -18,6 +18,7 @@ def release_costs(files: Mapping[str, bytes], *, field_tiles: Iterable[str] = ()
     # 야외와 전투 모두 이 배포본의 walkable을 따른다. 전투 범례는 기존 저장 전투와 공유한다.
     return read_terrain_costs(
         source, field_tiles=field_tiles, battle_tiles=MOVEMENT_TILES.values(), blocked_tiles=None,
+        required_base_ap=None,
     )
 
 

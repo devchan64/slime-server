@@ -8,7 +8,8 @@ from unittest.mock import MagicMock, patch
 import yaml
 
 from app.field_movement import can_step, charge
-from app.postgres_game_movement import surface
+from app.postgres_game_movement import approach, move, preview, surface
+from app.rule_errors import RuleError
 from app.postgres_game_world import field_cells
 from app.terrain_costs import TERRAIN_COST_LEDGER, release_costs
 
@@ -20,6 +21,28 @@ class MovementPolicyTests(TestCase):
 
     def load(self):
         return release_costs({TERRAIN_COST_LEDGER: yaml.safe_dump(self.source).encode()})
+
+    def test_battle_preview_approach_and_charge_share_base_ap(self):
+        self.rows["grass"]["ap"].update(baseCost=3, extraChanceBasisPoints=0)
+        board = dict(surface(dict(terrain=["ggg"]), table=self.load()), columns=3, rows=1)
+        hero = dict(id="hero", side="ally", position=dict(column=0, row=0), ap=2)
+        target = dict(id="enemy", hp=1, position=dict(column=2, row=0))
+        battle = dict(battlefield=board, units=[hero, target], turnId=1,
+                      movementRandom=dict(seed="sample", counter=0))
+        dest = dict(column=1, row=0)
+        before = deepcopy(battle)
+        self.assertEqual(preview(battle, hero), [])
+        self.assertIsNone(approach(battle, hero, [target], [(1, 1)]))
+        with self.assertRaises(RuleError):
+            move(battle, hero, dest)
+        self.assertEqual(battle, before)
+
+        hero.update(ap=3)
+        self.assertEqual(approach(battle, hero, [target], [(1, 1)])[2], dest)
+        self.assertEqual(preview(battle, hero)[0]["minimumApCost"], 3)
+        move(battle, hero, dest)
+        self.assertEqual((hero["ap"], hero["position"]), (0, dest))
+        self.assertEqual(battle["lastMovement"]["movementCharges"][0]["cost"], 3)
 
     def test_one_release_controls_field_and_battle_without_changing_prior_snapshot(self):
         prior = self.load()

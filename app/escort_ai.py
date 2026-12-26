@@ -21,7 +21,7 @@ from app.postgres_game_tactics import (
 from slime_engine.geometry import grid_distance
 from slime_engine.escort import (
     DamageCaps, Forecast, GuardRisks, attacks_in_range, guard_risks, guard_step,
-    interception_step, threat_count, threatened_allies,
+    ThreatenedAlly, interception_step, threat_count, threatened_allies,
 )
 from slime_engine.targeting import ATTACK_RANGE, in_attack_range, skill_range
 from app.domain.battle_footprint import BATTLEFIELD, ID, POSITION
@@ -144,6 +144,11 @@ def healing_choice(battle, actor, allies):
     return automatic_healing(battle, actor, [actor, *allies], actor[SKILL_ACTIONS])
 
 
+def escort_priority(candidate: ThreatenedAlly) -> tuple:
+    """체력 비율이 낮은 아군부터 보호하고 동률이면 공격 가능한 적이 많은 쪽을 택한다."""
+    return candidate.health_ratio, -candidate.threats
+
+
 def escort_choice(battle, actor, allies, enemies, actions, raon):
     forecasts = [(unit, list(attack_options(unit))) for unit in enemies]
     threats = partial(threat_count, forecasts)
@@ -158,7 +163,8 @@ def escort_choice(battle, actor, allies, enemies, actions, raon):
     can_attack = actor.get(BASIC_ATTACK_AVAILABLE, True) and any(
         in_attack_range(actor, actor[POSITION], enemy) for enemy in enemies
     )
-    for candidate in threatened_allies(allies, threats=threats, health_ratio=health_ratio):
+    candidates = threatened_allies(allies, threats=threats, health_ratio=health_ratio, priority=escort_priority)
+    for candidate in candidates:
         ally = candidate.unit
         wounded = candidate.health_ratio <= HALF_HEALTH
         urgent = wounded or candidate.threats > 1
