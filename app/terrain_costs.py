@@ -4,16 +4,21 @@ from collections.abc import Iterable, Mapping
 from copy import deepcopy
 
 import yaml
+from slime_engine.battlefield import MOVEMENT_TILES
 from slime_engine.terrain_costs import TerrainCosts, read_terrain_costs
 
 TERRAIN_COST_LEDGER = "ledger/movement/terrain-costs.yaml"
+BATTLE_COSTS = "battleCosts"
 DOCUMENT_DATA = "data"
 
 
 def release_costs(files: Mapping[str, bytes], *, field_tiles: Iterable[str] = ()) -> TerrainCosts:
     """호출자가 고정한 배포본만 읽는다. 비용 누락 시 월드나 전투를 만들기 전에 실패한다."""
     source = yaml.safe_load(files[TERRAIN_COST_LEDGER])[DOCUMENT_DATA]
-    return read_terrain_costs(source, field_tiles=field_tiles)
+    # 야외와 전투 모두 이 배포본의 walkable을 따른다. 전투 범례는 기존 저장 전투와 공유한다.
+    return read_terrain_costs(
+        source, field_tiles=field_tiles, battle_tiles=MOVEMENT_TILES.values(), blocked_tiles=None,
+    )
 
 
 def field_cost_view(costs: TerrainCosts) -> dict:

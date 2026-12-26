@@ -43,6 +43,7 @@ from slime_engine.units import SIZE, resolve_size
 from app.domain.field_terrain import MOVEMENT_VERSION, RAMP_MOVEMENT
 from slime_engine.terrain import RAMPS, ElevationGridError
 from slime_engine.health import damage_loss
+from app.terrain_costs import BATTLE_COSTS
 from app.domain.health_precision import display_health_ceiling, read_health_hundredths, write_health_hundredths
 
 UNARMED_ATTACK = "unarmedAttack"
@@ -183,7 +184,7 @@ def arena(field, identifier, *, fixed=False):
             visuals = field_visuals({}, raw, properties)
             visuals.update(name=raw.get("name", identifier), sourceMapId=field["name"], selection=FIXED_SELECTION)
     try:
-        terrain = surface(raw)
+        terrain = surface(raw, table=field[BATTLE_COSTS]) if BATTLE_COSTS in field else surface(raw)
     except ElevationGridError as error:
         raise RuleError(WORLD_UNAVAILABLE, str(error)) from error
     return dict(

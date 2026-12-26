@@ -15,7 +15,7 @@ from slime_engine.simulation import movement_roll
 from secrets import token_hex
 
 from app.terrain_costs import release_costs
-from slime_engine.terrain_costs import battle_cost_surface
+from slime_engine.terrain_costs import TerrainCosts, battle_cost_surface
 
 from app.content_release import collect
 from slime_engine.battlefield import (
@@ -40,10 +40,11 @@ def costs():
     return table.version, table.ap
 
 
-def surface(raw: dict) -> dict:
+def surface(raw: dict, *, table: TerrainCosts | None = None) -> dict:
     """전투가 시작할 때 사용할 AP 규칙을 캐시와 분리해 저장한다."""
-    version, rows = costs()
-    return battle_cost_surface(raw, version, rows)
+    # 이전 호출은 설치된 비용표를 사용한다. 월드에서 시작하는 전투는 해당 월드의 배포본을 유지한다.
+    version, rows = costs() if table is None else (table.version, table.ap)
+    return battle_cost_surface(raw, version, rows, codes=CODES)
 
 
 def initialize_movement(battle):

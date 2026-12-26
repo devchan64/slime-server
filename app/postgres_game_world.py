@@ -21,7 +21,7 @@ from app.db import connect
 from app.postgres_game_maps import attach_world_catalog, city_facilities, gates_for, link_maps, town_map
 from app.map_asset_source import open_verified_map_read_snapshot, read_verified_map_source_document, validate_map_asset_sources
 
-from app.terrain_costs import field_cost_view, release_costs
+from app.terrain_costs import BATTLE_COSTS, field_cost_view, release_costs
 
 FIELD_TILE_CODES = "field_tiles/codes.yaml"
 TOWER_TEXTURE = "ward-tower-v1"
@@ -32,14 +32,16 @@ POSITIONS = "positions"
 COUNT = "count"
 
 
-def field_cells(terrain, tiles, gates, codes, properties):
+def field_cells(terrain, tiles, gates, codes, properties, *, blocked_tiles=BLOCKED):
     """교량 상판은 지면 차단만 해제한다. 상판의 결계탑과 장식은 여전히 이동을 막는다."""
     width, height = terrain[COLUMNS], terrain[ROWS]
-    blocked = field_blocked_cells(terrain, tiles[ROWS], codes, blocked_tiles=BLOCKED)
     objects = tiles.get(OBJECTS, [])
-    blocked.update(tower_cells(objects))
+    occupied = tower_cells(objects)
     for obj in objects:
-        blocked.update(object_obstacles(obj, properties))
+        occupied.update(object_obstacles(obj, properties))
+    blocked = field_blocked_cells(
+        terrain, tiles[ROWS], codes, blocked_tiles=blocked_tiles, occupied=occupied,
+    )
     return set(board_cells(width, height)) - blocked
 
 
@@ -133,6 +135,7 @@ def load_worlds(fields_out=None):
         codes = asset(FIELD_TILE_CODES)
         costs = release_costs(files, field_tiles=codes.values())
         movement_costs = field_cost_view(costs)
+        blocked_tiles = costs.blocked_tiles
         if fields_out is not None:
             facility_index = city_facilities(ledger)
             arenas = asset("battlefield_encounters.yaml")["mapBattlefields"]
@@ -161,7 +164,7 @@ def load_worlds(fields_out=None):
                 tiles = asset(f"field_tiles/{name}.yaml")
                 gates = asset("field_waypoints/" + fields[name])
                 connections = gates_for(terrain, gates)
-                cells = field_cells(terrain, tiles, gates, codes, properties)
+                cells = field_cells(terrain, tiles, gates, codes, properties, blocked_tiles=blocked_tiles)
                 spawn_cells = cells - {point(g) for g in connections}
                 spawn = asset(f"map_spawns/{name}.yaml")
                 groups = ledger("monster_spawns/" + maps[name])
@@ -181,6 +184,7 @@ def load_worlds(fields_out=None):
         if fields_out is not None:
             link_maps(fields_out, towns, ledger("economy/traveler-permit-policy.yaml"))
             for field in fields_out.values():
+                field[BATTLE_COSTS] = costs
                 field["view"].update(field.pop("visuals"), movementCosts=movement_costs)
             attach_world_catalog(fields_out, asset)
     return worlds
