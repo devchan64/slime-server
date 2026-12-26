@@ -3,6 +3,7 @@ from app.domain.battle_stats import (
     ATTACK_VALUE, DEFENSE_VALUE, GUARDING, SPIRIT, hit_damage,
     DRAIN, HEALING, POWER, exact_hp as exact_hp, heal as heal, healing_power,
 )
+from slime_engine.health import damage_loss
 from slime_engine.costs import BASIS_POINTS, scale_amount
 from app.guard_links import (
     PROTECT, RALLY, SWAP, adjacent as adjacent, hit_target as hit_target,
@@ -238,7 +239,7 @@ def execute_skill(battle, actor, action, target, action_id, *, hit=None):
     damage = roll_attack_damage(battle, maximum)
     if hit is not None:
         hit["damage"] = damage
-    loss = min(exact_hp(target), damage * 100)
+    loss = damage_loss(exact_hp(target), damage)
     heal(target, -loss)
     if action[DRAIN]:
         heal(actor, scale_amount(loss, action[DRAIN]))

@@ -8,6 +8,8 @@ from psycopg.types.json import Jsonb
 from app.postgres_game_combat import player_stats
 from app import story_companions as companions
 from app.rule_errors import require, RuleError
+from app.domain.battle_stats import HP, HP_OFFSET
+from slime_engine.health import battle_health, exact_health
 from slime_engine.spawn import select_battle_positions
 from app.domain.player_precision import read_attribute_hundredths
 from app.domain.health_precision import read_health_hundredths, write_health_hundredths
@@ -27,7 +29,7 @@ def deploy_party(db, player, battle, now, fields):
     hero = battle["units"][0]
     hero["equipment"] = data.get("equipmentLoadout") or {"slots": {}}
     hero["maxHp"] = maximum_health(read_attribute_hundredths(data, "body"))
-    hero["hpOffset"] = (-read_health_hundredths(data)) % 100
+    hero[HP_OFFSET] = battle_health(read_health_hundredths(data)).offset
     capture_tactics(hero, data)
     if data.get("automaticPattern"):
         from app.postgres_game_tactics import AutomaticBattlePattern
@@ -62,7 +64,7 @@ def deploy_party(db, player, battle, now, fields):
         )
         stats = dict(loan["snapshot"], equipmentLoadout=equipment)
         attack, defense = player_stats(stats)
-        exact = read_health_hundredths(health)
+        initial = battle_health(read_health_hundredths(health))
         owner = "loan:" + loan["id"]
         allies.append(
             dict(
@@ -72,8 +74,8 @@ def deploy_party(db, player, battle, now, fields):
                 name=member["name"],
                 sourceKind=member["sourceKind"],
                 position=pos,
-                hp=(exact + 99) // 100,
-                hpOffset=(-exact) % 100,
+                hp=initial.displayed,
+                hpOffset=initial.offset,
                 maxHp=maximum_health(read_attribute_hundredths(stats, "body")),
                 automaticPattern=stats.get("automaticPattern"),
                 attack=attack,
@@ -125,7 +127,7 @@ def settle_support(db, player, battle, now):
         ).fetchone()
         require(row, rule_codes.INVALID_BATTLE, "대여 계약과 전투가 일치하지 않습니다.")
         health = row["health_state"]
-        exact = max(0, unit["hp"] * 100 - unit["hpOffset"])
+        exact = exact_health(unit[HP], unit[HP_OFFSET])
         write_health_hundredths(health, exact, maximum_health(read_attribute_hundredths(health, "body")))
         health.update(
             battleId=None,

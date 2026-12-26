@@ -1,9 +1,10 @@
 """공개 몬스터 원장을 전투 시작에 고정하고 난수 소모 없이 다음 행동을 선택한다."""
+from slime_engine.health import HP_SCALE
 from app.domain.action_points import AP, ATTACK_COST
 from app.domain.game_states import ACTION_ATTACK
 from app.combat_stats import PHYSICAL_ACTIVITY
 from app.domain.battle_stats import ATTACK_VALUE, DEFENSE_VALUE, GUARDING, hit_damage
-from app.domain.battle_stats import ATTACK_PERCENT, HEALING, effective_healing, exact_hp, monster_attack
+from app.domain.battle_stats import ATTACK_PERCENT, HEALING, MAX_HP, effective_healing, exact_hp, monster_attack
 from app.monster_profiles import (
     profiles as profiles,
     validate_encounters as validate_encounters,
@@ -64,7 +65,7 @@ def decide(battle, actor, targets):
             continue
         if skill[EFFECT] == HEALING:
             for unit in battle["units"]:
-                if unit["side"] != actor["side"] or exact_hp(unit)*2 > unit["maxHp"]*100:
+                if unit["side"] != actor["side"] or exact_hp(unit) * 2 > unit[MAX_HP] * HP_SCALE:
                     continue
                 choice = skill_choice(battle,actor,dict(actionId=key,condition="ALWAYS",targetId=unit["id"]))
                 if choice:
@@ -96,6 +97,6 @@ def decide(battle, actor, targets):
             options.append((damage,skill["apCost"],key,(key,skill,target)))
     if not options:
         return "END_TURN", None
-    fits = [v for v in options if v[0]*100 <= exact_hp(recipient)]
+    fits = [v for v in options if v[0] * HP_SCALE <= exact_hp(recipient)]
     selected = min(fits,key=lambda v:(-v[0],v[1],v[2])) if fits else min(options,key=lambda v:v[1:3])
     return selected[-1],target

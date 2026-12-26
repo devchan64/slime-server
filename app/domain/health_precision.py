@@ -1,5 +1,6 @@
 """HP 정수 부분과 비공개 0.01 잔여분을 정확하게 읽고 변경한다."""
-HEALTH_POINT_FRACTION_SCALE = 100
+from slime_engine.health import HP_SCALE as HEALTH_POINT_FRACTION_SCALE, battle_health
+
 HEALTH_PRECISION_POLICY_VERSION = 1
 HEALTH_PRECISION_FIELD_NAMES = frozenset({'healthPrecisionPolicyVersion', 'hpFractionHundredths'})
 
@@ -53,4 +54,4 @@ def capture_health_precision(current_health_record):
 
 def display_health_ceiling(current_health_record):
     """GUI·채팅·공개 응답의 HP는 올림하며 내부 저장값을 변경하지 않는다."""
-    return (read_health_hundredths(current_health_record) + HEALTH_POINT_FRACTION_SCALE - 1) // HEALTH_POINT_FRACTION_SCALE
+    return battle_health(read_health_hundredths(current_health_record)).displayed

@@ -5,7 +5,7 @@ from app.domain.action_points import AP, AP_COST, ATTACK_COST, RECOVERY_PENALTY
 from slime_engine.costs import BATTLE_STEP_AP
 from app.domain.battle_footprint import APPEARANCE, ID, UNITS
 from app.domain.battle_stats import (
-    ATTACK_PERCENT, ATTACK_VALUE, BODY, DEFENSE_VALUE, GUARDING, HP, MAIN_HAND, SUPPORT_LEVEL,
+    ATTACK_PERCENT, ATTACK_VALUE, BODY, DEFENSE_VALUE, GUARDING, HP, HP_OFFSET, MAX_HP, MAIN_HAND, SUPPORT_LEVEL,
     WEAR_LOSS, WEAR_POLICY, exact_hp, hit_damage, monster_attack, roll_weapon_wear,
 )
 from app.domain.rewards import COINS
@@ -37,7 +37,8 @@ from slime_engine.spawn import select_battle_positions, spawn_positions
 from slime_engine.units import SIZE, resolve_size
 from app.domain.field_terrain import MOVEMENT_VERSION, RAMP_MOVEMENT
 from slime_engine.terrain import RAMPS, ElevationGridError
-from app.domain.health_precision import read_health_hundredths, write_health_hundredths
+from slime_engine.health import damage_loss
+from app.domain.health_precision import display_health_ceiling, read_health_hundredths, write_health_hundredths
 
 EQUIPMENT = "equipment"
 UNARMED_ATTACK = "unarmedAttack"
@@ -49,6 +50,7 @@ DISSECTION_LEVEL = "dissectionLevel"
 LOOT_ROLLS = "lootRolls"
 MOVE_ACTION = escort_ai.MOVE
 APPROACH_ACTION = "APPROACH"
+HP_PERCENT = "hpPercent"
 FORMAT = "solo-field-1"
 FIXED_SELECTION = "fixed"
 BATTLEFIELD_PATH = "terrain/battlefields/{}.yaml"
@@ -225,7 +227,7 @@ def start(player, field, monster, now):
             id=player["id"],
             side=ALLY_SIDE,
             position=positions["ally"][0],
-            hp=(read_health_hundredths(data) + 99) // 100,
+            hp=display_health_ceiling(data),
             attack=attack,
             defense=defense,
             range=[1, 1],
@@ -416,7 +418,7 @@ def automatic_action(battle, actor, target):
                 else [u for u in battle["units"] if u["side"] == actor["side"]]
             )
             if not any(
-                u["hp"] and u["hp"] * 100 - u.get("hpOffset", 0) <= u["maxHp"] * rule["hpPercent"]
+                u[HP] and exact_hp(u) <= u[MAX_HP] * rule[HP_PERCENT]
                 for u in group
             ):
                 continue
@@ -594,7 +596,7 @@ def turn(battle, action, data):
                     break
                 if not escort_ai.continue_support_turn(ally, battle["spectatorActions"][-1]):
                     break
-    if "hpOffset" in hero:
+    if HP_OFFSET in hero:
         write_health_hundredths(data, exact_hp(hero), hero["maxHp"])
     if not any(u["hp"] for u in enemies):
         return game_states.BATTLE_WIN
@@ -608,10 +610,11 @@ def turn(battle, action, data):
                 damage += automatic_turn(battle, enemy, allies, action.type == "GUARD")
                 if enemy.get("combatSkillPolicy") != 1 or not 0 < enemy[AP] < before:
                     break
-    if "hpOffset" in hero:
+    if HP_OFFSET in hero:
         write_health_hundredths(data, exact_hp(hero), hero["maxHp"])
     elif damage:
-        health = max(0, read_health_hundredths(data) - damage * 100)
+        current = read_health_hundredths(data)
+        health = current - damage_loss(current, damage)
         write_health_hundredths(data, health, max(1, data["hp"] + 1))
     recover_ap(hero, battle)
     battle["turnId"] += 1

@@ -27,7 +27,7 @@ from app.story_engine import (
 from app.story_engine.player import FINISH_INSPECTION
 from app.story_release import SPEAKERS, portraits, story_root
 from slime_engine.spawn import select_battle_positions
-from app.domain.health_precision import read_health_hundredths
+from app.domain.health_precision import display_health_ceiling, read_health_hundredths
 
 INSPECT = "inspect"
 COLLECTED = "collected"
@@ -313,7 +313,7 @@ def begin_battle(db, player, field, scene, state, encounter, now, fields):
             "id": player["id"],
             "side": "ally",
             "position": positions["ally"][0],
-            "hp": (read_health_hundredths(data) + 99) // 100,
+            "hp": display_health_ceiling(data),
             "attack": attack,
             "defense": defense,
             "range": [1, 1],

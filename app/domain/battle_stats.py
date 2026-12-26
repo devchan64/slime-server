@@ -4,8 +4,7 @@ from collections.abc import Callable
 
 from slime_engine.combat import resolve_hit_damage
 from slime_engine.costs import BASIS_POINTS, scale_amount
-
-from .health_precision import HEALTH_POINT_FRACTION_SCALE as HP_SCALE
+from slime_engine.health import HP_SCALE, battle_health, effective_recovery, exact_health
 
 WEAR_POLICY = "equipmentWearPolicy"
 WEAR_CHANCE = "chanceBasisPoints"
@@ -57,13 +56,18 @@ def hit_damage(
 
 def exact_hp(unit: dict) -> int:
     """이전 전투의 오프셋 없는 HP는 정수로 해석한다."""
-    return max(0, unit[HP] * HP_SCALE - unit.get(HP_OFFSET, 0))
+    return exact_health(unit[HP], unit.get(HP_OFFSET, 0))
 
 
 def heal(unit: dict, amount: int) -> None:
     """0.01 HP 단위로 반영한다. 피해는 호출자가 현재 체력 이내의 음수로 제한한다."""
-    hp = min(unit[MAX_HP] * HP_SCALE, exact_hp(unit) + amount)
-    unit.update(hp=(hp + HP_SCALE - 1) // HP_SCALE, hpOffset=(-hp) % HP_SCALE)
+    current = exact_hp(unit)
+    if amount < 0:
+        remaining = min(unit[MAX_HP] * HP_SCALE, current + amount)
+    else:
+        remaining = current + effective_recovery(current, unit[MAX_HP], amount)
+    health = battle_health(remaining)
+    unit.update(hp=health.displayed, hpOffset=health.offset)
 
 
 def healing_power(actor: dict, action: dict) -> int:
@@ -73,4 +77,4 @@ def healing_power(actor: dict, action: dict) -> int:
 
 def effective_healing(actor: dict, action: dict, target: dict) -> int:
     """AI는 최대 HP를 초과하는 양을 제외해 회복 대상을 비교한다."""
-    return min(target[MAX_HP] * HP_SCALE - exact_hp(target), healing_power(actor, action))
+    return effective_recovery(exact_hp(target), target[MAX_HP], healing_power(actor, action))

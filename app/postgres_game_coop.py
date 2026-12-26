@@ -13,7 +13,7 @@ from app.postgres_game_support import deploy_party
 from slime_engine.geometry import distance, point
 from app.rule_errors import require
 from slime_engine.spawn import select_battle_positions
-from app.domain.health_precision import read_health_hundredths
+from app.domain.health_precision import display_health_ceiling
 
 
 def lock_members(db, channel, ids, party_id, current=None, *, cleanup=False):
@@ -72,7 +72,7 @@ def begin(players, ids, field, monster, now):
         data = player["data"]
         attack,defense = player_stats(data)
         unit = dict(id=pid,side="ally",name=data["name"],position=pos,attack=attack,defense=defense,
-                    range=[1,1],hp=(read_health_hundredths(data)+99)//100)
+                    range=[1,1],hp=display_health_ceiling(data))
         deploy_party(None,player,dict(units=[unit]),now,{})
         allies.append(unit)
         data.update(mode=game_states.PLAYER_IN_BATTLE,battleId=battle["id"],partyId=party_id)

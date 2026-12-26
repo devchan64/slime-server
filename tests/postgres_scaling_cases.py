@@ -130,3 +130,29 @@ class RateBoundaryTests(TestCase):
         self.assertEqual(economy.rates(dict(a=0, b=0)), dict(a=20000, b=20000))
         self.assertEqual(economy.rates(dict(a=0, b=1)), dict(a=10000, b=30000))
         self.assertEqual(economy.rates(dict(a=33, b=95)), dict(a=10313, b=29688))
+
+
+class BattleHealthTests(TestCase):
+    def test_saved_fraction_and_battle_offset_use_opposite_directions(self):
+        from app.domain.battle_stats import exact_hp, heal
+        from app.domain.health_precision import display_health_ceiling, read_health_hundredths
+
+        saved = dict(hp=1, hpFractionHundredths=40, healthPrecisionPolicyVersion=1)
+        unit = dict(hp=display_health_ceiling(saved), hpOffset=60, maxHp=2)
+        self.assertEqual(exact_hp(unit), read_health_hundredths(saved))
+        heal(unit, -100)
+        self.assertEqual((unit["hp"], unit["hpOffset"]), (1, 60))
+        self.assertEqual(read_health_hundredths(saved), 140)
+
+    def test_healing_preview_and_actual_gain_agree_at_cap(self):
+        from app.domain.battle_stats import effective_healing, exact_hp, heal, healing_power
+
+        actor = dict(spiritHundredths=135)
+        action = dict(powerBasisPoints=15000)
+        target = dict(hp=5, maxHp=5, hpOffset=1)
+        before = exact_hp(target)
+        gain = effective_healing(actor, action, target)
+        self.assertEqual(gain, 1)
+        heal(target, healing_power(actor, action))
+        self.assertEqual(exact_hp(target) - before, gain)
+        self.assertEqual(target["hpOffset"], 0)

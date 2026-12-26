@@ -1,7 +1,7 @@
 """전투에 저장된 사거리·스킬·지형만으로 호위자의 다음 한 행동을 예측한다."""
 from app.domain.action_points import ATTACK_COST as ATTACK_COST
 from app.domain.battle_stats import ATTACK_VALUE, DEFENSE_VALUE, GUARDING, hit_damage
-from app.domain.battle_stats import HEALING, effective_healing, exact_hp
+from app.domain.battle_stats import HEALING, MAX_HP, effective_healing, exact_hp
 from dataclasses import dataclass
 from fractions import Fraction
 
@@ -14,6 +14,7 @@ from app.postgres_game_tactics import DAMAGE_EFFECTS, EFFECT, SKILL_ACTIONS, adj
 from slime_engine.geometry import grid_distance, within_range
 from slime_engine.targeting import ATTACK_RANGE, in_attack_range, skill_range
 from app.domain.battle_footprint import POSITION
+from slime_engine.health import HP_SCALE, battle_health
 from slime_engine.combat import Risk as Risk, damage_risk as damage_risk
 
 HALF_HEALTH = Fraction(1, 2)
@@ -36,7 +37,7 @@ def gap(a, b):
 
 
 def health_ratio(unit):
-    return Fraction(exact_hp(unit), unit["maxHp"] * 100)
+    return Fraction(exact_hp(unit), unit[MAX_HP] * HP_SCALE)
 
 
 def attack_options(enemy):
@@ -83,7 +84,7 @@ def incoming_risk(enemies, target, randomized, protected=None):
             cap = max(cap, intercepted)
         if cap:
             caps.append(cap)
-    return damage_risk(caps, (exact_hp(target) + 99) // 100, randomized)
+    return damage_risk(caps, battle_health(exact_hp(target)).displayed, randomized)
 
 
 def raon_contact(actor, ally, enemies, randomized, swap, protect):
@@ -96,7 +97,7 @@ def raon_contact(actor, ally, enemies, randomized, swap, protect):
             exposed = dict(actor, position=ally["position"], guard=guard)
             safe_damage, safe_risk = incoming_risk(enemies, safe, randomized)
             cost, risk = incoming_risk(enemies, exposed, randomized)
-            can_hold = wounded or cost * 400 <= exact_hp(actor)
+            can_hold = wounded or cost * 4 * HP_SCALE <= exact_hp(actor)
             if can_hold and safe_damage * 2 < expected and safe_risk <= danger and risk <= danger and risk < HALF_HEALTH:
                 return swap
     if protect:
