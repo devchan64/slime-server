@@ -11,6 +11,8 @@ import slime_engine
 SERVER_ROOT = Path(__file__).resolve().parents[1]
 ENGINE_PACKAGE = "slime_engine"
 COMPAT_PACKAGE = "slime_core"
+IMPORT_CALLS = {"import_module", "__import__"}
+CONSUMER_DIRS = ("app", "scripts", "tests")
 SERVER_PACKAGE = "app"
 DOMAIN_PACKAGE = "app.domain"
 PACKAGE_ROOTS = {
@@ -75,7 +77,29 @@ def cycle_edges(graph: dict[str, set[str]]) -> set[tuple[str, str]]:
     }
 
 
+def direct_import_names(node: ast.AST):
+    """코드를 실행하지 않고 소스에 직접 적힌 절대 모듈 이름만 읽는다."""
+    if isinstance(node, ast.Import):
+        yield from (alias.name for alias in node.names)
+    elif isinstance(node, ast.ImportFrom) and not node.level and node.module:
+        yield node.module
+    elif isinstance(node, ast.Call) and node.args:
+        name = node.func.id if isinstance(node.func, ast.Name) else getattr(node.func, "attr", None)
+        argument = node.args[0]
+        if name in IMPORT_CALLS and isinstance(argument, ast.Constant) and isinstance(argument.value, str):
+            yield argument.value
+
+
 class DomainBoundaryTests(TestCase):
+    def test_consumers_use_owner_modules(self):
+        """실행 코드 외에 테스트·도구의 지연 import와 문자열로 지정한 모듈 경로도 검사한다."""
+        for directory in CONSUMER_DIRS:
+            for path in (SERVER_ROOT / directory).rglob("*.py"):
+                tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+                for node in ast.walk(tree):
+                    for module in direct_import_names(node):
+                        self.assertNotEqual(module.partition(".")[0], COMPAT_PACKAGE, (path, node.lineno))
+
     def test_relative_and_delayed_imports_are_checked(self):
         tree = ast.parse("from . import rules\ndef run():\n    from .. import api")
         imports = imported_modules(tree, "app.game", include_local=True)
