@@ -1,7 +1,7 @@
 """전투 지형과 비용을 고정하고 경로 미리보기와 실제 AP 정산을 분리한다."""
 from app import rule_codes
 from functools import lru_cache
-from app.domain.battle_footprint import SIZE_RANK as SIZE_RANK, footprint, size_rank
+from app.domain.battle_footprint import POSITION, UNITS, SIZE_RANK as SIZE_RANK, footprint, size_rank
 from slime_engine.routes import weighted_routes
 from slime_engine.simulation import movement_roll
 from slime_engine.terrain import (
@@ -13,7 +13,8 @@ from secrets import token_hex
 import yaml
 
 from app.content_release import collect
-from slime_engine.geometry import cardinal_step, distance, point
+from slime_engine.spawn import find_placement
+from slime_engine.geometry import BLOCKED, cardinal_step, distance, point
 from app.rule_errors import require
 from slime_engine.facing import movement_facings
 
@@ -34,7 +35,9 @@ CHANCE = "extraChanceBasisPoints"
 BASE_COST = "baseCost"
 EXTRA_COST = "extraCost"
 BATTLEFIELD = "battlefield"
-POSITION = "position"
+MOVEMENT_RANDOM = "movementRandom"
+SIDE = "side"
+SPAWN_SUFFIX = "Spawns"
 
 
 @lru_cache(maxsize=1)
@@ -74,7 +77,7 @@ def surface(raw):
 
 def initialize_movement(battle):
     if AP_COSTS in battle[BATTLEFIELD]:
-        battle["movementRandom"] = dict(seed=token_hex(32), counter=0)
+        battle[MOVEMENT_RANDOM] = dict(seed=token_hex(32), counter=0)
         battle["apRecoveryPolicyVersion"] = 2
 
 
@@ -95,8 +98,8 @@ def can_step(board, start, end):
 
 def occupied(battle, actor):
     board = battle[BATTLEFIELD]
-    cells = {point(p) for p in board["blocked"]}
-    for unit in battle["units"]:
+    cells = {point(p) for p in board[BLOCKED]}
+    for unit in battle[UNITS]:
         if unit["id"] != actor["id"] and unit["hp"]:
             cells.update(footprint(unit, unit[POSITION], board))
     return cells
@@ -128,7 +131,7 @@ def routes(battle, actor, *, limit=None, conservative=False):
 
 def approach(battle, actor, targets, ranges):
     best = None
-    for total, pos, path in routes(battle,actor,conservative=actor["side"]=="ally"):
+    for total, pos, path in routes(battle,actor,conservative=actor[SIDE]=="ally"):
         if best and total > best[0]:
             break
         for target in targets:
@@ -141,7 +144,7 @@ def approach(battle, actor, targets, ranges):
 
 
 def path_to(battle, actor, dest):
-    limit = actor.get("ap",1) if "movementRandom" in battle else 1
+    limit = actor.get("ap",1) if MOVEMENT_RANDOM in battle else 1
     for _, pos, path in routes(battle,actor,limit=limit):
         if pos == dest and path:
             return [dict(column=x,row=y) for x,y in path]
@@ -165,10 +168,10 @@ def move(battle, actor, dest):
             if actor["ap"] < 1:
                 break
             cost = 1
-            if "movementRandom" in battle:
+            if MOVEMENT_RANDOM in battle:
                 rule = cost_at(board,cell)
                 chance = rule[CHANCE]
-                if chance and draw(battle["movementRandom"]) < chance:
+                if chance and draw(battle[MOVEMENT_RANDOM]) < chance:
                     cost += rule[EXTRA_COST]
             actor["ap"] -= cost
             charges.append(dict(position=cell, cost=cost, balanceAfter=actor["ap"]))
@@ -177,7 +180,7 @@ def move(battle, actor, dest):
         if actor.get("protectingId") or actor.get("protectedById"):
             from app.guard_links import release_broken_links
             release_broken_links(battle)
-    if "movementRandom" in battle and actor is battle["units"][battle.get("actorIndex",0)]:
+    if MOVEMENT_RANDOM in battle and actor is battle[UNITS][battle.get("actorIndex",0)]:
         battle["lastMovement"] = dict(turnId=battle["turnId"], unitId=actor["id"], requestedPosition=dest,
                                       movementStopped=actor[POSITION] != dest, movementCharges=charges)
 
@@ -191,26 +194,21 @@ def move(battle, actor, dest):
 
 
 def fit_spawns(battle):
+    """큰 체급부터 기존 위치를 우선한다. 전원 배치가 가능할 때만 전투 상태에 반영한다."""
     board = battle[BATTLEFIELD]
-    if "movementRandom" not in battle:
+    if MOVEMENT_RANDOM not in battle:
         return
-    units = sorted(battle["units"], key=size_rank, reverse=True)
-    blocked = {point(cell) for cell in board["blocked"]}
+    units = sorted(battle[UNITS], key=size_rank, reverse=True)
+    blocked = {point(cell) for cell in board[BLOCKED]}
 
-    @lru_cache(maxsize=None)
-    def place(index, taken):
-        if index == len(units):
-            return True
-        unit = units[index]
-        starts = board[unit["side"] + "Spawns"]
-        for pos in [unit[POSITION], *starts]:
-            cells = footprint(unit, pos, board)
-            if not cells & taken and place(index+1, taken | cells):
-                unit[POSITION] = pos
-                return True
-        return False
+    def candidates(unit):
+        starts = board[unit[SIDE] + SPAWN_SUFFIX]
+        return [unit[POSITION], *starts]
 
-    require(place(0, frozenset(blocked)), rule_codes.PARTY_FORMATION_INVALID, "체급에 맞는 시작 칸이 부족합니다.")
+    positions = find_placement(units, blocked, candidates, lambda unit, pos: footprint(unit, pos, board))
+    require(positions is not None, rule_codes.PARTY_FORMATION_INVALID, "체급에 맞는 시작 칸이 부족합니다.")
+    for unit, position in zip(units, positions):
+        unit[POSITION] = position
 
 
 def preview(battle, actor):

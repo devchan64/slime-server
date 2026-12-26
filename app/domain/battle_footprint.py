@@ -1,5 +1,6 @@
 """전투 체급과 점유 영역. 저장 체력과 전투 중 표시 체력의 생존 판정을 구분한다."""
-from slime_engine.geometry import BLOCKED, COLUMNS, ROWS, point, square_cells
+from slime_engine.geometry import BLOCKED, point, square_cells
+from slime_engine.spawn import blocked_anchors
 from .health_precision import read_health_hundredths
 
 SIZE = "sizeClass"
@@ -39,5 +40,4 @@ def battle_blocked_anchors(battle, unit, definition):
     for other in battle[UNITS]:
         if other[ID] != unit[ID] and read_health_hundredths(other) > 0:
             blocked.update(battle_unit_cells(other, other[POSITION], definition))
-    return [dict(column=x, row=y) for y in range(definition[ROWS]) for x in range(definition[COLUMNS])
-            if battle_unit_cells(unit, dict(column=x, row=y), definition) & blocked]
+    return blocked_anchors(definition, blocked, lambda position: battle_unit_cells(unit, position, definition))

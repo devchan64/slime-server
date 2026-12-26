@@ -54,3 +54,15 @@ class EngineCompatibility(TestCase):
         board["terrainMovementVersion"] = 99
         self.assertFalse(field_step(field, start, end))
         self.assertTrue(can_step(board, start, end))
+
+    def test_failed_formation_preserves_every_position(self):
+        from app.postgres_game_movement import fit_spawns
+        from app.rule_errors import RuleError
+
+        board = dict(columns=2, rows=1, blocked=[cell(0, 0)], allySpawns=[cell(1, 0)])
+        units = [dict(side="ally", position=cell(0, 0)) for _ in range(2)]
+        battle = dict(battlefield=board, units=units, movementRandom={})
+        with self.assertRaises(RuleError) as failure:
+            fit_spawns(battle)
+        self.assertEqual(failure.exception.code, "PARTY_FORMATION_INVALID")
+        self.assertEqual([unit["position"] for unit in units], [cell(0, 0), cell(0, 0)])
