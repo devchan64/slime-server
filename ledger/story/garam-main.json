@@ -6977,8 +6977,8 @@
         },
         "relay-call-eden": {
           "kind": "scene",
-          "alt": "주인공이 닫힌 왼쪽 문에 장갑을 벗은 오른손을 대고 이든을 부른다. 오른쪽 열린 문 앞에서는 미레가 다미를 부축한다.",
-          "asset": "cs-garam-ep01-art-114-v1"
+          "alt": "미레의 부축을 받던 다미가 미레의 팔을 붙잡고 왼쪽으로 몸을 기울여 이든을 부른다.",
+          "asset": "cs-garam-ep01-art-114-main"
         },
         "eden-reunion": {
           "kind": "scene",
@@ -10726,9 +10726,9 @@
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-110-main.webp",
       "sha256": "74a69979348cc0d1acdaccb66b924c192be12dc8970c2162d217fbdfb0a0c672"
     },
-    "cs-garam-ep01-art-114-v1": {
-      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-114-v1.webp",
-      "sha256": "c497faaa89cbdcc9e75801102ff16904c253d81088d6792f82792313691e5aec"
+    "cs-garam-ep01-art-114-main": {
+      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-114-main.webp",
+      "sha256": "deb58dc4afd904ee39cefaff578f08c026472417e3610c0c07526a89133257e3"
     },
     "cs-garam-ep01-art-032-v1": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-032-v1.webp",
