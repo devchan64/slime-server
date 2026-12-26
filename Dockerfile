@@ -32,8 +32,6 @@ COPY ledger/story/garam-main.json ./ledger/story/
 COPY map-data.lock.yaml .
 RUN python -m app.story_release
 COPY app/domain/*.py ./app/domain/
-COPY slime_core/ ./slime_core/
-COPY --chmod=644 slime_core/*.py ./slime_core/
 COPY config/ ./config/
 COPY ledger/ ./ledger/
 COPY deploy/game-ledger.json deploy/initial-player.json deploy/world-series.json ./deploy/
@@ -49,7 +47,6 @@ RUN (cd vendor && sha256sum -c SHA256SUMS) && pip install --no-cache-dir -r requ
 COPY LICENSE ./LICENSE
 COPY app/__init__.py app/channel_addresses.py app/runtime_options.py app/login_credentials.py app/config_documents.py app/community_*.py app/world_table.py app/game_ledger.py ./app/
 COPY app/domain/*.py ./app/domain/
-COPY slime_core/ ./slime_core/
 COPY config/ ./config/
 COPY ledger/ ./ledger/
 RUN python -m app.game_ledger
