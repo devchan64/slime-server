@@ -1,27 +1,34 @@
 """일반·도시 공방이 공유하는 견적 산출과 견적 토큰."""
 
-FACILITY = "community"
-FORMAT_KEY = "format"
 import json
 from hashlib import sha256
+
+from slime_engine.costs import scale_amount_up
 
 from app import rule_codes
 from app.postgres_game_inventory import catalog, owned
 from app.rule_errors import require
 
+FACILITY = "community"
+FORMAT_KEY = "format"
 FORMAT = "community-workshop-1"
-
-
 CITY_FORMAT = "city-workshop-1"
-
-
 REPAIR = "repair"
-
-
 REFINING = "refining"
-
-
 CRAFT = "craft"
+MINIMUM_FEE = "minimumFeeP"
+FEE_PERCENT = "feePercentOfReferencePrice"
+REFERENCE_PRICE = "referencePriceP"
+VALUE = "valueP"
+CURRENT_DURABILITY = "current_durability"
+POINTS_PER_COIN = "missingPointsPerP"
+MINIMUM_COST = "minimumCostP"
+
+
+def unit_fee(price: int, policy: dict) -> int:
+    """일반·도시 공방 모두 한 개의 수수료를 올림하고 최저액을 적용한 뒤 수량을 곱한다."""
+    fee = scale_amount_up(price, numerator=policy[FEE_PERCENT], denominator=100)
+    return max(policy[MINIMUM_FEE], fee)
 
 
 def quote(db, pid, kind, target, quantity=1, grade=None):
@@ -45,7 +52,7 @@ def quote(db, pid, kind, target, quantity=1, grade=None):
         )
     elif kind == REPAIR:
         row = owned(db, pid, target)
-        policy = items["repair"]
+        policy = items[REPAIR]
         maximum = row["max_durability"]
         after = maximum - policy["maximumLoss"]
         require(
@@ -53,17 +60,17 @@ def quote(db, pid, kind, target, quantity=1, grade=None):
             and not row["equipped_slot"]
             and not row["reservation_id"]
             and maximum >= policy["minimumMaximumBeforeRepair"]
-            and after > row["current_durability"],
+            and after > row[CURRENT_DURABILITY],
             rule_codes.INVALID_REPAIR,
             "해제한 장비의 수리 가능 여부를 확인하세요.",
         )
-        divisor = policy["missingPointsPerP"]
-        price = (maximum - row["current_durability"] + divisor - 1) // divisor
+        missing = maximum - row[CURRENT_DURABILITY]
+        price = scale_amount_up(missing, numerator=1, denominator=policy[POINTS_PER_COIN])
         q.update(
             instanceVersion=row["state_version"],
-            before=dict(currentDurability=row["current_durability"], maxDurability=maximum),
+            before=dict(currentDurability=row[CURRENT_DURABILITY], maxDurability=maximum),
             after=after,
-            costP=max(policy["minimumCostP"], price),
+            costP=max(policy[MINIMUM_COST], price),
             durationSeconds=policy["durationSeconds"],
         )
     else:
@@ -74,8 +81,8 @@ def quote(db, pid, kind, target, quantity=1, grade=None):
             rule_codes.INVALID_RECIPE,
             "제작 품목과 수량을 확인하세요.",
         )
-        price = spec["referencePriceP"] if kind == CRAFT else spec["valueP"]
-        fee = max(policy["minimumFeeP"], (price * policy["feePercentOfReferencePrice"] + 99) // 100)
+        price = spec[REFERENCE_PRICE] if kind == CRAFT else spec[VALUE]
+        fee = unit_fee(price, policy)
         for part in spec["recipe"]:
             key = part["materialId"]
             group = "materials" if key in items["materials"] else "refinedMaterials"

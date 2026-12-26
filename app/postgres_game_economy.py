@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 
 import yaml
 from psycopg.types.json import Jsonb
-from slime_engine.costs import BASIS_POINTS, scale_amount_nearest
+from slime_engine.costs import BASIS_POINTS, relative_rates, scale_amount_nearest
 
 from app.channel_jobs import database_time
 from app.content_release import collect
@@ -45,15 +45,7 @@ def expiry(now):
 
 def rates(counts: dict[str, int]) -> dict[str, int]:
     """도시 평균 대비 비율을 정수로 반올림한다. 집계가 비면 모든 도시에 기준 배율을 쓴다."""
-    total = sum(counts.values())
-    if not total:
-        return dict.fromkeys(counts, BASE_CITY_RATE)
-    city_rates = {}
-    for city, count in counts.items():
-        numerator = BASE_CITY_RATE * count * len(counts)
-        rounded = (2 * numerator + total) // (2 * total)
-        city_rates[city] = max(MIN_CITY_RATE, min(MAX_CITY_RATE, rounded))
-    return city_rates
+    return relative_rates(counts, base=BASE_CITY_RATE, minimum=MIN_CITY_RATE, maximum=MAX_CITY_RATE)
 
 
 def refresh_prices(db):

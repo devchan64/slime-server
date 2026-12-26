@@ -7,9 +7,14 @@ from app import rule_codes
 from copy import deepcopy
 from fractions import Fraction
 
+from slime_engine.costs import scale_amount_up
 
 from app.postgres_game_inventory import catalog, debit
 from app.rule_errors import require
+
+
+NUMERATOR = "numerator"
+DENOMINATOR = "denominator"
 
 
 def family(key):
@@ -101,7 +106,7 @@ def select(data, kind, key, spec, count, materials, batches):
                 require(amount <= batch["quantity"] and batch["productionResult"]["usage"] == "material",
                         rule_codes.INVALID_RECIPE, "사용 가능한 중간재 배치를 선택하세요.")
                 quality = batch["productionResult"]["quality"]
-                score += amount * Fraction(quality["numerator"], quality["denominator"])
+                score += amount * Fraction(quality[NUMERATOR], quality[DENOMINATOR])
                 quantity += amount
                 origins.append(dict(materialId=item, quantity=amount, sourceBatchId=bid))
         else:
@@ -124,7 +129,7 @@ def select(data, kind, key, spec, count, materials, batches):
     if weight:
         quality = weighted / weight
         threshold = policy["secondLevelThreshold"]
-        level = 1 + int(quality >= Fraction(threshold["numerator"], threshold["denominator"]))
+        level = 1 + int(quality >= Fraction(threshold[NUMERATOR], threshold[DENOMINATOR]))
         perf = policies()["performance"]["items"][key]
         result["productionResult"] = dict(productId=key, usage=perf["usage"], itemLevel=level,
             levelPolicyVersion=policy["version"], performanceVersion=perf["version"],
@@ -150,13 +155,14 @@ def price(q, data):
             unit = guild["prices"][key]
         allocation.append(dict(part, ownedQuantity=owned, consumedQuantity=used, missingQuantity=missing, unitPriceP=unit))
         value += unit * missing
-    cost = -(-value * pricing["numerator"] // pricing["denominator"])
+    # 제작 수수료와 달리 부족 재료의 가치를 모두 합친 뒤 한 번만 올린다.
+    cost = scale_amount_up(value, numerator=pricing[NUMERATOR], denominator=pricing[DENOMINATOR])
     q.update(baseCostP=q["costP"], missingMaterialValueP=value, missingMaterialCostP=cost,
              costP=q["costP"] + cost, materialAllocation=allocation, materialPricing=pricing)
 
 
 def quote(db, player, facility, kind, key, count, materials=None, batches=None):
-    from app.workshop_quotes import quote as basic, quote_token, CITY_FORMAT
+    from app.workshop_quotes import CITY_FORMAT, VALUE, quote as basic, quote_token, unit_fee
 
     data = player["data"]
     if kind == "repair":
@@ -168,7 +174,7 @@ def quote(db, player, facility, kind, key, count, materials=None, batches=None):
         require(spec and (kind != "craft" or count == 1), rule_codes.INVALID_RECIPE, "제작 품목과 수량을 확인하세요.")
         if kind == "material":
             policy = policies()["material-recipes"]["policy"]
-            fee = max(policy["minimumFeeP"], (spec["valueP"] * policy["feePercentOfReferencePrice"] + 99) // 100)
+            fee = unit_fee(spec[VALUE], policy)
             q = dict(kind=kind, quantity=count, targetId=key, outputId=key, definition=spec,
                      costP=fee*count, durationSeconds=spec["craftSeconds"]*count)
         else:
