@@ -8,19 +8,16 @@ from slime_engine.costs import (
 )
 from slime_engine.routes import best_approach, first_arrivals, path_cells, weighted_routes
 from slime_engine.simulation import movement_roll
-from slime_engine.terrain import (
-    BRIDGES, ELEVATION, contains, elevation_grid, enumerate_bridge_cells, grid_height, is_bridge_span,
-    permits_bridge_edge, permits_elevation_change,
-)
-from app.domain.field_terrain import HEIGHT_MOVEMENT, MOVEMENT_VERSION, ROAD, TERRAIN
 from secrets import token_hex
 
 import yaml
 
 from app.content_release import collect
-from slime_engine.battlefield import MOVEMENT_TILES as CODES, terrain_cells
+from slime_engine.battlefield import (
+    MOVEMENT_TILES as CODES, TILES, movement_surface, permits_battle_step as can_step, terrain_cells,
+)
 from slime_engine.spawn import SPAWNS, find_placement
-from slime_engine.geometry import BLOCKED, END, START, cardinal_step, point
+from slime_engine.geometry import BLOCKED, point
 from app.rule_errors import require
 from slime_engine.facing import movement_facings
 
@@ -28,7 +25,6 @@ from slime_engine.facing import movement_facings
 SEED = "seed"
 COUNTER = "counter"
 AP_COSTS = "apCosts"
-TILES = "tiles"
 AP = "ap"
 BATTLEFIELD = "battlefield"
 MOVEMENT_RANDOM = "movementRandom"
@@ -51,26 +47,16 @@ def costs():
 
 
 def surface(raw: dict) -> dict:
-    """전장 사본의 상판에만 도로와 고도를 덮어쓴다. 인접한 양 끝만 있는 과거 교량도 유지한다."""
+    """엔진이 상판까지 반영한 지형에 서버 비용표와 통행 불가 칸을 고정한다."""
     version, rows = costs()
-    tiles = [[CODES[code] for code in line] for line in raw[TERRAIN]]
-    heights = elevation_grid(raw, len(tiles[0]), len(tiles))
-    bridges = []
-    for bridge in raw.get(BRIDGES, []):
-        if not is_bridge_span(point(bridge[START]), point(bridge[END]), require_deck=False):
-            raise ValueError("교량의 시작점과 끝점을 확인하세요.")
-        cells = enumerate_bridge_cells(bridge)
-        bridges.append(cells)
-        for cell in cells[1:-1]:
-            column, row = point(cell)
-            tiles[row][column] = ROAD
-            heights[row][column] = bridge[ELEVATION]
+    board = movement_surface(raw)
+    tiles = board[TILES]
     blocked = [
         dict(column=column, row=row)
         for column, row, tile in terrain_cells(tiles)
         if rows[tile] is None
     ]
-    return dict(tiles=tiles, bridges=bridges, elevations=heights, blocked=blocked, costVersion=version,
+    return dict(board, blocked=blocked, costVersion=version,
                 apCosts={tile: rows[tile] for line in tiles for tile in line})
 
 
@@ -78,20 +64,6 @@ def initialize_movement(battle):
     if AP_COSTS in battle[BATTLEFIELD]:
         battle[MOVEMENT_RANDOM] = dict(seed=token_hex(32), counter=0)
         battle["apRecoveryPolicyVersion"] = 2
-
-
-def can_step(board: dict, start: dict, end: dict) -> bool:
-    if cardinal_step(start, end) is None or not contains(board, end):
-        return False
-    for cells in board.get(BRIDGES, []):
-        if not permits_bridge_edge(start, end, cells):
-            return False
-    # 저장 전투는 버전이 없으면 높이차, 명시된 다른 버전은 경사로를 사용한다.
-    version = board.get(MOVEMENT_VERSION, HEIGHT_MOVEMENT)
-    return permits_elevation_change(
-        board, start, end, height_at=grid_height,
-        use_ramps=version != HEIGHT_MOVEMENT, coordinates_only=False,
-    )
 
 
 def occupied(battle, actor):

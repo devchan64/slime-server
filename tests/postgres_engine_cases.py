@@ -327,6 +327,15 @@ class BattleBridgeTests(TestCase):
         self.assertEqual(view["allySpawns"], [cell(0, 0)])
         self.assertEqual(view["enemySpawns"], [cell(1, 1)])
 
+    def test_battle_rejects_negative_origin_and_outside_bridge(self):
+        from app.postgres_game_movement import surface
+
+        board = dict(columns=2, rows=1, elevations=[[0, 0]])
+        self.assertFalse(can_step(board, cell(-1, 0), cell(0, 0)))
+        bridge = dict(start=cell(-2, 0), end=cell(0, 0), elevation=1)
+        with self.assertRaisesRegex(ValueError, "범위"):
+            surface(dict(terrain=["gg"], bridges=[bridge]))
+
     def test_short_legacy_bridge_preserves_both_endpoints(self):
         from app.postgres_game_movement import surface
 
