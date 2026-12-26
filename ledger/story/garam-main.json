@@ -7147,59 +7147,43 @@
               "op": "say",
               "picture": "art-039",
               "actor": "지문",
-              "text": "뒤에서 누군가 빈 의자를 밀어 주었다. 의자 끝이 가람의 오금에 닿자 그제야 다리에 힘이 풀렸다."
+              "text": "가람이 벽에서 손을 떼려는데, 바로 옆에서 의자 다리가 바닥을 긁었다."
             },
             {
               "op": "say",
               "picture": "art-039",
               "actor": "라온",
-              "text": "아까부터 네 이름만 안 부르더라."
-            },
-            {
-              "op": "say",
-              "picture": "art-039",
-              "actor": "지문",
-              "text": "라온이 의자 등받이를 놓았다."
+              "text": "이제 앉아."
             },
             {
               "op": "say",
               "picture": "art-039",
               "actor": "주인공",
-              "text": "저는 명단에 없잖아요."
+              "text": "저는 괜찮습니다."
             },
             {
               "op": "say",
               "picture": "art-039",
               "actor": "라온",
-              "text": "그러니까. 한 명 남았다고 할 때부터 네가 어디 서 있나 봤어."
+              "text": "그럼 왜 아까부터 그 벽을 못 놓고 있어?"
             },
             {
               "op": "say",
-              "picture": "art-040",
+              "picture": "art-039",
               "actor": "지문",
-              "text": "미레가 탁자 아래로 발을 뻗어 의자 하나를 더 빼냈다."
-            },
-            {
-              "op": "say",
-              "picture": "art-040",
-              "actor": "미레",
-              "text": "라온 씨도요."
+              "text": "가람은 라온이 내민 의자에 털썩 주저앉았다. 무릎에 손을 얹고서야 다리가 떨리는 걸 알았다."
             },
             {
               "op": "say",
               "picture": "shelter-water",
               "actor": "지문",
-              "text": "라온은 제 뒤를 힐끗 보았다. 의자가 이미 무릎에 닿아 있었다. 그가 앉자 두 잔 위로 피어오르던 김이 흩어졌다. 건너편에서는 이든이 다미의 잔에 물을 조금씩 덜어 주고 있었다."
+              "text": "라온도 가람 옆에 앉았다. 맞은편에서 이든이 다미의 잔에 물을 조금씩 덜어 주고 있었다."
             },
             {
               "op": "say",
-              "actor": "라온",
-              "text": "따뜻할 때 마셔."
-            },
-            {
-              "op": "say",
+              "picture": "shelter-water",
               "actor": "지문",
-              "text": "가람이 그 말에 잔을 감싸 쥐었다. 손끝부터 서서히 온기가 돌아왔다."
+              "text": "가람이 따뜻한 잔을 두 손으로 감쌌다. 옆에서 라온도 제 잔을 들어 한 모금 마셨다."
             }
           ]
         },
@@ -7253,7 +7237,7 @@
         },
         "shelter-water": {
           "kind": "scene",
-          "alt": "라온이 등받이 없는 나무 스툴에 앉자 두 잔에서 김이 피어오르고 맞은편 이든이 다미의 잔에 물을 따른다.",
+          "alt": "가람과 라온이 나란히 앉은 탁자 맞은편에서 이든이 다미의 잔에 물을 따른다.",
           "asset": "cs-garam-ep01-art-117-main"
         },
         "art-036": {
@@ -7263,13 +7247,8 @@
         },
         "art-039": {
           "kind": "scene",
-          "alt": "라온이 빈 의자를 밀어 주자 주인공의 무릎에 힘이 풀린다.",
+          "alt": "라온이 지친 가람에게 의자를 끌어다 준다.",
           "asset": "cs-garam-ep01-art-039-main"
-        },
-        "art-040": {
-          "kind": "scene",
-          "alt": "탁자 아래에서 미레가 발끝으로 등받이 없는 둥근 나무 스툴을 라온의 무릎 뒤로 민다.",
-          "asset": "cs-garam-ep01-art-040-main"
         }
       }
     },
@@ -10768,11 +10747,7 @@
     },
     "cs-garam-ep01-art-039-main": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-039-main.webp",
-      "sha256": "b6ba4c82831524d6d4bf3977791abfe8ea1bfe7de4bfe629ebfa3e4d43b6db4a"
-    },
-    "cs-garam-ep01-art-040-main": {
-      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-040-main.webp",
-      "sha256": "79d4a665d682af6686204d440e1ccb7de6ba617c019978bfcf7c87330572ecda"
+      "sha256": "788563cfcb92f29ea803ba07aa1bb42c8a9cb9373a59b562fcb36df45bec0f11"
     },
     "cs-garam-ep01-art-043-main": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-043-main.webp",
