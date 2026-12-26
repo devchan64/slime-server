@@ -7,6 +7,7 @@ from app.postgres_game_battle_view import (
 )
 from app.postgres_game_combat import FORMAT
 from app.domain.battle_footprint import SIZE_RANK
+from app.field_monster_view import MONSTER_TYPE_ID, monster_sprite_fields
 from app.domain import game_states
 from app.domain.health_precision import read_health_hundredths
 
@@ -67,10 +68,11 @@ def public_view(battle, name, viewer):
             if unit.get("storyOpponent"):
                 display.update(story_opponent_appearance(unit))
             elif unit.get("appearance"):
-                display["monsterTypeId"] = unit.get("monsterTypeId") or unit["appearance"]
+                display[MONSTER_TYPE_ID] = unit.get(MONSTER_TYPE_ID) or unit["appearance"]
                 if unit.get("sizeClass") in SIZE_RANK:
                     display["sizeClass"] = unit["sizeClass"]
                 display["appearance"] = "human" if human else unit["appearance"]
+                display.update(monster_sprite_fields(display[MONSTER_TYPE_ID]))
             display.update(enemy_name_fields(unit))
             maximum = unit.get("maxHp")
             if not human and type(lore) is int and lore > 0 and type(maximum) is int and maximum > 0:

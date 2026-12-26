@@ -78,3 +78,19 @@ class SporeCombatTests(unittest.TestCase):
         self.assertEqual(automatic_turn(battle, snail, [ally]), 0)
         self.assertEqual(snail["sporePhase"], "spent")
         self.assertNotIn("sporePoisonActions", ally)
+
+
+class SporeFieldTests(unittest.TestCase):
+    def test_field_slot_supplies_sprite_without_disclosing_spawn_data(self):
+        from app.field_monster_view import project_field_monster
+
+        symbol = dict(id="slot", state="AVAILABLE", encounterId="private")
+        field = dict(slots=dict(slot=dict(encounter=dict(speciesId="spore-snail", sizeClass="medium"))),
+                     species={"spore-snail": dict(name="독갓달팽이", englishName="Spore Snail", hp=28)})
+        view = project_field_monster(symbol, field)
+        self.assertEqual((view["monsterTypeId"], view["sizeClass"]), ("spore-snail", "medium"))
+        self.assertEqual(view["nameTranslations"]["en"], "Spore Snail")
+        self.assertNotIn("encounterId", view)
+        self.assertNotIn("hp", view)
+        self.assertNotIn("monsterTypeId", symbol)
+        self.assertEqual(project_field_monster(symbol, {}), dict(id="slot", state="AVAILABLE"))

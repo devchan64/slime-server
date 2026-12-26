@@ -24,7 +24,8 @@ from slime_engine.geometry import cells_in_range, point
 from slime_engine.targeting import ATTACK_RANGE, PROTECTED_BY_ID, PROTECTING_ID
 from slime_engine.battle_routes import cost_at
 from slime_engine.costs import BASE_COST, FollowUp, follow_up_availability
-from app.domain.battle_footprint import ID, POSITION, UNITS
+from app.domain.battle_footprint import APPEARANCE, ID, POSITION, UNITS
+from app.field_monster_view import BEAST, MONSTER_TYPE_ID, monster_sprite_fields
 from app.domain.battle_stats import HP
 from slime_engine.spawn import SIDE
 
@@ -35,7 +36,7 @@ ATTACKS = "attacks"
 CONDITIONAL_ATTACKS = "conditionalAttacks"
 ALLY = "ally"
 HUMAN = "human"
-BEAST = "beast"
+STORY_OPPONENT = "storyOpponent"
 
 
 def enemy_name_fields(unit):
@@ -315,7 +316,7 @@ def add_client_fields(view, battle, viewer, player_name, *, arrivals=None):
         ally = raw["side"] == ALLY
         if ally and raw.get("storyCompanion"):
             unit.update(display_fields(raw))
-        if not ally and raw.get("storyOpponent"):
+        if not ally and raw.get(STORY_OPPONENT):
             unit.update(story_opponent_appearance(raw))
         name = player_name if raw["id"] == viewer else None
         unit.update(name=raw.get("name") or name or ("아군" if ally else raw.get("appearance") or "적"),
@@ -323,6 +324,8 @@ def add_client_fields(view, battle, viewer, player_name, *, arrivals=None):
                     guard=bool(raw.get("guard")), maxHp=raw.get("maxHp", max(1, raw["hp"])))
         if not ally:
             unit.update(enemy_name_fields(raw))
+            if not raw.get(STORY_OPPONENT):
+                unit.update(monster_sprite_fields(raw.get(MONSTER_TYPE_ID) or raw.get(APPEARANCE)))
         for key in (story_duel.WARD, story_duel.SWARM, story_duel.DANGER, "storyOpponent",
                     PROTECTING_ID, PROTECTED_BY_ID, "facing", BASIC_ATTACK_AVAILABLE):
             if key in raw:

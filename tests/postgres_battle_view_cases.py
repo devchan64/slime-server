@@ -410,7 +410,12 @@ class BattleViewTests(TestCase):
                 self.assertEqual(view["units"][1]["name"], ko)
                 self.assertEqual(view["units"][1]["nameTranslations"], dict(ko=ko, en=en))
             self.assertEqual(self.saved, before)
-        enemy.update(nameTranslations=dict(ko="특별한 슬라임"))
+        enemy.update(appearance="spore-snail")
+        for view in (public_battle(self.saved), public_view(self.saved, "가람", {})):
+            self.assertEqual(view["units"][1]["monsterTypeId"], "spore-snail")
+            self.assertEqual(view["units"][1]["appearance"], "beast")
+        self.assertEqual(enemy["appearance"], "spore-snail")
+        enemy.update(appearance="slime", nameTranslations=dict(ko="특별한 슬라임"))
         self.assertEqual(public_battle(self.saved)["units"][1]["nameTranslations"],
                          dict(ko="특별한 슬라임", en="Slime"))
         enemy.update(appearance="external", name="외부 샘플", nameTranslations={})

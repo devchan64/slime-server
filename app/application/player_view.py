@@ -260,7 +260,7 @@ def snapshot(db, session, player):
     battle = visible_battle(db, player, world, data)
     result = last_battle_result(db, player, data)
     visible = (
-        [project_field_monster(m) for m in world["monsters"] if m["state"] != game_states.MONSTER_COOLDOWN]
+        [project_field_monster(m, field) for m in world["monsters"] if m["state"] != game_states.MONSTER_COOLDOWN]
         if data.get(MODE) == game_states.PLAYER_FIELD
         else []
     )
