@@ -1,5 +1,6 @@
 """필드 배치와 전투 이동에서 공유하는 지형 정책."""
 
+from slime_engine.bridges import validate_field_bridges
 from slime_engine.geometry import COLUMNS, ROWS, distance, point, square_cells
 from slime_engine.terrain import (
     ELEVATIONS, HEIGHT_MOVEMENT as HEIGHT_MOVEMENT, MOVEMENT_VERSION as MOVEMENT_VERSION,
@@ -18,6 +19,7 @@ def field_terrain_for_movement(source: dict) -> dict:
     terrain = source.copy()
     if source.get(MOVEMENT_VERSION) == HEIGHT_MOVEMENT:
         terrain[ELEVATIONS] = field_elevations(source)
+        validate_field_bridges(terrain)
     elif ELEVATIONS in source:
         terrain[ELEVATIONS] = elevation_grid(source, source[COLUMNS], source[ROWS])
     return terrain

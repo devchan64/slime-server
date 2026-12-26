@@ -104,6 +104,23 @@ class EngineCompatibility(TestCase):
             self.assertEqual(board["elevations"], [[0] * 4] * 3)
             self.assertNotIn("elevations", raw)
 
+    def test_field_load_rejects_invalid_bridge_before_opening_deck(self):
+        from app.domain.field_terrain import field_terrain_for_movement
+
+        bridge = dict(id="crossing", start=cell(0, 0), end=cell(2, 0), elevation=2)
+        source = dict(columns=3, rows=1, terrainMovementVersion=2, elevations=["202"], bridges=[bridge])
+        for change, message in (
+            (dict(elevations=["222"]), "상판"),
+            (dict(elevations=["002"]), "진입점"),
+            (dict(bridges=[bridge, bridge]), "중복"),
+            (dict(bridges=[bridge, dict(bridge, id="second")]), "겹칩니다"),
+            (dict(bridges=[dict(bridge, end=cell(3, 0))]), "범위"),
+        ):
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, message):
+                field_terrain_for_movement(dict(source, **change))
+        self.assertEqual(field_terrain_for_movement(source)["elevations"], [[2, 0, 2]])
+        self.assertEqual(source["elevations"], ["202"])
+
     def test_only_height_movement_fields_require_strict_source_rows(self):
         from app.domain.field_terrain import field_terrain_for_movement
 
