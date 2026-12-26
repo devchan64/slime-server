@@ -1,0 +1,10 @@
+managementId: config.materials.snail-shell
+data:
+  name: 달팽이 껍데기
+  englishName: Snail Shell
+  description: 독갓달팽이에게서 얻는 가공용 수집품.
+  valueP: 5
+  weightG: 200
+  sources:
+  - monster_drop
+  processingStage: raw

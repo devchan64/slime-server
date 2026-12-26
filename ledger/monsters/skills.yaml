@@ -91,3 +91,9 @@ data:
       skills:
         physical_activity: 2
         hunting: 1
+    spore-snail:
+      spirit: 1
+      feedingAnatomy: false
+      skills:
+        physical_activity: 2
+        hunting: 1

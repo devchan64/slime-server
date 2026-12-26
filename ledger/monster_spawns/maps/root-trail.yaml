@@ -70,3 +70,20 @@ data:
     mode: ROAM
     interval: 12
     radius: 3
+- id: root-trail-spore-snail
+  kind: passive
+  encounterId: spore-snail
+  disposition: PASSIVE
+  aggroRange: 2
+  placement:
+    type: RANDOM
+    count: 1
+    center:
+      column: 8
+      row: 22
+    radius: 4
+  respawnSeconds: 90
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 2

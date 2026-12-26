@@ -1,0 +1,19 @@
+managementId: config.monsters.drops.spore-snail
+data:
+  humanoid: false
+  coins: 0
+  materials:
+  - materialId: snail-mucus
+    chanceBasisPoints: 7000
+    fixedDropChance: true
+    minimum: 1
+    maximum: 1
+  - materialId: poison-cap
+    chanceBasisPoints: 3500
+    fixedDropChance: true
+    minimum: 1
+    maximum: 1
+  - materialId: snail-shell
+    chanceBasisPoints: 10000
+    minimum: 1
+    maximum: 1

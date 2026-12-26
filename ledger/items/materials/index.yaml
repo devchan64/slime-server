@@ -23,3 +23,6 @@ data:
       sand-chitin: entries/sand-chitin.yaml
       ember-spine: entries/ember-spine.yaml
       crystal-wing-fiber: entries/crystal-wing-fiber.yaml
+      snail-mucus: entries/snail-mucus.yaml
+      poison-cap: entries/poison-cap.yaml
+      snail-shell: entries/snail-shell.yaml

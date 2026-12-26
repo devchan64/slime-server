@@ -1,0 +1,5 @@
+managementId: config.monster-encounters.spore-snail
+data:
+  speciesId: spore-snail
+  sizeClass: medium
+  enemyCount: 1

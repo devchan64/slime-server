@@ -1,0 +1,14 @@
+managementId: config.monsters.species.spore-snail
+data:
+  name: 독갓달팽이
+  englishName: Spore Snail
+  hp: 28
+  defense: 4
+  body: 2
+  supportLevel: 0
+  attackPercent: 40
+  speed: 2
+  move: 1
+  range:
+  - 1
+  - 1

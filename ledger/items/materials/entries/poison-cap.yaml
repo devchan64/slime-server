@@ -1,0 +1,10 @@
+managementId: config.materials.poison-cap
+data:
+  name: 독버섯
+  englishName: Poison Mushroom
+  description: 독갓달팽이에게서 얻는 가공용 수집품.
+  valueP: 4
+  weightG: 75
+  sources:
+  - monster_drop
+  processingStage: raw

@@ -15,6 +15,7 @@ data:
       general-hunt-lantern-moth: general/general-hunt-lantern-moth.yaml
       general-hunt-mist-frog: general/general-hunt-mist-frog.yaml
       general-hunt-moss-turtle: general/general-hunt-moss-turtle.yaml
+      general-hunt-spore-snail: general/general-hunt-spore-snail.yaml
       general-hunt-reed-crawler: general/general-hunt-reed-crawler.yaml
       general-hunt-ridge-boar: general/general-hunt-ridge-boar.yaml
       general-hunt-sand-scorpion: general/general-hunt-sand-scorpion.yaml
@@ -39,7 +40,9 @@ data:
       general-hunt-mist-frog-10: general/general-hunt-mist-frog-10.yaml
       general-hunt-mist-frog-100: general/general-hunt-mist-frog-100.yaml
       general-hunt-moss-turtle-10: general/general-hunt-moss-turtle-10.yaml
+      general-hunt-spore-snail-10: general/general-hunt-spore-snail-10.yaml
       general-hunt-moss-turtle-100: general/general-hunt-moss-turtle-100.yaml
+      general-hunt-spore-snail-100: general/general-hunt-spore-snail-100.yaml
       general-hunt-reed-crawler-10: general/general-hunt-reed-crawler-10.yaml
       general-hunt-reed-crawler-100: general/general-hunt-reed-crawler-100.yaml
       general-hunt-ridge-boar-10: general/general-hunt-ridge-boar-10.yaml
