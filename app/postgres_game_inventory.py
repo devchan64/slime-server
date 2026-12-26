@@ -3,7 +3,9 @@ from app.item_catalog import (
     catalog as catalog,
 )
 from app.stock import debit as debit
-from app.domain.battle_stats import MAIN_HAND as MAIN_HAND
+from app.combat_stats import DURABILITY, LOADOUT, SLOTS
+from app.domain.battle_stats import MAIN_HAND as MAIN_HAND, WEAR_LOSS, WEAR_POLICY, roll_weapon_wear
+from app.domain.player import DATA
 from app.domain.vitality import maximum_health, reached_recovery_threshold
 from app import rule_codes
 
@@ -17,6 +19,10 @@ from app.domain.health_precision import read_health_hundredths, write_health_hun
 from app.domain.player_precision import read_attribute_hundredths
 
 
+WORN_EVENT = "WORN"
+ROW_ID = "id"
+ROW_VERSION = "state_version"
+ROW_DURABILITY = "current_durability"
 INSTANCE_ID = "instanceId"
 STATE_VERSION = "stateVersion"
 WEAPON_REVIEW = "WEAPON_REVIEW_REQUIRED"
@@ -269,25 +275,25 @@ def locked_weapon(db, pid, weapon, battle):
 
 
 def wear_weapon(db, player, battle, now):
-    weapon = player["data"].get("equipmentLoadout", {}).get("slots", {}).get(MAIN_HAND)
+    """당첨된 경우에만 무기를 잠근다. 내구도·이력·장착 상태는 호출자의 트랜잭션에서 함께 갱신한다."""
+    weapon = player[DATA].get(LOADOUT, {}).get(SLOTS, {}).get(MAIN_HAND)
     if weapon is None:
         return
-    require(isinstance(weapon, dict) and type(weapon.get("currentDurability")) is int,
+    require(isinstance(weapon, dict) and type(weapon.get(DURABILITY)) is int,
             WEAPON_REVIEW, WEAPON_GUIDANCE)
-    if not weapon["currentDurability"]:
+    if not weapon[DURABILITY]:
         return
-    policy = battle.get("equipmentWearPolicy")
+    policy = battle.get(WEAR_POLICY)
     if not policy:
         return
-    roll = secrets.randbelow(10000)
-    if roll >= policy["chanceBasisPoints"]:
+    if not roll_weapon_wear(policy, secrets.randbelow):
         return
-    row = locked_weapon(db, player["id"], weapon, battle)
+    row = locked_weapon(db, player[ROW_ID], weapon, battle)
     worn = db.execute("""UPDATE game.equipment_instances
         SET current_durability=greatest(0,current_durability-%s),state_version=state_version+1
         WHERE id=%s AND owner_player_id=%s AND state_version=%s RETURNING *""",
-        (policy["loss"], row["id"], player["id"], row["state_version"])).fetchone()
+        (policy[WEAR_LOSS], row[ROW_ID], player[ROW_ID], row[ROW_VERSION])).fetchone()
     require(worn, rule_codes.STATE_CHANGED, "무기 상태를 확인하세요.")
-    history(db, worn, "WORN", battle["id"], now, row)
+    history(db, worn, WORN_EVENT, battle[ROW_ID], now, row)
     refresh(db, player)
-    return worn["current_durability"] == 0
+    return worn[ROW_DURABILITY] == 0

@@ -1,16 +1,21 @@
 """일반 전투와 대리 사냥이 공유하는 드롭 보정 규칙."""
 
+from collections.abc import Callable
 from functools import lru_cache
 
 import yaml
 
-from slime_engine.costs import scale_amount
+from slime_engine.costs import BASIS_POINTS, scale_amount
 
 from app.content_release import collect
 
 DIFFICULTY_BY_SPECIES = "difficultyBySpecies"
 EFFICIENCY_BY_DIFFICULTY = "efficiencyBasisPointsByDifficulty"
 MATERIALS = "materials"
+MATERIAL_ID = "materialId"
+MINIMUM_QUANTITY = "minimum"
+MAXIMUM_QUANTITY = "maximum"
+SURRENDER_LOSS_CHANCE = BASIS_POINTS // 2
 DROP_CHANCE = "chanceBasisPoints"
 
 
@@ -41,3 +46,15 @@ def adjusted(drop: dict, species: str, level: int) -> dict:
             for item in drop[MATERIALS]
         ],
     )
+
+
+def roll_material(item: dict, *, surrendered: bool, draw: Callable[[int], int]) -> tuple[int, int]:
+    """기록할 최초 추첨값과 최종 수량을 반환한다. 획득 성공 후에만 수량과 항복 손실을 추첨한다."""
+    roll = draw(BASIS_POINTS)
+    if roll >= item[DROP_CHANCE]:
+        return roll, 0
+    minimum = item[MINIMUM_QUANTITY]
+    quantity = minimum + draw(item[MAXIMUM_QUANTITY] - minimum + 1)
+    if surrendered:
+        quantity -= sum(draw(BASIS_POINTS) < SURRENDER_LOSS_CHANCE for _ in range(quantity))
+    return roll, quantity

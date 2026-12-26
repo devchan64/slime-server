@@ -1,16 +1,20 @@
 """공개 원장으로 구성하는 1인 필드 전투. 실행 중인 전투는 시작 시점의 수치를 사용한다."""
-from app.domain.battle_stats import ATTACK_VALUE, DEFENSE_VALUE, hit_damage
-from app.domain.battle_stats import ATTACK_PERCENT, BODY, SUPPORT_LEVEL, exact_hp, monster_attack
-from app.combat_stats import (
-    player_stats as player_stats,
+from app.domain.battle_footprint import APPEARANCE, ID, UNITS
+from app.domain.battle_stats import (
+    ATTACK_PERCENT, ATTACK_VALUE, BODY, DEFENSE_VALUE, HP, MAIN_HAND, SUPPORT_LEVEL,
+    WEAR_LOSS, WEAR_POLICY, exact_hp, hit_damage, monster_attack, roll_weapon_wear,
 )
-from app import rule_codes
+from app.domain.rewards import COINS
+from app.combat_stats import (
+    DURABILITY, PHYSICAL_ACTIVITY, SLOTS, player_stats as player_stats,
+)
+from app import hunt_drops, rule_codes
 from app.domain import game_states
 
 from app import escort_ai, story_companions as companions
 from app.postgres_game_battle_view import add_client_fields
 from app.postgres_game_movement import (
-    MOVEMENT_RANDOM, approach, initialize_movement, move, preview, preview_paths, surface,
+    MOVEMENT_RANDOM, SIDE, approach, initialize_movement, move, preview, preview_paths, surface,
 )
 import secrets
 from string import hexdigits
@@ -29,6 +33,14 @@ from app.domain.field_terrain import MOVEMENT_VERSION, RAMP_MOVEMENT
 from slime_engine.terrain import RAMPS
 from app.domain.health_precision import read_health_hundredths, write_health_hundredths
 
+EQUIPMENT = "equipment"
+UNARMED_ATTACK = "unarmedAttack"
+BASIC_ATTACK_AVAILABLE = "basicAttackAvailable"
+LEARNED_SKILLS = "learnedSkills"
+BASE_STATS = "baseStats"
+DROPS = "drops"
+DISSECTION_LEVEL = "dissectionLevel"
+LOOT_ROLLS = "lootRolls"
 MOVE_ACTION = escort_ai.MOVE
 FORMAT = "solo-field-1"
 FIXED_SELECTION = "fixed"
@@ -328,21 +340,24 @@ def record_action(battle, actor, action, target=None, *, motion="melee", damage=
     battle["spectatorActions"] = battle.get("spectatorActions", [])[-49:] + [entry]
 
 
-def wear_support_weapon(battle, unit):
-    weapon = unit["equipment"]["slots"].get("main_hand")
-    policy = battle.get("equipmentWearPolicy")
-    if not weapon or not weapon.get("currentDurability") or not policy:
+def wear_support_weapon(battle: dict, unit: dict) -> None:
+    """동료·적의 전투 사본만 갱신한다. 무기가 부서지면 즉시 맨손 능력치를 적용한다."""
+    weapon = unit[EQUIPMENT][SLOTS].get(MAIN_HAND)
+    policy = battle.get(WEAR_POLICY)
+    if not weapon or not weapon.get(DURABILITY) or not policy:
         return
-    if secrets.randbelow(10000) < policy["chanceBasisPoints"]:
-        weapon["currentDurability"] = max(0, weapon["currentDurability"] - policy["loss"])
-        if not weapon["currentDurability"]:
-            if unit["side"] == "enemy":
-                unit["attack"] = unit["unarmedAttack"]
-                unit["basicAttackAvailable"] = unit["learnedSkills"].get("physical_activity", 0) > 0
-                return
-            unit["attack"], unit["defense"] = player_stats(
-                dict(unit["baseStats"], equipmentLoadout=unit["equipment"])
-            )
+    if not roll_weapon_wear(policy, secrets.randbelow):
+        return
+    weapon[DURABILITY] = max(0, weapon[DURABILITY] - policy[WEAR_LOSS])
+    if weapon[DURABILITY]:
+        return
+    if unit[SIDE] == ENEMY_SIDE:
+        unit[ATTACK_VALUE] = unit[UNARMED_ATTACK]
+        unit[BASIC_ATTACK_AVAILABLE] = unit[LEARNED_SKILLS].get(PHYSICAL_ACTIVITY, 0) > 0
+        return
+    unit[ATTACK_VALUE], unit[DEFENSE_VALUE] = player_stats(
+        dict(unit[BASE_STATS], equipmentLoadout=unit[EQUIPMENT])
+    )
 
 
 def automatic_action(battle, actor, target):
@@ -609,32 +624,29 @@ def party_turn_end(battle, enemies):
     return None
 
 
-def loot(battle, outcome):
-    drop = battle["drops"]
-    if "dissectionLevel" in battle:
-        from app.hunt_drops import adjusted, release
-        species = next(u["appearance"] for u in battle["units"] if u["side"] == ENEMY_SIDE)
-        if species in release()[4]["difficultyBySpecies"]:
-            drop = adjusted(drop, species, battle["dissectionLevel"])
+def loot(battle: dict, outcome: str) -> dict:
+    """쓰러진 적만 정산한다. 모든 재료 추첨이 끝난 뒤 전투에 추첨 이력을 남긴다."""
+    drop = battle[DROPS]
+    if DISSECTION_LEVEL in battle:
+        species = next(unit[APPEARANCE] for unit in battle[UNITS] if unit[SIDE] == ENEMY_SIDE)
+        if species in hunt_drops.release()[4][hunt_drops.DIFFICULTY_BY_SPECIES]:
+            drop = hunt_drops.adjusted(drop, species, battle[DISSECTION_LEVEL])
     coins, materials, rolls = 0, {}, []
-    for unit in battle["units"]:
-        if unit["side"] != "enemy" or unit["hp"]:
+    for unit in battle[UNITS]:
+        if unit[SIDE] != ENEMY_SIDE or unit[HP]:
             continue
-        coins += drop["coins"]
-        for item in drop["materials"]:
-            roll = secrets.randbelow(10000)
-            qty = 0
-            if roll < item["chanceBasisPoints"]:
-                qty = item["minimum"] + secrets.randbelow(item["maximum"] - item["minimum"] + 1)
-            if outcome == game_states.BATTLE_SURRENDER:
-                qty -= sum(secrets.randbelow(10000) < 5000 for _ in range(qty))
-            key = item["materialId"]
-            rolls.append(dict(unitId=unit["id"], materialId=key, roll=roll, quantity=qty))
+        coins += drop[COINS]
+        for item in drop[hunt_drops.MATERIALS]:
+            roll, qty = hunt_drops.roll_material(
+                item, surrendered=outcome == game_states.BATTLE_SURRENDER, draw=secrets.randbelow,
+            )
+            key = item[hunt_drops.MATERIAL_ID]
+            rolls.append(dict(unitId=unit[ID], materialId=key, roll=roll, quantity=qty))
             if qty:
                 materials[key] = materials.get(key, 0) + qty
-    battle["lootRolls"] = rolls
+    battle[LOOT_ROLLS] = rolls
     return dict(
-        battleId=battle["id"],
+        battleId=battle[ID],
         result=outcome,
         xp=0,
         coins=coins,

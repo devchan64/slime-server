@@ -1,10 +1,15 @@
 """전투 시작 능력치와 스킬 적용량. 전투 HP는 올림한 정수에서 오프셋을 뺀 값이다."""
 
+from collections.abc import Callable
+
 from slime_engine.combat import resolve_hit_damage
-from slime_engine.costs import scale_amount
+from slime_engine.costs import BASIS_POINTS, scale_amount
 
 from .health_precision import HEALTH_POINT_FRACTION_SCALE as HP_SCALE
 
+WEAR_POLICY = "equipmentWearPolicy"
+WEAR_CHANCE = "chanceBasisPoints"
+WEAR_LOSS = "loss"
 MAIN_HAND = "main_hand"
 ATTACK_VALUE = "attack"
 DEFENSE_VALUE = "defense"
@@ -30,6 +35,11 @@ def support_percent(level: int) -> int:
 def monster_attack(body: int, level: int, attack_percent: int) -> int:
     """두 백분율을 모두 곱한 다음 한 번만 내린다. 무기 보너스는 호출자가 더한다."""
     return max(1, scale_amount(10 + 2 * body, support_percent(level) * attack_percent))
+
+
+def roll_weapon_wear(policy: dict, draw: Callable[[int], int]) -> bool:
+    """사용 가능한 무기에만 호출한다. 확률이 0%나 100%여도 난수를 한 번 소비한다."""
+    return draw(BASIS_POINTS) < policy[WEAR_CHANCE]
 
 
 def hit_damage(attack: int, defense: int, guarding: bool) -> int:

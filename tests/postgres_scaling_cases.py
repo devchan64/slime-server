@@ -59,3 +59,57 @@ class ScalingTests(TestCase):
              patch.object(economy, "card_info", return_value={}):
             books = economy.bookshop(None, player, "shop", 1)
         self.assertEqual(books[0]["priceP"], 3 * 2**59 + 2)
+
+
+class BattleDrawTests(TestCase):
+    def test_player_and_support_weapon_draw_once_before_wear(self):
+        from app.postgres_game_combat import wear_support_weapon
+        from app.postgres_game_inventory import wear_weapon
+
+        for chance, roll, worn in [(0, 0, False), (1000, 1000, False), (1000, 999, True), (10000, 9999, True)]:
+            battle = dict(equipmentWearPolicy=dict(chanceBasisPoints=chance, loss=1))
+            weapon = dict(currentDurability=2)
+            equipment = dict(slots=dict(main_hand=weapon))
+            player = dict(id="player", data=dict(equipmentLoadout=equipment))
+            with self.subTest(chance=chance, roll=roll), patch("secrets.randbelow", return_value=roll) as draw:
+                with patch("app.postgres_game_inventory.locked_weapon", side_effect=LookupError) as lock:
+                    if worn:
+                        with self.assertRaises(LookupError):
+                            wear_weapon(None, player, battle, 0)
+                    else:
+                        wear_weapon(None, player, battle, 0)
+                    self.assertEqual(lock.call_count, int(worn))
+                draw.assert_called_once_with(10000)
+                self.assertEqual(weapon["currentDurability"], 2)
+                draw.reset_mock()
+                wear_support_weapon(battle, dict(equipment=equipment))
+                draw.assert_called_once_with(10000)
+                self.assertEqual(weapon["currentDurability"], 1 if worn else 2)
+
+    def test_surrender_draw_sequence_and_saved_rolls(self):
+        from unittest.mock import call
+        from app.postgres_game_combat import loot
+
+        drops = dict(coins=4, materials=[
+            dict(materialId="a", chanceBasisPoints=0),
+            dict(materialId="b", chanceBasisPoints=10000, minimum=1, maximum=3),
+        ])
+        battle = dict(id="b", units=[dict(id="e", side="enemy", hp=0)], drops=drops)
+        with patch("secrets.randbelow", side_effect=[0, 9999, 1, 4999, 5000]) as draw:
+            result = loot(battle, "SURRENDER")
+        self.assertEqual(draw.call_args_list, [call(10000), call(10000), call(3), call(10000), call(10000)])
+        self.assertEqual(battle["lootRolls"], [
+            dict(unitId="e", materialId="a", roll=0, quantity=0),
+            dict(unitId="e", materialId="b", roll=9999, quantity=1),
+        ])
+        self.assertEqual(result["materials"], [dict(materialId="b", quantity=1)])
+
+    def test_draw_failure_preserves_previous_loot_history(self):
+        from app.postgres_game_combat import loot
+
+        item = dict(materialId="a", chanceBasisPoints=10000, minimum=1, maximum=2)
+        battle = dict(id="b", units=[dict(id="e", side="enemy", hp=0)],
+                      drops=dict(coins=0, materials=[item]), lootRolls=["previous"])
+        with patch("secrets.randbelow", side_effect=[1, RuntimeError]), self.assertRaises(RuntimeError):
+            loot(battle, "WIN")
+        self.assertEqual(battle["lootRolls"], ["previous"])
