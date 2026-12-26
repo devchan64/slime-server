@@ -18,7 +18,8 @@ from secrets import token_hex
 import yaml
 
 from app.content_release import collect
-from slime_engine.spawn import find_placement
+from slime_engine.battlefield import terrain_cells
+from slime_engine.spawn import SPAWNS, find_placement
 from slime_engine.geometry import BLOCKED, END, START, cardinal_step, point
 from app.rule_errors import require
 from slime_engine.facing import movement_facings
@@ -74,8 +75,7 @@ def surface(raw: dict) -> dict:
             heights[row][column] = bridge[ELEVATION]
     blocked = [
         dict(column=column, row=row)
-        for row, line in enumerate(tiles)
-        for column, tile in enumerate(line)
+        for column, row, tile in terrain_cells(tiles)
         if rows[tile] is None
     ]
     return dict(tiles=tiles, bridges=bridges, elevations=heights, blocked=blocked, costVersion=version,
@@ -201,7 +201,10 @@ def fit_spawns(battle):
     blocked = {point(cell) for cell in board[BLOCKED]}
 
     def candidates(unit):
-        starts = board[unit[SIDE] + SPAWN_SUFFIX]
+        side = unit[SIDE]
+        # 이전 저장본의 별도 진영 키는 기존 접미사 규칙으로 읽는다.
+        spawn_key = SPAWNS[side] if side in SPAWNS else side + SPAWN_SUFFIX
+        starts = board[spawn_key]
         return [unit[POSITION], *starts]
 
     positions = find_placement(units, blocked, candidates, lambda unit, pos: footprint(unit, pos, board))

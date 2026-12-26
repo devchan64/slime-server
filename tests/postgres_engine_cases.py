@@ -179,6 +179,21 @@ class BattleBridgeTests(TestCase):
         costs.start()
         self.addCleanup(costs.stop)
 
+    def test_surface_and_client_keep_row_order_and_spawn_lists(self):
+        from app.postgres_game_battle_view import client_field
+        from app.postgres_game_movement import surface
+
+        board = surface(dict(terrain=["gw", "wg"], elevations=["00", "00"]))
+        board.update(allySpawns=[cell(0, 0)], enemySpawns=[cell(1, 1)])
+        view = client_field(board)
+        self.assertEqual(view["blocked"], [cell(1, 0), cell(0, 1)])
+        self.assertEqual(view["cells"], [
+            dict(column=0, row=0, terrain="grass"), dict(column=1, row=0, terrain="water"),
+            dict(column=0, row=1, terrain="water"), dict(column=1, row=1, terrain="grass"),
+        ])
+        self.assertEqual(view["allySpawns"], [cell(0, 0)])
+        self.assertEqual(view["enemySpawns"], [cell(1, 1)])
+
     def test_short_legacy_bridge_preserves_both_endpoints(self):
         from app.postgres_game_movement import surface
 

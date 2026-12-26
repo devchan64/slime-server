@@ -5,12 +5,15 @@ from app.domain.battle_stats import HEALING, healing_power
 from app.domain import game_states
 
 from app.story_companions import display_fields
-from app.postgres_game_movement import BATTLEFIELD, movement_paths
+from app.postgres_game_movement import BATTLEFIELD, TILES, movement_paths
+from slime_engine.battlefield import EXPLICIT_LAYOUT, terrain_cells
+from slime_engine.spawn import SPAWNS
 from slime_engine.routes import path_cells
 from app.postgres_game_tactics import hit_target, skill_choice, skill_damage
 from slime_engine.geometry import cells_in_range, point
 
 
+CELLS = "cells"
 ATTACK_RANGE = "range"
 ALLY = "ally"
 HUMAN = "human"
@@ -56,15 +59,14 @@ def story_opponent_appearance(unit):
 def client_field(board):
     field = {key: board[key] for key in (
         "id", "name", "columns", "rows", "elevations", MOVEMENT_VERSION,
-        "allySpawns", "enemySpawns", "blocked", "environment", "cells", "ramps",
+        *SPAWNS.values(), "blocked", "environment", CELLS, "ramps",
         "objects", "groundDecals", "cliffOverrides", "cliffTextureKey", "groundOverrides",
         "sourceMapId", "selection",
     ) if key in board}
     field.update(version=str(board.get("version", board.get("costVersion", 1))),
-                 renderKind="battle", obstacleLayout="explicit")
-    if "tiles" in board:
-        field["cells"] = [dict(column=x, row=y, terrain=tile)
-                          for y, row in enumerate(board["tiles"]) for x, tile in enumerate(row)]
+                 renderKind="battle", obstacleLayout=EXPLICIT_LAYOUT)
+    if TILES in board:
+        field[CELLS] = [dict(column=x, row=y, terrain=tile) for x, y, tile in terrain_cells(board[TILES])]
     field["bridges"] = []
     for index, cells in enumerate(board.get("bridges", [])):
         if isinstance(cells, dict):

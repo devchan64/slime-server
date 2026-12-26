@@ -1,4 +1,4 @@
 PyYAML==6.0.3
 fastapi==0.116.1
 uvicorn[standard]==0.35.0
-./vendor/slime_engine-1.17.0-py3-none-any.whl
+./vendor/slime_engine-1.18.0-py3-none-any.whl
