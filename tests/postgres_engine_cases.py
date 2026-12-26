@@ -66,3 +66,23 @@ class EngineCompatibility(TestCase):
             fit_spawns(battle)
         self.assertEqual(failure.exception.code, "PARTY_FORMATION_INVALID")
         self.assertEqual([unit["position"] for unit in units], [cell(0, 0), cell(0, 0)])
+
+    def test_preview_and_move_share_costs_but_only_move_advances_counter(self):
+        from app.postgres_game_movement import move, preview
+
+        board = dict(columns=3, rows=1, blocked=[], elevations=[[0, 0, 0]], tiles=["aab"], apCosts={
+            "a": dict(baseCost=1, extraCost=2, extraChanceBasisPoints=0),
+            "b": dict(baseCost=1, extraCost=2, extraChanceBasisPoints=10000),
+        })
+        hero = dict(id="hero", position=cell(0, 0), ap=4)
+        state = dict(seed="sample", counter=0)
+        battle = dict(battlefield=board, units=[hero], movementRandom=state, turnId=1)
+        destination = cell(2, 0)
+        option = next(item for item in preview(battle, hero) if item["position"] == destination)
+        self.assertEqual(option, dict(position=destination, minimumApCost=4, maximumApCost=4, expectedApCost=4.0))
+        self.assertEqual((state["counter"], hero["ap"]), (0, 4))
+
+        move(battle, hero, destination)
+        self.assertEqual((state["counter"], hero["ap"], hero["position"]), (1, 0, destination))
+        charges = battle["lastMovement"]["movementCharges"]
+        self.assertEqual([(item["cost"], item["balanceAfter"]) for item in charges], [(1, 3), (3, 0)])

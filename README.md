@@ -158,6 +158,7 @@ API 시작 로그와 worker 프로세스를 확인한 뒤 [웹 클라이언트�
 가상환경을 활성화하고 Docker를 실행한 상태에서 다음 명령을 사용한다. 검사 스크립트는 임시 PostgreSQL 컨테이너를 만들고 종료 시 제거한다.
 
 ```bash
+(cd vendor && sha256sum -c SHA256SUMS)
 python -m pip install -r requirements-postgres-test.txt
 bash scripts/test_postgres.sh
 ```
@@ -185,6 +186,7 @@ Docker로는 `docker build --target postgres-migrate -t slime-postgres-migrate .
 마이그레이션 계정의 DB 환경 변수로 아래 명령을 실행한다. `slime_auth`는 DB 관리자가 미리 만든 별도의 LOGIN 역할이어야 한다. 기존 권한을 회수하지 않으므로 게임 DB 소유자나 관리자 역할을 재사용하지 않는다.
 
 ```bash
+(cd vendor && sha256sum -c SHA256SUMS)
 python -m pip install -r requirements.txt -r requirements-postgres.txt
 python -m app.postgres_accounts --grant slime_auth
 python -m app.postgres_accounts --create visitor
@@ -626,6 +628,8 @@ PostgreSQL 필드 캐릭터의 현지 시민권과 도시 에셋이 필요하다
 ## Python 엔진 관리
 
 격자 좌표·방향·점유 셀, 교량과 경로 탐색, 전투 배치와 피해 추첨의 원본은 공개 `slime-engine` 저장소의 `python/slime_engine/`이다. 체급·체력·보상은 서버 도메인이 결정한다. 서버는 지형 원장을 읽고 이동 비용을 정하며 추첨 순번과 결과를 함께 저장한다.
+
+이동 비용은 엔진에서 계산한다. 미리보기에서는 난수를 쓰지 않는다. 추가 비용 확률이 0이면 추첨을 건너뛰고 100%이면 한 번 추첨한다. 필드는 추첨값과 FP 차감을 기록하고 전투는 추첨 순번과 AP 차감을 함께 저장한다. 호위 AI가 평가할 공격 대상과 스킬 배율은 서버가 결정하고 엔진은 누적 피해의 기대값과 쓰러질 확률을 계산한다.
 
 서버 루트에서 설치한다. `requirements.txt`는 `vendor/`에 포함된 Wheel을 직접 지정한다. 엔진 저장소나 별도 패키지 인덱스가 필요하지 않다. 다른 Python 의존성은 기존처럼 pip로 설치한다. Docker와 개발 환경 setup은 설치 전 `vendor/SHA256SUMS`로 Wheel을 검증한다.
 

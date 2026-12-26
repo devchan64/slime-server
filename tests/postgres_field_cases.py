@@ -39,3 +39,20 @@ class FieldSteps(TestCase):
         self.assertEqual(data["fp"], 0)
         self.assertEqual(data["lastMovementCost"]["cost"], 2)
         self.assertEqual(data["fpUpdatedAt"], 120)
+
+    def test_charge_records_only_real_draws(self):
+        data = dict(position=self.start, fp=5, fpUpdatedAt=0, fpLoginDate=None)
+        cost = self.field["costs"]["dew"]
+        with patch("app.field_movement.secrets.randbelow", return_value=9999) as sample:
+            cost["extraChanceBasisPoints"] = 0
+            charge(self.field, "field", data, self.end, 0, "free-extra")
+            sample.assert_not_called()
+            receipt = data["lastMovementCost"]
+            self.assertIsNone(receipt["roll"])
+            self.assertEqual((receipt["appliedExtraCost"], data["fp"]), (0, 4))
+
+            cost["extraChanceBasisPoints"] = 10000
+            charge(self.field, "field", data, self.end, 0, "always-extra")
+            sample.assert_called_once_with(10000)
+            receipt = data["lastMovementCost"]
+            self.assertEqual((receipt["roll"], receipt["appliedExtraCost"], data["fp"]), (9999, 1, 2))
