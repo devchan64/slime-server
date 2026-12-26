@@ -3,6 +3,7 @@ from app.item_catalog import (
     catalog as catalog,
 )
 from app.stock import debit as debit
+from app.domain.battle_stats import MAIN_HAND as MAIN_HAND
 from app.domain.vitality import maximum_health, reached_recovery_threshold
 from app import rule_codes
 
@@ -16,7 +17,6 @@ from app.domain.health_precision import read_health_hundredths, write_health_hun
 from app.domain.player_precision import read_attribute_hundredths
 
 
-MAIN_HAND = "main_hand"
 INSTANCE_ID = "instanceId"
 STATE_VERSION = "stateVersion"
 WEAPON_REVIEW = "WEAPON_REVIEW_REQUIRED"

@@ -1,8 +1,9 @@
 """플레이어와 대여 동료의 전투 시작 AP와 장착 스킬을 고정한다."""
 from app.domain.battle_stats import (
+    ATTACK_VALUE, DEFENSE_VALUE, GUARDING, SPIRIT, hit_damage,
     DRAIN, HEALING, POWER, exact_hp as exact_hp, heal as heal, healing_power,
 )
-from slime_engine.costs import scale_amount
+from slime_engine.costs import BASIS_POINTS, scale_amount
 from app.guard_links import (
     adjacent as adjacent,
     release_broken_links as release_broken_links,
@@ -19,8 +20,7 @@ from app.domain.battle_footprint import footprint, size_rank
 from app.postgres_game_movement import BATTLEFIELD, POSITION, can_step, occupied
 from slime_engine.geometry import cardinal_step, distance, point
 from slime_engine.terrain import advance_straight
-from slime_engine.combat import resolve_hit_damage
-from app.domain.player_precision import read_attribute_hundredths
+from app.domain.player_precision import ATTRIBUTE_POINT_FRACTION_SCALE, read_attribute_hundredths
 
 
 AUTOMATIC_PATTERN_RULE_LIMIT = 10
@@ -65,6 +65,11 @@ class AutomaticBattlePattern(BaseModel):
         return self
 
 
+SKILL_ACTIONS = "battleSkillActions"
+ADJACENT_POWER = "adjacentPowerBasisPoints"
+DEFENSE_RATE = "defenseBasisPoints"
+EFFECT = "effect"
+MAGIC_DAMAGE = "magic_damage"
 GUILD_THRUST = "spear_thrust"
 
 
@@ -212,17 +217,19 @@ def recover_ap(unit, battle=None):
             unit["ap"] = max(0, unit["maxAp"] - penalty)
 
 
-def skill_damage(actor, action, target, multiplier, *, intended=None):
+def skill_damage(actor: dict, action: dict, target: dict, multiplier: int, *, intended: dict | None = None) -> int:
+    """창의 거리는 원래 대상 기준이다. 방어력과 방어 태세는 실제 피격자에게서 읽는다."""
     scale = action[POWER]
-    if (guild_spear(actor) and action == actor["battleSkillActions"][GUILD_THRUST]
-            and distance(point(actor["position"]), point((intended or target)["position"])) == 1):
-        scale = action["adjacentPowerBasisPoints"]
-    power = (
-        1000 + 2 * actor["spiritHundredths"] if action["effect"] == "magic_damage" else actor["attack"] * 100
-    )
-    defense = target["defense"] * multiplier * action.get("defenseBasisPoints", 10000) // 10000
-    return resolve_hit_damage(power * scale // 1000000, defense, target.get("guard", False),
-                                 minimum_damage=1, guard_divisor=2)
+    if (guild_spear(actor) and action == actor[SKILL_ACTIONS][GUILD_THRUST]
+            and distance(point(actor[POSITION]), point((intended or target)[POSITION])) == 1):
+        scale = action[ADJACENT_POWER]
+    if action[EFFECT] == MAGIC_DAMAGE:
+        power = 1000 + 2 * actor[SPIRIT]
+    else:
+        power = actor[ATTACK_VALUE] * ATTRIBUTE_POINT_FRACTION_SCALE
+    defense = scale_amount(target[DEFENSE_VALUE] * multiplier, action.get(DEFENSE_RATE, BASIS_POINTS))
+    attack = scale_amount(power, scale, units_per_point=ATTRIBUTE_POINT_FRACTION_SCALE)
+    return hit_damage(attack, defense, target.get(GUARDING, False))
 
 
 def execute_skill(battle, actor, action, target, action_id, *, hit=None):

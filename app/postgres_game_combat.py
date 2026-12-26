@@ -1,4 +1,5 @@
 """공개 원장으로 구성하는 1인 필드 전투. 실행 중인 전투는 시작 시점의 수치를 사용한다."""
+from app.domain.battle_stats import ATTACK_VALUE, DEFENSE_VALUE, hit_damage
 from app.domain.battle_stats import ATTACK_PERCENT, BODY, SUPPORT_LEVEL, exact_hp, monster_attack
 from app.combat_stats import (
     player_stats as player_stats,
@@ -24,7 +25,6 @@ from app.postgres_game_world import field_visuals
 from slime_engine.geometry import point, distance
 from app.rule_errors import require
 from slime_engine.spawn import select_battle_positions
-from slime_engine.combat import resolve_hit_damage
 from app.domain.field_terrain import MOVEMENT_VERSION, RAMP_MOVEMENT
 from slime_engine.terrain import RAMPS
 from app.domain.health_precision import read_health_hundredths, write_health_hundredths
@@ -293,9 +293,7 @@ def in_range(unit, pos, target):
 
 
 def strike(battle, source, target, guard=False, defense_multiplier=1):
-    maximum = resolve_hit_damage(
-        source["attack"], target["defense"] * defense_multiplier, guard, minimum_damage=1, guard_divisor=2
-    )
+    maximum = hit_damage(source[ATTACK_VALUE], target[DEFENSE_VALUE] * defense_multiplier, guard)
     damage = roll_attack_damage(battle, maximum)
     target["hp"] = max(0, target["hp"] - damage)
     release_broken_links(battle)

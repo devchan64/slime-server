@@ -1,4 +1,5 @@
 """공개 몬스터 원장을 전투 시작에 고정하고 난수 소모 없이 다음 행동을 선택한다."""
+from app.domain.battle_stats import ATTACK_VALUE, DEFENSE_VALUE, GUARDING, hit_damage
 from app.domain.battle_stats import ATTACK_PERCENT, HEALING, effective_healing, exact_hp, monster_attack
 from app.monster_profiles import (
     profiles as profiles,
@@ -11,7 +12,6 @@ from app.postgres_game_movement import approach
 from app.postgres_game_inventory import catalog
 from app.postgres_game_tactics import capture_tactics, hit_target, skill_choice, skill_damage
 from slime_engine.geometry import distance, point
-from slime_engine.combat import resolve_hit_damage
 
 
 def equip_monster(unit, species, variant=None):
@@ -80,8 +80,7 @@ def decide(battle, actor, targets):
     steps = distance(point(actor["position"]),point(target["position"]))
     options = []
     if actor["basicAttackAvailable"] and actor["ap"] >= 3 and actor["range"][0] <= steps <= actor["range"][1]:
-        damage = resolve_hit_damage(actor["attack"],recipient["defense"]*factor,recipient.get("guard",False),
-                                    minimum_damage=1,guard_divisor=2)
+        damage = hit_damage(actor[ATTACK_VALUE], recipient[DEFENSE_VALUE] * factor, recipient.get(GUARDING, False))
         options.append((damage,3,"physical_activity","ATTACK"))
     for key,skill in attacks.items():
         if skill["minimumRange"] <= steps <= skill["maximumRange"]:

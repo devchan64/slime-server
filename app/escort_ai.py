@@ -1,4 +1,5 @@
 """전투에 저장된 사거리·스킬·지형만으로 호위자의 다음 한 행동을 예측한다."""
+from app.domain.battle_stats import ATTACK_VALUE, DEFENSE_VALUE, GUARDING, hit_damage
 from app.domain.battle_stats import HEALING, effective_healing, exact_hp
 from dataclasses import dataclass
 from fractions import Fraction
@@ -7,7 +8,7 @@ from app import story_companions as companions
 from app.postgres_game_movement import SCALE, approach, routes
 from app.postgres_game_tactics import adjacent, skill_choice, skill_damage
 from slime_engine.geometry import grid_distance
-from slime_engine.combat import Risk as Risk, damage_risk as damage_risk, resolve_hit_damage
+from slime_engine.combat import Risk as Risk, damage_risk as damage_risk
 
 HALF_HEALTH = Fraction(1, 2)
 PROTECT = "protect"
@@ -62,10 +63,7 @@ def damage_cap(enemy, options, victim, multiplier):
         if skill:
             damage = skill_damage(enemy, skill, victim, multiplier)
         else:
-            damage = resolve_hit_damage(
-                enemy["attack"], victim["defense"] * multiplier, victim.get("guard", False),
-                minimum_damage=1, guard_divisor=2,
-            )
+            damage = hit_damage(enemy[ATTACK_VALUE], victim[DEFENSE_VALUE] * multiplier, victim.get(GUARDING, False))
         maximum = max(maximum, damage)
     return maximum
 

@@ -1,5 +1,6 @@
 """저장 전투를 변경하지 않고 참가자의 전장과 행동 선택지를 구성한다."""
 from app.domain.field_terrain import MOVEMENT_VERSION
+from app.domain.battle_stats import ATTACK_VALUE, DEFENSE_VALUE, hit_damage
 from app.domain.battle_stats import HEALING, healing_power
 from app.domain import game_states
 
@@ -8,7 +9,6 @@ from app.postgres_game_movement import BATTLEFIELD, movement_paths
 from slime_engine.routes import path_cells
 from app.postgres_game_tactics import hit_target, skill_choice, skill_damage
 from slime_engine.geometry import cells_in_range, point
-from slime_engine.combat import resolve_hit_damage
 
 
 ATTACK_RANGE = "range"
@@ -176,8 +176,7 @@ def basic_options(battle, actor, origin):
     attacks = []
     for target in battle["units"]:
         if target["side"] == "enemy" and target["hp"] > 0 and target["position"] in cells:
-            maximum = resolve_hit_damage(actor["attack"], target["defense"], False,
-                                         minimum_damage=1, guard_divisor=2)
+            maximum = hit_damage(actor[ATTACK_VALUE], target[DEFENSE_VALUE], False)
             attacks.append(dict(targetId=target["id"], damage=maximum, apCost=3,
                                 minimumDamage=1 if "damageRandom" in battle else maximum))
     return cells, attacks

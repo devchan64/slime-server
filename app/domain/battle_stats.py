@@ -1,9 +1,16 @@
 """전투 시작 능력치와 스킬 적용량. 전투 HP는 올림한 정수에서 오프셋을 뺀 값이다."""
 
+from slime_engine.combat import resolve_hit_damage
 from slime_engine.costs import scale_amount
 
 from .health_precision import HEALTH_POINT_FRACTION_SCALE as HP_SCALE
 
+MAIN_HAND = "main_hand"
+ATTACK_VALUE = "attack"
+DEFENSE_VALUE = "defense"
+GUARDING = "guard"
+MINIMUM_DAMAGE = 1
+GUARD_DIVISOR = 2
 BODY = "body"
 SUPPORT_LEVEL = "supportLevel"
 ATTACK_PERCENT = "attackPercent"
@@ -23,6 +30,11 @@ def support_percent(level: int) -> int:
 def monster_attack(body: int, level: int, attack_percent: int) -> int:
     """두 백분율을 모두 곱한 다음 한 번만 내린다. 무기 보너스는 호출자가 더한다."""
     return max(1, scale_amount(10 + 2 * body, support_percent(level) * attack_percent))
+
+
+def hit_damage(attack: int, defense: int, guarding: bool) -> int:
+    """필드 전투의 미리보기와 실행에 같은 최소 피해와 방어 배율을 적용한다."""
+    return resolve_hit_damage(attack, defense, guarding, minimum_damage=MINIMUM_DAMAGE, guard_divisor=GUARD_DIVISOR)
 
 
 def exact_hp(unit: dict) -> int:
