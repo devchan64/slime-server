@@ -14,7 +14,9 @@ FROM postgres-migrate AS postgres-auth
 USER root
 COPY requirements.txt .
 COPY vendor/ ./vendor/
-RUN (cd vendor && sha256sum -c SHA256SUMS) && pip install --no-cache-dir -r requirements.txt
+RUN python -I -S -B vendor/engine_distribution.py requirements.txt
+RUN python -m pip install --no-cache-dir -r requirements.txt
+RUN python -I -B -m slime_engine.verify_install vendor
 COPY --chmod=644 app/community_accounts.py app/runtime_options.py app/login_credentials.py app/account_ownership.py app/rule_errors.py app/rule_codes.py app/postgres_accounts.py app/postgres_auth_api.py ./app/
 USER slime
 EXPOSE 18080
@@ -43,7 +45,10 @@ FROM base AS community
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 SLIME_DATABASE_PATH=/var/lib/slime/world.sqlite3
 COPY requirements.txt .
 COPY vendor/ ./vendor/
-RUN (cd vendor && sha256sum -c SHA256SUMS) && pip install --no-cache-dir -r requirements.txt && useradd --system --uid 10001 slime && install -d -o slime /var/lib/slime
+RUN python -I -S -B vendor/engine_distribution.py requirements.txt
+RUN python -m pip install --no-cache-dir -r requirements.txt
+RUN python -I -B -m slime_engine.verify_install vendor
+RUN useradd --system --uid 10001 slime && install -d -o slime /var/lib/slime
 COPY LICENSE ./LICENSE
 COPY app/__init__.py app/channel_addresses.py app/runtime_options.py app/login_credentials.py app/config_documents.py app/community_*.py app/world_table.py app/game_ledger.py ./app/
 COPY app/domain/*.py ./app/domain/

@@ -151,3 +151,4 @@ app/domain/**
 vendor/**
 !vendor/slime_engine-*.whl
 !vendor/SHA256SUMS
+!vendor/engine_distribution.py

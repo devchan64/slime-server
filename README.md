@@ -130,10 +130,12 @@ docker compose exec api python -m app.community_accounts /var/lib/slime/world.sq
 저장소 루트에서 첫 번째 터미널로 계정을 만들고 API를 시작한다. 기존 계정으로 다시 실행할 때는 `app.community_accounts` 명령을 생략한다.
 
 ```bash
+python3 -I -S -B vendor/engine_distribution.py requirements.txt
 python3 -m venv .venv
 source .venv/bin/activate
-(cd vendor && sha256sum -c SHA256SUMS)
 python3 -m pip install -r requirements.txt
+python -I -S -B vendor/engine_distribution.py requirements.txt --repair
+python -I -B -m slime_engine.verify_install vendor
 mkdir -p -m 700 .local
 export SLIME_DATABASE_PATH="$PWD/.local/community.sqlite3"
 python3 -m app.community_accounts "$SLIME_DATABASE_PATH" visitor
@@ -158,8 +160,10 @@ API 시작 로그와 worker 프로세스를 확인한 뒤 [웹 클라이언트�
 가상환경을 활성화하고 Docker를 실행한 상태에서 다음 명령을 사용한다. 검사 스크립트는 임시 PostgreSQL 컨테이너를 만들고 종료 시 제거한다.
 
 ```bash
-(cd vendor && sha256sum -c SHA256SUMS)
+python -I -S -B vendor/engine_distribution.py requirements.txt
 python -m pip install -r requirements-postgres-test.txt
+python -I -S -B vendor/engine_distribution.py requirements.txt --repair
+python -I -B -m slime_engine.verify_install vendor
 bash scripts/test_postgres.sh
 ```
 
@@ -186,8 +190,10 @@ Docker로는 `docker build --target postgres-migrate -t slime-postgres-migrate .
 마이그레이션 계정의 DB 환경 변수로 아래 명령을 실행한다. `slime_auth`는 DB 관리자가 미리 만든 별도의 LOGIN 역할이어야 한다. 기존 권한을 회수하지 않으므로 게임 DB 소유자나 관리자 역할을 재사용하지 않는다.
 
 ```bash
-(cd vendor && sha256sum -c SHA256SUMS)
+python -I -S -B vendor/engine_distribution.py requirements.txt
 python -m pip install -r requirements.txt -r requirements-postgres.txt
+python -I -S -B vendor/engine_distribution.py requirements.txt --repair
+python -I -B -m slime_engine.verify_install vendor
 python -m app.postgres_accounts --grant slime_auth
 python -m app.postgres_accounts --create visitor
 ```
@@ -631,6 +637,6 @@ PostgreSQL 필드 캐릭터의 현지 시민권과 도시 에셋이 필요하다
 
 이동 비용은 엔진에서 계산한다. 미리보기에서는 난수를 쓰지 않는다. 추가 비용 확률이 0이면 추첨을 건너뛰고 100%이면 한 번 추첨한다. 필드는 추첨값과 FP 차감을 기록하고 전투는 추첨 순번과 AP 차감을 함께 저장한다. 호위 AI가 평가할 공격 대상과 스킬 배율은 서버가 결정하고 엔진은 누적 피해의 기대값과 쓰러질 확률을 계산한다.
 
-서버 루트에서 설치한다. `requirements.txt`는 `vendor/`에 포함된 Wheel을 직접 지정한다. 엔진 저장소나 별도 패키지 인덱스가 필요하지 않다. 다른 Python 의존성은 기존처럼 pip로 설치한다. Docker와 개발 환경 setup은 설치 전 `vendor/SHA256SUMS`로 Wheel을 검증한다.
+서버 루트에서 설치한다. `requirements.txt`는 `vendor/`에 포함된 Wheel을 직접 지정한다. 엔진 저장소나 별도 패키지 인덱스가 필요하지 않다. 다른 Python 의존성은 기존처럼 pip로 설치한다. Docker와 개발 환경 setup은 설치 전에 엔진 경로와 체크섬을 확인하고 설치 후에는 Wheel과 설치된 소스를 대조한다. 수동 설치 예시의 `--repair` 옵션은 Linux 가상환경 전용이다.
 
-엔진을 변경할 때는 원본 저장소의 배포 절차에 따라 `python/build_wheel.py`를 실행한다. 검증된 Wheel 한 개와 SHA256SUMS를 함께 교체하고 requirements.txt의 파일명을 맞춘다. 가상환경에 다시 설치한 뒤 `python -m unittest discover -s tests`와 `bash scripts/test_postgres.sh`를 실행한다. 격자와 전투 계산은 `slime_engine`에서, 서버 규칙은 `app.domain`에서 직접 가져온다.
+엔진을 변경할 때는 원본 저장소의 배포 절차에 따라 `python/build_wheel.py`를 실행한다. 검증된 Wheel 한 개와 `SHA256SUMS`, `engine_distribution.py`를 함께 교체하고 `requirements.txt`의 파일명을 맞춘다. 가상환경에 다시 설치한 뒤 `python -m unittest discover -s tests`와 `bash scripts/test_postgres.sh`를 실행한다. 격자와 전투 계산은 `slime_engine`에서, 서버 규칙은 `app.domain`에서 직접 가져온다.
