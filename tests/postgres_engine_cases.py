@@ -11,6 +11,21 @@ def cell(x, y):
 
 
 class EngineCompatibility(TestCase):
+    def test_arena_preserves_each_side_and_candidate_order(self):
+        from contextlib import nullcontext
+        from unittest.mock import patch
+        from app import postgres_game_combat as combat
+
+        raw = dict(columns=4, rows=2, allySpawns=[[1, 0], [0, 0]], enemySpawns=[[2, 1], [3, 1]])
+        with (
+            patch.object(combat, "open_verified_map_read_snapshot", return_value=nullcontext((None, "sample"))),
+            patch.object(combat, "read_verified_map_source_document", return_value=dict(data=raw)),
+            patch.object(combat, "surface", return_value={}),
+        ):
+            board = combat.arena(dict(lock="sample"), "shore")
+        self.assertEqual(board["allySpawns"], [cell(1, 0), cell(0, 0)])
+        self.assertEqual(board["enemySpawns"], [cell(2, 1), cell(3, 1)])
+
     def test_field_visuals_apply_manual_anchors_only_to_registered_scenery(self):
         from app.postgres_game_world import field_visuals
 

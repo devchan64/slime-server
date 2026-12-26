@@ -28,7 +28,7 @@ from app.postgres_game_tactics import GUILD_THRUST, guild_spear, skill_choice, e
 from app.postgres_game_world import field_visuals
 from slime_engine.geometry import point, distance
 from app.rule_errors import require
-from slime_engine.spawn import select_battle_positions
+from slime_engine.spawn import SPAWNS, select_battle_positions
 from app.domain.field_terrain import MOVEMENT_VERSION, RAMP_MOVEMENT
 from slime_engine.terrain import RAMPS
 from app.domain.health_precision import read_health_hundredths, write_health_hundredths
@@ -168,7 +168,7 @@ def arena(field, identifier, *, fixed=False):
         **surface(raw),
         terrainMovementVersion=raw.get(MOVEMENT_VERSION, RAMP_MOVEMENT),
         ramps=raw.get(RAMPS, []),
-        **{key: [dict(column=x, row=y) for x, y in raw[key]] for key in ("allySpawns", "enemySpawns")},
+        **{key: [dict(column=x, row=y) for x, y in raw[key]] for key in SPAWNS.values()},
     )
 
 
