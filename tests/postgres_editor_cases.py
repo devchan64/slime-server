@@ -42,7 +42,12 @@ class EditorTests(TestCase):
                            (catalog_hash(entries), Jsonb(entries)))
                 db.execute("INSERT INTO content.development_documents VALUES ('ledger','sample.yaml',%s,%s)",
                            (previous, body))
-            initialize(db, files)
+            # 이전 경로로 초기화된 편집 DB도 같은 실행본으로 편집과 종료 발행을 이어간다.
+            story = b'{"storyId":"sample"}'
+            initialize(db, files | {"story/garam-main.json": story})
+            files["ledger/story/garam-main.json"] = story
+            with self.assertRaisesRegex(ValueError, "외부 변경"):
+                flush(db, files | {"ledger/story/garam-main.json": b"changed"}, Path(folder))
             with self.assertRaises(ValueError):
                 edit(db, files, name, b"invalid", 0, previous, uuid4())
             with self.assertRaises(ValueError):

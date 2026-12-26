@@ -27,7 +27,7 @@ COPY app/application/*.py ./app/application/
 COPY app/repositories/*.py ./app/repositories/
 COPY app/story_engine/*.py ./app/story_engine/
 COPY app/postgres_game_events/*.py ./app/postgres_game_events/
-COPY story/garam-main.json ./story/
+COPY ledger/story/garam-main.json ./ledger/story/
 COPY map-data.lock.yaml .
 RUN python -m app.story_release
 COPY slime_core/ ./slime_core/

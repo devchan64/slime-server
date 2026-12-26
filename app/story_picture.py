@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 import yaml
 
 from app.story_live import PICTURE_ALT, validate_alt
-from app.story_release import RELEASE, load_release, read_image, story_root, unique_object
+from app.story_release import RELEASE, SERVER_ROOT, load_release, read_image, story_root, unique_object
 
 
 
@@ -73,7 +73,9 @@ def update_alt(doc: dict, target: str, alt: str) -> list[tuple[str, str]]:
 
 
 def publish(target, palette, locks, catalog, root, apply=False, release=RELEASE, *, alt=None):
-    with TemporaryDirectory(dir=release.parent) as temp:
+    # 검증 중인 후보 파일은 승인 목록 검사가 순회하는 ledger 밖에 둔다.
+    staging_parent = SERVER_ROOT if release == RELEASE else release.parent
+    with TemporaryDirectory(dir=staging_parent) as temp:
         original = release.read_bytes()
         doc = json.loads(original, object_pairs_hook=unique_object)
         sources = (palette, locks, catalog)

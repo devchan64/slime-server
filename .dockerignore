@@ -64,9 +64,7 @@ ledger/**
 !app/story_live.py
 !app/story_engine/
 !app/story_engine/*.py
-!story/
-story/**
-!story/garam-main.json
+!ledger/story/garam-main.json
 !map-data.lock.yaml
 !app/runtime_options.py
 !app/game_extensions.py

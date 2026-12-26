@@ -10,7 +10,7 @@ from uuid import UUID
 from psycopg.types.json import Jsonb
 
 from app.content_release import (
-    ROOT, approved_documents, approved_ledger, catalog_hash, collect, fingerprint, publish, read_catalog,
+    ROOT, approved_documents, approved_ledger, catalog_hash, collect, fingerprint, matches_baseline, publish, read_catalog,
 )
 from app.db import connect
 
@@ -60,7 +60,7 @@ def initialize(db, files):
 def locked(db, files):
     row = catalog(db)
     state = db.execute("SELECT * FROM content.game_editor_state WHERE singleton FOR UPDATE").fetchone()
-    if not state or state["catalog"] != row["source_hash"] or state["baseline"] != fingerprint(files):
+    if not state or state["catalog"] != row["source_hash"] or not matches_baseline(files, state["baseline"]):
         raise ValueError("외부 변경 감지. 기준본과 DB를 대조하세요.")
     return row["entries"], state
 

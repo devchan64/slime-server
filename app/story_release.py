@@ -13,7 +13,9 @@ from app.map_asset_source import (MAP_ASSET_LOCK_PATH, open_verified_map_read_sn
                                   read_verified_map_source_document, validate_map_asset_sources)
 from app.story_engine import compile_story_scene
 
-RELEASE = Path(__file__).resolve().parents[1] / "story/garam-main.json"
+SERVER_ROOT = Path(__file__).resolve().parents[1]
+STORY_PATH = "ledger/story/garam-main.json"
+RELEASE = SERVER_ROOT / STORY_PATH
 
 
 def unique_object(items):

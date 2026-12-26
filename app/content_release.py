@@ -8,11 +8,12 @@ from zipfile import ZipFile, ZipInfo
 
 from app.config_documents import read_managed_yaml_document
 from app.game_ledger import load_game_ledger
-from app.story_release import load_release, unique_object
+from app.story_release import STORY_PATH, load_release, unique_object
 
 ROOT = Path(__file__).resolve().parents[1]
+LEGACY_STORY_PATH = "story/garam-main.json"
 EXTRAS = ("config/community-map.yaml", "config/community-world.yaml",
-          "config/community-encounter.yaml", "story/garam-main.json", "deploy/initial-player.json", "deploy/world-series.json", "map-data.lock.yaml")
+          "config/community-encounter.yaml", STORY_PATH, "deploy/initial-player.json", "deploy/world-series.json", "map-data.lock.yaml")
 
 
 def approved_ledger(root):
@@ -22,6 +23,8 @@ def approved_ledger(root):
     if ledger.is_symlink() or any(p.is_symlink() for p in paths):
         raise ValueError("원장 링크를 사용할 수 없습니다.")
     actual = {p.relative_to(root).as_posix() for p in paths if p.is_file()}
+    # 편집 DB의 YAML 스냅샷에는 실행본이 없다. 전체 발행은 collect에서 실행본을 필수로 읽는다.
+    actual.discard(STORY_PATH)
     if actual != set(approved):
         raise ValueError("발행 대상 원장 목록이 다릅니다.")
     for name, identifier in approved.items():
@@ -42,7 +45,7 @@ def collect():
     approved = approved_ledger(ROOT)
     if set(files) != set(approved) | set(EXTRAS) | {"deploy/game-ledger.json"}:
         raise ValueError("검사 도중 원장 목록이 변경되었습니다.")
-    load_release()
+    load_release(ROOT / STORY_PATH)
     from app.game_config import load_world
     load_world()
     if any((ROOT / name).read_bytes() != data for name, data in files.items()):
@@ -53,6 +56,22 @@ def collect():
 def fingerprint(files):
     entries = {key: sha256(data).hexdigest() for key, data in files.items()}
     return sha256(json.dumps(entries, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def legacy_story_layout(files: dict[str, bytes]) -> dict[str, bytes]:
+    """구버전 지문 비교에만 이전 경로를 쓴다. 파일 본문은 변경하지 않는다."""
+    if LEGACY_STORY_PATH in files:
+        raise ValueError("스토리 실행본의 이전 경로가 중복되었습니다.")
+    previous = files.copy()
+    previous[LEGACY_STORY_PATH] = previous.pop(STORY_PATH)
+    return previous
+
+
+def matches_baseline(files: dict[str, bytes], baseline: str) -> bool:
+    """편집 DB의 기준본을 바꾸지 않고 경로만 달라진 이전 배포본까지 대조한다."""
+    if fingerprint(files) == baseline:
+        return True
+    return STORY_PATH in files and fingerprint(legacy_story_layout(files)) == baseline
 
 
 def catalog_hash(entries):

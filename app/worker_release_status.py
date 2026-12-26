@@ -2,18 +2,17 @@
 import json
 import os
 from uuid import uuid4
-from app.content_release import ROOT, collect, fingerprint
+from app.content_release import collect, fingerprint, legacy_story_layout
 from app.story_live import story_structure
-from app.story_release import RELEASE, unique_object
-
-STORY_PATH = RELEASE.relative_to(ROOT).as_posix()
+from app.story_release import STORY_PATH, unique_object
 
 
 def worker_fingerprint(files: dict[str, bytes]) -> str:
     """준비 상태만 실행 중 교체 가능한 삽화 차이를 허용한다. 원본 발행 해시는 보존한다."""
     story = json.loads(files[STORY_PATH], object_pairs_hook=unique_object)
     structure = json.dumps(story_structure(story), sort_keys=True, separators=(",", ":")).encode()
-    return fingerprint(files | {STORY_PATH: structure})
+    # 구버전 API와 worker가 함께 실행될 때도 같은 장면 구조는 같은 값으로 비교한다.
+    return fingerprint(legacy_story_layout(files | {STORY_PATH: structure}))
 
 
 
