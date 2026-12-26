@@ -5,7 +5,7 @@ import secrets
 
 from app import rule_codes
 from app.postgres_game_points import recover
-from slime_engine.costs import BASE_COST, BASIS_POINTS, roll_extra_cost
+from slime_engine.costs import BASIS_POINTS, charge_step
 from slime_engine.geometry import distance, point
 from slime_engine.terrain import (
     permits_field_step,
@@ -17,10 +17,12 @@ from app.rule_errors import require
 from app.domain import game_states
 from app.domain.field_terrain import TERRAIN, overlaps_safe_zone
 from slime_engine.battlefield import TILES
-from slime_engine.terrain_costs import field_tile_at
+from slime_engine.terrain_costs import FP, field_tile_at
 from app.domain.vitality import SPAWN
 from slime_engine.facing import DOWN, FACING_VECTORS, LEFT, RIGHT, UP, facing_toward
 
+LAST_MOVEMENT_COST = "lastMovementCost"
+COST_VERSION = "costVersion"
 CODES = "codes"
 COSTS = "costs"
 CELLS = "cells"
@@ -39,34 +41,34 @@ def can_step(field: dict, start: dict, end: dict) -> bool:
 def charge(field, name, data, pos, now, request_id):
     if field.get("town"):
         point(pos)  # 무료 이동도 영수증을 기록하기 전에 좌표를 확인한다.
-        data["lastMovementCost"] = dict(
+        data[LAST_MOVEMENT_COST] = dict(
             cost=0,
             mapId=name,
             requestId=request_id,
             at=now,
             position=pos,
             origin=data["position"],
-            balanceAfter=data.get("fp"),
+            balanceAfter=data.get(FP),
         )
         return
     tile = field_tile_at(field[TERRAIN], field[TILES], field[CODES], pos)
     cost = field[COSTS][tile]
     require(cost, rule_codes.UNREACHABLE, "통행할 수 없는 지형입니다.")
     recover(data, now)
-    before = data["fp"]
-    require(before >= cost[BASE_COST], rule_codes.INSUFFICIENT_FP, "이동 FP가 부족합니다.")
-    roll, extra = roll_extra_cost(cost, lambda: secrets.randbelow(BASIS_POINTS))
-    data["fp"] -= cost[BASE_COST] + extra
-    data["lastMovementCost"] = dict(
+    before = data[FP]
+    charge_result = charge_step(before, cost, lambda: secrets.randbelow(BASIS_POINTS))
+    require(charge_result is not None, rule_codes.INSUFFICIENT_FP, "이동 FP가 부족합니다.")
+    data[FP] = charge_result.balance_after
+    data[LAST_MOVEMENT_COST] = dict(
         cost,
-        roll=roll,
-        appliedExtraCost=extra,
-        cost=before - data["fp"],
+        roll=charge_result.roll,
+        appliedExtraCost=charge_result.extra,
+        cost=charge_result.cost,
         balanceBefore=before,
-        balanceAfter=data["fp"],
+        balanceAfter=charge_result.balance_after,
         tileId=tile,
         mapId=name,
-        version=field["costVersion"],
+        version=field[COST_VERSION],
         position=pos,
         requestId=request_id,
         origin=data["position"],

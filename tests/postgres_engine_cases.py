@@ -208,6 +208,31 @@ class EngineCompatibility(TestCase):
         first["apCosts"]["grass"]["baseCost"] = 99
         self.assertEqual(surface(dict(terrain=["g"]))["apCosts"]["grass"]["baseCost"], 1)
 
+    def test_spear_approach_needs_positive_ap_even_after_extra_cost(self):
+        from unittest.mock import patch
+        from app import postgres_game_combat as combat
+
+        actor = dict(position=cell(0, 0), range=[1, 1])
+        target = dict(position=cell(2, 0))
+        with (patch.object(combat.escort_ai, "choose", return_value=None),
+              patch.object(combat, "guild_spear", return_value=True),
+              patch.object(combat, "skill_choice", return_value=None)):
+            for ap, expected in ((-1, "END_TURN"), (0, "END_TURN"), (1, "APPROACH")):
+                with self.subTest(ap=ap):
+                    self.assertEqual(combat.automatic_action({}, dict(actor, ap=ap), target), expected)
+
+    def test_recovery_consumes_penalty_once_and_preserves_legacy_default(self):
+        from app.postgres_game_tactics import recover_ap
+
+        unit = dict(ap=-2, maxAp=5, nextTurnApRecoveryPenalty=1)
+        battle = dict(apRecoveryPolicyVersion=2)
+        recover_ap(unit, battle)
+        self.assertEqual(unit, dict(ap=-1, maxAp=5))
+        recover_ap(unit, battle)
+        self.assertEqual(unit["ap"], 1)
+        recover_ap(unit, dict(apRecoveryPolicyVersion=99))
+        self.assertEqual(unit["ap"], 5)
+
     def test_expected_and_conservative_cost_without_draw(self):
         board = dict(columns=2, rows=2, blocked=[], elevations=[[0, 0], [0, 0]],
                      tiles=["ab", "aa"], apCosts={

@@ -1,4 +1,5 @@
 """전투에 저장된 사거리·스킬·지형만으로 호위자의 다음 한 행동을 예측한다."""
+from app.domain.action_points import ATTACK_COST as ATTACK_COST
 from app.domain.battle_stats import ATTACK_VALUE, DEFENSE_VALUE, GUARDING, hit_damage
 from app.domain.battle_stats import HEALING, effective_healing, exact_hp
 from dataclasses import dataclass
@@ -20,7 +21,6 @@ MOVE = "MOVE"
 ATTACK = "ATTACK"
 END_TURN = "END_TURN"
 GUARD = "GUARD"
-ATTACK_COST = 3
 GUARD_COST = 1
 FORMATION_DISTANCE = 2
 

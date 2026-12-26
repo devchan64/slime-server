@@ -1,4 +1,7 @@
 """공개 몬스터 원장을 전투 시작에 고정하고 난수 소모 없이 다음 행동을 선택한다."""
+from app.domain.action_points import AP, ATTACK_COST
+from app.domain.game_states import ACTION_ATTACK
+from app.combat_stats import PHYSICAL_ACTIVITY
 from app.domain.battle_stats import ATTACK_VALUE, DEFENSE_VALUE, GUARDING, hit_damage
 from app.domain.battle_stats import ATTACK_PERCENT, HEALING, effective_healing, exact_hp, monster_attack
 from app.monster_profiles import (
@@ -79,13 +82,13 @@ def decide(battle, actor, targets):
     recipient, factor = hit_target(battle,target)
     steps = distance(point(actor["position"]),point(target["position"]))
     options = []
-    if actor["basicAttackAvailable"] and actor["ap"] >= 3 and actor["range"][0] <= steps <= actor["range"][1]:
+    if actor["basicAttackAvailable"] and actor[AP] >= ATTACK_COST and actor["range"][0] <= steps <= actor["range"][1]:
         damage = hit_damage(actor[ATTACK_VALUE], recipient[DEFENSE_VALUE] * factor, recipient.get(GUARDING, False))
-        options.append((damage,3,"physical_activity","ATTACK"))
+        options.append((damage, ATTACK_COST, PHYSICAL_ACTIVITY, ACTION_ATTACK))
     for key,skill in attacks.items():
         if skill["minimumRange"] <= steps <= skill["maximumRange"]:
             damage = skill_damage(actor,skill,recipient,factor)
-            if options and options[0][:3] == (damage,skill["apCost"],"physical_activity") and not skill["drainBasisPoints"]:
+            if options and options[0][:3] == (damage,skill["apCost"], PHYSICAL_ACTIVITY) and not skill["drainBasisPoints"]:
                 continue
             options.append((damage,skill["apCost"],key,(key,skill,target)))
     if not options:

@@ -3,6 +3,10 @@ from app.domain.field_terrain import MOVEMENT_VERSION
 from app.domain.battle_stats import ATTACK_VALUE, DEFENSE_VALUE, hit_damage
 from app.domain.battle_stats import HEALING, healing_power
 from app.domain import game_states
+from app import rule_codes
+from app.domain.action_points import (
+    AP, AP_COST, MAX_AP, ATTACK_COST, EXPECTED_AP_COST, MAXIMUM_AP_COST, MINIMUM_AP_COST, RECOVERY_POLICY,
+)
 
 from app.story_companions import display_fields
 from app.postgres_game_movement import BATTLEFIELD, TILES, movement_paths
@@ -215,12 +219,12 @@ def player_tactics(battle, actor, viewer, options, *, arrivals=None):
         return tactics
     cells, attacks = basic_options(battle, actor, actor["position"])
     tactics["attackRange"] = cells
-    if actor.get("ap", 3) >= 3:
+    if actor.get(AP, ATTACK_COST) >= ATTACK_COST:
         tactics["attacks"] = attacks
     else:
-        tactics["attackBlocker"] = "INSUFFICIENT_AP"
+        tactics["attackBlocker"] = rule_codes.INSUFFICIENT_AP
     tactics["skillActions"] = skill_options(battle, actor)
-    if actor.get("ap", 1) <= 0:
+    if actor.get(AP, 1) <= 0:
         return tactics
     costs = {point(item["position"]): item for item in options}
     if arrivals is None:
@@ -228,16 +232,16 @@ def player_tactics(battle, actor, viewer, options, *, arrivals=None):
     for _, dest, path in arrivals:
         move = dict(costs.get(point(dest), {}))
         move.update(position=dest, path=path_cells(path), cost=len(path))
-        low, high = move.get("minimumApCost", len(path)), move.get("maximumApCost", len(path))
+        low, high = move.get(MINIMUM_AP_COST, len(path)), move.get(MAXIMUM_AP_COST, len(path))
         move["attackRange"], targets = basic_options(battle, actor, dest)
         move["attacks"] = []
-        if "ap" in actor:
-            move["apCost"] = len(path) if "expectedApCost" in move else low
+        if AP in actor:
+            move[AP_COST] = len(path) if EXPECTED_AP_COST in move else low
             if low == high:
-                move["apAfter"] = actor["ap"] - low
-            if actor["ap"] >= high + 3:
+                move["apAfter"] = actor[AP] - low
+            if actor[AP] >= high + ATTACK_COST:
                 move["attacks"] = targets
-            elif actor["ap"] >= low + 3:
+            elif actor[AP] >= low + ATTACK_COST:
                 move["conditionalAttacks"] = targets
         tactics["moves"].append(move)
     return tactics
@@ -258,9 +262,9 @@ def add_client_fields(view, battle, viewer, player_name, *, arrivals=None):
                 deadline=battle.get("deadline"), absoluteDeadline=battle.get("absoluteDeadline"),
                 moved="MOVE" in actions, acted=bool(actions & {"ATTACK", "SKILL"}),
                 tactics=player_tactics(battle, actor, viewer, view.get("movementOptions", []), arrivals=arrivals))
-    if "ap" in actor and "maxAp" in actor:
+    if AP in actor and MAX_AP in actor:
         view["rulesVersion"] = "1.4.0"
-    for key in ("storySceneId", "apRecoveryPolicyVersion"):
+    for key in ("storySceneId", RECOVERY_POLICY):
         if key in battle:
             view[key] = battle[key]
     for unit, raw in zip(view["units"], battle["units"], strict=True):

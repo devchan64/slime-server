@@ -20,6 +20,8 @@ from app.domain.battle_footprint import size_rank
 from app.postgres_game_movement import BATTLEFIELD, POSITION, occupied
 from slime_engine.geometry import cardinal_step, distance, point
 from slime_engine.battle_routes import advance_unit
+from slime_engine.costs import CARRY_OVER_POLICY, recovered_ap
+from app.domain.action_points import AP, MAX_AP, RECOVERY_PENALTY, RECOVERY_POLICY
 from app.domain.player_precision import ATTRIBUTE_POINT_FRACTION_SCALE, read_attribute_hundredths
 
 
@@ -207,13 +209,13 @@ def push_destination(battle, actor, target, intended):
 
 
 def recover_ap(unit, battle=None):
-    if "maxAp" in unit:
-        penalty = unit.pop("nextTurnApRecoveryPenalty", 0)
-        if battle and battle.get("apRecoveryPolicyVersion") == 2:
-            gain = max(0, unit["maxAp"] // 2 - penalty)
-            unit["ap"] = min(unit["maxAp"], unit["ap"] + gain)
-        else:
-            unit["ap"] = max(0, unit["maxAp"] - penalty)
+    """최대 행동력이 있는 유닛에만 다음 턴 페널티를 한 번 적용한다."""
+    if MAX_AP not in unit:
+        return
+    penalty = unit.pop(RECOVERY_PENALTY, 0)
+    policy = battle.get(RECOVERY_POLICY) if battle else None
+    balance = unit[AP] if policy == CARRY_OVER_POLICY else 0
+    unit[AP] = recovered_ap(balance, unit[MAX_AP], penalty, policy=policy)
 
 
 def skill_damage(actor: dict, action: dict, target: dict, multiplier: int, *, intended: dict | None = None) -> int:
@@ -259,7 +261,7 @@ def execute_skill(battle, actor, action, target, action_id, *, hit=None):
     if action[DRAIN]:
         heal(actor, scale_amount(loss, action[DRAIN]))
     if action_id == "longsword_harassing_cut" and loss and target["hp"] and "maxAp" in target:
-        target["nextTurnApRecoveryPenalty"] = 2
+        target[RECOVERY_PENALTY] = 2
     if action_id == "longsword_push_kick" and (target is intended or target["hp"]):
         target["position"] = push_destination(battle, actor, target, intended)
     release_broken_links(battle)

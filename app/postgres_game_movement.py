@@ -3,10 +3,11 @@ from app import rule_codes
 from functools import lru_cache
 from operator import itemgetter
 from app.domain.battle_footprint import ID, POSITION, UNITS, SIZE_RANK as SIZE_RANK, footprint, size_rank as size_rank
+from app.domain.action_points import AP, RECOVERY_POLICY
 from app.domain.battle_stats import HP
-from slime_engine.battle_routes import AP_COSTS, battle_routes, cost_at, forecast_route, occupied_cells
+from slime_engine.battle_routes import AP_COSTS, battle_routes, battle_step_charge, forecast_route, occupied_cells
 from slime_engine.costs import (
-    BASIS_POINTS as SCALE, roll_extra_cost,
+    BASIS_POINTS as SCALE, CARRY_OVER_POLICY,
 )
 from slime_engine.routes import best_approach, first_arrivals, path_cells
 from slime_engine.simulation import movement_roll
@@ -27,7 +28,6 @@ from slime_engine.facing import movement_facings
 
 SEED = "seed"
 COUNTER = "counter"
-AP = "ap"
 BATTLEFIELD = "battlefield"
 MOVEMENT_RANDOM = "movementRandom"
 ALLY = "ally"
@@ -48,7 +48,7 @@ def surface(raw: dict) -> dict:
 def initialize_movement(battle):
     if AP_COSTS in battle[BATTLEFIELD]:
         battle[MOVEMENT_RANDOM] = dict(seed=token_hex(32), counter=0)
-        battle["apRecoveryPolicyVersion"] = 2
+        battle[RECOVERY_POLICY] = CARRY_OVER_POLICY
 
 
 def occupied(battle, actor):
@@ -96,16 +96,14 @@ def move(battle, actor, dest):
     origin = dict(actor[POSITION])
     traversed = []
     charges = []
+    draw_cost = (lambda: draw(battle[MOVEMENT_RANDOM])) if MOVEMENT_RANDOM in battle else None
     for cell in path:
         if AP in actor:
-            if actor[AP] < 1:
+            charge = battle_step_charge(board, cell, actor[AP], draw=draw_cost)
+            if charge is None:
                 break
-            cost = 1
-            if MOVEMENT_RANDOM in battle:
-                _, extra = roll_extra_cost(cost_at(board, cell), lambda: draw(battle[MOVEMENT_RANDOM]))
-                cost += extra
-            actor[AP] -= cost
-            charges.append(dict(position=cell, cost=cost, balanceAfter=actor[AP]))
+            actor[AP] = charge.balance_after
+            charges.append(dict(position=cell, cost=charge.cost, balanceAfter=charge.balance_after))
         traversed.append(cell.copy())
         actor[POSITION] = cell
         if actor.get("protectingId") or actor.get("protectedById"):
