@@ -384,6 +384,42 @@ class BattleViewTests(TestCase):
                 self.assertEqual(bool(move["attacks"]), guaranteed)
                 self.assertEqual(bool(move.get("conditionalAttacks")), conditional)
 
+    def test_unreachable_arrival_has_no_phantom_balance_or_attack_range(self):
+        from app.postgres_game_movement import move
+
+        board = self.saved["battlefield"]
+        board["tiles"][1][1] = "hill"
+        board["apCosts"]["hill"] = dict(baseCost=1, extraCost=2, extraChanceBasisPoints=10000)
+        self.actor.update(ap=3)
+        before = deepcopy(self.saved)
+        view = public_battle(self.saved, "hero")
+        self.assertEqual(before, self.saved)
+        dest = dict(column=2, row=1)
+        for choices in (view["movementOptions"], view["tactics"]["moves"]):
+            option = next(item for item in choices if item["position"] == dest)
+            self.assertEqual(option["maxReachableSteps"], 1)
+        self.assertNotIn("apAfter", option)
+        self.assertEqual((option["attackRange"], option["attacks"]), ([], []))
+        executed = move(self.saved, self.actor, dest)
+        self.assertTrue(executed["movementStopped"])
+        self.assertEqual(executed["path"], option["path"][:1])
+        self.assertEqual(self.actor["ap"], 0)
+
+    def test_final_tile_overdraft_and_possible_stops_still_allow_arrival(self):
+        self.actor.update(ap=2)
+        board = self.saved["battlefield"]
+        board["tiles"][1][1] = "hill"
+        board["apCosts"]["hill"] = dict(baseCost=1, extraCost=2, extraChanceBasisPoints=10000)
+        moves = public_battle(self.saved, "hero")["tactics"]["moves"]
+        last = next(item for item in moves if item["position"] == dict(column=1, row=1))
+        self.assertNotIn("maxReachableSteps", last)
+        self.assertEqual(last["apAfter"], -1)
+        board["apCosts"]["hill"].update(extraChanceBasisPoints=9999)
+        moves = public_battle(self.saved, "hero")["tactics"]["moves"]
+        possible = next(item for item in moves if item["position"] == dict(column=2, row=1))
+        self.assertNotIn("maxReachableSteps", possible)
+        self.assertTrue(possible["attackRange"])
+
     def test_tactics_separate_steps_base_ap_and_guaranteed_extra(self):
         board = self.saved["battlefield"]
         board["tiles"][1][1] = "hill"

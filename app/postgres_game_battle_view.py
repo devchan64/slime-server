@@ -9,7 +9,7 @@ from app.domain.action_points import (
 )
 
 from app.story_companions import display_fields
-from app.postgres_game_movement import BATTLEFIELD, TILES, movement_paths
+from app.postgres_game_movement import BATTLEFIELD, MAX_REACHABLE_STEPS, TILES, movement_paths
 from slime_engine.battlefield import EXPLICIT_LAYOUT, terrain_cells
 from slime_engine.spawn import SPAWNS
 from slime_engine.routes import path_cells
@@ -258,16 +258,19 @@ def player_tactics(battle, actor, viewer, options, *, arrivals=None):
     for _, dest, path in arrivals:
         move = dict(costs.get(point(dest), {}))
         cells = path_cells(path)
-        move.update(position=dest, path=cells, cost=len(path))
+        move.update(position=dest, path=cells, cost=len(path), attackRange=[], attacks=[])
+        tactics["moves"].append(move)
         low, high = move.get(MINIMUM_AP_COST, len(path)), move.get(MAXIMUM_AP_COST, len(path))
-        move["attackRange"], targets = basic_options(battle, actor, dest)
-        move[ATTACKS] = []
         if AP in actor:
             # 경로 길이는 걸음 수다. 확률이 100%인 추가 비용도 기본 AP에는 합치지 않는다.
             if EXPECTED_AP_COST in move:
                 move[AP_COST] = sum(cost_at(battle[BATTLEFIELD], cell)[BASE_COST] for cell in cells)
             else:
                 move[AP_COST] = low
+        if MAX_REACHABLE_STEPS in move:
+            continue
+        move["attackRange"], targets = basic_options(battle, actor, dest)
+        if AP in actor:
             if low == high:
                 move[AP_AFTER] = actor[AP] - low
             availability = follow_up_availability(actor[AP], low, high, attack_cost)
@@ -275,7 +278,6 @@ def player_tactics(battle, actor, viewer, options, *, arrivals=None):
                 move[ATTACKS] = targets
             elif availability is FollowUp.CONDITIONAL:
                 move[CONDITIONAL_ATTACKS] = targets
-        tactics["moves"].append(move)
     return tactics
 
 

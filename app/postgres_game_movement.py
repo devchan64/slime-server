@@ -6,7 +6,7 @@ from app.domain.battle_footprint import BATTLEFIELD as BATTLEFIELD
 from app.domain.battle_footprint import ID, POSITION, UNITS, SIZE_RANK as SIZE_RANK, footprint, size_rank as size_rank
 from app.domain.action_points import AP, battle_recovery_settings, future_ap_limit
 from app.domain.battle_stats import HP
-from slime_engine.battle_routes import AP_COSTS, battle_routes, battle_step_charge, forecast_route, occupied_cells
+from slime_engine.battle_routes import AP_COSTS, battle_routes, battle_step_charge, forecast_route, occupied_cells, reachable_steps
 from slime_engine.costs import BASIS_POINTS as SCALE
 from slime_engine.routes import best_approach, first_arrivals, path_cells
 from slime_engine.simulation import movement_roll
@@ -29,6 +29,7 @@ from slime_engine.facing import movement_facings
 SEED = "seed"
 COUNTER = "counter"
 MOVEMENT_RANDOM = "movementRandom"
+MAX_REACHABLE_STEPS = "maxReachableSteps"
 ALLY = "ally"
 
 
@@ -154,10 +155,16 @@ def preview(battle, actor, *, arrivals=None):
     result = []
     for _, pos, path in arrivals:
         forecast = forecast_route(board, path)
-        result.append(dict(
+        option = dict(
             position=pos,
             minimumApCost=forecast.minimum,
             maximumApCost=forecast.maximum,
             expectedApCost=forecast.weighted / SCALE,
-        ))
+        )
+        # 마지막 칸에서만 초과 지출하면 도착한다. 도착 자체가 불가능한 경로만 구분한다.
+        if forecast.minimum > actor[AP]:
+            furthest = reachable_steps(board, path, actor[AP])
+            if furthest < len(path):
+                option[MAX_REACHABLE_STEPS] = furthest
+        result.append(option)
     return result
