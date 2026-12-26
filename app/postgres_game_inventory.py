@@ -4,7 +4,7 @@ from app.item_catalog import (
 )
 from app.stock import debit as debit
 from app.combat_stats import DURABILITY, LOADOUT, SLOTS
-from app.domain.battle_stats import MAIN_HAND as MAIN_HAND, WEAR_LOSS, WEAR_POLICY, roll_weapon_wear
+from app.domain.battle_stats import BODY, MAIN_HAND as MAIN_HAND, WEAR_LOSS, WEAR_POLICY, roll_weapon_wear
 from app.domain.player import DATA
 from app.domain.vitality import maximum_health, reached_recovery_threshold
 from app import rule_codes
@@ -16,9 +16,15 @@ from psycopg.types.json import Jsonb
 
 from app.rule_errors import require
 from app.domain.health_precision import read_health_hundredths, write_health_hundredths
-from app.domain.player_precision import read_attribute_hundredths
+from app.domain.player_precision import ATTRIBUTES, ATTRIBUTE_POINT_FRACTION_SCALE, read_attribute_hundredths
+from slime_engine.costs import attribute_limit
 
 
+BASE_CAPACITY_GRAMS = 20_000
+GRAMS_PER_BODY_POINT = 5_000
+WEIGHT_GRAMS = "weightG"
+DEFINITION_ID = "definitionId"
+DEFINITION_VERSION = "definitionVersion"
 WORN_EVENT = "WORN"
 ROW_ID = "id"
 ROW_VERSION = "state_version"
@@ -39,9 +45,9 @@ def bag(data, include_refining=False):
             if not count:
                 continue
             spec = catalog()[group].get(key, {})
-            if "weightG" not in spec:
+            if WEIGHT_GRAMS not in spec:
                 unknown += count
-            weight += count * spec.get("weightG", 0)
+            weight += count * spec.get(WEIGHT_GRAMS, 0)
             kind = {
                 "materials": "material",
                 "refinedMaterials": "refined_material",
@@ -55,7 +61,7 @@ def bag(data, include_refining=False):
                 "kind": kind,
                 "quantity": count,
                 "name": name,
-                "weightG": spec.get("weightG"),
+                "weightG": spec.get(WEIGHT_GRAMS),
                 "nameTranslations": {"ko": name, "en": spec.get("englishName", name)},
                 "description": spec.get("description", ""),
             }
@@ -78,15 +84,20 @@ def bag(data, include_refining=False):
                     definitionId=key, kind=group, quantity=batch["quantity"], name=spec["name"],
                     nameTranslations=dict(ko=spec["name"], en=spec["englishName"]),
                     description=spec.get("description", "후속 제작에 사용하는 중간재입니다."),
-                    weightG=spec["weightG"], itemLevel=result["itemLevel"],
+                    weightG=spec[WEIGHT_GRAMS], itemLevel=result["itemLevel"],
                     performanceVersion=result["performanceVersion"])
-        weight += item["weightG"] * item["quantity"]
+        weight += item[WEIGHT_GRAMS] * item["quantity"]
         if group == "consumable":
             set_action(item, spec, result["performance"])
         entries.append(item)
     capacity = None
-    if data.get("attributes", {}).get("body"):
-        capacity = 20000 + (read_attribute_hundredths(data, "body") - 100) * 5000 // 100
+    if data.get(ATTRIBUTES, {}).get(BODY):
+        # 신체 1점부터 기본 용량을 제공하고 초과분에만 추가 용량을 적용한다.
+        extra_body = read_attribute_hundredths(data, BODY) - ATTRIBUTE_POINT_FRACTION_SCALE
+        capacity = attribute_limit(
+            extra_body, base=BASE_CAPACITY_GRAMS, gain_per_point=GRAMS_PER_BODY_POINT,
+            units_per_point=ATTRIBUTE_POINT_FRACTION_SCALE,
+        )
     return {"items": entries, "knownWeightG": weight, "unknownWeightQuantity": unknown, "capacityG": capacity}
 
 
@@ -150,7 +161,7 @@ def entry(row):
         "definitionVersion": row["definition_version"],
         "stateVersion": row["state_version"],
         "category": spec["category"],
-        "weightG": spec["weightG"],
+        "weightG": spec[WEIGHT_GRAMS],
         "currentDurability": row["current_durability"],
         "maxDurability": row["max_durability"],
         "attackFlat": spec["statBonus"]["attackFlat"],

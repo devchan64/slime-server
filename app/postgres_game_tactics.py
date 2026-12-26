@@ -1,13 +1,13 @@
 """플레이어와 대여 동료의 전투 시작 AP와 장착 스킬을 고정한다."""
-from app.combat_stats import CATEGORY, DURABILITY, SLOTS
+from app.combat_stats import CATEGORY, DURABILITY, PHYSICAL_ACTIVITY, SKILLS, SLOTS
 from app.domain.battle_stats import (
-    EQUIPMENT, MAIN_HAND, REQUIRED_EQUIPMENT,
+    BODY, EQUIPMENT, MAIN_HAND, REQUIRED_EQUIPMENT,
     ATTACK_VALUE, DEFENSE_VALUE, GUARDING, SPIRIT, hit_damage,
     DRAIN, HEALING, HP, POWER, effective_healing, health_ratio, exact_hp as exact_hp, heal as heal, healing_power,
 )
 from slime_engine.health import damage_loss
 from slime_engine.spawn import SIDE
-from slime_engine.costs import BASIS_POINTS, scale_amount
+from slime_engine.costs import BASIS_POINTS, maximum_ap, scale_amount
 from app.guard_links import (
     PROTECT, RALLY, SWAP, adjacent as adjacent, hit_target as hit_target,
     release_broken_links as release_broken_links,
@@ -19,7 +19,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.battle_damage import roll_attack_damage
-from app.postgres_game_inventory import catalog
+from app.postgres_game_inventory import DEFINITION_ID, DEFINITION_VERSION, INSTANCE_ID, WEIGHT_GRAMS, catalog
 from app.domain.battle_footprint import ID, UNITS, size_rank
 from app.postgres_game_movement import BATTLEFIELD, POSITION, occupied
 from slime_engine.geometry import cardinal_step, distance, grid_distance, point, within_range
@@ -29,9 +29,14 @@ from slime_engine.targeting import (
 from slime_engine.battle_routes import advance_unit
 from slime_engine.costs import CARRY_OVER_POLICY, recovered_ap
 from app.domain.action_points import AP, AP_COST, MAX_AP, RECOVERY_PENALTY, RECOVERY_POLICY
-from app.domain.player_precision import ATTRIBUTE_POINT_FRACTION_SCALE, read_attribute_hundredths
+from app.domain.player_precision import (
+    ATTRIBUTES, ATTRIBUTE_POINT_FRACTION_SCALE, SPIRIT_ATTRIBUTE, read_attribute_hundredths,
+)
 
 
+LEGACY_WEIGHTS = "legacyWeights"
+ACTION_POINTS = "actionPoints"
+GRAMS_PER_AP = "weightGramsPerAp"
 AUTOMATIC_PATTERN_RULE_LIMIT = 10
 ALWAYS = "ALWAYS"
 SELF_HP = "SELF_HP"
@@ -114,23 +119,34 @@ def guild_spear(unit):
             and GUILD_THRUST in unit.get("battleSkillActions", {}))
 
 
-def capture_tactics(unit, data):
-    rules = catalog()
-    attrs = data["attributes"]
-    spirit = read_attribute_hundredths(data, "spirit") if "spirit" in attrs else 100
-    skills = data.get("skills", {})
-    base = (1 + skills.get("physical_activity", 0)) * 100 + read_attribute_hundredths(data, "body") + spirit
+def _equipped_weight_grams(slots: dict, rules: dict) -> int:
+    """여러 슬롯에 걸친 장비는 한 번만 센다. 무게가 없는 이전 장비는 정의 버전으로 조회한다."""
     weights = {}
-    for slot, entry in unit[EQUIPMENT][SLOTS].items():
-        if entry:
-            weight = entry.get("weightG")
-            if weight is None:
-                weight = rules["legacyWeights"].get(
-                    (entry.get("definitionId"), entry.get("definitionVersion")), 0
-                )
-            weights[entry.get("instanceId", slot)] = weight
-    penalty = sum(weights.values()) // rules["actionPoints"]["weightGramsPerAp"]
-    maximum = max(0, base // 100 - penalty)
+    for slot, entry in slots.items():
+        if not entry:
+            continue
+        weight = entry.get(WEIGHT_GRAMS)
+        if weight is None:
+            definition = (entry.get(DEFINITION_ID), entry.get(DEFINITION_VERSION))
+            weight = rules[LEGACY_WEIGHTS].get(definition, 0)
+        weights[entry.get(INSTANCE_ID, slot)] = weight
+    return sum(weights.values())
+
+
+def capture_tactics(unit: dict, data: dict) -> None:
+    """전투 시작 시점의 AP와 스킬을 유닛에 고정한다. 영성이 없는 기록은 1점으로 본다."""
+    rules = catalog()
+    spirit = ATTRIBUTE_POINT_FRACTION_SCALE
+    if SPIRIT_ATTRIBUTE in data[ATTRIBUTES]:
+        spirit = read_attribute_hundredths(data, SPIRIT_ATTRIBUTE)
+    skills = data.get(SKILLS, {})
+    maximum = maximum_ap(
+        read_attribute_hundredths(data, BODY) + spirit,
+        base_ap=1 + skills.get(PHYSICAL_ACTIVITY, 0),
+        units_per_point=ATTRIBUTE_POINT_FRACTION_SCALE,
+        weight_grams=_equipped_weight_grams(unit[EQUIPMENT][SLOTS], rules),
+        grams_per_ap=rules[ACTION_POINTS][GRAMS_PER_AP],
+    )
     loadout = data.get("battleSkillLoadout", [])
     actions = {
         key: action

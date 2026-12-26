@@ -3,7 +3,9 @@ from slime_engine.costs import growth_cost as engine_growth_cost
 
 ATTRIBUTE_PRECISION_POLICY_VERSION = 2
 ATTRIBUTE_POINT_FRACTION_SCALE = 100
-PLAYER_ATTRIBUTE_FIELD_NAMES = ('body','intellect','spirit')
+ATTRIBUTES = "attributes"
+SPIRIT_ATTRIBUTE = "spirit"
+PLAYER_ATTRIBUTE_FIELD_NAMES = ("body", "intellect", SPIRIT_ATTRIBUTE)
 
 
 def capture_attribute_precision(current_player_record):
@@ -14,7 +16,7 @@ def capture_attribute_precision(current_player_record):
     if current_present_fields!=current_precision_fields or type(current_player_record['attributePrecisionPolicyVersion']) is not int or current_player_record['attributePrecisionPolicyVersion']!=ATTRIBUTE_PRECISION_POLICY_VERSION:
         raise ValueError('플레이어 능력치 정밀도 정책이 올바르지 않습니다.')
     current_fraction_values=current_player_record['attributeFractionHundredths']
-    current_attribute_values=current_player_record.get('attributes')
+    current_attribute_values=current_player_record.get(ATTRIBUTES)
     if not isinstance(current_fraction_values,dict) or set(current_fraction_values)!=set(PLAYER_ATTRIBUTE_FIELD_NAMES) or not isinstance(current_attribute_values,dict):
         raise ValueError('능력치 소수 잔여분은 신체·지성·영성 전체가 필요합니다.')
     for current_attribute_name in PLAYER_ATTRIBUTE_FIELD_NAMES:
@@ -29,7 +31,7 @@ def read_attribute_hundredths(current_player_record,current_attribute_name):
     if current_attribute_name not in PLAYER_ATTRIBUTE_FIELD_NAMES:
         raise ValueError('지원하지 않는 기본 능력치입니다.')
     current_precision_record=capture_attribute_precision(current_player_record)
-    current_attribute_value=current_player_record.get('attributes',{}).get(current_attribute_name)
+    current_attribute_value=current_player_record.get(ATTRIBUTES,{}).get(current_attribute_name)
     if type(current_attribute_value) is not int or current_attribute_value<1:
         raise ValueError('기본 능력치 정수 부분은 1 이상이어야 합니다.')
     current_fraction_value=current_precision_record['attributeFractionHundredths'][current_attribute_name] if current_precision_record else 0
