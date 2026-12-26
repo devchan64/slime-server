@@ -5,6 +5,7 @@ from app.domain.action_points import AP, AP_COST, ATTACK_COST, RECOVERY_PENALTY
 from slime_engine.costs import BATTLE_STEP_AP
 from app.domain.battle_footprint import APPEARANCE, ID, UNITS
 from app.domain.battle_stats import (
+    BASIC_ATTACK_AVAILABLE, EQUIPMENT,
     ATTACK_PERCENT, ATTACK_VALUE, BODY, DEFENSE_VALUE, GUARDING, HP, HP_OFFSET, MAIN_HAND, SUPPORT_LEVEL,
     WEAR_LOSS, WEAR_POLICY, exact_hp, health_ratio, hit_damage, monster_attack, roll_weapon_wear,
 )
@@ -43,9 +44,7 @@ from slime_engine.terrain import RAMPS, ElevationGridError
 from slime_engine.health import damage_loss
 from app.domain.health_precision import display_health_ceiling, read_health_hundredths, write_health_hundredths
 
-EQUIPMENT = "equipment"
 UNARMED_ATTACK = "unarmedAttack"
-BASIC_ATTACK_AVAILABLE = "basicAttackAvailable"
 LEARNED_SKILLS = "learnedSkills"
 BASE_STATS = "baseStats"
 DROPS = "drops"

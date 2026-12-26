@@ -449,3 +449,35 @@ class TerrainMovementTests(TestCase):
             turn(battle,action,dict(hp=10))
         self.assertEqual(hero["ap"],4)
         self.assertEqual(battle["spectatorActions"][-1]["pathFacings"], ["column_positive"])
+
+
+class AttackChoiceTests(TestCase):
+    def test_guard_health_limits_damage_but_range_uses_original_target(self):
+        from copy import deepcopy
+        from app.postgres_game_monsters import attack_choice
+
+        actor = dict(position=dict(column=0, row=0), ap=5, attack=4, basicAttackAvailable=True, range=[1, 1])
+        target = dict(id="ward", hp=10, defense=0, side="ally", protectedById="guard", position=dict(column=1, row=0))
+        guard = dict(id="guard", hp=4, hpOffset=1, defense=0, side="ally", protectingId="ward",
+                     position=dict(column=2, row=0))
+        battle = dict(units=[target, guard], battlefield=dict(elevations=[[0, 0, 0]]),
+                      damageRandom=dict(seed="sample", counter=7))
+        skill = dict(apCost=4, minimumRange=1, maximumRange=1, effect="physical_damage",
+                     powerBasisPoints=7500, drainBasisPoints=0)
+        before = deepcopy(battle)
+        chosen = attack_choice(battle, actor, target, dict(light=skill))
+        self.assertEqual(chosen.action, ("light", skill, target))
+        self.assertEqual(battle, before)
+        guard["hpOffset"] = 0
+        self.assertEqual(attack_choice(battle, actor, target, dict(light=skill)).action, "ATTACK")
+
+    def test_equal_cost_and_damage_keep_basic_unless_skill_drains(self):
+        from app.postgres_game_monsters import attack_choice
+
+        actor = dict(position=dict(column=0, row=0), ap=3, attack=4, basicAttackAvailable=True, range=[1, 1])
+        target = dict(position=dict(column=1, row=0), hp=10, defense=0)
+        skill = dict(apCost=3, minimumRange=1, maximumRange=1, effect="physical_drain",
+                     powerBasisPoints=10000, drainBasisPoints=0)
+        self.assertEqual(attack_choice({}, actor, target, dict(bite=skill)).action, "ATTACK")
+        skill["drainBasisPoints"] = 1000
+        self.assertEqual(attack_choice({}, actor, target, dict(bite=skill)).action, ("bite", skill, target))

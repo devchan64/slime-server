@@ -1,5 +1,7 @@
 """플레이어와 대여 동료의 전투 시작 AP와 장착 스킬을 고정한다."""
+from app.combat_stats import CATEGORY, DURABILITY, SLOTS
 from app.domain.battle_stats import (
+    EQUIPMENT, MAIN_HAND, REQUIRED_EQUIPMENT,
     ATTACK_VALUE, DEFENSE_VALUE, GUARDING, SPIRIT, hit_damage,
     DRAIN, HEALING, HP, POWER, effective_healing, health_ratio, exact_hp as exact_hp, heal as heal, healing_power,
 )
@@ -21,7 +23,9 @@ from app.postgres_game_inventory import catalog
 from app.domain.battle_footprint import ID, UNITS, size_rank
 from app.postgres_game_movement import BATTLEFIELD, POSITION, occupied
 from slime_engine.geometry import cardinal_step, distance, grid_distance, point, within_range
-from slime_engine.targeting import PROTECTED_BY_ID, PROTECTING_ID, RecoveryChoice, preferred_recovery, skill_range
+from slime_engine.targeting import (
+    PROTECTED_BY_ID, PROTECTING_ID, RecoveryChoice, SkillTarget, preferred_recovery, preferred_skill_target, skill_range,
+)
 from slime_engine.battle_routes import advance_unit
 from slime_engine.costs import CARRY_OVER_POLICY, recovered_ap
 from app.domain.action_points import AP, AP_COST, MAX_AP, RECOVERY_PENALTY, RECOVERY_POLICY
@@ -117,7 +121,7 @@ def capture_tactics(unit, data):
     skills = data.get("skills", {})
     base = (1 + skills.get("physical_activity", 0)) * 100 + read_attribute_hundredths(data, "body") + spirit
     weights = {}
-    for slot, entry in unit["equipment"]["slots"].items():
+    for slot, entry in unit[EQUIPMENT][SLOTS].items():
         if entry:
             weight = entry.get("weightG")
             if weight is None:
@@ -169,9 +173,9 @@ def skill_choice(battle, actor, rule):
         return None
     if not action or actor[AP] < action[AP_COST]:
         return None
-    required = action["requiredEquipment"]
-    weapon = actor["equipment"]["slots"].get("main_hand")
-    if required and (not weapon or weapon["category"] != required or not weapon["currentDurability"]):
+    required = action[REQUIRED_EQUIPMENT]
+    weapon = actor[EQUIPMENT][SLOTS].get(MAIN_HAND)
+    if required and (not weapon or weapon[CATEGORY] != required or not weapon[DURABILITY]):
         return None
     effect = action[EFFECT]
     healing = effect == HEALING
@@ -203,9 +207,10 @@ def skill_choice(battle, actor, rule):
                 continue
             if healing and rule[CONDITION] == SELF_HP and target is not actor:
                 continue
-        options.append((fraction if friendly else 0, steps, target[ID], target))
-    if options:
-        return rule[ACTION_ID], action, min(options)[-1]
+        options.append(SkillTarget(target, steps, priority=fraction if friendly else 0))
+    selected = preferred_skill_target(options)
+    if selected is not None:
+        return rule[ACTION_ID], action, selected
 
 
 def push_destination(battle, actor, target, intended):
@@ -249,7 +254,7 @@ def skill_damage(actor: dict, action: dict, target: dict, multiplier: int, *, in
 
 
 def execute_skill(battle, actor, action, target, action_id, *, hit=None):
-    actor["ap"] -= action["apCost"]
+    actor[AP] -= action[AP_COST]
     if action[EFFECT] == PROTECT:
         actor[PROTECTING_ID] = target[ID]
         target[PROTECTED_BY_ID] = actor[ID]

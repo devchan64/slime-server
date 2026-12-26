@@ -1,8 +1,8 @@
 """공개 몬스터 원장을 전투 시작에 고정하고 난수 소모 없이 다음 행동을 선택한다."""
-from slime_engine.health import HP_SCALE
-from app.domain.action_points import AP, ATTACK_COST
-from app.domain.game_states import ACTION_ATTACK
-from app.combat_stats import PHYSICAL_ACTIVITY
+from app.domain.action_points import AP, AP_COST, ATTACK_COST
+from app.domain.game_states import ACTION_ATTACK, ACTION_END_TURN, ACTION_MOVE
+from app.combat_stats import DURABILITY, PHYSICAL_ACTIVITY, SLOTS
+from app.domain.battle_stats import BASIC_ATTACK_AVAILABLE, DRAIN, EQUIPMENT, MAIN_HAND, REQUIRED_EQUIPMENT
 from app.domain.battle_stats import ATTACK_VALUE, DEFENSE_VALUE, GUARDING, hit_damage
 from app.domain.battle_stats import ATTACK_PERCENT, HEALING, exact_hp, monster_attack
 from app.monster_profiles import (
@@ -18,7 +18,7 @@ from app.postgres_game_tactics import (
     DAMAGE_EFFECTS, EFFECT, SKILL_ACTIONS, automatic_healing, capture_tactics, hit_target, skill_damage,
 )
 from slime_engine.geometry import grid_distance, within_range
-from slime_engine.targeting import ATTACK_RANGE, skill_range
+from slime_engine.targeting import ATTACK_RANGE, AttackOption, preferred_attack, skill_range
 from app.domain.battle_footprint import POSITION, UNITS
 from slime_engine.spawn import SIDE
 
@@ -33,7 +33,7 @@ def equip_monster(unit, species, variant=None):
         raise ValueError("잘못된 몬스터 변형입니다.")
     skills = profile["skills"].copy()
     attrs = profile["attributes"] if variant else dict(body=stats["body"], spirit=profile["spirit"])
-    physical = skills.get("physical_activity", 0)
+    physical = skills.get(PHYSICAL_ACTIVITY, 0)
     unit.update(combatSkillPolicy=1, learnedSkills=skills, equipment=dict(slots={}),
                 basicAttackAvailable=physical > 0, feedingAnatomy=profile["feedingAnatomy"])
     # 원본은 변형 무기의 보너스를 더하기 전에 AP를 계산한다.
@@ -51,52 +51,70 @@ def equip_monster(unit, species, variant=None):
     weapon = profile["weaponDefinitionId"]
     if weapon:
         spec = catalog()["craft"][weapon]
-        unit["equipment"]["slots"]["main_hand"] = dict(definitionId=weapon, category=spec["category"],
+        unit[EQUIPMENT][SLOTS][MAIN_HAND] = dict(definitionId=weapon, category=spec["category"],
             currentDurability=spec["maxDurability"], maxDurability=spec["maxDurability"])
         unit.update(unarmedAttack=attack(physical), basicAttackAvailable=False,
                     attack=attack(max(physical,skills["longsword_technique"]))+spec["statBonus"]["attackFlat"])
 
 
-def decide(battle, actor, targets):
-    healing_skills, attacks = {}, {}
-    ranges = [actor[ATTACK_RANGE]] if actor["basicAttackAvailable"] else []
-    for key, skill in actor[SKILL_ACTIONS].items():
-        if skill["apCost"] > actor["ap"]:
+def attack_choice(battle: dict, actor: dict, target: dict, attacks: dict[str, dict]) -> AttackOption | None:
+    """사거리는 원래 대상 기준이다. 호위 시 방어력과 남은 체력은 피격자 기준으로 비교한다."""
+    recipient, factor = hit_target(battle, target)
+    steps = grid_distance(actor[POSITION], target[POSITION])
+    options = []
+    if actor[BASIC_ATTACK_AVAILABLE] and actor[AP] >= ATTACK_COST and within_range(steps, *actor[ATTACK_RANGE]):
+        damage = hit_damage(actor[ATTACK_VALUE], recipient[DEFENSE_VALUE], recipient.get(GUARDING, False),
+                            defense_multiplier=factor)
+        options.append(AttackOption(damage, ATTACK_COST, PHYSICAL_ACTIVITY, ACTION_ATTACK))
+
+    for key, skill in attacks.items():
+        if not within_range(steps, *skill_range(skill)):
             continue
-        weapon = actor["equipment"]["slots"].get("main_hand")
-        if skill["requiredEquipment"] and (not weapon or not weapon["currentDurability"]):
+        damage = skill_damage(actor, skill, recipient, factor, intended=target)
+        cost = skill[AP_COST]
+        # 피해와 비용이 같은 기본 공격이 있으면 흡수 효과가 있는 스킬만 별도로 비교한다.
+        if options:
+            first = options[0]
+            if (first.action_id == PHYSICAL_ACTIVITY and first.damage == damage
+                    and first.ap_cost == cost and not skill[DRAIN]):
+                continue
+        options.append(AttackOption(damage, cost, key, (key, skill, target)))
+
+    if not options:
+        return None
+    return preferred_attack(options, exact_hp(recipient))
+
+
+def decide(battle: dict, actor: dict, targets: list[dict]) -> tuple:
+    """회복을 우선하고 이동 또는 공격 한 건을 고른다. 선택만으로 AP나 난수 순번은 바뀌지 않는다."""
+    healing_skills, attacks = {}, {}
+    ranges = [actor[ATTACK_RANGE]] if actor[BASIC_ATTACK_AVAILABLE] else []
+    for key, skill in actor[SKILL_ACTIONS].items():
+        if skill[AP_COST] > actor[AP]:
+            continue
+        weapon = actor[EQUIPMENT][SLOTS].get(MAIN_HAND)
+        if skill[REQUIRED_EQUIPMENT] and (not weapon or not weapon[DURABILITY]):
             continue
         if skill[EFFECT] == HEALING:
             healing_skills[key] = skill
         elif skill[EFFECT] in DAMAGE_EFFECTS:
             attacks[key] = skill
             ranges.append(skill_range(skill))
+
     if healing_skills:
         allies = [unit for unit in battle[UNITS] if unit[SIDE] == actor[SIDE]]
         healing = automatic_healing(battle, actor, allies, healing_skills)
         if healing:
             return healing, None
-    plan = approach(battle,actor,targets,ranges) if ranges and actor["ap"] > 0 else None
+
+    plan = approach(battle, actor, targets, ranges) if ranges and actor[AP] > 0 else None
     if not plan:
-        return "END_TURN", None
-    _,_,first,target = plan
+        return ACTION_END_TURN, None
+    _, _, first, target = plan
     if first:
-        return "MOVE", first
-    recipient, factor = hit_target(battle,target)
-    steps = grid_distance(actor[POSITION], target[POSITION])
-    options = []
-    if actor["basicAttackAvailable"] and actor[AP] >= ATTACK_COST and within_range(steps, *actor[ATTACK_RANGE]):
-        damage = hit_damage(actor[ATTACK_VALUE], recipient[DEFENSE_VALUE], recipient.get(GUARDING, False),
-                            defense_multiplier=factor)
-        options.append((damage, ATTACK_COST, PHYSICAL_ACTIVITY, ACTION_ATTACK))
-    for key,skill in attacks.items():
-        if within_range(steps, *skill_range(skill)):
-            damage = skill_damage(actor, skill, recipient, factor, intended=target)
-            if options and options[0][:3] == (damage,skill["apCost"], PHYSICAL_ACTIVITY) and not skill["drainBasisPoints"]:
-                continue
-            options.append((damage,skill["apCost"],key,(key,skill,target)))
-    if not options:
-        return "END_TURN", None
-    fits = [v for v in options if v[0] * HP_SCALE <= exact_hp(recipient)]
-    selected = min(fits,key=lambda v:(-v[0],v[1],v[2])) if fits else min(options,key=lambda v:v[1:3])
-    return selected[-1],target
+        return ACTION_MOVE, first
+
+    selected = attack_choice(battle, actor, target, attacks)
+    if selected is None:
+        return ACTION_END_TURN, None
+    return selected.action, target

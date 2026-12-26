@@ -1,5 +1,8 @@
 """전투에 저장된 사거리·스킬·지형만으로 호위자의 다음 한 행동을 예측한다."""
-from app.domain.action_points import ATTACK_COST as ATTACK_COST
+from app.domain.game_states import ACTION_ATTACK as ATTACK, ACTION_MOVE as MOVE, ACTION_END_TURN as END_TURN
+from app.domain.action_points import AP, AP_COST, MAX_AP, ATTACK_COST as ATTACK_COST
+from app.domain.battle_stats import BASIC_ATTACK_AVAILABLE, EQUIPMENT, MAIN_HAND, REQUIRED_EQUIPMENT
+from app.combat_stats import CATEGORY, DURABILITY, SLOTS
 from app.domain.battle_stats import ATTACK_VALUE, DEFENSE_VALUE, GUARDING, hit_damage
 from app.domain.battle_stats import exact_hp, health_ratio
 from dataclasses import dataclass
@@ -19,9 +22,6 @@ from app.domain.battle_footprint import POSITION
 from slime_engine.health import HP_SCALE, battle_health
 from slime_engine.combat import Risk as Risk, damage_risk as damage_risk
 
-MOVE = "MOVE"
-ATTACK = "ATTACK"
-END_TURN = "END_TURN"
 GUARD = "GUARD"
 GUARD_COST = 1
 FORMATION_DISTANCE = 2
@@ -38,14 +38,14 @@ def gap(a, b):
 
 def attack_options(enemy):
     """구 사본에서 사거리 정보가 없는 공격은 위협으로 추정하지 않는다."""
-    if enemy.get("basicAttackAvailable", True) and enemy.get(ATTACK_RANGE) and "attack" in enemy:
+    if enemy.get(BASIC_ATTACK_AVAILABLE, True) and enemy.get(ATTACK_RANGE) and ATTACK_VALUE in enemy:
         yield (*enemy[ATTACK_RANGE], None)
-    weapon = enemy.get("equipment", {}).get("slots", {}).get("main_hand")
+    weapon = enemy.get(EQUIPMENT, {}).get(SLOTS, {}).get(MAIN_HAND)
     for skill in enemy.get(SKILL_ACTIONS, {}).values():
-        if skill[EFFECT] not in DAMAGE_EFFECTS or skill["apCost"] > enemy.get("maxAp", 0):
+        if skill[EFFECT] not in DAMAGE_EFFECTS or skill[AP_COST] > enemy.get(MAX_AP, 0):
             continue
-        required = skill.get("requiredEquipment")
-        if required and (not weapon or not weapon["currentDurability"] or weapon["category"] != required):
+        required = skill.get(REQUIRED_EQUIPMENT)
+        if required and (not weapon or not weapon[DURABILITY] or weapon[CATEGORY] != required):
             continue
         if skill.get("requiresFeedingAnatomy") and not enemy.get("feedingAnatomy"):
             continue
@@ -87,7 +87,7 @@ def raon_contact(actor, ally, enemies, randomized, swap, protect):
     expected, danger = incoming_risk(enemies, ally, randomized)
     wounded = health_ratio(ally) <= HALF_HEALTH
     if swap:
-        guard = actor["ap"] > swap[1]["apCost"]
+        guard = actor[AP] > swap[1][AP_COST]
         if wounded or (guard and health_ratio(ally) <= Fraction(3, 4)):
             safe = dict(ally, position=actor["position"])
             exposed = dict(actor, position=ally["position"], guard=guard)
@@ -97,7 +97,7 @@ def raon_contact(actor, ally, enemies, randomized, swap, protect):
             if can_hold and safe_damage * 2 < expected and safe_risk <= danger and risk <= danger and risk < HALF_HEALTH:
                 return swap
     if protect:
-        defender = dict(actor, guard=actor["ap"] > protect[1]["apCost"])
+        defender = dict(actor, guard=actor[AP] > protect[1][AP_COST])
         burden, risk = incoming_risk(enemies, defender, randomized, ally)
         direct, direct_risk = incoming_risk(enemies, defender, randomized)
         worthwhile = wounded or burden - direct <= expected + int(defender["guard"])
@@ -108,7 +108,7 @@ def raon_contact(actor, ally, enemies, randomized, swap, protect):
 
 def approach_ally(battle, actor, ally, protection_cost, threat_count):
     """확률 지형의 최대 비용을 내도 보호와 방어가 가능한 경로의 첫 칸만 반환한다."""
-    budget = actor["ap"] - protection_cost - GUARD_COST
+    budget = actor[AP] - protection_cost - GUARD_COST
     if budget < 1 or gap(actor["position"], ally["position"]) > budget + 1:
         return None
     choices = []
@@ -145,7 +145,7 @@ def escort_choice(battle, actor, allies, enemies, actions, raon):
         return None
 
     healthy = health_ratio(actor) > HALF_HEALTH
-    can_attack = actor.get("basicAttackAvailable", True) and any(
+    can_attack = actor.get(BASIC_ATTACK_AVAILABLE, True) and any(
         in_attack_range(actor, actor[POSITION], enemy) for enemy in enemies
     )
     targets = [u for u in allies if not u.get(PROTECTED_BY_ID) and threats(u["position"])]
@@ -164,7 +164,7 @@ def escort_choice(battle, actor, allies, enemies, actions, raon):
             if contact:
                 return contact
             if urgent and not protect and PROTECT in actions:
-                cost = actor[SKILL_ACTIONS][actions[PROTECT]]["apCost"]
+                cost = actor[SKILL_ACTIONS][actions[PROTECT]][AP_COST]
                 step = approach_ally(battle, actor, ally, cost, threats)
                 if step:
                     return step
@@ -177,8 +177,8 @@ def escort_choice(battle, actor, allies, enemies, actions, raon):
 
 def interception(battle, actor, allies, enemies):
     """아군 가까이 온 적을 우선 저지하고, 선제 이동 시 대형을 벗어나지 않는다."""
-    if actor["ap"] < ATTACK_COST:
-        return GUARD if actor["ap"] >= GUARD_COST else END_TURN
+    if actor[AP] < ATTACK_COST:
+        return GUARD if actor[AP] >= GUARD_COST else END_TURN
     if any(in_attack_range(actor, actor[POSITION], enemy) for enemy in enemies):
         return ATTACK
     if not allies:
@@ -187,7 +187,7 @@ def interception(battle, actor, allies, enemies):
     for enemy in enemies:
         separation = min(gap(unit["position"], enemy["position"]) for unit in allies)
         early = separation > FORMATION_DISTANCE
-        if early and separation > FORMATION_DISTANCE + enemy.get("move", enemy.get("maxAp", 0)):
+        if early and separation > FORMATION_DISTANCE + enemy.get("move", enemy.get(MAX_AP, 0)):
             continue
         plan = approach(battle, actor, [enemy], [actor[ATTACK_RANGE]])
         if not plan or not plan[2]:
@@ -224,11 +224,11 @@ def legacy_defender(battle, actor, allies, enemies):
     target = min(enemies, key=lambda unit: gap(actor["position"], unit["position"]))
     if gap(actor["position"], target["position"]) <= 1 or gap(hero["position"], target["position"]) <= 2:
         return None
-    if actor["ap"] > 0 and gap(hero["position"], actor["position"]) > 1:
+    if actor[AP] > 0 and gap(hero["position"], actor["position"]) > 1:
         plan = approach(battle, actor, [hero], [(1, 1)])
         if plan and plan[2]:
             return EscortStep(plan[2])
-    return GUARD if actor["ap"] >= GUARD_COST else END_TURN
+    return GUARD if actor[AP] >= GUARD_COST else END_TURN
 
 
 def continue_support_turn(actor, last):
@@ -260,7 +260,7 @@ def choose(battle, actor):
     if not actions:
         return legacy_defender(battle, actor, allies, enemies)
     if finished_escort(battle, actor, raon):
-        return GUARD if actor["ap"] >= GUARD_COST else END_TURN
+        return GUARD if actor[AP] >= GUARD_COST else END_TURN
     if not raon:
         healing = healing_choice(battle, actor, allies)
         if healing:
