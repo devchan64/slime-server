@@ -28,6 +28,12 @@
 
 `python -m unittest discover -s tests`로 SQLite와 의존 방향을 검사한다. 함수 안에서 가져온 모듈도 순환 검사에 포함된다. Docker가 있으면 `bash scripts/test_postgres.sh`로 임시 PostgreSQL에서 권한, 중복 요청, 동시 실행과 롤백을 검증한다.
 
+### PostgreSQL에서 로그인 후 캐릭터가 달라 보일 때
+
+[계정 조회](app/application/characters.py)의 `me`는 `lock_session`에서 받은 계정 ID로 선택 캐릭터를 찾습니다. 선택된 스토리 캐릭터가 있으면 `lock_roster`를 거쳐 응답의 `user_id`를 플레이어 ID로 바꿉니다. 없으면 세션의 ID를 그대로 돌려줍니다.
+
+[세션 처리](app/application/sessions.py)의 `selected_roster`는 소유 캐릭터를 ID 순으로 잠그고 대여 접속 기록도 갱신합니다. 재조회 문제를 추적할 때는 선택 전후 응답과 호출자의 트랜잭션 종료 지점을 함께 확인합니다.
+
 ## 게임 데이터
 
 SQLite 샘플은 계속 `config/community-*.yaml`을 사용한다. `ledger/`에는 도시, 아이템, 몬스터, 스킬 등 게임 원장의 이관본이 있다. 아직 SQLite 샘플에 이 데이터를 자동 적용하지 않는다.
