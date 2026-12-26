@@ -55,6 +55,27 @@ class EngineCompatibility(TestCase):
         self.assertFalse(field_step(field, start, end))
         self.assertTrue(can_step(board, start, end))
 
+    def test_height_mode_ignores_ramp_and_unknown_field_rejects_flat_ground(self):
+        start, end = cell(0, 0), cell(1, 0)
+        board = dict(columns=2, rows=1, elevations=[[2, 0]], terrainMovementVersion=2,
+                     ramps=[dict(start=start, end=end)])
+        field = dict(terrain=board, cells={(1, 0)}, edges=set())
+        self.assertFalse(field_step(field, start, end))
+        self.assertFalse(can_step(board, start, end))
+        board["elevations"] = [[0, 0]]
+        board["terrainMovementVersion"] = 99
+        self.assertFalse(field_step(field, start, end))
+        self.assertTrue(can_step(board, start, end))
+
+    def test_bridge_deck_height_is_resolved_once(self):
+        start, middle, end = cell(0, 0), cell(1, 0), cell(2, 0)
+        bridge = dict(start=start, end=end, elevation=2)
+        terrain = dict(columns=3, rows=1, elevations=[[2, 0, 2]], bridges=[bridge])
+        field = dict(terrain=terrain, cells={(1, 0)}, edges=set())
+        self.assertTrue(field_step(field, start, middle))
+        battle = dict(terrain, elevations=[[2, 2, 2]], bridges=[[start, middle, end]])
+        self.assertTrue(can_step(battle, start, middle))
+
     def test_failed_formation_preserves_every_position(self):
         from app.postgres_game_movement import fit_spawns
         from app.rule_errors import RuleError
