@@ -1,5 +1,8 @@
 """공개 원장으로 구성하는 1인 필드 전투. 실행 중인 전투는 시작 시점의 수치를 사용한다."""
 from operator import itemgetter
+from typing import NamedTuple
+
+from app.battle_commands import Action
 from slime_engine.geometry import grid_distance, within_range
 from slime_engine.targeting import (
     ATTACK_RANGE, PROTECTED_BY_ID, PROTECTING_ID, in_attack_range, preferred_target, skill_range,
@@ -15,7 +18,7 @@ from app.domain.battle_stats import (
 )
 from app.domain.rewards import COINS
 from app.combat_stats import (
-    DURABILITY, PHYSICAL_ACTIVITY, SLOTS, player_stats as player_stats,
+    DURABILITY, LONGSWORD_TECHNIQUE, PHYSICAL_ACTIVITY, SLOTS, player_stats as player_stats,
 )
 from app import hunt_drops, rule_codes
 from app.domain import battle_priorities, game_states
@@ -23,7 +26,8 @@ from app.domain import battle_priorities, game_states
 from app import escort_ai, story_companions as companions
 from app.postgres_game_battle_view import add_client_fields
 from app.postgres_game_movement import (
-    MOVEMENT_RANDOM, SIDE, approach, attack_approach, initialize_movement, move, preview, preview_paths, surface,
+    MOVEMENT_RANDOM, SIDE, approach, attack_approach, follow_path, initialize_movement, move,
+    preview, preview_paths, surface, validated_path,
 )
 import secrets
 from string import hexdigits
@@ -57,6 +61,9 @@ DROPS = "drops"
 DISSECTION_LEVEL = "dissectionLevel"
 LOOT_ROLLS = "lootRolls"
 ACTOR_INDEX = "actorIndex"
+SKILL_USES = "skillUses"
+SKILL_ID = "skillId"
+TURN_ID = "turnId"
 ROUND_STARTED = "roundStarted"
 CONTINUING_TURN = "continuingTurn"
 BATTLE_STATUS = "status"
@@ -140,7 +147,7 @@ def compatible_battle(db, player, world, battle, field=None, *, worker=False):
                 or battle["id"] != player["data"]["battleId"] or battle["channel"] != player["channel"]
                 or battle["participants"] != [player["id"]] or battle["units"][0]["id"] != player["id"]
                 or type(battle["version"]) is not int or not 0 <= battle["version"] < player["head"]
-                or type(battle["turnId"]) is not int or battle["turnId"] < 1
+                or type(battle[TURN_ID]) is not int or battle[TURN_ID] < 1
                 or not battle["mapId"] or (field is not None and field["name"] != battle["mapId"])
                 or not valid_random(battle[DAMAGE_RANDOM]) or battle["equipmentWearPolicy"] != catalog()["wear"]):
             return None
@@ -298,7 +305,7 @@ def starts_round(battle: dict) -> bool:
 def projected_turn(battle: dict) -> dict:
     """조회에서는 동료 복원과 방어 만료를 사본에만 적용한다. 종료된 전투의 마지막 상태는 유지한다."""
     projected = companions.projected_battle(battle)
-    if projected.get(BATTLE_STATUS) != BATTLE_ACTIVE or not starts_round(projected):
+    if projected.get(BATTLE_STATUS, BATTLE_ACTIVE) != BATTLE_ACTIVE or not starts_round(projected):
         return projected
     if projected is battle:
         projected = {**battle, UNITS: [unit.copy() for unit in battle[UNITS]]}
@@ -367,7 +374,7 @@ def record_action(battle, actor, action, target=None, *, motion="melee", damage=
                   action_id=None, movement=None, ap_before=None):
     """회복 전 잔액을 기록한다. 중단된 이동도 실제로 지나간 칸의 비용만 남긴다."""
     sequence = battle.get("actionCount", 0)
-    entry = dict(actorIndex=actor, action=action, turnId=battle["turnId"])
+    entry = dict(actorIndex=actor, action=action, turnId=battle[TURN_ID])
     if ap_before is not None:
         remaining = battle[UNITS][actor][AP]
         entry.update(apCost=ap_before - remaining, apAfter=remaining)
@@ -559,7 +566,7 @@ def automatic_turn(battle, actor, targets, guard=False):
         recipient = execute_skill(battle, actor, skill, recipient, key, hit=hit) or recipient
         record_action(battle, index, game_states.ACTION_SKILL, battle[UNITS].index(recipient), ap_before=ap_before,
                       motion="thrust" if key == GUILD_THRUST else "melee", action_id=key, **hit)
-        if skill["skillId"] == "longsword_technique":
+        if skill[SKILL_ID] == LONGSWORD_TECHNIQUE:
             wear_support_weapon(battle, actor)
         return 0
     if choice == "END_TURN":
@@ -592,65 +599,83 @@ def clear_previous_guard(battle: dict) -> None:
                 unit.pop(key, None)
 
 
-def turn(battle, action, data):
-    require(action.turnId == battle["turnId"], rule_codes.STALE_TURN, "현재 턴을 확인하세요.")
-    # 비용 부족으로 거절할 때는 이전 턴의 보호 관계와 동료 배치를 그대로 둔다.
-    cost = 0
-    if action.type in (game_states.ACTION_ATTACK, escort_ai.GUARD):
-        current = battle[UNITS][battle.get(ACTOR_INDEX, 0)]
-        if action.type == game_states.ACTION_ATTACK:
-            require(current.get(BASIC_ATTACK_AVAILABLE, True), rule_codes.INVALID_ATTACK, "기본 공격을 사용할 수 없습니다.")
-            cost = basic_attack_cost(battle)
-        else:
-            cost = guard_cost(battle)
-        require(AP not in current or current[AP] >= cost, rule_codes.INSUFFICIENT_AP, "행동력이 부족합니다.")
-    companions.restore_party(battle)
-    hero = battle[UNITS][battle.get(ACTOR_INDEX, 0)]
-    enemies = [u for u in battle["units"] if u["side"] == ENEMY_SIDE]
-    clear_previous_guard(battle)
+class ActionPlan(NamedTuple):
+    """동료 복원은 기존 순서를 유지하고 새 유닛만 뒤에 붙이므로 사본의 대상 인덱스를 재사용한다."""
+    fixed_cost: int = 0
+    target_index: int | None = None
+    path: list[dict] | None = None
+
+
+def prepare_action(battle: dict, action: Action) -> ActionPlan:
+    """명령을 거절해도 저장된 동료 배치와 보호 관계가 남도록 실행 전 사본에서 검증한다."""
+    require(action.turnId == battle[TURN_ID], rule_codes.STALE_TURN, "현재 턴을 확인하세요.")
+    projected = projected_turn(battle)
+    units = projected[UNITS]
+    hero = units[projected.get(ACTOR_INDEX, 0)]
+    if action.type == game_states.ACTION_ATTACK:
+        require(hero.get(BASIC_ATTACK_AVAILABLE, True), rule_codes.INVALID_ATTACK, "기본 공격을 사용할 수 없습니다.")
+        cost = basic_attack_cost(projected)
+        require(AP not in hero or hero[AP] >= cost, rule_codes.INSUFFICIENT_AP, "행동력이 부족합니다.")
+        target = next((u for u in units if u[SIDE] == ENEMY_SIDE and u[ID] == action.targetId and u[HP] > 0), None)
+        require(target and in_range(hero, hero[POSITION], target), rule_codes.OUT_OF_RANGE, "공격 대상을 확인하세요.")
+        return ActionPlan(fixed_cost=cost, target_index=units.index(target))
     if action.type == escort_ai.GUARD:
-        hero[GUARDING] = True
+        cost = guard_cost(projected)
+        require(AP not in hero or hero[AP] >= cost, rule_codes.INSUFFICIENT_AP, "행동력이 부족합니다.")
+        return ActionPlan(fixed_cost=cost)
+    if action.type == game_states.ACTION_SKILL:
+        skill = hero.get(SKILL_ACTIONS, {}).get(action.actionId)
+        require(skill and AP in hero, rule_codes.SKILL_UNAVAILABLE, "장착 스킬을 확인하세요.")
+        require(hero[AP] >= skill[AP_COST], rule_codes.INSUFFICIENT_AP, "행동력이 부족합니다.")
+        rule = dict(actionId=action.actionId, targetId=action.targetId, condition=ALWAYS)
+        choice = skill_choice(projected, hero, rule)
+        require(choice, rule_codes.SKILL_UNAVAILABLE, "장착 스킬, 행동력, 장비와 대상을 확인하세요.")
+        return ActionPlan(target_index=units.index(choice[2]))
+    if action.type == MOVE_ACTION:
+        require(AP not in hero or hero[AP] > 0, rule_codes.INSUFFICIENT_AP, "행동력이 부족합니다.")
+        dest = action.position and action.position.model_dump()
+        return ActionPlan(path=validated_path(projected, hero, dest))
+    require(action.type in (escort_ai.END_TURN, game_states.SURRENDER_ACTION),
+            rule_codes.INVALID_ACTION, "지원하지 않는 행동입니다.")
+    return ActionPlan()
+
+
+def turn(battle: dict, action: Action, data: dict) -> str | None:
+    """검증한 행동을 적용하고 턴을 계속하거나 다음 행동자에게 넘긴다. 종료 시 전투 결과를 반환한다."""
+    plan = prepare_action(battle, action)
+    companions.restore_party(battle)
+    clear_previous_guard(battle)
     if action.type == game_states.SURRENDER_ACTION:
         return game_states.BATTLE_SURRENDER
+
+    hero = battle[UNITS][battle.get(ACTOR_INDEX, 0)]
+    enemies = [u for u in battle[UNITS] if u[SIDE] == ENEMY_SIDE]
     ap_before = hero.get(AP)
     movement = None
     hit = {}
-    if AP in hero and action.type == MOVE_ACTION:
-        # 이동의 실제 기본 비용은 경로가 확정된 뒤 목적지마다 검사한다.
-        require(hero[AP] > 0, rule_codes.INSUFFICIENT_AP, "행동력이 부족합니다.")
-    if action.type == "SKILL":
-        definition = hero.get("battleSkillActions", {}).get(action.actionId)
-        require(definition, rule_codes.SKILL_UNAVAILABLE, "장착 스킬을 확인하세요.")
-        require(hero[AP] >= definition[AP_COST], rule_codes.INSUFFICIENT_AP, "행동력이 부족합니다.")
-        choice = skill_choice(battle, hero, dict(actionId=action.actionId, targetId=action.targetId,
-                                                 condition=ALWAYS))
-        require(choice, rule_codes.SKILL_UNAVAILABLE, "장착 스킬, 행동력, 장비와 대상을 확인하세요.")
-        _, skill, target = choice
+    target = battle[UNITS][plan.target_index] if plan.target_index is not None else None
+    if action.type == escort_ai.GUARD:
+        hero[GUARDING] = True
+    elif action.type == game_states.ACTION_SKILL:
+        skill = hero[SKILL_ACTIONS][action.actionId]
         target = execute_skill(battle, hero, skill, target, action.actionId, hit=hit) or target
     elif action.type == game_states.ACTION_ATTACK:
-        target = next((u for u in enemies if u["id"] == action.targetId and u["hp"] > 0), None)
-        require(
-            target and in_range(hero, hero["position"], target), rule_codes.OUT_OF_RANGE, "공격 대상을 확인하세요."
-        )
         target, multiplier = hit_target(battle, target)
         hit["damage"] = strike(battle, hero, target, target.get(GUARDING, False), multiplier)
-    elif action.type == MOVE_ACTION:
-        dest = action.position and action.position.model_dump()
-        movement = move(battle, hero, dest)
+    elif plan.path:
+        movement = follow_path(battle, hero, plan.path)
         release_broken_links(battle)
-    else:
-        require(action.type in (escort_ai.GUARD, escort_ai.END_TURN), rule_codes.INVALID_ACTION, "지원하지 않는 행동입니다.")
     if AP in hero:
-        hero[AP] -= cost
-    if action.type in (game_states.ACTION_ATTACK, "SKILL"):
-        used = battle.setdefault("skillUses", {}).setdefault(hero["id"], {})
-        key = skill["skillId"] if action.type == "SKILL" else "physical_activity"
+        hero[AP] -= plan.fixed_cost
+    if target is not None:
+        used = battle.setdefault(SKILL_USES, {}).setdefault(hero[ID], {})
+        key = skill[SKILL_ID] if action.type == game_states.ACTION_SKILL else PHYSICAL_ACTIVITY
         used[key] = used.get(key, 0) + 1
-    victim = battle["units"].index(target) if action.type in (game_states.ACTION_ATTACK, "SKILL") else None
+    victim = battle[UNITS].index(target) if target is not None else None
     record_action(battle, battle.get(ACTOR_INDEX, 0), action.type, victim, movement=movement,
                   ap_before=ap_before if action.type != escort_ai.END_TURN else None,
                   action_id=action.actionId if action.type == game_states.ACTION_SKILL else None, **hit)
-    if (not getattr(action, "endTurn", True) and action.type in (MOVE_ACTION, game_states.ACTION_ATTACK, "SKILL")
+    if (not getattr(action, "endTurn", True) and action.type in (MOVE_ACTION, game_states.ACTION_ATTACK, game_states.ACTION_SKILL)
             and hero.get(AP, 0) > 0 and any(u["hp"] for u in enemies)):
         battle[CONTINUING_TURN] = True
         write_health_hundredths(data, exact_hp(hero), hero["maxHp"])
@@ -689,7 +714,7 @@ def turn(battle, action, data):
         health = current - damage_loss(current, damage)
         write_health_hundredths(data, health, max(1, data["hp"] + 1))
     recover_ap(hero, battle)
-    battle["turnId"] += 1
+    battle[TURN_ID] += 1
     return None if hero["hp"] else game_states.BATTLE_LOSS
 
 
@@ -697,7 +722,7 @@ def party_turn_end(battle, enemies):
     if not any(u["hp"] for u in enemies):
         return game_states.BATTLE_WIN
     allies = battle["units"][:len(battle["participants"])]
-    battle["turnId"] += 1
+    battle[TURN_ID] += 1
     for index in range(battle[ACTOR_INDEX]+1, len(allies)):
         if allies[index]["hp"]:
             battle.update(actorIndex=index, roundStarted=True)

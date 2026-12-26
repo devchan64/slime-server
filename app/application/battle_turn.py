@@ -11,7 +11,6 @@ from app.battle_commands import Action
 from app.postgres_game_battle_view import attach_final_action
 from app.postgres_game_combat import (
     ENEMY_SIDE,
-    clear_previous_guard,
     eligible,
     loot,
     player_auto_step,
@@ -155,9 +154,6 @@ def settle(db, player, field, world, battle, outcome, now):
 
 
 def perform(db, player, field, world, battle, action, now):
-    from app.story_companions import restore_party
-
-    restore_party(battle)
     data = player["data"]
     automatic = action.type == game_states.ACTION_AUTO_TURN
     if automatic:
@@ -170,7 +166,6 @@ def perform(db, player, field, world, battle, action, now):
             rule_codes.INVALID_ACTION,
             "자동 턴은 서버가 행동을 결정합니다.",
         )
-        clear_previous_guard(battle)
     while True:
         if automatic:
             before = battle["units"][battle.get("actorIndex", 0)].get("ap", 0)

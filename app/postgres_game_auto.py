@@ -4,7 +4,7 @@ import logging
 
 from app.rule_errors import RuleError
 from app.channel_jobs import database_time
-from app.postgres_game_combat import FORMAT, compatible_battle, clear_previous_guard, player_auto_step
+from app.postgres_game_combat import FORMAT, compatible_battle, player_auto_step
 from app.battle_commands import Action
 from app.application.player_events import publish
 from app.application.battle_turn import perform, persist_battle, stop_auto
@@ -49,7 +49,6 @@ def advance(db, fields, row, *, cancel=False):
             or world.get("status") != game_states.CHANNEL_OPEN):
         stop_auto(battle)
     else:
-        clear_previous_guard(battle)
         action = Action(battleId=battle["id"], turnId=battle["turnId"], endTurn=False,
                         **player_auto_step(battle))
         outcome = perform(db, player, field, world, battle, action, now)

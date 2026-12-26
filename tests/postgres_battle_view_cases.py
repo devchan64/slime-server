@@ -202,6 +202,46 @@ class BattleViewTests(TestCase):
         self.assertEqual(self.actor["ap"], 3)
         self.assertEqual(partner["protectedById"], "hero")
 
+    def test_rejected_actions_preserve_round_state_before_a_retry(self):
+        from unittest.mock import patch
+        from app import story_companions
+        from app.application.battle_turn import perform
+
+        self.saved.update(storySceneId="CS-GARAM-sample")
+        self.enterContext(patch.object(story_companions, "encounter_party", return_value=[]))
+        self.actor.update(guard=True, protectingId="partner", battleSkillActions=dict(
+            cut=dict(skillId="sword", effect="physical_damage", apCost=2, minimumRange=1,
+                     maximumRange=1, requiredEquipment="longsword")))
+        self.saved["units"].append(dict(id="partner", hp=3, side="ally", protectedById="hero",
+                                        position=dict(column=0, row=0)))
+        cases = [
+            (0, dict(type="MOVE", position=dict(column=1, row=1)), "INSUFFICIENT_AP"),
+            (5, dict(type="MOVE", position=dict(column=2, row=0)), "UNREACHABLE"),
+            (5, dict(type="ATTACK", targetId="partner"), "OUT_OF_RANGE"),
+            (1, dict(type="SKILL", actionId="cut", targetId="enemy"), "INSUFFICIENT_AP"),
+            (5, dict(type="SKILL", actionId="cut", targetId="enemy"), "SKILL_UNAVAILABLE"),
+            (5, dict(type="SKILL", actionId="missing", targetId="enemy"), "SKILL_UNAVAILABLE"),
+        ]
+        for ap, command, error in cases:
+            with self.subTest(command=command, ap=ap):
+                battle = deepcopy(self.saved)
+                battle["units"][0]["ap"] = ap
+                before = deepcopy(battle)
+                action = Action(battleId=battle["id"], turnId=4, **command)
+                with self.assertRaises(RuleError) as denied:
+                    perform(None, dict(data=dict(hp=8)), None, None, battle, action, 0)
+                self.assertEqual(denied.exception.code, error)
+                self.assertEqual(battle, before)
+
+                if ap == 5:
+                    retry = Action(battleId=battle["id"], turnId=4, type="MOVE", endTurn=False,
+                                   position=dict(column=1, row=1))
+                    turn(battle, retry, dict(hp=8))
+                    self.assertEqual(battle["units"][0]["ap"], 4)
+                    self.assertTrue(battle["storyPartyResolved"])
+                    self.assertNotIn("protectingId", battle["units"][0])
+                    self.assertEqual(len(battle["spectatorActions"]), 1)
+
     def test_guard_checks_saved_price_before_clearing_links_or_recording_actions(self):
         self.saved.update(guardApCost=2, participants=["hero", "partner"], actorIndex=0)
         self.saved["units"].insert(1, dict(id="partner", side="ally", hp=3))

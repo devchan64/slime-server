@@ -113,9 +113,20 @@ def draw(state):
     return value
 
 
-def move(battle, actor, dest):
+def validated_path(battle: dict, actor: dict, dest: dict | None) -> list[dict]:
+    """명령 시점의 점유·지형·예산으로 검사한다. 거절 시 AP와 난수 순번을 유지한다."""
     path = path_to(battle, actor, dest)
     require(path, rule_codes.UNREACHABLE, "이동할 수 없는 칸입니다.")
+    return path
+
+
+def move(battle, actor, dest):
+    return follow_path(battle, actor, validated_path(battle, actor, dest))
+
+
+def follow_path(battle: dict, actor: dict, path: list[dict]) -> dict | None:
+    """같은 배치에서 검증한 경로를 한 번만 실행한다. 중간에 AP가 부족하면 도착한 칸까지만 반영한다."""
+    dest = path[-1]
     board = battle[BATTLEFIELD]
     origin = dict(actor[POSITION])
     traversed = []
