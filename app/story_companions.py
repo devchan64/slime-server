@@ -27,6 +27,8 @@ FORMATION_ERROR = rule_codes.PARTY_FORMATION_INVALID
 PROFILES = {
     RAON: ("라온", "Raon", DEFENDER, 10),
     MIRE: ("미레", "Mire", ATTACKER, 16),
+    "tessa": ("테사", "Tessa", ATTACKER, 16),
+    "seon": ("세온", "Seon", COMBATANT, 14),
     "doyun": ("도윤", "Doyun", COMBATANT, 10),
 }
 

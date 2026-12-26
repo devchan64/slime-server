@@ -74,7 +74,7 @@ python -m app.content_editor edit "$LEDGER_PATH" "$CANDIDATE" \
 
 `ledger/story/`에는 공개 스토리 실행본을 둔다. 이 JSON은 편집 DB의 YAML 관리 ID 목록과 별도로 검증한다. 새 배포 ZIP은 실행본의 새 경로를 사용하므로 발행 지문이 달라진다. 편집 기준본은 모든 파일의 내용이 동일하고 실행본 경로만 바뀌었다면 이전 지문도 인식한다. worker 준비 상태는 경로 이동만으로 달라지지 않는다.
 
-`ledger/story/garam-main.json`은 오프닝부터 가람편 69번 장면까지 재생할 수 있는 서버 실행 데이터다. 이전 실행본에서 33번 장면을 마친 저장은 선택을 유지한 채 편성 확인부터 이어진다. 69번 장면은 마지막 선택에 따른 응답과 공통 대사를 표시한 뒤 종료한다. 실행본은 발행 입력에서 생성한 사본이며 직접 편집하지 않는다.
+`ledger/story/garam-main.json`은 오프닝부터 에필로그 413번 장면까지 재생할 수 있는 서버 실행 데이터다. 이전 실행본에서 33번 장면을 마친 저장은 선택을 유지한 채 편성 확인부터 이어진다. 69번 장면의 기존 완료 저장은 정착 현장으로 이어진다. 선택과 합류 직전 삽화는 저장된 경로를 따른다. 실행본은 발행 입력에서 생성한 사본이며 직접 편집하지 않는다.
 
 SC0003에서 수레 연출을 마치면 첫 짐을 이슬온까지 호위한다. `app/first-hunt-main.json`은 편집 대본의 첫 호위 대사 61줄을 구간별로 묶은 실행 자료다. `app/story_first_hunt.py`가 기존 도착 단계 안에서 이동과 실제 사냥·수업·학습 결과를 대조한다. 새 대사를 포함하는 개발 DB에서는 동일한 구간 순서로 나눠 읽고, 마지막 다섯 줄만 결계탑에서 재생한다. 대사를 추가하거나 삭제할 때는 구간별 줄 수와 순서를 함께 검증한다. 이미 탑 도착 단계로 넘어간 저장은 그대로 이어진다.
 
@@ -562,7 +562,7 @@ docker compose -f compose.postgres.yaml -f compose.fields.yaml -f compose.story.
 
 1. `GET /v1/maps/current`에서 현재 맵의 지형, 통행 차단 칸, 연결 목록, 경비센터와 도시 시설 입구를 확인한다. 필드에서는 기존 이동 명령으로 게이트 위까지 이동한다.
 2. 도시 진입에는 본인 명의의 유효한 시민권 또는 여행자증명서가 필요하다. 경비센터 칸에서 `GET /v1/game/guard-centers/{guard}/traveler-permit-quote`로 발급 비용을 확인한다. 같은 경비센터의 `POST /v1/game/guard-centers/{guard}/traveler-permit-purchases`에 새 UUID인 `requestId`, 현재 `me.version`인 `expectedVersion`, 견적의 `policyVersion`, `priceP`, `expiresAt`을 넣은 `quotedExpiresAt`을 보낸다. 현재는 코인 결제만 지원한다.
-3. `POST /v1/maps/transitions`에 새 `requestId`, 최신 `expectedVersion`, 현재 게이트의 `connectionId`를 보낸다. 가람편 `initial` 시즌의 허용 맵 18곳으로 범위를 제한한다. 이동 후 도착 맵의 기본 채널과 반대편 게이트에서 시작하며 실시간 연결은 새 스냅샷을 받는다. 도시에서도 `POST /v1/game/moves`를 사용한다.
+3. `POST /v1/maps/transitions`에 새 `requestId`, 최신 `expectedVersion`, 현재 게이트의 `connectionId`를 보낸다. 가람편 `initial` 시즌의 기본 이동 범위는 18곳이며 69번 장면을 마치면 원정지 12곳이 추가로 열린다. 도시 입장에는 시민권이나 여행자증명서가 필요하다. 이동 후 도착 맵의 기본 채널과 반대편 게이트에서 시작하며 실시간 연결은 새 스냅샷을 받는다. 도시에서도 `POST /v1/game/moves`를 사용한다.
 
 **이야기 진행**
 

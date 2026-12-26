@@ -1,6 +1,6 @@
 """이전 공개본의 진행 중 위치와 완료 위치를 확장된 장면에 연결한다."""
 
-from app.story_engine import StoryPlaybackState
+from app.story_engine import StoryPlaybackState, advance_story_playback, start_story_playback
 
 EPISODE_END = "CS-GARAM-SC0033"
 NEXT_SCENE = "CS-GARAM-SC0034"
@@ -16,10 +16,22 @@ INTERACT = "interact"
 PREPARATION_CHOICE = f"{EPISODE_END}/{PREPARATION}"
 COMPLETION_SEQUENCE = 11
 
+SECOND_END = "CS-GARAM-SC0069"
+THIRD_START = "CS-GARAM-SC0070"
+SECOND_DIGEST = "2d4afe9b0929697bb91a935f4adf80634ef0b74b7a0b2cb20fc84062d165f2ff"
+SECOND_CHOICE = "next"
+APPROVED = "approved"
+CHOICE = "choice"
+SAY = "say"
+CONTINUE = "continue"
+
 
 def restore_progress(saved, graph, snapshot):
     """조회는 저장본을 유지한다. 위치와 행동 검사를 통과한 advance에서만 새 체크포인트를 쓴다."""
     checkpoint = saved["checkpoint"]
+    if (saved["sceneId"] == SECOND_END and checkpoint["graph_hash"] == SECOND_DIGEST
+            and graph.digest != SECOND_DIGEST):
+        return resume_second_episode(saved, graph)
     if (saved["sceneId"] != EPISODE_END or checkpoint["graph_hash"] != RELEASED_GRAPH
             or graph.digest == RELEASED_GRAPH):
         return StoryPlaybackState.restore_story_checkpoint(graph, checkpoint)
@@ -92,3 +104,27 @@ def validate_continuation_path(saved, graph, snapshot):
             or arrival["next"] != END_STEP or steps[END_STEP]["nextScene"] != NEXT_SCENE
             or NEXT_SCENE not in graphs):
         raise ValueError("후속 편성 또는 도착 연결이 불완전합니다.")
+
+
+def resume_second_episode(saved, graph):
+    """종료 연결만 바뀐 69번 장면을 실제 선택 경로로 재생해 저장 순번을 대조한다."""
+    checkpoint = saved["checkpoint"]
+    previous = StoryPlaybackState.restore_story_checkpoint(graph, dict(checkpoint, graph_hash=graph.digest))
+    state = start_story_playback(graph, SECOND_END)
+    if graph.steps[END_STEP]["nextScene"] != THIRD_START:
+        raise ValueError("정착 현장 연결이 없습니다.")
+    while state.sequence < previous.sequence and not state.completed:
+        step = graph.steps[state.step_id]
+        event, value = APPROVED, None
+        if state.step_id == SECOND_CHOICE:
+            event = CHOICE
+            value = saved["choices"][f"{SECOND_END}/{SECOND_CHOICE}"]
+        elif step["op"] == SAY:
+            event = CONTINUE
+        state = advance_story_playback(graph, state, request_id=state.current_request_id,
+                                       event=event, value=value)
+    completed = saved.get("completedScenes", [])
+    if (state != previous or not isinstance(completed, list) or THIRD_START in completed
+            or state.completed != (SECOND_END in completed)):
+        raise ValueError("두 번째 이야기의 선택과 저장 단계가 일치하지 않습니다.")
+    return state

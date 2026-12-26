@@ -536,7 +536,7 @@ def record_automatic_move(battle, actor, index, destination):
 
 
 def automatic_turn(battle, actor, targets, guard=False):
-    if actor.get(story_duel.WARD):
+    if actor.get(story_duel.WARD) and not actor.get(story_duel.SWARM):
         return 0
     if not actor.get(story_duel.TELEGRAPH):
         return resolve_automatic_turn(battle, actor, targets, guard)
@@ -545,7 +545,8 @@ def automatic_turn(battle, actor, targets, guard=False):
     threatened = story_duel.threatened_targets(actor, targets)
     if threatened:
         damage = resolve_automatic_turn(battle, actor, threatened, guard)
-    elif actor.get(story_duel.DANGER) or any(u[HP] and in_range(actor, actor[POSITION], u) for u in targets):
+    elif (actor.get(story_duel.SWARM) or actor.get(story_duel.DANGER)
+          or any(u[HP] and in_range(actor, actor[POSITION], u) for u in targets)):
         record_action(battle, battle[UNITS].index(actor), escort_ai.END_TURN)
         damage = 0
     else:
@@ -604,7 +605,9 @@ def resolve_automatic_turn(battle, actor, targets, guard=False):
         actor[AP] -= basic_attack_cost(battle)
     target, multiplier = hit_target(battle, target)
     victim = battle["units"].index(target)
+    before_hp = target[HP]
     damage = strike(battle, actor, target, target.get(GUARDING, False) or (guard and victim == 0), multiplier)
+    story_duel.absorb(actor, before_hp - target[HP])
     record_action(battle, index, game_states.ACTION_ATTACK, victim, damage=damage, ap_before=ap_before,
                   motion=actor.get(story_duel.MOTION, story_duel.MELEE))
     if actor["side"] == "ally":

@@ -13,6 +13,7 @@ from app.map_asset_source import (MAP_ASSET_LOCK_PATH, open_verified_map_read_sn
                                   read_verified_map_source_document, validate_map_asset_sources)
 from app.story_engine import compile_story_scene
 
+HOLD_PICTURE = "hold"
 SERVER_ROOT = Path(__file__).resolve().parents[1]
 STORY_PATH = "ledger/story/garam-main.json"
 RELEASE = SERVER_ROOT / STORY_PATH
@@ -63,6 +64,7 @@ def load_release(path=RELEASE):
         pictures = scene.get("pictures", {})
         bindings = scene.get("bindings", {})
         keys = set(bindings.get("illustrations", {}).get("screens", {}).values())
+        keys.discard(HOLD_PICTURE)
         for lines in bindings.get("narration", {}).values():
             if isinstance(lines, list):
                 keys.update(line["picture"] for line in lines if "picture" in line)

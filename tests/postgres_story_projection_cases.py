@@ -24,7 +24,7 @@ class StoryProjectionTests(TestCase):
         data = {"achievementSeasonId": "initial"}
         completed, battles = [], []
         entry_verified = False
-        for _ in range(2200):
+        for _ in range(10000):
             step = view(data)
             if step.get("beatIndex") == 0 and step["sceneId"] == "CS-GARAM-SC0027":
                 entry_verified = True
@@ -64,15 +64,15 @@ class StoryProjectionTests(TestCase):
                 value = step["options"][0]["id"]
             if step["op"] == "complete":
                 self.assertNotIn("nextScene", step)
-                self.assertEqual(step["releaseEnd"], step["sceneId"] == "CS-GARAM-SC0069")
+                self.assertEqual(step["releaseEnd"], step["sceneId"] == "CS-GARAM-SC0413")
                 if step["sceneId"] == "CS-GARAM-SC0002":
                     self.assertIn("합류", step["objective"])
                 completed.append(step["sceneId"])
             advance(data, event, value)
         self.assertEqual(step["status"], "COMPLETED")
         self.assertTrue(entry_verified)
-        self.assertEqual(len(completed), 70)
-        self.assertEqual(len(battles), 29)
+        self.assertEqual(len(completed), 414)
+        self.assertEqual(len(battles), 167)
         scenes = journal_scenes(data, release())
         self.assertEqual(len(scenes), 29)
         self.assertEqual(sum(len(s["records"]) for s in scenes), 48)
@@ -200,7 +200,7 @@ class StoryProjectionTests(TestCase):
 
     def test_all_encounter_appearances(self):
         document, graphs = release()
-        scenes, humans = set(), set()
+        scenes, sheets = set(), set()
         board = dict(id="sample", columns=5, rows=4, elevations=[[0]*5 for _ in range(4)],
                      blocked=[], allySpawns=[dict(column=0,row=i) for i in range(4)],
                      enemySpawns=[dict(column=4,row=i) for i in range(4)])
@@ -222,6 +222,15 @@ class StoryProjectionTests(TestCase):
                             22: ["raon", "mire"], 29: ["raon", "mire"], 30: ["raon", "mire"]}
                 if 35 <= number <= 59:
                     expected[number] = ["raon"] if number in (49, 52, 53) else ["raon", "mire"]
+                if 70 <= number <= 405:
+                    members = ["raon", "mire"]
+                    if 118 <= number <= 164 or 244 <= number <= 252:
+                        members.append("tessa")
+                    elif 284 <= number <= 344:
+                        members.append("seon")
+                    elif 345 <= number <= 375:
+                        members = ["tessa", "mire"]
+                    expected[number] = members
                 party = [u["storyCompanion"] for u in battle["units"] if u.get("storyCompanion")]
                 self.assertEqual(party, expected.get(number, []), scene)
                 legacy = deepcopy(battle)
@@ -229,7 +238,8 @@ class StoryProjectionTests(TestCase):
                 legacy["units"] = [u for u in legacy["units"] if not u.get("storyCompanion")]
                 for unit in legacy["units"][1:]:
                     if unit.get("storyOpponent"):
-                        self.assertEqual((unit["appearance"], unit["sizeClass"]), ("human", "medium"))
+                        kind = "beast" if unit["monsterTypeId"] == "beast" else "human"
+                        self.assertEqual((unit["appearance"], unit["sizeClass"]), (kind, "medium"))
                         unit["appearance"] = unit.pop("monsterTypeId")
                         unit.pop("sizeClass")
                 for saved in (battle, legacy):
@@ -241,12 +251,12 @@ class StoryProjectionTests(TestCase):
                                 self.assertEqual(unit["appearance"], "slime")
                                 continue
                             sheet = encounter["opponents"][index]["battleActor"]
-                            humans.add(sheet)
+                            sheets.add(sheet)
                             self.assertEqual((unit["appearance"], unit["sizeClass"], unit["monsterTypeId"]),
-                                             ("human", "medium", sheet))
+                                             ("beast" if sheet == "beast" else "human", "medium", sheet))
                     self.assertEqual(saved, before)
-        self.assertEqual(len(scenes), 27)
-        self.assertEqual(humans, {"guard", "pursuer", "captain", "serk"})
+        self.assertEqual(len(scenes), 156)
+        self.assertEqual(sheets, {"guard", "pursuer", "captain", "serk", "beast"})
 
     def test_companion_actions_and_old_save(self):
         from app.postgres_game_combat import automatic_turn

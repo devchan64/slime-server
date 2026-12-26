@@ -139,9 +139,12 @@ class TravelTests(TestCase):
 
     def test_story_steps(self):
         for option in (0, -1):
-            data = dict(achievementSeasonId="initial", achievements={}, seasonalAchievements={}, coins=0)
+            data = dict(achievementSeasonId="initial", achievements={}, seasonalAchievements={}, coins=0,
+                        cp=0, cpGeneral=0, cpSeasonal=0, sp=0, cpLedger=[], spLedger=[],
+                        attributes=dict(body=6, intellect=1, spirit=1), hp=30, fp=200, fpUpdatedAt=0,
+                        fpLoginDate=None)
             seen = set()
-            for _ in range(800):
+            for _ in range(11000):
                 step = view(data)
                 seen.add(step["sceneId"])
                 if step["status"] == "COMPLETED":

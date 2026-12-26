@@ -1,7 +1,7 @@
-"""세르크의 고정구와 다음 행동 예고는 전투 사본에만 남긴다."""
+"""고정구와 다음 행동 예고는 전투 사본에만 남긴다."""
 from slime_engine.targeting import in_attack_range
 from app.domain.battle_footprint import POSITION, UNITS
-from app.domain.battle_stats import HP
+from app.domain.battle_stats import HP, MAX_HP
 
 WARD = "ward"
 TELEGRAPH = "telegraph"
@@ -10,24 +10,28 @@ ATTACK_RANGE = "attackRange"
 MOTION = "attackMotion"
 MELEE = "melee"
 WARD_DEFENSE = 2
+SWARM = "swarm"
 
 
 def configure(unit, enemy):
-    for key in (WARD, TELEGRAPH, MOTION):
+    for key in (WARD, TELEGRAPH, MOTION, SWARM):
         if key in enemy:
             unit[key] = enemy[key]
 
 
 def protected(battle, target):
-    return target.get(TELEGRAPH) and any(unit.get(WARD) and unit[HP] for unit in battle[UNITS])
+    return (target.get(TELEGRAPH) and not target.get(WARD)
+            and any(unit.get(WARD) and not unit.get(SWARM) and unit[HP] for unit in battle[UNITS]))
 
 
 def release_ward(battle, target):
-    """고정구가 남아도 세르크를 쓰러뜨리면 즉시 승리한다."""
+    """보스가 쓰러지면 방어용 고정구만 해제한다. 독립된 군집 연결은 직접 파괴해야 한다."""
     if target.get(TELEGRAPH) and not target[HP]:
         target.pop(DANGER, None)
+        if target.get(WARD):
+            return
         for unit in battle[UNITS]:
-            if unit.get(WARD):
+            if unit.get(WARD) and not unit.get(SWARM):
                 unit[HP] = 0
 
 
@@ -42,3 +46,9 @@ def prepare_swing(actor, targets):
 def threatened_targets(actor, targets):
     return [unit for unit in targets if unit[POSITION] in actor.get(DANGER, ())
             and unit[HP] and in_attack_range(actor, actor[POSITION], unit)]
+
+
+def absorb(actor, lost_hp):
+    """군집 연결이 예고한 칸을 맞히면 상대가 실제 잃은 체력의 절반을 돌려받는다."""
+    if actor.get(SWARM) and actor[HP]:
+        actor[HP] = min(actor[MAX_HP], actor[HP] + lost_hp // 2)

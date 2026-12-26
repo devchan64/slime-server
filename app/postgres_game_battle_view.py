@@ -35,6 +35,7 @@ ATTACKS = "attacks"
 CONDITIONAL_ATTACKS = "conditionalAttacks"
 ALLY = "ally"
 HUMAN = "human"
+BEAST = "beast"
 
 
 def enemy_name_fields(unit):
@@ -67,9 +68,9 @@ def battle_turn_order(units):
 
 def story_opponent_appearance(unit):
     """이전 전투는 시트 ID를 appearance에 저장했다."""
-    appearance = dict(appearance="human", sizeClass=unit.get("sizeClass") or "medium")
     sheet = unit.get("monsterTypeId") or unit.get("appearance")
-    if sheet and sheet != "human":
+    appearance = dict(appearance=BEAST if sheet == BEAST else HUMAN, sizeClass=unit.get("sizeClass") or "medium")
+    if sheet and sheet != HUMAN:
         appearance["monsterTypeId"] = sheet
     return appearance
 
@@ -322,7 +323,8 @@ def add_client_fields(view, battle, viewer, player_name, *, arrivals=None):
                     guard=bool(raw.get("guard")), maxHp=raw.get("maxHp", max(1, raw["hp"])))
         if not ally:
             unit.update(enemy_name_fields(raw))
-        for key in (story_duel.WARD, story_duel.DANGER, "storyOpponent", PROTECTING_ID, PROTECTED_BY_ID, "facing", BASIC_ATTACK_AVAILABLE):
+        for key in (story_duel.WARD, story_duel.SWARM, story_duel.DANGER, "storyOpponent",
+                    PROTECTING_ID, PROTECTED_BY_ID, "facing", BASIC_ATTACK_AVAILABLE):
             if key in raw:
                 unit[key] = raw[key]
         if ally and AP in raw and MAX_AP in raw:

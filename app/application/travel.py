@@ -13,7 +13,7 @@ from app.db import connect
 from app.postgres_game_documents import PERMIT_ITEM
 from app.postgres_game_economy import barter, group
 from app.postgres_game_inventory import debit
-from app.postgres_game_maps import INITIAL_MAPS
+from app.postgres_game_maps import unlocked_destination
 from app.repositories.commands import record_command
 from app.repositories.players import append_state, save_travel
 from app.rule_errors import require
@@ -153,7 +153,7 @@ def execute(token, maps, body, kind, guard=None):
             )
             dest = gate["target"]
             require(
-                data.get("achievementSeasonId") == "initial" and dest in INITIAL_MAPS,
+                data.get("achievementSeasonId") == "initial" and unlocked_destination(data, dest),
                 rule_codes.STORY_MAP_LOCKED,
                 "해당 시즌에서 이용할 수 없는 맵입니다.",
                 403,

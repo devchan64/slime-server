@@ -31,7 +31,7 @@ def safe_start_position(field):
 
 
 # 가람편 공개 실행본의 initial 시즌 이동 범위
-INITIAL_MAPS = frozenset(
+EARLY_MAPS = frozenset(
     [
         "meadow",
         "iseulon",
@@ -53,6 +53,29 @@ INITIAL_MAPS = frozenset(
         "saltford",
     ]
 )
+
+
+EXPEDITION_MAPS = frozenset({
+    "clover-bank", "mill-ridge", "salt-flat", "dry-creek", "crystal-cut",
+    "root-trail", "moss-clearing", "lantern-wood", "ash-edge", "cinder-path",
+    "old-boundary-gate", "dawn-overlook",
+})
+INITIAL_MAPS = EARLY_MAPS | EXPEDITION_MAPS
+STORY_PROGRESS = "garamPlayback"
+COMPLETED_SCENES = "completedScenes"
+
+
+def unlocked_destination(data, destination):
+    """기존 이동 범위는 유지하고 두 개의 문을 마친 캐릭터에게 후속 원정지를 연다."""
+    from app.story_continuation import SECOND_END
+
+    if destination in EARLY_MAPS:
+        return True
+    progress = data.get(STORY_PROGRESS)
+    if not isinstance(progress, dict) or destination not in EXPEDITION_MAPS:
+        return False
+    completed = progress.get(COMPLETED_SCENES)
+    return isinstance(completed, list) and SECOND_END in completed
 
 
 def gates_for(terrain, gates):

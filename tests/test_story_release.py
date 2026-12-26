@@ -6,6 +6,7 @@ from unittest import TestCase
 from app.map_asset_source import read_verified_map_source_document
 from app.story_engine import (StoryPlaybackState, advance_story_playback, project_story_step,
                               start_story_playback)
+from app.story_playback import scene_facts
 from app.story_release import load_release, read_image
 
 
@@ -16,8 +17,11 @@ class StoryReleaseTests(TestCase):
 
     def test_replay_to_release_end(self):
         for option in (0, -1):
+            choices = {}
             for scene, graph in self.graphs.items():
-                state = start_story_playback(graph, scene, facts={"openingPending": True})
+                bindings = self.doc["scenes"][scene].get("bindings", {})
+                facts = scene_facts({"choices": choices}, bindings)
+                state = start_story_playback(graph, scene, facts={"openingPending": True, **facts})
                 for _ in range(200):
                     checkpoint = json.loads(json.dumps(state.save_story_checkpoint()))
                     state = StoryPlaybackState.restore_story_checkpoint(graph, checkpoint)
@@ -31,14 +35,16 @@ class StoryReleaseTests(TestCase):
                     value = None
                     if step["op"] == "choice":
                         event, value = "choice", step["options"][option]["id"]
+                        choices[f"{scene}/{step['id']}"] = value
                     if event == "battle":
                         value = "victory"
                     state = advance_story_playback(graph, state, request_id=state.current_request_id,
-                                                   event=event, value=value)
+                                                   event=event, value=value, facts=facts)
                 self.assertTrue(state.completed, scene)
-        self.assertEqual(len(self.graphs), 70)
+        self.assertEqual(len(self.graphs), 414)
         departure = self.graphs["CS-GARAM-SC0033"]
-        final = self.graphs["CS-GARAM-SC0069"]
+        self.assertEqual(self.graphs["CS-GARAM-SC0069"].steps["end"]["nextScene"], "CS-GARAM-SC0070")
+        final = self.graphs["CS-GARAM-SC0413"]
         self.assertEqual(departure.steps["step-08"]["action"], "CONFIRM_FORMATION")
         self.assertEqual(departure.steps["step-09"]["op"], "arrive")
         self.assertIsNone(final.steps["end"]["nextScene"])

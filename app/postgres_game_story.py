@@ -2,6 +2,9 @@
 from app.story_playback import (
     release as release,
     current as current,
+    CHOICES,
+    scene_facts,
+    start_scene,
 )
 from app.domain.vitality import maximum_health
 from app.domain.action_points import battle_action_costs
@@ -26,7 +29,7 @@ from app.story_engine import (
     start_story_playback,
 )
 from app.story_engine.player import FINISH_INSPECTION
-from app.story_release import SPEAKERS, portraits, story_root
+from app.story_release import HOLD_PICTURE, SPEAKERS, portraits, story_root
 from slime_engine.spawn import select_battle_positions
 from app.domain.health_precision import display_health_ceiling, read_health_hundredths
 
@@ -90,6 +93,17 @@ def portrait(actor):
         record = portraits(story_root()).get(key)
         if record:
             return f"/v1/game/story/illustrations/{key}?sha256={record['sha256']}"
+
+
+HELD_PICTURE = "heldPicture"
+ILLUSTRATIONS = "illustrations"
+SCREENS = "screens"
+
+
+def scene_picture(bindings, step_id, saved):
+    """합류 지문에서 직전 경로의 삽화를 유지한다. 조회만으로 진행 기록을 바꾸지 않는다."""
+    picture = bindings.get(ILLUSTRATIONS, {}).get(SCREENS, {}).get(step_id)
+    return saved.get(HELD_PICTURE) if picture == HOLD_PICTURE else picture
 
 
 FIELD_OPS = {"motion", "moveVisual", "appear", "disappear", "face", "camera"}
@@ -229,7 +243,7 @@ def view(data, fields=None, *, db=None):
         region = dict(region, label=graph.header[ENTRY_LABEL])
     result["region"] = region
     result["beatIndex"] = state.sequence
-    choices = data.get("garamPlayback", {}).get("choices", {})
+    choices = data.get("garamPlayback", {}).get(CHOICES, {})
     stage = project_stage(graph, state, bindings, data.get("lastMapId"), choices)
     if stage:
         result["fieldStage"] = stage
@@ -252,7 +266,7 @@ def view(data, fields=None, *, db=None):
         turns.append(turn)
     if turns:
         result["readingTurns"] = turns
-    picture_id = bindings.get("illustrations", {}).get("screens", {}).get(state.step_id)
+    picture_id = scene_picture(bindings, state.step_id, data.get("garamPlayback", {}))
     picture = doc["scenes"][scene].get("pictures", {}).get(picture_id)
     if not escort and picture and picture.get("asset"):
         result["illustration"] = {"url": image_url(picture["asset"], doc), "alt": picture["alt"]}
@@ -309,25 +323,31 @@ def view(data, fields=None, *, db=None):
 
 def advance(data, event, value=None, *, now=None):
     snapshot = release()
-    scene, graph, state, _ = current(data, snapshot)
+    scene, graph, state, bindings = current(data, snapshot)
     saved = data.get("garamPlayback", {})
     step = graph.steps[state.step_id]
     state = advance_story_playback(
-        graph, state, request_id=state.current_request_id, event=event, value=value
+        graph, state, request_id=state.current_request_id, event=event, value=value,
+        facts=scene_facts(saved, bindings),
     )
     if state.completed and step["op"] == story_journey.COMPLETE and now is not None:
         story_journey.grant_completion(data, scene, now)
+    screens = bindings.get(ILLUSTRATIONS, {}).get(SCREENS, {})
+    if not state.completed and screens.get(state.step_id) == HOLD_PICTURE:
+        saved[HELD_PICTURE] = scene_picture(bindings, step["id"], saved)
+    else:
+        saved.pop(HELD_PICTURE, None)
     story_confirmations.save_confirmations(saved, snapshot, scene, step)
     data["garamPlayback"] = saved
     if step.get("objective"):
         saved["lastObjective"] = {"sceneId": scene, "text": step["objective"]}
-    if event == "choice":
-        saved.setdefault("choices", {})[scene + "/" + step["id"]] = value
+    if event == story_confirmations.CHOICE:
+        saved.setdefault(CHOICES, {})[scene + "/" + step["id"]] = value
     if state.completed and scene not in saved.setdefault("completedScenes", []):
         saved["completedScenes"].append(scene)
     if state.completed and step.get("nextScene"):
         scene = step["nextScene"]
-        state = start_story_playback(snapshot[1][scene], scene)
+        _, _, state, _ = start_scene(snapshot, saved, scene)
     if state.completed or step.get("nextScene") or not story_depot.stage_at(scene, step["id"], graph.steps):
         saved.pop(story_depot.MAZE, None)
     saved.update(sceneId=scene, checkpoint=state.save_story_checkpoint(), findings={})
