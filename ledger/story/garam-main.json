@@ -6988,7 +6988,7 @@
         "relay-rear-guard": {
           "kind": "scene",
           "alt": "주인공이 빗장에 오른손을 얹고 돌아보자 라온이 후방 경비와 맞선다.",
-          "asset": "cs-garam-ep01-art-112-v1"
+          "asset": "cs-garam-ep01-art-112-main"
         },
         "departing-watch": {
           "kind": "scene",
@@ -10734,9 +10734,9 @@
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-032-v1.webp",
       "sha256": "59211bd47cd34097cbc03c1137942ed632eff070296207617e5491962d5dae30"
     },
-    "cs-garam-ep01-art-112-v1": {
-      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-112-v1.webp",
-      "sha256": "8564ce075f037541c9b2e7ac06ee345a69b583705f77bcd61344fbe1addfeaf4"
+    "cs-garam-ep01-art-112-main": {
+      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-112-main.webp",
+      "sha256": "ad8473252bc2405ee9573b64f0ea4588c65d6406a4a5f0c08f54b09784181dbf"
     },
     "cs-garam-ep01-art-035-v1": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-035-v1.webp",
