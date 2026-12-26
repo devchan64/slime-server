@@ -18,7 +18,8 @@ from slime_engine.combat import damage_bounds
 from app.postgres_game_tactics import DAMAGE_EFFECTS, EFFECT, SKILL_ACTIONS, hit_target, skill_choice, skill_damage
 from slime_engine.geometry import cells_in_range, point
 from slime_engine.targeting import ATTACK_RANGE, PROTECTED_BY_ID, PROTECTING_ID
-from slime_engine.costs import FollowUp, follow_up_availability
+from slime_engine.battle_routes import cost_at
+from slime_engine.costs import BASE_COST, FollowUp, follow_up_availability
 from app.domain.battle_footprint import ID, POSITION, UNITS
 from app.domain.battle_stats import HP
 from slime_engine.spawn import SIDE
@@ -244,12 +245,17 @@ def player_tactics(battle, actor, viewer, options, *, arrivals=None):
         arrivals = movement_paths(battle, actor)
     for _, dest, path in arrivals:
         move = dict(costs.get(point(dest), {}))
-        move.update(position=dest, path=path_cells(path), cost=len(path))
+        cells = path_cells(path)
+        move.update(position=dest, path=cells, cost=len(path))
         low, high = move.get(MINIMUM_AP_COST, len(path)), move.get(MAXIMUM_AP_COST, len(path))
         move["attackRange"], targets = basic_options(battle, actor, dest)
         move[ATTACKS] = []
         if AP in actor:
-            move[AP_COST] = len(path) if EXPECTED_AP_COST in move else low
+            # 경로 길이는 걸음 수다. 확률이 100%인 추가 비용도 기본 AP에는 합치지 않는다.
+            if EXPECTED_AP_COST in move:
+                move[AP_COST] = sum(cost_at(battle[BATTLEFIELD], cell)[BASE_COST] for cell in cells)
+            else:
+                move[AP_COST] = low
             if low == high:
                 move[AP_AFTER] = actor[AP] - low
             availability = follow_up_availability(actor[AP], low, high, ATTACK_COST)

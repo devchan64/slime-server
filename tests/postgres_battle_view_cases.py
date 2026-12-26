@@ -172,6 +172,22 @@ class BattleViewTests(TestCase):
                 self.assertEqual(bool(move["attacks"]), guaranteed)
                 self.assertEqual(bool(move.get("conditionalAttacks")), conditional)
 
+    def test_tactics_separate_steps_base_ap_and_guaranteed_extra(self):
+        board = self.saved["battlefield"]
+        board["tiles"][1][1] = "hill"
+        board["apCosts"]["hill"] = dict(baseCost=2, extraCost=1, extraChanceBasisPoints=10000)
+        before = deepcopy(self.saved)
+        moves = public_battle(self.saved, "hero")["tactics"]["moves"]
+        dest = dict(column=2, row=1)
+        move = next(item for item in moves if item["position"] == dest)
+        self.assertEqual((move["cost"], move["apCost"]), (2, 3))
+        self.assertEqual((move["minimumApCost"], move["maximumApCost"], move["apAfter"]), (4, 4, 1))
+        self.assertEqual(self.saved, before)
+
+        from app.postgres_game_movement import move as execute_move
+        execute_move(self.saved, self.actor, dest)
+        self.assertEqual(self.actor["ap"], move["apAfter"])
+
     def test_variable_ap_preview_includes_base_without_guaranteeing_remaining_ap(self):
         self.saved["battlefield"]["apCosts"]["grass"].update(extraCost=1, extraChanceBasisPoints=500)
         moves = public_battle(self.saved, "hero")["tactics"]["moves"]
