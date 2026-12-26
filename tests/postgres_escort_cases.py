@@ -115,6 +115,18 @@ class EscortTests(TestCase):
         self.hero["protectedById"] = "another"
         self.assertNotIsInstance(self.choice(), tuple)
 
+    def test_protection_approach_requires_usable_adjacent_skill(self):
+        self.hero.update(hp=4)
+        self.actor.update(position=cell(2), ap=4)
+        self.enemy.update(position=cell(3), range=[3, 3])
+        self.actor.update(feedingAnatomy=False)
+        protect = self.actor["battleSkillActions"]["escort_protect"]
+        for restriction in (dict(requiredEquipment="shield"), dict(requiresFeedingAnatomy=True),
+                            dict(minimumRange=2, maximumRange=2)):
+            with self.subTest(restriction=restriction), patch.dict(protect, restriction):
+                self.assertEqual(self.choice()[0], "escort_rally_guard")
+        self.assertEqual(self.choice().position, cell(1))
+
     def test_route_reserves_guard_and_maximum_terrain_cost(self):
         self.hero.update(hp=4)
         self.actor.update(position=cell(2), ap=4)

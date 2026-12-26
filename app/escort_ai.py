@@ -4,7 +4,7 @@ from app.domain.action_points import AP, AP_COST, MAX_AP, ATTACK_COST, GUARD_COS
 from app.domain.battle_stats import BASIC_ATTACK_AVAILABLE
 from app.domain.battle_stats import ATTACK_VALUE, DEFENSE_VALUE, GUARDING, hit_damage
 from app.domain.battle_stats import exact_hp, health_ratio
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from fractions import Fraction
 from functools import partial
@@ -17,7 +17,7 @@ from app.battle_damage import DAMAGE_RANDOM
 from app.postgres_game_tactics import (
     ALWAYS, DAMAGE_EFFECTS, EFFECT, HALF_HEALTH, SKILL_ACTIONS, automatic_healing, can_use_skill, skill_choice, skill_damage,
 )
-from slime_engine.geometry import grid_distance
+from slime_engine.geometry import grid_distance, within_range
 from slime_engine.escort import (
     DamageCaps, Forecast, GuardRisks, attacks_in_range, guard_risks, guard_step,
     ThreatenedAlly, interception_step, threat_count, threatened_allies,
@@ -133,13 +133,18 @@ def raon_contact(actor, ally, enemies, randomized, swap, protect, *, guard_ap=GU
     return None
 
 
-def approach_ally(battle, actor, ally, protection_cost, threat_count):
-    """확률 지형의 최대 비용을 내도 보호와 방어가 가능한 경로의 첫 칸만 반환한다."""
-    budget = actor[AP] - protection_cost - guard_cost(battle)
+def approach_ally(
+    battle: dict, actor: dict, ally: dict, protection_id: str, threats: Callable[[dict], int],
+) -> EscortStep | None:
+    """인접 칸에서 보호가 가능하고 최대 이동 비용을 내도 방어할 수 있을 때만 접근한다."""
+    skill = actor[SKILL_ACTIONS][protection_id]
+    if not can_use_skill(actor, protection_id, skill, actor[AP]) or not within_range(1, *skill_range(skill)):
+        return None
+    budget = actor[AP] - skill[AP_COST] - guard_cost(battle)
     if budget < 1 or gap(actor[POSITION], ally[POSITION]) > budget + 1:
         return None
     candidates = routes(battle, actor, limit=budget, conservative=True)
-    step = guard_step(candidates, ally, battle[BATTLEFIELD], budget_ap=budget, threats=threat_count)
+    step = guard_step(candidates, ally, battle[BATTLEFIELD], budget_ap=budget, threats=threats)
     return EscortStep(step) if step is not None else None
 
 
@@ -186,8 +191,7 @@ def escort_choice(battle, actor, allies, enemies, actions, raon):
             if contact:
                 return contact
             if urgent and not protect and PROTECT in actions:
-                cost = actor[SKILL_ACTIONS][actions[PROTECT]][AP_COST]
-                step = approach_ally(battle, actor, ally, cost, threats)
+                step = approach_ally(battle, actor, ally, actions[PROTECT], threats)
                 if step:
                     return step
         if (raon and protect) or urgent or not healthy or not can_attack:
