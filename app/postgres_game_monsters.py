@@ -10,7 +10,7 @@ from app.monster_profiles import (
     validate_encounters as validate_encounters,
 )
 from app.domain.vitality import starting_health
-from app.postgres_game_movement import approach
+from app.postgres_game_movement import attack_approach
 
 
 from app.postgres_game_inventory import catalog
@@ -90,7 +90,7 @@ def attack_choice(battle: dict, actor: dict, target: dict, attacks: dict[str, di
 def decide(battle: dict, actor: dict, targets: list[dict]) -> tuple:
     """회복을 우선하고 이동 또는 공격 한 건을 고른다. 선택만으로 AP나 난수 순번은 바뀌지 않는다."""
     healing_skills, attacks = {}, {}
-    ranges = []
+    attack_ranges = []
     for key, skill in actor[SKILL_ACTIONS].items():
         if not can_use_skill(actor, key, skill, actor[AP]):
             continue
@@ -98,7 +98,7 @@ def decide(battle: dict, actor: dict, targets: list[dict]) -> tuple:
             healing_skills[key] = skill
         elif skill[EFFECT] in DAMAGE_EFFECTS:
             attacks[key] = skill
-            ranges.append(skill_range(skill))
+            attack_ranges.append((skill_range(skill), skill[AP_COST]))
 
     if healing_skills:
         allies = [unit for unit in battle[UNITS] if unit[SIDE] == actor[SIDE]]
@@ -109,10 +109,10 @@ def decide(battle: dict, actor: dict, targets: list[dict]) -> tuple:
     if actor[BASIC_ATTACK_AVAILABLE]:
         cost = basic_attack_cost(battle)
         # 지금 쓸 수 있는 스킬이 없을 때만 이후 턴의 기본 공격을 위해 접근한다.
-        if actor[AP] >= cost or (not ranges and can_accumulate_ap(actor, battle, cost)):
-            ranges.append(actor[ATTACK_RANGE])
+        if actor[AP] >= cost or (not attack_ranges and can_accumulate_ap(actor, battle, cost)):
+            attack_ranges.append((actor[ATTACK_RANGE], cost))
 
-    plan = approach(battle, actor, targets, ranges) if ranges and actor[AP] > 0 else None
+    plan = attack_approach(battle, actor, targets, attack_ranges) if attack_ranges and actor[AP] > 0 else None
     if not plan:
         return ACTION_END_TURN, None
     _, _, first, target = plan

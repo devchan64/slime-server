@@ -144,6 +144,16 @@ class EscortTests(TestCase):
         self.enemy.update(nextTurnApRecoveryPenalty=0)
         self.assertEqual(self.choice()[0], "escort_protect")
 
+    def test_guild_thrust_reserves_its_own_cost_when_recovery_is_zero(self):
+        self.actor.update(id="loan:1", owner="loan:1", sourceKind="GUILD", ap=3, maxAp=5)
+        self.actor.pop("storyCombatRole")
+        equip_guild_novice(self.actor)
+        self.enemy.update(position=cell(4))
+        self.battle.update(actorIndex=2, basicAttackApCost=1, apRecoveryPolicyVersion=2, recoveryBasisPoints=0)
+        self.assertEqual(player_auto_step(self.battle)["type"], "END_TURN")
+        self.actor.update(ap=4)
+        self.assertEqual(player_auto_step(self.battle)["type"], "MOVE")
+
     def test_guild_approach_uses_thrust_price_instead_of_basic_price(self):
         self.actor.update(id="loan:1", owner="loan:1", sourceKind="GUILD", ap=2, maxAp=5)
         self.actor.pop("storyCombatRole")

@@ -26,6 +26,39 @@ class BattleViewTests(TestCase):
                           units=[self.actor, enemy], battlefield=board,
                           movementRandom=dict(seed="private", counter=0))
 
+    def test_automatic_approach_reserves_attack_cost_after_movement(self):
+        from app.postgres_game_monsters import decide
+
+        self.actor.update(position=dict(column=0, row=0))
+        enemy = self.saved["units"][1]
+        enemy.update(maxAp=5, basicAttackAvailable=True, battleSkillActions={})
+        grass = self.saved["battlefield"]["apCosts"]["grass"]
+        self.saved.update(apRecoveryPolicyVersion=2, recoveryBasisPoints=0, basicAttackApCost=3)
+        for ap, chance, expected in [(3, 0, "END_TURN"), (4, 0, "MOVE"), (4, 10000, "END_TURN"),
+                                     (4, 9999, "MOVE"), (5, 10000, "MOVE")]:
+            grass.update(extraCost=1, extraChanceBasisPoints=chance)
+            self.actor.update(ap=ap)
+            enemy.update(ap=ap)
+            before = deepcopy(self.saved)
+            self.assertEqual(player_auto_step(self.saved)["type"], expected)
+            self.assertEqual(decide(self.saved, enemy, [self.actor])[0], expected)
+            self.assertEqual(self.saved, before)
+
+        self.actor.update(ap=2, automaticPattern=dict(version=1, rules=[dict(condition="ALWAYS", action="APPROACH")]))
+        self.assertEqual(player_auto_step(self.saved)["type"], "MOVE")
+
+    def test_monster_keeps_cheaper_attack_at_same_range(self):
+        from app.postgres_game_monsters import decide
+
+        self.saved.update(apRecoveryPolicyVersion=1, recoveryBasisPoints=2000)
+        self.actor.update(position=dict(column=0, row=0))
+        enemy = self.saved["units"][1]
+        skill = dict(effect="physical_damage", apCost=2, minimumRange=1, maximumRange=1)
+        enemy.update(ap=3, maxAp=5, basicAttackAvailable=True, battleSkillActions=dict(cut=skill))
+        self.assertEqual(decide(self.saved, enemy, [self.actor])[0], "MOVE")
+        skill.update(apCost=3)
+        self.assertEqual(decide(self.saved, enemy, [self.actor])[0], "END_TURN")
+
     def test_automatic_approach_needs_a_reachable_attack_budget(self):
         from app.postgres_game_monsters import decide
 

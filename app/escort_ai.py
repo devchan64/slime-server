@@ -12,7 +12,7 @@ from functools import partial
 from app.guard_links import INTERCEPT_DEFENSE_MULTIPLIER, PROTECT, RALLY, SWAP
 from slime_engine.targeting import PROTECTED_BY_ID, PROTECTING_ID
 from app import story_companions as companions
-from app.postgres_game_movement import approach, routes
+from app.postgres_game_movement import approach, attack_approach, routes
 from app.battle_damage import DAMAGE_RANDOM
 from app.postgres_game_tactics import (
     ALWAYS, DAMAGE_EFFECTS, EFFECT, HALF_HEALTH, SKILL_ACTIONS, automatic_healing, can_use_skill, skill_choice, skill_damage,
@@ -207,7 +207,7 @@ def interception(battle, actor, allies, enemies):
         return None
 
     def approach_enemy(enemy: dict):
-        return approach(battle, actor, [enemy], [actor[ATTACK_RANGE]])
+        return attack_approach(battle, actor, [enemy], [(actor[ATTACK_RANGE], basic_attack_cost(battle))])
 
     def movement_limit(enemy: dict) -> int:
         if MOVE_DISTANCE in enemy:

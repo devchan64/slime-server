@@ -20,7 +20,7 @@ from app.domain import game_states
 from app import escort_ai, story_companions as companions
 from app.postgres_game_battle_view import add_client_fields
 from app.postgres_game_movement import (
-    MOVEMENT_RANDOM, SIDE, approach, initialize_movement, move, preview, preview_paths, surface,
+    MOVEMENT_RANDOM, SIDE, approach, attack_approach, initialize_movement, move, preview, preview_paths, surface,
 )
 import secrets
 from string import hexdigits
@@ -31,7 +31,7 @@ from app.map_asset_source import open_verified_map_read_snapshot, read_verified_
 from app.postgres_game_inventory import catalog
 from app.postgres_game_monsters import equip_monster, decide
 from app.postgres_game_tactics import (
-    ALWAYS, CONDITION, GUILD_THRUST, HP_PERCENT as HP_PERCENT, SELF_HP, SKILL_ACTIONS, execute_skill, guild_spear,
+    ALWAYS, AUTOMATIC_PATTERN, CONDITION, GUILD_THRUST, HP_PERCENT as HP_PERCENT, SELF_HP, SKILL_ACTIONS, execute_skill, guild_spear,
     health_threshold, hit_target, recover_ap, release_broken_links, skill_choice,
 )
 from app.postgres_game_world import field_visuals
@@ -396,7 +396,7 @@ def wear_support_weapon(battle: dict, unit: dict) -> None:
 
 def automatic_action(battle, actor, target):
     reachable = in_range(actor, actor["position"], target)
-    pattern = actor.get("automaticPattern")
+    pattern = actor.get(AUTOMATIC_PATTERN)
     attack_cost = basic_attack_cost(battle)
     ap = actor.get(AP, attack_cost)
     role = actor.get("storyCombatRole")
@@ -460,6 +460,17 @@ def automatic_action(battle, actor, target):
     return "END_TURN"
 
 
+def automatic_approach(battle, actor, targets):
+    """직접 설정한 접근 지시는 이동만 수행하고 기본 자동 전투는 공격할 여력까지 확인한다."""
+    if guild_spear(actor):
+        cost = actor[SKILL_ACTIONS][GUILD_THRUST][AP_COST]
+    elif actor.get(AUTOMATIC_PATTERN):
+        return approach(battle, actor, targets, [actor[ATTACK_RANGE]])
+    else:
+        cost = basic_attack_cost(battle)
+    return attack_approach(battle, actor, targets, [(actor[ATTACK_RANGE], cost)])
+
+
 def player_auto_step(battle):
     """현재 전투를 변경하지 않고 사거리 안의 적을 우선해 다음 명령을 고른다."""
     battle = companions.projected_battle(battle)
@@ -478,7 +489,7 @@ def player_auto_step(battle):
     if choice == game_states.ACTION_ATTACK:
         return dict(type=game_states.ACTION_ATTACK, targetId=target["id"])
     if choice == APPROACH_ACTION:
-        plan = approach(battle, hero, enemies, [hero[ATTACK_RANGE]])
+        plan = automatic_approach(battle, hero, enemies)
         if plan and plan[2]:
             return dict(type=MOVE_ACTION, position=plan[2])
     return dict(type="END_TURN")
@@ -531,7 +542,7 @@ def automatic_turn(battle, actor, targets, guard=False):
         record_action(battle, index, "END_TURN")
         return 0
     if choice == APPROACH_ACTION:
-        plan = approach(battle, actor, living, [actor[ATTACK_RANGE]])
+        plan = automatic_approach(battle, actor, living)
         if plan and plan[2]:
             record_automatic_move(battle, actor, index, plan[2])
         else:

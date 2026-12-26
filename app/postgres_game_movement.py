@@ -80,6 +80,21 @@ def approach(battle, actor, targets, ranges):
     return best_approach(candidates, targets, ranges, position=itemgetter(POSITION), priority=itemgetter(ID))
 
 
+def attack_approach(battle: dict, actor: dict, targets: list[dict], options):
+    """각 (사거리, 비용)에서 이동 후 잔액이나 이후 회복으로 감당할 수 있는 공격만 고려한다."""
+    future = future_ap_limit(actor, battle)
+    if AP not in actor or future is None or all(cost <= future for _, cost in options):
+        return approach(battle, actor, targets, [interval for interval, _ in options])
+
+    def affordable_ranges(path):
+        # 가능한 최저 비용만 뺀다. 확률 비용이 실제로 발생하면 다음 행동에서 다시 판단한다.
+        minimum = forecast_route(battle[BATTLEFIELD], path).minimum if MOVEMENT_RANDOM in battle else len(path)
+        available = max(actor[AP] - minimum, future)
+        return [interval for interval, cost in options if cost <= available]
+
+    return approach(battle, actor, targets, affordable_ranges)
+
+
 def movement_paths(battle, actor):
     """현재 행동에서 이동 가능한 목적지를 경로와 함께 한 번씩 반환한다."""
     limit = actor.get(AP, 1) if MOVEMENT_RANDOM in battle else 1
