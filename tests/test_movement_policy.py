@@ -41,6 +41,24 @@ class MovementPolicyTests(TestCase):
         self.assertEqual(field["view"]["blockedEdges"], [])
         self.assertTrue(can_step(field, end, middle))
 
+    def test_long_approach_skips_unpayable_tiles_but_keeps_initial_surplus(self):
+        road = dict(baseCost=1, extraCost=0, extraChanceBasisPoints=0)
+        board = dict(columns=5, rows=1, elevations=[[0]*5], blocked=[], tiles=["aabaa"],
+                     apCosts=dict(a=road, b=dict(road, baseCost=4)))
+        actor = dict(id="hero", side="ally", position=dict(column=0, row=0), ap=3, maxAp=3)
+        target = dict(id="enemy", hp=1, position=dict(column=4, row=0))
+        battle = dict(battlefield=board, units=[actor, target], movementRandom=dict(seed="sample", counter=0))
+        for maximum, balance, policy, rate, possible in [
+            (3, 3, 2, 5000, False), (5, 3, 1, 6000, False), (5, 5, 1, 6000, True),
+            (5, 1, 2, 2000, True), (5, 1, 2, 1999, False),
+        ]:
+            actor.update(maxAp=maximum, ap=balance)
+            battle.update(apRecoveryPolicyVersion=policy, recoveryBasisPoints=rate)
+            before = deepcopy(battle)
+            plan = approach(battle, actor, [target], [(1, 1)])
+            self.assertEqual(plan is not None, possible)
+            self.assertEqual(battle, before)
+
     def test_battle_preview_approach_and_charge_share_base_ap(self):
         self.rows["grass"]["ap"].update(baseCost=3, extraChanceBasisPoints=0)
         board = dict(surface(dict(terrain=["ggg"]), table=self.load()), columns=3, rows=1)

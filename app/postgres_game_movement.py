@@ -4,7 +4,7 @@ from functools import lru_cache
 from operator import itemgetter
 from app.domain.battle_footprint import BATTLEFIELD as BATTLEFIELD
 from app.domain.battle_footprint import ID, POSITION, UNITS, SIZE_RANK as SIZE_RANK, footprint, size_rank as size_rank
-from app.domain.action_points import AP, battle_recovery_settings
+from app.domain.action_points import AP, battle_recovery_settings, future_ap_limit
 from app.domain.battle_stats import HP
 from slime_engine.battle_routes import AP_COSTS, battle_routes, battle_step_charge, forecast_route, occupied_cells
 from slime_engine.costs import BASIS_POINTS as SCALE
@@ -61,13 +61,15 @@ def occupied(battle, actor):
 
 
 def routes(battle, actor, *, limit=None, conservative=False):
-    """AP 전투는 기본 비용 합을 제한한다. 장거리 접근은 첫 칸만 현재 AP로 검사한다."""
+    """한 번의 이동은 기본 비용 합으로, 장기 접근은 현재 잔액과 이후 턴의 한도로 검사한다."""
     uses_ap = MOVEMENT_RANDOM in battle
+    long_route = uses_ap and limit is None and AP in actor
     yield from battle_routes(
         battle[BATTLEFIELD], actor, occupied(battle, actor), conservative=conservative,
         limit=None if uses_ap else limit,
         base_ap_budget=limit if uses_ap else None,
-        first_step_ap=actor.get(AP) if uses_ap and limit is None else None,
+        first_step_ap=actor[AP] if long_route else None,
+        future_step_ap=future_ap_limit(actor, battle) if long_route else None,
     )
 
 
