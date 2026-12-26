@@ -8,16 +8,14 @@ from app.postgres_game_points import recover
 from slime_engine.costs import BASE_COST, BASIS_POINTS, roll_extra_cost
 from slime_engine.geometry import distance, point
 from slime_engine.terrain import (
-    contains,
-    permits_elevation_change,
+    permits_field_step,
     enumerate_bridge_cells as enumerate_bridge_cells,
     find_bridge_surface,
     resolve_bridge_step,
-    surface_height,
 )
 from app.rule_errors import require
 from app.domain import game_states
-from app.domain.field_terrain import HEIGHT_MOVEMENT, MOVEMENT_VERSION, RAMP_MOVEMENT, ROAD, TERRAIN, overlaps_safe_zone
+from app.domain.field_terrain import ROAD, TERRAIN, overlaps_safe_zone
 from app.domain.vitality import SPAWN
 from slime_engine.facing import DOWN, FACING_VECTORS, LEFT, RIGHT, UP, facing_toward
 
@@ -28,23 +26,10 @@ TURN = "turn"
 
 
 def can_step(field: dict, start: dict, end: dict) -> bool:
-    a, b = point(start), point(end)
-    terrain = field[TERRAIN]
-    if distance(a, b) != 1 or b not in field[CELLS] or frozenset((a, b)) in field[EDGES]:
-        return False
-    if not contains(terrain, start):
-        return False
-    if not resolve_bridge_step(start, end, terrain):
-        return False
-
-    # 이전 필드에는 경사로 규칙을 적용하고 알 수 없는 버전은 거부한다.
-    version = terrain.get(MOVEMENT_VERSION, RAMP_MOVEMENT)
-    # 미등록 버전에서도 손상된 고도표의 읽기 오류는 숨기지 않는다.
-    allowed = permits_elevation_change(
-        terrain, start, end, height_at=surface_height,
-        use_ramps=version == RAMP_MOVEMENT, coordinates_only=True,
+    """플레이어 이동과 몬스터 배회에 같은 지형과 배치물 경계를 적용한다."""
+    return permits_field_step(
+        field[TERRAIN], start, end, walkable=field[CELLS], blocked_edges=field[EDGES],
     )
-    return version in (HEIGHT_MOVEMENT, RAMP_MOVEMENT) and allowed
 
 
 def charge(field, name, data, pos, now, request_id):

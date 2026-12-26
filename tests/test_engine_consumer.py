@@ -8,7 +8,7 @@ from unittest import TestCase
 ISOLATED_GRID_CHECK = """
 import sys
 from slime_engine.terrain import (
-    permits_adjacent_step, permits_elevation_change, resolve_bridge_step, surface_height,
+    permits_adjacent_step, permits_elevation_change, permits_field_step, resolve_bridge_step, surface_height,
 )
 
 board = dict(columns=2, rows=2, blocked=[dict(column=1, row=0)])
@@ -19,7 +19,9 @@ for x, y, allowed in [(0, 1, True), (1, 0, False), (1, 1, False), (0, 0, False),
 
 middle = dict(column=1, row=0)
 bridge = dict(start=start, end=dict(column=2, row=0), elevation=2)
-terrain = dict(bridges=[bridge], elevations=[[2, 0, 2], [0, 0, 0]])
+terrain = dict(columns=3, rows=2, terrainMovementVersion=2, bridges=[bridge], elevations=[[2, 0, 2], [0, 0, 0]])
+if not permits_field_step(terrain, start, dict(middle, label="deck"), walkable={(1, 0)}):
+    raise AssertionError("부가 필드가 있는 상판의 이동 높이가 다릅니다.")
 if not resolve_bridge_step(start, middle, terrain):
     raise AssertionError("교량 진입점에서 상판으로 이동할 수 없습니다.")
 if resolve_bridge_step(dict(column=1, row=1), middle, terrain):
