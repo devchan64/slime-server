@@ -1,6 +1,11 @@
 managementId: config.equipment.action-points
 data:
   version: 1
+  basicAttackApCost: 3
+  guardApCost: 1
+  apPerAttributePoint: 1
+  carryOverAp: true
+  recoveryBasisPoints: 5000
   weightGramsPerAp: 10000
   minimumEffectiveAp: 0
   rounding: floor_total_weight

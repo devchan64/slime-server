@@ -18,6 +18,15 @@ from app.postgres_game_tactics import skill_damage
 
 
 class EnginePolicyInputTests(TestCase):
+    def test_public_ledger_declares_both_action_costs(self):
+        from app.item_catalog import catalog
+        from app.domain.action_points import battle_action_costs
+
+        rules = catalog()
+        prices = battle_action_costs(rules)
+        for field in ("basicAttackApCost", "guardApCost"):
+            self.assertEqual(prices[field], rules["actionPoints"][field])
+
     def test_growth_cost_and_scouting_share_the_same_curve(self):
         for divisor, next_cost in [(4, 25), (5, 20)]:
             self.assertEqual(growth_cost(9, divisor=divisor), next_cost)
