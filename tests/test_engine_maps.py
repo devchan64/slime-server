@@ -2,7 +2,7 @@
 
 from unittest import TestCase
 
-from app.domain.map_obstacles import object_obstacles
+from app.domain.map_obstacles import field_blocked_edges, object_obstacles
 from app.postgres_game_layout import calculate_world_map_positions
 
 
@@ -12,6 +12,15 @@ class MapTests(TestCase):
         properties = dict(tree=dict(billboardBlocksMovement=True, groundFootprintColumns=2, groundFootprintRows=1))
         self.assertEqual(list(object_obstacles(obj, properties)), [(3, 1), (4, 1)])
         self.assertEqual(list(object_obstacles(obj, {})), [])
+
+    def test_center_barrier_uses_texture_size_and_original_position_even_when_walkable(self):
+        obj = dict(textureKey="tree", position=dict(column=2, row=3), billboardBlocksMovement=False,
+                   groundFootprintColumns=2, groundFootprintRows=3)
+        properties = dict(tree=dict(groundFootprintColumns=3, groundFootprintRows=2,
+                                    position=dict(column=0, row=0)))
+        self.assertEqual(field_blocked_edges([obj], properties), {frozenset({(3, 4), (3, 3)})})
+        self.assertEqual(field_blocked_edges([obj, {}], {}), set())
+        self.assertEqual(list(object_obstacles(obj, properties)), [])
 
     def test_default_origin_and_override(self):
         world = dict(meadow=dict(connections=[dict(target="town", direction="east")]),

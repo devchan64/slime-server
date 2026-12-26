@@ -2,11 +2,11 @@
 from app.domain import game_states
 from app.domain.battle_footprint import SIZE
 from app.domain.field_terrain import MOVEMENT_VERSION, overlaps_safe_zone
-from app.domain.map_obstacles import object_obstacles
+from app.domain.map_obstacles import OBJECTS, POSITION, TEXTURE, field_blocked_edges, object_obstacles
 import argparse
 from slime_engine.facing import DEFAULT_FACING
-from slime_engine.geometry import distance as distance, point as point
-from slime_engine.terrain import enumerate_bridge_cells
+from slime_engine.geometry import BLOCKED as BLOCKED_CELLS, COLUMNS, ROWS, board_cells, distance as distance, point as point
+from slime_engine.terrain import BRIDGES, enumerate_bridge_cells
 import random
 from uuid import uuid4
 
@@ -19,25 +19,28 @@ from app.postgres_game_maps import attach_world_catalog, city_facilities, gates_
 from app.map_asset_source import open_verified_map_read_snapshot, read_verified_map_source_document, validate_map_asset_sources
 
 TERRAIN_COST_LEDGER = "movement/terrain-costs.yaml"
+OBJECT_KIND = "kind"
+WARD_TOWER = "ward-tower"
+TOWER_TEXTURE = "ward-tower-v1"
 BLOCKED = {"cactus", "boulder", "wall", "water", "shallow-water", "deep-water"}
 
 
 def field_cells(terrain, tiles, gates, codes, properties):
-    width, height = terrain["columns"], terrain["rows"]
-    if len(tiles["rows"]) != height or any(len(row) != width for row in tiles["rows"]):
+    width, height = terrain[COLUMNS], terrain[ROWS]
+    if len(tiles[ROWS]) != height or any(len(row) != width for row in tiles[ROWS]):
         raise ValueError("필드와 지형 크기 불일치")
-    blocked = {tuple(cell) for cell in terrain["blocked"]}
-    blocked.update((x, y) for y, row in enumerate(tiles["rows"])
+    blocked = {tuple(cell) for cell in terrain[BLOCKED_CELLS]}
+    blocked.update((x, y) for y, row in enumerate(tiles[ROWS])
                    for x, code in enumerate(row) if codes[code] in BLOCKED)
-    for bridge in terrain.get("bridges", []):
+    for bridge in terrain.get(BRIDGES, []):
         for cell in enumerate_bridge_cells(bridge)[1:-1]:
             blocked.discard(point(cell))
-    for obj in tiles.get("objects", []):
-        x, y = point(obj["position"])
-        if obj["kind"] == "ward-tower":
+    for obj in tiles.get(OBJECTS, []):
+        x, y = point(obj[POSITION])
+        if obj[OBJECT_KIND] == WARD_TOWER:
             blocked.add((x, y))
         blocked.update(object_obstacles(obj, properties))
-    return {(x, y) for y in range(height) for x in range(width)} - blocked
+    return set(board_cells(width, height)) - blocked
 
 
 def create_monsters(name, groups, encounters, terrain, spawn, cells, sizes=None, slots=None):
@@ -88,15 +91,15 @@ def create_monsters(name, groups, encounters, terrain, spawn, cells, sizes=None,
 def field_visuals(terrain, tiles, properties):
     """이동 판정과 같은 잠금 원장에서 공개 필드의 표시 정보를 구성한다."""
     view = {key: terrain[key] for key in (
-        MOVEMENT_VERSION, "elevations", "bridges", "ambientTint", "terrainEffects",
+        MOVEMENT_VERSION, "elevations", BRIDGES, "ambientTint", "terrainEffects",
     ) if key in terrain}
     view.update({key: tiles[key] for key in (
         "cliffTextureKey", "cliffOverrides", "groundOverrides", "groundDecals",
     ) if key in tiles})
     objects = []
-    for obj in tiles.get("objects", []):
-        tower = obj["kind"] == "ward-tower"
-        key = "ward-tower-v1" if tower else obj.get("textureKey")
+    for obj in tiles.get(OBJECTS, []):
+        tower = obj[OBJECT_KIND] == WARD_TOWER
+        key = TOWER_TEXTURE if tower else obj.get(TEXTURE)
         shared = properties.get(key, {})
         record = obj | shared
         if not tower and shared:
@@ -104,7 +107,7 @@ def field_visuals(terrain, tiles, properties):
             if shared.get("billboardAnchorMode") in ("tile-bottom-center", "tile-intersection"):
                 record["billboardPlacementAnchor"] = "top" if shared["anchorY"] < .5 else "bottom"
         objects.append(record)
-    view["objects"] = objects
+    view[OBJECTS] = objects
     return view
 
 
@@ -174,13 +177,8 @@ def load_worlds(fields_out=None):
                 sizes, slots = {}, {}
                 monsters = create_monsters(name, groups, encounters, terrain, spawn, spawn_cells, sizes, slots)
                 if fields_out is not None:
-                    edges = set()
-                    for obj in tiles.get("objects", []):
-                        attrs = obj | properties.get(obj.get("textureKey"), {})
-                        if (attrs.get("groundFootprintColumns"), attrs.get("groundFootprintRows")) == (3, 2):
-                            x, y = point(obj["position"])
-                            edges.add(frozenset(((x+1, y), (x+1, y+1))))
-                    fields_out[name] = dict(name=name, terrain=terrain, tiles=tiles["rows"], codes=codes, cells=cells,
+                    edges = field_blocked_edges(tiles.get(OBJECTS, []), properties)
+                    fields_out[name] = dict(name=name, terrain=terrain, tiles=tiles[ROWS], codes=codes, cells=cells,
                                             visuals=field_visuals(terrain, tiles, properties),
                                             connections=connections, spawn_cells=spawn_cells,
                                             edges=edges, spawn=spawn, sizes=sizes, slots=slots,

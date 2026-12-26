@@ -1,9 +1,9 @@
 """잠금 에셋으로 필드·도시의 이동 가능 위치와 양방향 연결을 구성한다."""
 from app import rule_codes
-from app.domain.field_terrain import HEIGHT_MOVEMENT
-from app.domain.map_obstacles import object_obstacles
+from app.domain.field_terrain import HEIGHT_MOVEMENT, TERRAIN
+from app.domain.map_obstacles import OBJECTS, object_obstacles
 from slime_engine.facing import DOWN, FACING_VECTORS, LEFT, RIGHT, UP
-from slime_engine.geometry import rectangle_cells
+from slime_engine.geometry import COLUMNS, ROWS, board_cells, rectangle_cells
 from slime_engine.layout import CONNECTIONS, DIRECTION, TARGET, edge_position, matches_direction
 
 from app.rule_errors import RuleError
@@ -108,7 +108,7 @@ def town_map(name, layout, properties, facility_index):
     for b in buildings:
         cells.difference_update(rectangle_cells(b[BUILDING_ORIGIN], b[BUILDING_WIDTH], b[BUILDING_HEIGHT]))
         facilities.append({k: b[k] for k in ("facilityId", "name", "entrance") if k in b})
-    for obj in layout.get("objects", []):
+    for obj in layout.get(OBJECTS, []):
         cells.difference_update(object_obstacles(obj, properties))
     return {
         "name": name,
@@ -131,11 +131,10 @@ def town_map(name, layout, properties, facility_index):
 def link_maps(maps, cities, policy):
     for name, field in maps.items():
         town = field.get("town", False)
-        width, height = field["terrain"]["columns"], field["terrain"]["rows"]
+        width, height = field[TERRAIN][COLUMNS], field[TERRAIN][ROWS]
         blocked = [
             {"column": x, "row": y}
-            for y in range(height)
-            for x in range(width)
+            for x, y in board_cells(width, height)
             if (x, y) not in field["cells"]
         ]
         guards = []
