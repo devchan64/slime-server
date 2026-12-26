@@ -91,6 +91,9 @@ class EscortTests(TestCase):
         automatic_turn(self.battle, self.actor, [self.enemy])
         self.assertTrue(self.actor["guard"])
         self.assertEqual(self.actor["ap"], 0)
+        swap, guard = self.battle["spectatorActions"]
+        self.assertEqual((swap["apCost"], swap["apAfter"]), (3, 2))
+        self.assertEqual((guard["apCost"], guard["apAfter"]), (2, 0))
 
     def test_swap_thresholds_and_stop_after_rescue(self):
         self.hero.update(hp=8, hpOffset=50)

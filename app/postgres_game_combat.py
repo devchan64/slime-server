@@ -338,9 +338,14 @@ def strike(battle, source, target, guard=False, defense_multiplier=1):
     return damage
 
 
-def record_action(battle, actor, action, target=None, *, motion="melee", damage=None, action_id=None, movement=None):
+def record_action(battle, actor, action, target=None, *, motion="melee", damage=None,
+                  action_id=None, movement=None, ap_before=None):
+    """회복 전 잔액을 기록한다. 중단된 이동도 실제로 지나간 칸의 비용만 남긴다."""
     sequence = battle.get("actionCount", 0)
     entry = dict(actorIndex=actor, action=action, turnId=battle["turnId"])
+    if ap_before is not None:
+        remaining = battle[UNITS][actor][AP]
+        entry.update(apCost=ap_before - remaining, apAfter=remaining)
     if movement:
         entry.update(movement)
     if damage is not None:
@@ -466,16 +471,18 @@ def player_auto_step(battle):
 
 
 def record_automatic_move(battle, actor, index, destination):
+    ap_before = actor.get(AP)
     movement = move(battle, actor, destination)
     release_broken_links(battle)
-    record_action(battle, index, MOVE_ACTION, movement=movement)
+    record_action(battle, index, MOVE_ACTION, movement=movement, ap_before=ap_before)
 
 
 def automatic_turn(battle, actor, targets, guard=False):
     living = [target for target in targets if target["hp"]]
     if not living:
         return 0
-    index = battle["units"].index(actor)
+    index = battle[UNITS].index(actor)
+    ap_before = actor.get(AP)
     if actor.get("combatSkillPolicy") == 1:
         choice, target = decide(battle, actor, living)
         if choice == MOVE_ACTION:
@@ -495,13 +502,13 @@ def automatic_turn(battle, actor, targets, guard=False):
         if AP in actor:
             actor[AP] -= cost
         actor[GUARDING] = True
-        record_action(battle, index, escort_ai.GUARD)
+        record_action(battle, index, escort_ai.GUARD, ap_before=ap_before)
         return 0
     if isinstance(choice, tuple):
         key, skill, recipient = choice
         hit = {}
         recipient = execute_skill(battle, actor, skill, recipient, key, hit=hit) or recipient
-        record_action(battle, index, "SKILL", battle["units"].index(recipient),
+        record_action(battle, index, game_states.ACTION_SKILL, battle[UNITS].index(recipient), ap_before=ap_before,
                       motion="thrust" if key == GUILD_THRUST else "melee", action_id=key, **hit)
         if skill["skillId"] == "longsword_technique":
             wear_support_weapon(battle, actor)
@@ -521,7 +528,7 @@ def automatic_turn(battle, actor, targets, guard=False):
     target, multiplier = hit_target(battle, target)
     victim = battle["units"].index(target)
     damage = strike(battle, actor, target, target.get(GUARDING, False) or (guard and victim == 0), multiplier)
-    record_action(battle, index, game_states.ACTION_ATTACK, victim, damage=damage)
+    record_action(battle, index, game_states.ACTION_ATTACK, victim, damage=damage, ap_before=ap_before)
     if actor["side"] == "ally":
         wear_support_weapon(battle, actor)
     return damage if victim == 0 else 0
@@ -552,6 +559,7 @@ def turn(battle, action, data):
         hero[GUARDING] = True
     if action.type == game_states.SURRENDER_ACTION:
         return game_states.BATTLE_SURRENDER
+    ap_before = hero.get(AP)
     movement = None
     hit = {}
     if AP in hero:
@@ -589,7 +597,8 @@ def turn(battle, action, data):
         used[key] = used.get(key, 0) + 1
     victim = battle["units"].index(target) if action.type in (game_states.ACTION_ATTACK, "SKILL") else None
     record_action(battle, battle.get(ACTOR_INDEX, 0), action.type, victim, movement=movement,
-                  action_id=action.actionId if action.type == "SKILL" else None, **hit)
+                  ap_before=ap_before if action.type != escort_ai.END_TURN else None,
+                  action_id=action.actionId if action.type == game_states.ACTION_SKILL else None, **hit)
     if (not getattr(action, "endTurn", True) and action.type in (MOVE_ACTION, game_states.ACTION_ATTACK, "SKILL")
             and hero.get(AP, 0) > 0 and any(u["hp"] for u in enemies)):
         battle["continuingTurn"] = True

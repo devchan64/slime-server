@@ -242,14 +242,20 @@ def push_destination(battle, actor, target, intended):
     return advance_unit(board, target, direction, steps, blocked)
 
 
+def next_turn_ap(unit: dict, battle: dict | None = None) -> int:
+    """현재 잔액에서 턴을 마칠 때의 회복 후 AP다. 조회 시 페널티를 소모하지 않는다."""
+    penalty = unit.get(RECOVERY_PENALTY, 0)
+    policy = battle.get(RECOVERY_POLICY) if battle else None
+    balance = unit[AP] if policy == CARRY_OVER_POLICY else 0
+    return recovered_ap(balance, unit[MAX_AP], penalty, policy=policy)
+
+
 def recover_ap(unit, battle=None):
     """최대 행동력이 있는 유닛에만 다음 턴 페널티를 한 번 적용한다."""
     if MAX_AP not in unit:
         return
-    penalty = unit.pop(RECOVERY_PENALTY, 0)
-    policy = battle.get(RECOVERY_POLICY) if battle else None
-    balance = unit[AP] if policy == CARRY_OVER_POLICY else 0
-    unit[AP] = recovered_ap(balance, unit[MAX_AP], penalty, policy=policy)
+    unit[AP] = next_turn_ap(unit, battle)
+    unit.pop(RECOVERY_PENALTY, None)
 
 
 def skill_damage(actor: dict, action: dict, target: dict, multiplier: int, *, intended: dict | None = None) -> int:

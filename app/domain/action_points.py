@@ -8,6 +8,7 @@ GUARD_AP_COST = "guardApCost"
 GUARD_COST = 1
 LEGACY_GUARD_COST = 1
 MAX_AP = "maxAp"
+AP_AFTER = "apAfter"
 RECOVERY_POLICY = "apRecoveryPolicyVersion"
 RECOVERY_PENALTY = "nextTurnApRecoveryPenalty"
 MINIMUM_AP_COST = "minimumApCost"

@@ -42,6 +42,36 @@ class BattleViewTests(TestCase):
         self.assertTrue(self.actor["guard"])
         self.assertEqual(self.actor["ap"], 0)
         self.assertEqual(self.saved["actorIndex"], 1)
+        log = action_log(self.saved)[-1]
+        self.assertEqual((log["apCost"], log["apAfter"]), (2, 0))
+
+    def test_preview_and_recovery_share_balance_cap_and_one_time_penalty(self):
+        from app.postgres_game_tactics import recover_ap
+
+        self.saved.update(guardApCost=2)
+        for version, balance, penalty, expected in [(1, 1, 1, 4), (2, -2, 1, -1), (2, 4, 0, 5)]:
+            self.saved.update(apRecoveryPolicyVersion=version)
+            self.actor.update(ap=balance, nextTurnApRecoveryPenalty=penalty)
+            before = deepcopy(self.saved)
+            view = public_battle(self.saved, "hero")
+            self.assertEqual(view["tactics"]["guardApCost"], 2)
+            self.assertEqual(view["tactics"]["basicAttackApCost"], 3)
+            self.assertEqual(view["units"][0]["nextTurnAp"], expected)
+            self.assertEqual(self.saved, before)
+            recover_ap(self.actor, self.saved)
+            self.assertEqual(self.actor["ap"], expected)
+            self.assertNotIn("nextTurnApRecoveryPenalty", self.actor)
+
+    def test_movement_log_keeps_actual_cost_after_recovery(self):
+        from app.postgres_game_combat import record_automatic_move
+
+        self.actor.update(ap=2)
+        self.saved["battlefield"]["apCosts"]["grass"].update(extraCost=2, extraChanceBasisPoints=10000)
+        record_automatic_move(self.saved, self.actor, 0, dict(column=0, row=1))
+        self.actor.update(ap=5)
+        move = action_log(self.saved)[-1]
+        self.assertTrue(move["movementStopped"])
+        self.assertEqual((move["apCost"], move["apAfter"]), (3, -1))
 
     def test_invalid_saved_guard_price_does_not_apply_defense(self):
         for price in (True, 0, -1):

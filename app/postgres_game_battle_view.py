@@ -5,7 +5,7 @@ from app.domain.battle_stats import HEALING, healing_power
 from app.domain import game_states
 from app import rule_codes
 from app.domain.action_points import (
-    AP, AP_COST, MAX_AP, ATTACK_COST, EXPECTED_AP_COST, MAXIMUM_AP_COST, MINIMUM_AP_COST, RECOVERY_POLICY,
+    AP, AP_AFTER, AP_COST, MAX_AP, ATTACK_COST, guard_cost, EXPECTED_AP_COST, MAXIMUM_AP_COST, MINIMUM_AP_COST, RECOVERY_POLICY,
 )
 
 from app.story_companions import display_fields
@@ -15,7 +15,7 @@ from slime_engine.spawn import SPAWNS
 from slime_engine.routes import path_cells
 from app.battle_damage import DAMAGE_RANDOM
 from slime_engine.combat import damage_bounds
-from app.postgres_game_tactics import DAMAGE_EFFECTS, EFFECT, SKILL_ACTIONS, hit_target, skill_choice, skill_damage
+from app.postgres_game_tactics import DAMAGE_EFFECTS, EFFECT, SKILL_ACTIONS, hit_target, next_turn_ap, skill_choice, skill_damage
 from slime_engine.geometry import cells_in_range, point
 from slime_engine.targeting import ATTACK_RANGE, PROTECTED_BY_ID, PROTECTING_ID
 from slime_engine.battle_routes import cost_at
@@ -29,7 +29,6 @@ CELLS = "cells"
 ENEMY = "enemy"
 ATTACKS = "attacks"
 CONDITIONAL_ATTACKS = "conditionalAttacks"
-AP_AFTER = "apAfter"
 ALLY = "ally"
 HUMAN = "human"
 
@@ -107,7 +106,7 @@ def action_log(battle):
             entry["targetId"] = units[target]["id"]
         if "sequence" in presentation:
             entry["executionId"] = f'{battle["id"]}:{presentation["sequence"]}'
-        for key in ("at", "damage", "actionId", "healing", "targetHp",
+        for key in (AP_COST, AP_AFTER, "at", "damage", "actionId", "healing", "targetHp",
                     "origin", "path", "pathFacings", "position", "facing", "movementStopped"):
             if key in record:
                 entry[key] = record[key]
@@ -160,6 +159,8 @@ def legacy_final_action(battle, outcome):
     if (source.get("side"), victim.get("side")) != sides or victim.get("hp") != 0:
         return None
     hit = {k: record[k] for k in ("action", "turnId", "actorIndex", "damage", "presentation")}
+    if AP_COST in record and AP_AFTER in record:
+        hit.update(apCost=record[AP_COST], apAfter=record[AP_AFTER])
     if isinstance(record.get("actionId"), str):
         hit["actionId"] = record["actionId"]
     hit["targetHealthDepleted"] = True
@@ -229,6 +230,8 @@ def player_tactics(battle, actor, viewer, options, *, arrivals=None):
     enabled = (battle["status"] == game_states.BATTLE_ACTIVE and actor["hp"] > 0
                and actor["id"] in battle["participants"] and viewer in (None, actor["id"]))
     tactics = dict(canAct=enabled, moves=[], attacks=[], attackRange=[], skillActions=[])
+    if AP in actor:
+        tactics.update(guardApCost=guard_cost(battle), basicAttackApCost=ATTACK_COST)
     if not enabled:
         return tactics
     cells, attacks = basic_options(battle, actor, actor["position"])
@@ -302,6 +305,8 @@ def add_client_fields(view, battle, viewer, player_name, *, arrivals=None):
         for key in ("storyOpponent", PROTECTING_ID, PROTECTED_BY_ID, "facing", "basicAttackAvailable"):
             if key in raw:
                 unit[key] = raw[key]
+        if ally and AP in raw and MAX_AP in raw:
+            unit.update(nextTurnAp=next_turn_ap(raw, battle))
         if ally:
             for key in ("attack", "defense", "speed", "move"):
                 if key in raw:
