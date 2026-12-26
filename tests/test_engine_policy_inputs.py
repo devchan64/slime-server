@@ -64,3 +64,24 @@ class EnginePolicyInputTests(TestCase):
             self.assertEqual(production_quality(slots), expected)
         self.assertEqual(recovery_window(0, 180, deadline=119), (1, 60))
         self.assertEqual(recovery_window(0, 180, deadline=120), (2, 120))
+
+    def test_growth_quotes_use_starting_levels_and_selected_curve(self):
+        from app.postgres_game_progression import growth_quotes
+
+        data = dict(attributes=dict(body=13, intellect=1, spirit=1), skills=dict(literacy=11),
+                    attributeGrowthBaselines=dict(body=4, intellect=1, spirit=1),
+                    skillGrowthBaselines=dict(literacy=2))
+        for curve, cost in [(GrowthCurve.QUADRATIC, "25"), (GrowthCurve.LINEAR, "10")]:
+            with patch.object(player_precision, "GROWTH_CURVE", curve):
+                quotes = growth_quotes(data)
+                self.assertEqual(quotes["attributes"], dict(count=9, cost=cost))
+                self.assertEqual(quotes["skills"]["literacy"], quotes["attributes"])
+
+    def test_exploration_display_uses_command_policy(self):
+        from app import postgres_game_observation as observation
+
+        policy = dict(observation.rules()[0], baseRange=2, rangePerLevel=2, maximumRange=7)
+        with patch.object(observation, "rules", return_value=(policy,)):
+            options = observation.exploration_options(dict(mineral_exploration=2))["options"]
+            self.assertEqual(options["mineral"]["range"], 6)
+            self.assertEqual(options["treasure"]["range"], 0)

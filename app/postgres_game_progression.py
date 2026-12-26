@@ -3,11 +3,14 @@ from app import rule_codes
 from app.domain import game_states
 from app.rule_errors import require
 from app.postgres_game_inventory import catalog
-from app.domain.player_precision import capture_attribute_precision
+from app.domain.player_precision import ATTRIBUTES as ATTRIBUTE_GROUP, capture_attribute_precision
+from app.combat_stats import SKILLS
 
 from app.domain.player_precision import growth_cost, GROWTH_COST_DIVISOR as GROWTH_COST_DIVISOR
 
 ATTRIBUTES = ("body", "intellect", "spirit")
+SKILL_BASELINES = "skillGrowthBaselines"
+ATTRIBUTE_BASELINES = "attributeGrowthBaselines"
 
 def validate_cp(data):
     if any(type(data[k]) is not int or data[k] < 0 for k in ("cp", "cpGeneral", "cpSeasonal")):
@@ -48,30 +51,46 @@ def grow_skill(data, skill):
 
 def growth_count(data, category, skill=None):
     """CP는 합산, 스킬 지정 시에는 해당 스킬의 성장 횟수만 반환한다."""
-    require(category in ("attributes", "skills"), rule_codes.INVALID_PROGRESSION, "성장 분류가 올바르지 않습니다.")
+    require(category in (ATTRIBUTE_GROUP, SKILLS), rule_codes.INVALID_PROGRESSION, "성장 분류가 올바르지 않습니다.")
     capture_attribute_precision(data)
-    attributes = list(data["attributes"].values())
+    attributes = list(data[ATTRIBUTE_GROUP].values())
     require(all(type(level) is int and level >= 1 for level in attributes),
             rule_codes.INVALID_PROGRESSION, "성장 저장 상태가 올바르지 않습니다.")
-    if category == "attributes":
+    if category == ATTRIBUTE_GROUP:
         # 기존 저장본은 전 능력치를 1로 시작했다.
-        current_attribute_baselines = data.get("attributeGrowthBaselines", dict.fromkeys(ATTRIBUTES, 1))
-        require(isinstance(current_attribute_baselines, dict) and current_attribute_baselines.keys() == data["attributes"].keys()
-                and all(type(current_start_level) is int and 1 <= current_start_level <= data["attributes"][current_attribute_name]
+        current_attribute_baselines = data.get(ATTRIBUTE_BASELINES, dict.fromkeys(ATTRIBUTES, 1))
+        require(isinstance(current_attribute_baselines, dict) and current_attribute_baselines.keys() == data[ATTRIBUTE_GROUP].keys()
+                and all(type(current_start_level) is int and 1 <= current_start_level <= data[ATTRIBUTE_GROUP][current_attribute_name]
                         for current_attribute_name, current_start_level in current_attribute_baselines.items()),
                 rule_codes.INVALID_PROGRESSION, "시작 능력치가 올바르지 않습니다.")
         return sum(attributes) - sum(current_attribute_baselines.values())
-    require(skill is None or skill in data["skills"], rule_codes.INVALID_SKILL, "보유 스킬을 선택하세요.")
-    total = 0
-    for key, level in data["skills"].items():
+    require(skill is None or skill in data[SKILLS], rule_codes.INVALID_SKILL, "보유 스킬을 선택하세요.")
+    counts = skill_growth_counts(data)
+    return sum(counts.values()) if skill is None else counts[skill]
+
+
+def skill_growth_counts(data: dict) -> dict[str, int]:
+    """시작 레벨을 제외한 성장 횟수를 보유 스킬마다 한 번씩 계산한다."""
+    counts = {}
+    for key, level in data[SKILLS].items():
         # 직전 저장 계약은 모든 스킬을 1레벨로 지급했다.
-        baseline = data.get("skillGrowthBaselines", {}).get(key, 1)
+        baseline = data.get(SKILL_BASELINES, {}).get(key, 1)
         require(type(baseline) is int and baseline >= 0
                 and type(level) is int and level >= baseline,
                 rule_codes.INVALID_PROGRESSION, "성장 저장 상태가 올바르지 않습니다.")
-        if skill is None or key == skill:
-            total += level - baseline
-    return total
+        counts[key] = level - baseline
+    return counts
+
+
+def growth_quotes(data: dict) -> dict:
+    """화면 표시용 비용은 정밀도 손실 없이 전달한다. 결제 시에는 최신 상태로 다시 계산한다."""
+    def quote(count: int) -> dict:
+        return dict(count=count, cost=str(growth_cost(count)))
+
+    return dict(
+        attributes=quote(growth_count(data, ATTRIBUTE_GROUP)),
+        skills={key: quote(count) for key, count in skill_growth_counts(data).items()},
+    )
 
 
 def _grow(data, category, key):

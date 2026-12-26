@@ -13,6 +13,10 @@ from app.postgres_game_combat import (
 from app.postgres_game_documents import citizenship_summary, permit_summary
 from app.postgres_game_inventory import bag, catalog
 from app.postgres_game_points import FP_MAX
+from app.postgres_game_progression import growth_quotes
+from app.postgres_game_observation import exploration_options
+from app.combat_stats import SKILLS
+from app.player_rest import MODE
 from app.postgres_game_story import view as story_view
 from app.rule_errors import require
 from app.domain import game_states
@@ -88,7 +92,7 @@ def visible_party(db, player, world, data):
 
 def visible_battle(db, player, world, data):
     battle = None
-    if data.get("mode") == game_states.PLAYER_IN_BATTLE and data.get("battleId"):
+    if data.get(MODE) == game_states.PLAYER_IN_BATTLE and data.get("battleId"):
         record = db.execute(
             "SELECT data FROM game.battles WHERE id=%s AND channel=%s", (data["battleId"], player["channel"])
         ).fetchone()
@@ -223,6 +227,10 @@ def snapshot(db, session, player):
         battleSkillLoadout=data.get("battleSkillLoadout", []),
         battleSkillSlotLimit=catalog()["skillIndex"]["loadoutLimit"],
     )
+    if data.get(ATTRIBUTES) and SKILLS in data:
+        me.update(growthQuotes=growth_quotes(data))
+        if data.get(MODE) == game_states.PLAYER_FIELD:
+            me.update(exploration=exploration_options(data[SKILLS]))
     definitions = skill_definitions()
     me.update(skillDefinitions={key: definitions[key] for key in me["skills"] if key in definitions})
     from app.postgres_game_economy import permit_payment_options
@@ -251,7 +259,7 @@ def snapshot(db, session, player):
     result = last_battle_result(db, player, data)
     visible = (
         [project_field_monster(m) for m in world["monsters"] if m["state"] != game_states.MONSTER_COOLDOWN]
-        if data.get("mode") == game_states.PLAYER_FIELD
+        if data.get(MODE) == game_states.PLAYER_FIELD
         else []
     )
     room = "battle:" + battle["id"] if battle else "map:" + player["channel"]
@@ -260,7 +268,7 @@ def snapshot(db, session, player):
         kind=game_states.BATTLE_ROOM if battle else game_states.FIELD_ROOM,
         mapId=row["map_definition_id"],
         chatRoomId=room,
-        roomReady=bool(battle or data.get("mode") == game_states.PLAYER_FIELD),
+        roomReady=bool(battle or data.get(MODE) == game_states.PLAYER_FIELD),
     )
     from app.spectator_view import spectator_state
 

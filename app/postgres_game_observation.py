@@ -85,6 +85,22 @@ def rules():
     return exploration, read(SCOUTING_LEDGER), risk, initial
 
 
+def exploration_options(skills: dict) -> dict:
+    """화면과 명령이 같은 거리와 확률을 사용한다. 미습득 자원은 거리와 성공률을 0으로 표시한다."""
+    policy = rules()[0]
+    options = {}
+    for kind, spec in policy[REWARDS].items():
+        skill = spec[SKILL_ID]
+        level = skills.get(skill, 0)
+        available = level >= policy[MINIMUM_USE_LEVEL]
+        options[kind] = dict(
+            skillId=skill,
+            range=exploration_range(level, policy) if available else 0,
+            successPercent=exploration_chance(level, policy) if available else 0,
+        )
+    return dict(fpCost=policy[FP_COST], literacyRequired=policy[LITERACY_REQUIRED], options=options)
+
+
 def safe(field, position):
     return in_safe_zone(position, field[SPAWN])
 
