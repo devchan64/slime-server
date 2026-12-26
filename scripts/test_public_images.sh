@@ -24,6 +24,7 @@ run_image_test() {
 
 check_engine() {
     local image=$1
+    docker run "${isolated[@]}" "$image" python -m slime_engine.verify_install vendor
     run_image_test "$image" "$engine_test"
     docker run "${isolated[@]}" "$image" python -c '
 from importlib.util import find_spec

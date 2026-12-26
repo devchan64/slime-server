@@ -23,3 +23,9 @@
 테스트 대역은 함수가 실제로 변수를 읽는 모듈에 설치한다. 예를 들어 전투 시작 위치 추첨은 `slime_engine.spawn.BATTLE_POSITION_RANDOMIZER`를 교체한다. 기존 모듈을 거쳐 가져온 `copy.deepcopy`, `random.SystemRandom`, `collections.deque`, `datetime.datetime`, `math`는 표준 라이브러리에서 직접 가져온다.
 
 호출부와 테스트 외에도 동적 import 문자열, 자동 다시 로드 경로, 이미지 복사 목록을 확인한다. 서버가 제공하는 HTTP API와 저장 데이터에는 Python 모듈 경로 전환을 위한 변환이 필요하지 않다.
+
+## 설치본 확인
+
+저장소 루트에서 `.venv/bin/python -m slime_engine.verify_install vendor`를 실행하면 엔진 배포본과 현재 Python 설치 파일을 대조한다. 버전이 같아도 파일이 손상된 경우에는 `.venv/bin/python -m pip install --no-index --no-deps --force-reinstall ./vendor/slime_engine-*.whl`로 다시 설치하고 재검사한다. 이전 버전의 모듈이 남았다면 새 가상환경에서 의존성을 설치한다.
+
+로컬 PostgreSQL 개발 환경에서는 `bash scripts/dev_game.sh check`로 엔진과 마지막 Setup 기록을 함께 확인한다. 이 명령은 DB에 연결하거나 서비스를 시작하지 않는다. 의존성이 바뀌면 API와 worker를 종료한 상태에서 개발 DB를 준비하고 `bash scripts/dev_game.sh setup`을 실행한다. 이 작업은 의존성 설치와 개발 DB 초기화를 포함한다. 기록 파일을 직접 고치지 않는다.
