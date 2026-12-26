@@ -1,4 +1,5 @@
 """공개 몬스터 원장을 전투 시작에 고정하고 난수 소모 없이 다음 행동을 선택한다."""
+from app.domain import battle_priorities
 from app.domain.action_points import AP, AP_COST, basic_attack_cost, can_accumulate_ap
 from app.domain.game_states import ACTION_ATTACK, ACTION_END_TURN, ACTION_MOVE
 from app.combat_stats import PHYSICAL_ACTIVITY, SLOTS
@@ -84,7 +85,7 @@ def attack_choice(battle: dict, actor: dict, target: dict, attacks: dict[str, di
 
     if not options:
         return None
-    return preferred_attack(options, exact_hp(recipient))
+    return preferred_attack(options, exact_hp(recipient), order=battle_priorities.monster_attack)
 
 
 def decide(battle: dict, actor: dict, targets: list[dict]) -> tuple:

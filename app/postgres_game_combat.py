@@ -15,7 +15,7 @@ from app.combat_stats import (
     DURABILITY, PHYSICAL_ACTIVITY, SLOTS, player_stats as player_stats,
 )
 from app import hunt_drops, rule_codes
-from app.domain import game_states
+from app.domain import battle_priorities, game_states
 
 from app import escort_ai, story_companions as companions
 from app.postgres_game_battle_view import add_client_fields
@@ -477,7 +477,7 @@ def player_auto_step(battle):
     hero = battle["units"][battle.get(ACTOR_INDEX, 0)]
     require(AP in hero, rule_codes.INVALID_AUTOMATION, "AP 전투에서만 사용할 수 있습니다.")
     enemies = [u for u in battle["units"] if u["side"] == ENEMY_SIDE and u["hp"]]
-    target = preferred_target(hero, enemies, priority=itemgetter(ID))
+    target = preferred_target(hero, enemies, order=battle_priorities.basic_target, priority=itemgetter(ID))
     choice = automatic_action(battle, hero, target)
     if isinstance(choice, escort_ai.EscortStep):
         return dict(type=MOVE_ACTION, position=choice.position)
@@ -514,7 +514,7 @@ def automatic_turn(battle, actor, targets, guard=False):
             record_automatic_move(battle, actor, index, target)
             return 0
     else:
-        target = preferred_target(actor, living)
+        target = preferred_target(actor, living, order=battle_priorities.basic_target)
         choice = automatic_action(battle, actor, target)
     if isinstance(choice, escort_ai.EscortStep):
         record_automatic_move(battle, actor, index, choice.position)

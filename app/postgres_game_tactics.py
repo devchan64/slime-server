@@ -1,5 +1,6 @@
 """플레이어와 대여 동료의 전투 시작 AP와 장착 스킬을 고정한다."""
 from app.combat_stats import CATEGORY, DURABILITY, PHYSICAL_ACTIVITY, SKILLS, SLOTS
+from app.domain import battle_priorities
 from app.domain.battle_stats import (
     BODY, EQUIPMENT, MAIN_HAND, REQUIRED_EQUIPMENT,
     ATTACK_VALUE, DEFENSE_VALUE, GUARDING, SPIRIT, hit_damage,
@@ -187,7 +188,11 @@ def automatic_healing(
             if choice:
                 choices.append(choice)
 
-    return preferred_recovery(choices, restored=lambda skill, target: effective_healing(actor, skill, target))
+    return preferred_recovery(
+        choices,
+        restored=lambda skill, target: effective_healing(actor, skill, target),
+        order=battle_priorities.recovery,
+    )
 
 
 def can_use_skill(actor: dict, key: str, action: dict, budget: int) -> bool:
@@ -241,7 +246,7 @@ def skill_choice(battle, actor, rule):
             if healing and rule[CONDITION] == SELF_HP and target is not actor:
                 continue
         options.append(SkillTarget(target, steps, priority=fraction if friendly else 0))
-    selected = preferred_skill_target(options)
+    selected = preferred_skill_target(options, order=battle_priorities.skill_target)
     if selected is not None:
         return rule[ACTION_ID], action, selected
 

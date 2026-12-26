@@ -11,7 +11,7 @@ from slime_engine.production import MaterialScore, QualitySlot, production_quali
 from slime_engine.recovery import recovery_window
 from slime_engine.targeting import SkillTarget, preferred_skill_target
 
-from app.domain import player_precision
+from app.domain import battle_priorities, player_precision
 from app.domain.player_precision import GROWTH_COST_DIVISOR
 from app.postgres_game_observation import cumulative
 from app.postgres_game_tactics import skill_damage
@@ -67,7 +67,39 @@ class EnginePolicyInputTests(TestCase):
         near, far = dict(id="near"), dict(id="far")
         for priority, expected in [(1, near), (0, far)]:
             options = [SkillTarget(near, 1, 1), SkillTarget(far, 2, priority)]
-            self.assertIs(preferred_skill_target(options), expected)
+            self.assertIs(preferred_skill_target(options, order=battle_priorities.skill_target), expected)
+
+    def test_monster_order_can_prioritize_price_without_changing_damage(self):
+        from app.postgres_game_monsters import attack_choice
+
+        actor = dict(position=dict(column=0, row=0), ap=4, attack=4, basicAttackAvailable=True, range=[1, 1])
+        target = dict(position=dict(column=1, row=0), hp=4, defense=0)
+        light = dict(apCost=2, minimumRange=1, maximumRange=1, effect="physical_damage",
+                     powerBasisPoints=7500, drainBasisPoints=0)
+        skills = dict(light=light)
+        with patch.object(battle_priorities, "monster_attack", lambda option, excess: (option.ap_cost,)):
+            self.assertEqual(attack_choice({}, actor, target, skills).action_id, "light")
+        self.assertEqual(attack_choice({}, actor, target, skills).action, "ATTACK")
+        target.update(hpOffset=1)
+        self.assertEqual(attack_choice({}, actor, target, skills).action_id, "light")
+
+    def test_skill_target_and_recovery_orders_are_independent(self):
+        from app.postgres_game_tactics import automatic_healing, skill_choice
+
+        skills = dict(heal=dict(apCost=2, minimumRange=1, maximumRange=2, effect="healing", powerBasisPoints=10000))
+        actor = dict(position=dict(column=0, row=0), side="ally", ap=3, spiritHundredths=500,
+                     battleSkillActions=skills)
+        near = dict(id="near", position=dict(column=1, row=0), side="ally", hp=5, maxHp=10)
+        far = dict(id="far", position=dict(column=2, row=0), side="ally", hp=1, maxHp=4)
+        allies = [near, far]
+        battle = dict(units=allies)
+        rule = dict(actionId="heal", condition="ALWAYS")
+        self.assertIs(skill_choice(battle, actor, rule)[2], far)
+        with patch.object(battle_priorities, "skill_target", lambda candidate: (candidate.steps,)):
+            self.assertIs(skill_choice(battle, actor, rule)[2], near)
+        with patch.object(battle_priorities, "recovery", lambda choice, amount: (amount,)):
+            self.assertIs(automatic_healing(battle, actor, allies, skills)[2], far)
+        self.assertIs(automatic_healing(battle, actor, allies, skills)[2], near)
 
     def test_exploration_caps_and_guard_damage_distribution(self):
         for distance, chance in [(2, 50), (6, 80)]:
