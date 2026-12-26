@@ -22,3 +22,22 @@ class MonsterRegistrationTests(TestCase):
         for species, field in [("../snail", "trail"), ("snail", "../trail")]:
             with self.assertRaises(ValueError):
                 registration_paths(Path("."), species, field)
+
+
+class EditorPackageTests(TestCase):
+    def test_invalid_release_name_is_rejected_before_opening_archive(self):
+        from app.monster_editor import registration_package
+
+        with self.assertRaisesRegex(ValueError, "발행 지문"):
+            registration_package(Path("."), Path("."), dict(baseline="../other"))
+
+    def test_archive_must_match_published_baseline(self):
+        from tempfile import TemporaryDirectory
+        from app.content_release import publish
+        from app.monster_editor import registration_package
+
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            archive = publish({"sample.yaml": b"sample"}, root)
+            with self.assertRaisesRegex(ValueError, "편집 발행본"):
+                registration_package(root, root, dict(baseline=archive.stem, published=None))
