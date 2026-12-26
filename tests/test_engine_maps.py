@@ -4,9 +4,21 @@ from unittest import TestCase
 
 from app.domain.map_obstacles import field_blocked_edges, object_obstacles
 from app.postgres_game_layout import calculate_world_map_positions
+from app.postgres_game_maps import WORLD_UNAVAILABLE, safe_start_position
+from app.rule_errors import RuleError
 
 
 class MapTests(TestCase):
+    def test_tower_return_and_town_start(self):
+        start = dict(column=1, row=1)
+        field = dict(spawn=dict(startPoint=start), cells={(2, 1), (1, 0)})
+        self.assertEqual(safe_start_position(field), dict(column=2, row=1))
+        field["cells"].clear()
+        with self.assertRaises(RuleError) as error:
+            safe_start_position(field)
+        self.assertEqual(error.exception.code, WORLD_UNAVAILABLE)
+        self.assertEqual(safe_start_position(dict(field, town=True)), start)
+
     def test_texture_override_preserves_object_origin(self):
         obj = dict(textureKey="tree", position=dict(column=3, row=1), billboardBlocksMovement=False)
         properties = dict(tree=dict(billboardBlocksMovement=True, groundFootprintColumns=2, groundFootprintRows=1))

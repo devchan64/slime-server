@@ -2,10 +2,11 @@
 from app.domain import game_states
 from app.domain.battle_footprint import SIZE
 from app.domain.field_terrain import MOVEMENT_VERSION, field_terrain_for_movement, overlaps_safe_zone
-from app.domain.map_obstacles import OBJECTS, POSITION, TEXTURE, field_blocked_edges, object_obstacles
+from app.domain.map_obstacles import OBJECTS, TEXTURE, field_blocked_edges, object_obstacles
 import argparse
 from slime_engine.billboard import display_record
 from slime_engine.facing import DEFAULT_FACING
+from slime_engine.field import OBJECT_KIND, WARD_TOWER, tower_cells
 from slime_engine.geometry import COLUMNS, ROWS, board_cells, distance as distance, point as point
 from slime_engine.terrain import BRIDGES, ELEVATIONS, FIELD_BLOCKED_TILES as BLOCKED, field_blocked_cells
 import random
@@ -20,8 +21,6 @@ from app.postgres_game_maps import attach_world_catalog, city_facilities, gates_
 from app.map_asset_source import open_verified_map_read_snapshot, read_verified_map_source_document, validate_map_asset_sources
 
 TERRAIN_COST_LEDGER = "movement/terrain-costs.yaml"
-OBJECT_KIND = "kind"
-WARD_TOWER = "ward-tower"
 TOWER_TEXTURE = "ward-tower-v1"
 
 
@@ -29,10 +28,9 @@ def field_cells(terrain, tiles, gates, codes, properties):
     """교량 상판은 지면 차단만 해제한다. 상판의 결계탑과 장식은 여전히 이동을 막는다."""
     width, height = terrain[COLUMNS], terrain[ROWS]
     blocked = field_blocked_cells(terrain, tiles[ROWS], codes, blocked_tiles=BLOCKED)
-    for obj in tiles.get(OBJECTS, []):
-        x, y = point(obj[POSITION])
-        if obj[OBJECT_KIND] == WARD_TOWER:
-            blocked.add((x, y))
+    objects = tiles.get(OBJECTS, [])
+    blocked.update(tower_cells(objects))
+    for obj in objects:
         blocked.update(object_obstacles(obj, properties))
     return set(board_cells(width, height)) - blocked
 

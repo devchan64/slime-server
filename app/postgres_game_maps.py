@@ -2,8 +2,8 @@
 from app import rule_codes
 from app.domain.field_terrain import HEIGHT_MOVEMENT, TERRAIN
 from app.domain.map_obstacles import OBJECTS, object_obstacles
-from slime_engine.facing import DOWN, FACING_VECTORS, LEFT, RIGHT, UP
-from slime_engine.geometry import COLUMNS, ROWS, board_cells, rectangle_cells
+from slime_engine.field import tower_start
+from slime_engine.geometry import COLUMNS, ROWS, board_cells, point, rectangle_cells
 from slime_engine.city import TERRAIN_CODES, TERRAIN_ROWS, city_grid
 from slime_engine.terrain import ElevationGridError
 from slime_engine.layout import CONNECTIONS, DIRECTION, TARGET, edge_position, matches_direction
@@ -15,7 +15,6 @@ BUILDING_ORIGIN = "origin"
 BUILDING_WIDTH = "width"
 BUILDING_HEIGHT = "height"
 WORLD_UNAVAILABLE = rule_codes.WORLD_UNAVAILABLE
-TOWER_NEIGHBORS = tuple(FACING_VECTORS[key] for key in (DOWN, RIGHT, UP, LEFT))
 EDGE_OFFSET = "edgeOffset"
 
 
@@ -24,10 +23,9 @@ def safe_start_position(field):
     start = field["spawn"]["startPoint"]
     if field.get("town"):
         return start.copy()
-    for dx, dy in TOWER_NEIGHBORS:
-        column, row = start["column"] + dx, start["row"] + dy
-        if (column, row) in field["cells"]:
-            return dict(column=column, row=row)
+    neighbor = tower_start(point(start), field["cells"])
+    if neighbor is not None:
+        return dict(column=neighbor[0], row=neighbor[1])
     raise RuleError(WORLD_UNAVAILABLE, "안전 귀환 위치가 없습니다.")
 
 
