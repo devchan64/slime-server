@@ -23,7 +23,7 @@ from app.combat_stats import (
     DURABILITY, LONGSWORD_TECHNIQUE, PHYSICAL_ACTIVITY, SLOTS, player_stats as player_stats,
 )
 from app import hunt_drops, rule_codes
-from app.domain import battle_priorities, game_states
+from app.domain import battle_priorities, game_states, spore_snail
 
 from app import escort_ai, story_companions as companions
 from app.postgres_game_battle_view import add_client_fields
@@ -328,6 +328,8 @@ def public_battle(battle, viewer=None, player_name=None):
                 "appearance",
                 "sizeClass",
                 "monsterVariantId",
+                spore_snail.PHASE,
+                spore_snail.POISON,
                 RECOVERY_PENALTY,
                 "range",
                 "name",
@@ -374,7 +376,14 @@ def strike(battle, source, target, guard=False, defense_multiplier=1):
 
 def record_action(battle, actor, action, target=None, *, motion="melee", damage=None,
                   action_id=None, movement=None, ap_before=None):
-    """회복 전 잔액을 기록한다. 중단된 이동도 실제로 지나간 칸의 비용만 남긴다."""
+    """행동 종료 효과를 한 번 적용하고 회복 전 잔액을 기록한다. 중단된 이동도 실제로 지나간 칸의 비용만 남긴다."""
+    unit = battle[UNITS][actor]
+    if unit.get(SIDE) == ALLY_SIDE:
+        enemies = [enemy for enemy in battle[UNITS] if enemy.get(SIDE) == ENEMY_SIDE]
+        if spore_snail.finish_action(unit, enemies):
+            release_broken_links(battle)
+        if target is not None and damage:
+            spore_snail.warn_on_hit(battle[UNITS][target], unit, damage)
     sequence = battle.get("actionCount", 0)
     entry = dict(actorIndex=actor, action=action, turnId=battle[TURN_ID])
     if ap_before is not None:
@@ -536,6 +545,9 @@ def record_automatic_move(battle, actor, index, destination):
 
 
 def automatic_turn(battle, actor, targets, guard=False):
+    if spore_snail.consume_turn(actor, targets):
+        record_action(battle, battle[UNITS].index(actor), escort_ai.END_TURN)
+        return 0
     if actor.get(story_duel.WARD) and not actor.get(story_duel.SWARM):
         return 0
     if not actor.get(story_duel.TELEGRAPH):
@@ -697,10 +709,15 @@ def turn(battle: dict, action: Action, data: dict) -> str | None:
         key = skill[SKILL_ID] if action.type == game_states.ACTION_SKILL else PHYSICAL_ACTIVITY
         used[key] = used.get(key, 0) + 1
     victim = battle[UNITS].index(target) if target is not None else None
+    hp_before_effects = hero[HP]
     record_action(battle, battle.get(ACTOR_INDEX, 0), action.type, victim, movement=movement,
                   ap_before=ap_before if action.type != escort_ai.END_TURN else None,
                   action_id=action.actionId if action.type == game_states.ACTION_SKILL else None, **hit)
-    if (not getattr(action, "endTurn", True) and action.type in (MOVE_ACTION, game_states.ACTION_ATTACK, game_states.ACTION_SKILL)
+    if hero[HP] < hp_before_effects and HP_OFFSET not in hero and len(battle.get("participants", [])) <= 1:
+        current = read_health_hundredths(data)
+        loss = damage_loss(current, hp_before_effects - hero[HP])
+        write_health_hundredths(data, current - loss, max(1, data[HP] + 1))
+    if (hero[HP] and not getattr(action, "endTurn", True) and action.type in (MOVE_ACTION, game_states.ACTION_ATTACK, game_states.ACTION_SKILL)
             and hero.get(AP, 0) > 0 and any(u["hp"] for u in enemies)):
         battle[CONTINUING_TURN] = True
         write_health_hundredths(data, exact_hp(hero), hero["maxHp"])
@@ -711,7 +728,7 @@ def turn(battle: dict, action: Action, data: dict) -> str | None:
     for ally in battle["units"][1:]:
         if ally["side"] == "ally" and ally["hp"]:
             recover_ap(ally, battle)
-            while True:
+            while ally[HP]:
                 before = ally.get(AP, 0)
                 automatic_turn(battle, ally, enemies)
                 if ally.get(AP, 0) <= 0 or ally[AP] >= before:
