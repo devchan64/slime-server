@@ -23,14 +23,15 @@ from app.postgres_game_maps import safe_start_position
 from app.postgres_game_story import finish_story_battle
 from app.postgres_game_support import deploy, settle_support
 from slime_engine.facing import DEFAULT_FACING
-from slime_engine.geometry import distance, point
+from slime_engine.geometry import point
+from app.domain.field_encounter import FIELD_SLOTS, aggressive_monster, can_engage
 from app.rule_errors import require
 from app.domain import game_states
 from app.domain.battle_footprint import SIZE
 from app.domain.field_terrain import TERRAIN, monster_spawn_cells
 from slime_engine.field_spawn import spawn_candidates
 from app.domain.health_precision import read_health_hundredths, write_health_hundredths
-from app.domain.player import advance_version
+from app.domain.player import DATA, advance_version
 from app.domain.player_precision import read_attribute_hundredths
 from app.domain.rewards import COINS, apply_currency_reward
 from app.domain.vitality import SPAWN, maximum_health, reached_recovery_threshold
@@ -43,10 +44,7 @@ def save_world(db, channel, world):
 
 def engage(db, player, field, world, monster, now, fields=None):
     require(
-        monster
-        and monster["state"] == game_states.MONSTER_AVAILABLE
-        and monster["id"] in field["slots"]
-        and monster.get("monsterInstanceId"),
+        can_engage(monster, field),
         rule_codes.ENCOUNTER_BUSY,
         "조우 가능한 몬스터가 없습니다.",
     )
@@ -61,24 +59,13 @@ def engage(db, player, field, world, monster, now, fields=None):
 
 
 def aggro(db, player, field, world, now, fields=None):
-    data = player["data"]
-    if not field.get("slots") or not eligible(data, field):
+    data = player[DATA]
+    slots = field.get(FIELD_SLOTS)
+    if not slots or not eligible(data, field):
         return
-    options = []
-    for monster in world["monsters"]:
-        slot = field["slots"].get(monster["id"])
-        if (
-            not slot
-            or monster["state"] != game_states.MONSTER_AVAILABLE
-            or monster["disposition"] != game_states.MONSTER_AGGRESSIVE
-            or not monster.get("monsterInstanceId")
-        ):
-            continue
-        separation = distance(point(monster["position"]), point(data["position"]))
-        if separation <= slot["group"].get("aggroRange", 2):
-            options.append((separation, monster["id"], monster))
-    if options:
-        engage(db, player, field, world, min(options, key=lambda entry: entry[:2])[2], now, fields)
+    monster = aggressive_monster(data, slots, world)
+    if monster is not None:
+        engage(db, player, field, world, monster, now, fields)
 
 
 def grant_result(db, player, field, monster, battle, outcome, result, now):

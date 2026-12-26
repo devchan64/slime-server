@@ -15,13 +15,35 @@ from app.postgres_game_scouting_history import (
     read_scouting_repeat_attempts,
     record_scouting_attempt_result,
 )
-from slime_engine.geometry import distance, point
+from slime_engine.geometry import grid_distance, point
+from slime_engine.field_encounter import count_band, scouting_chance, scouting_range, within_field_range
+from app.domain.battle_footprint import POSITION
+from app.domain.field_encounter import FIELD_SLOTS, INSTANCE_ID, STATE, find_monster
+from app.domain.field_points import BALANCE
+from app.domain.player import DATA, VERSION
+from app.combat_stats import SKILLS
 from slime_engine.field_spawn import in_safe_zone
 from app.domain.vitality import SPAWN
 from app.rule_errors import require
 from app.domain import game_states
 from app.domain.health_precision import read_health_hundredths
 from app.domain.rewards import apply_currency_reward
+
+
+MAXIMUM_RANGE = "maximumRange"
+MINIMUM_USE_LEVEL = "minimumUseLevel"
+LITERACY = "literacy"
+LITERACY_REQUIRED = "literacyRequired"
+SCOUTING = "scouting"
+RANGES = "ranges"
+SUCCESS = "success"
+FP_COST = "fpCost"
+MAP_NAME = "name"
+VALID_SECONDS = "validSeconds"
+ENCOUNTER = "encounter"
+ENEMY_COUNT = "enemyCount"
+COUNT_BAND = "countBand"
+COUNT_MINIMUMS = "countBandMinimums"
 
 
 @lru_cache(maxsize=1)
@@ -72,7 +94,7 @@ def explore(data, field, pos, kind, now):
     level = data["skills"].get(spec["skillId"], 0)
     require(level >= policy["minimumUseLevel"] and data["skills"].get("literacy", 0) >= policy["literacyRequired"],
             rule_codes.EXPLORATION_SKILL_REQUIRED, "탐색과 문해 레벨을 확인하세요.")
-    require(distance(point(pos), point(data["position"])) <= min(policy["maximumRange"], 1 + level),
+    require(within_field_range(data[POSITION], pos, min(policy[MAXIMUM_RANGE], 1 + level)),
             rule_codes.EXPLORATION_OUT_OF_RANGE, "탐색 가능한 거리를 벗어났습니다.")
     key = f"{field['name']}:{kind}:{pos['column']}:{pos['row']}"
     history = {k: v for k, v in data.get("explorationCooldowns", {}).items() if v > now}
@@ -156,34 +178,31 @@ def grade(team, encounter):
 
 
 def scout(db, player, world, fields, field, mid, now):
-    data = player["data"]
+    """거리와 비용 검사를 마친 뒤 한 번만 추첨한다. 실패해도 시도 이력과 FP 차감이 남는다."""
+    data = player[DATA]
     _, policy, risk, _ = rules()
-    monster = next((m for m in world["monsters"] if m["id"] == mid), None)
-    require(monster and monster["state"] == "AVAILABLE" and mid in field["slots"],
+    monster = find_monster(world, mid)
+    require(monster and monster[STATE] == game_states.MONSTER_AVAILABLE and mid in field[FIELD_SLOTS],
             rule_codes.SCOUTING_TARGET_UNAVAILABLE, "정찰할 수 없는 대상입니다.")
-    level = data["skills"].get("scouting", 0)
-    require(level >= policy["minimumUseLevel"] and data["skills"].get("literacy", 0) >= policy["literacyRequired"],
+    level = data[SKILLS].get(SCOUTING, 0)
+    require(level >= policy[MINIMUM_USE_LEVEL] and data[SKILLS].get(LITERACY, 0) >= policy[LITERACY_REQUIRED],
             rule_codes.SCOUTING_SKILL_REQUIRED, "정찰과 문해 레벨을 확인하세요.")
-    tiles = distance(point(data["position"]), point(monster["position"]))
-    require(tiles <= max(r["tiles"] for r in policy["ranges"] if level >= r["minimumLevel"]),
+    tiles = grid_distance(data[POSITION], monster[POSITION])
+    require(tiles <= scouting_range(level, policy[RANGES]),
             rule_codes.SCOUTING_OUT_OF_RANGE, "정찰 가능한 거리를 벗어났습니다.")
-    require(data["fp"] >= policy["fpCost"], rule_codes.SCOUTING_FP_REQUIRED, "정찰에 필요한 FP가 부족합니다.")
-    identity = (data, field["name"], mid, monster["monsterInstanceId"])
+    require(data[BALANCE] >= policy[FP_COST], rule_codes.SCOUTING_FP_REQUIRED, "정찰에 필요한 FP가 부족합니다.")
+    identity = (data, field[MAP_NAME], mid, monster[INSTANCE_ID])
     attempts = read_scouting_repeat_attempts(*identity)
-    odds = policy["success"]
-    base = odds["basePercent"] + level * odds["levelBonusPercent"] - tiles * odds["distancePenaltyPercent"]
-    bonus = max(0, odds["repeatBonusPercent"] - tiles * odds["repeatDistancePenaltyPercent"])
-    success = randbelow(100) < min(odds["maximumPercent"], max(0, base + attempts * bonus))
+    chance = scouting_chance(level, tiles, attempts, policy[SUCCESS])
+    success = randbelow(100) < chance
     record_scouting_attempt_result(*identity, success)
-    data["fp"] -= policy["fpCost"]
-    result = dict(monsterId=mid, mapId=field["name"], succeeded=success, observedAt=now,
-                  expiresAt=now + policy["validSeconds"], fpCost=policy["fpCost"])
+    data[BALANCE] -= policy[FP_COST]
+    result = dict(monsterId=mid, mapId=field[MAP_NAME], succeeded=success, observedAt=now,
+                  expiresAt=now + policy[VALID_SECONDS], fpCost=policy[FP_COST])
     if success:
-        encounter = field["slots"][mid]["encounter"]
-        limits = policy["countBandMinimums"]
-        count = encounter["enemyCount"]
-        result["countBand"] = dict(minimumCount=max(n for n in limits if n <= count),
-                                   maximumCount=next((n-1 for n in limits if n > count), None))
+        encounter = field[FIELD_SLOTS][mid][ENCOUNTER]
+        band = count_band(encounter[ENEMY_COUNT], policy[COUNT_MINIMUMS])
+        result[COUNT_BAND] = dict(minimumCount=band.minimum, maximumCount=band.maximum)
         result.update(riskGrade=grade(participants(db, player, world, fields, field, now), encounter),
-                      riskVersion=risk["version"])
+                      riskVersion=risk[VERSION])
     return result

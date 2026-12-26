@@ -18,6 +18,7 @@ from slime_engine.terrain import (
 )
 from app.rule_errors import require
 from app.domain import game_states
+from app.domain.field_encounter import MONSTERS, STATE
 from app.domain.field_terrain import CELLS, TERRAIN, monster_spawn_cells
 from app.domain.battle_footprint import ID, POSITION
 from slime_engine.battlefield import TILES
@@ -30,10 +31,8 @@ COST_VERSION = "costVersion"
 CODES = "codes"
 COSTS = "costs"
 EDGES = "edges"
-MONSTERS = "monsters"
 MOVEMENT = "movement"
 SIZES = "sizes"
-STATE = "state"
 MOVEMENT_MODE = "mode"
 ROAM = "ROAM"
 NEXT_AT = "nextAt"

@@ -10,7 +10,9 @@ from app.channel_jobs import database_time
 from app.postgres_game_combat import FORMAT, eligible, start, player_stats
 from app.postgres_game_movement import fit_spawns
 from app.postgres_game_support import deploy_party
-from slime_engine.geometry import distance, point
+from slime_engine.field_encounter import within_field_range
+from app.domain.battle_footprint import POSITION
+from app.domain.field_encounter import PARTY_MEMBER_RANGE, can_engage, find_monster, in_engage_range
 from app.rule_errors import require
 from slime_engine.spawn import select_battle_positions
 from app.domain.health_precision import display_health_ceiling
@@ -50,7 +52,7 @@ def check_members(db, players, monster, field, mode):
         data = row["data"]
         require(data["mode"]==mode and not data.get("borrowedPartyLoanIds") and data.get("position")
                 and eligible(dict(data, mode=game_states.PLAYER_FIELD, partyId=None), field)
-                and distance(point(data["position"]),point(monster["position"])) <= 3,
+                and within_field_range(data[POSITION], monster[POSITION], PARTY_MEMBER_RANGE),
                 rule_codes.INVALID_PARTICIPANT,"모든 파티원이 안전구간 밖에서 몬스터 3칸 이내에 있어야 합니다.")
 
 
@@ -108,11 +110,10 @@ def reservation(db, player, field, world, body, kind, now):
     battle = None
     if kind==game_states.COMMAND_RESERVE:
         require(pid==ids[0],rule_codes.LEADER_REQUIRED,"파티장만 조우를 요청할 수 있습니다.")
-        monster = next((m for m in world["monsters"] if m["id"]==body.monsterId),None)
-        require(monster and monster["state"]==game_states.MONSTER_AVAILABLE and monster["id"] in field["slots"]
-                and monster.get("monsterInstanceId"),rule_codes.ENCOUNTER_BUSY,"조우 가능한 몬스터를 선택하세요.")
+        monster = find_monster(world, body.monsterId)
+        require(can_engage(monster, field), rule_codes.ENCOUNTER_BUSY,"조우 가능한 몬스터를 선택하세요.")
         check_members(db,players,monster,field,game_states.PLAYER_FIELD)
-        require(distance(point(data["position"]),point(monster["position"]))<=1,
+        require(in_engage_range(data, monster),
                 rule_codes.OUT_OF_RANGE,"파티장은 몬스터와 인접해야 합니다.")
         if len(ids)==1:
             battle = begin(players,ids,field,monster,now)

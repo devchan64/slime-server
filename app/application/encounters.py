@@ -12,7 +12,7 @@ from app.db import connect
 from app.postgres_game_combat import BATTLE_GUIDANCE, BATTLE_REVIEW, compatible_battle
 from app.postgres_game_inventory import catalog
 from app.postgres_game_tactics import capture_tactics
-from slime_engine.geometry import distance, point
+from app.domain.field_encounter import find_monster, in_engage_range
 from app.repositories.commands import record_command
 from app.rule_errors import require
 from app.domain import game_states
@@ -71,9 +71,9 @@ def reserve_solo(db, player, field, world, body, now, fields):
         "필드에서 조우하세요.",
     )
     require(data["version"] == body.expectedVersion, rule_codes.STALE_STATE, "플레이어 버전을 확인하세요.")
-    monster = next((m for m in world["monsters"] if m["id"] == body.monsterId), None)
+    monster = find_monster(world, body.monsterId)
     require(
-        monster and distance(point(data["position"]), point(monster["position"])) <= 1,
+        monster and in_engage_range(data, monster),
         rule_codes.OUT_OF_RANGE,
         "인접한 몬스터를 선택하세요.",
     )
