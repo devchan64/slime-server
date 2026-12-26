@@ -3,7 +3,8 @@ from app.domain.battle_stats import HEALING, healing_power
 from app.domain import game_states
 
 from app.story_companions import display_fields
-from app.postgres_game_movement import BATTLEFIELD, routes
+from app.postgres_game_movement import BATTLEFIELD, movement_paths
+from slime_engine.routes import path_cells
 from app.postgres_game_tactics import hit_target, skill_choice, skill_damage
 from slime_engine.geometry import cells_in_range, point
 from slime_engine.combat import resolve_hit_damage
@@ -204,7 +205,7 @@ def skill_options(battle, actor):
     return result
 
 
-def player_tactics(battle, actor, viewer, options):
+def player_tactics(battle, actor, viewer, options, *, arrivals=None):
     enabled = (battle["status"] == game_states.BATTLE_ACTIVE and actor["hp"] > 0
                and actor["id"] in battle["participants"] and viewer in (None, actor["id"]))
     tactics = dict(canAct=enabled, moves=[], attacks=[], attackRange=[], skillActions=[])
@@ -220,14 +221,11 @@ def player_tactics(battle, actor, viewer, options):
     if actor.get("ap", 1) <= 0:
         return tactics
     costs = {point(item["position"]): item for item in options}
-    limit = actor.get("ap", 1) if "movementRandom" in battle else 1
-    seen = set()
-    for _, dest, path in routes(battle, actor, limit=limit):
-        if not path or point(dest) in seen:
-            continue
-        seen.add(point(dest))
+    if arrivals is None:
+        arrivals = movement_paths(battle, actor)
+    for _, dest, path in arrivals:
         move = dict(costs.get(point(dest), {}))
-        move.update(position=dest, path=[dict(column=x, row=y) for x, y in path], cost=len(path))
+        move.update(position=dest, path=path_cells(path), cost=len(path))
         low, high = move.get("minimumApCost", len(path)), move.get("maximumApCost", len(path))
         move["attackRange"], targets = basic_options(battle, actor, dest)
         move["attacks"] = []
@@ -243,7 +241,7 @@ def player_tactics(battle, actor, viewer, options):
     return tactics
 
 
-def add_client_fields(view, battle, viewer, player_name):
+def add_client_fields(view, battle, viewer, player_name, *, arrivals=None):
     board = battle["battlefield"]
     index = battle.get("actorIndex", 0)
     actor = battle["units"][index]
@@ -257,7 +255,7 @@ def add_client_fields(view, battle, viewer, player_name):
                 index=order.index(actor["id"]), round=battle.get("round", battle["turnId"]),
                 deadline=battle.get("deadline"), absoluteDeadline=battle.get("absoluteDeadline"),
                 moved="MOVE" in actions, acted=bool(actions & {"ATTACK", "SKILL"}),
-                tactics=player_tactics(battle, actor, viewer, view.get("movementOptions", [])))
+                tactics=player_tactics(battle, actor, viewer, view.get("movementOptions", []), arrivals=arrivals))
     if "ap" in actor and "maxAp" in actor:
         view["rulesVersion"] = "1.4.0"
     for key in ("storySceneId", "apRecoveryPolicyVersion"):

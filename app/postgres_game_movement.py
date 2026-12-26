@@ -1,11 +1,12 @@
 """전투 지형과 비용을 고정하고 경로 미리보기와 실제 AP 정산을 분리한다."""
 from app import rule_codes
 from functools import lru_cache
-from app.domain.battle_footprint import POSITION, UNITS, SIZE_RANK as SIZE_RANK, footprint, size_rank
+from operator import itemgetter
+from app.domain.battle_footprint import ID, POSITION, UNITS, SIZE_RANK as SIZE_RANK, footprint, size_rank
 from slime_engine.costs import (
     BASIS_POINTS as SCALE, BASE_COST, CHANCE, EXTRA_COST, forecast_path, forecast_step, roll_extra_cost,
 )
-from slime_engine.routes import weighted_routes
+from slime_engine.routes import best_approach, first_arrivals, path_cells, weighted_routes
 from slime_engine.simulation import movement_roll
 from slime_engine.terrain import (
     BRIDGES, ELEVATIONS, RAMPS, connects_ramp, contains, enumerate_bridge_cells, permits_bridge_edge,
@@ -17,7 +18,7 @@ import yaml
 
 from app.content_release import collect
 from slime_engine.spawn import find_placement
-from slime_engine.geometry import BLOCKED, cardinal_step, distance, point
+from slime_engine.geometry import BLOCKED, cardinal_step, point
 from app.rule_errors import require
 from slime_engine.facing import movement_facings
 
@@ -38,6 +39,7 @@ AP = "ap"
 BATTLEFIELD = "battlefield"
 MOVEMENT_RANDOM = "movementRandom"
 SIDE = "side"
+ALLY = "ally"
 SPAWN_SUFFIX = "Spawns"
 
 
@@ -129,24 +131,21 @@ def routes(battle, actor, *, limit=None, conservative=False):
 
 
 def approach(battle, actor, targets, ranges):
-    best = None
-    for total, pos, path in routes(battle,actor,conservative=actor[SIDE]=="ally"):
-        if best and total > best[0]:
-            break
-        for target in targets:
-            steps = distance(point(pos),point(target[POSITION]))
-            if any(lo <= steps <= hi for lo,hi in ranges):
-                if best is None or target["id"] < best[1]:
-                    first = dict(column=path[0][0],row=path[0][1]) if path else None
-                    best = total,target["id"],first,target
-    return best
+    """아군은 최대 비용으로 경로를 평가하고 같은 비용에서는 대상 ID가 작은 쪽을 택한다."""
+    candidates = routes(battle, actor, conservative=actor[SIDE] == ALLY)
+    return best_approach(candidates, targets, ranges, position=itemgetter(POSITION), priority=itemgetter(ID))
+
+
+def movement_paths(battle, actor):
+    """현재 행동에서 이동 가능한 목적지를 경로와 함께 한 번씩 반환한다."""
+    limit = actor.get(AP, 1) if MOVEMENT_RANDOM in battle else 1
+    return first_arrivals(routes(battle, actor, limit=limit))
 
 
 def path_to(battle, actor, dest):
-    limit = actor.get(AP, 1) if MOVEMENT_RANDOM in battle else 1
-    for _, pos, path in routes(battle,actor,limit=limit):
-        if pos == dest and path:
-            return [dict(column=x,row=y) for x,y in path]
+    for _, position, path in movement_paths(battle, actor):
+        if position == dest:
+            return path_cells(path)
     return []
 
 
@@ -208,18 +207,24 @@ def fit_spawns(battle):
         unit[POSITION] = position
 
 
-def preview(battle, actor):
+def preview_paths(battle, actor):
+    """비용 미리보기는 남은 AP가 명시된 유닛만 지원한다."""
+    return first_arrivals(routes(battle, actor, limit=actor[AP]))
+
+
+def preview(battle, actor, *, arrivals=None):
+    """독립 호출은 전달된 AP 한도를 사용한다. 화면 조립 중에는 이미 탐색한 결과를 재사용한다."""
     board = battle[BATTLEFIELD]
-    result = {}
-    for _, pos, path in routes(battle, actor, limit=actor[AP]):
-        if not path or point(pos) in result:
-            continue
+    if arrivals is None:
+        arrivals = preview_paths(battle, actor)
+    result = []
+    for _, pos, path in arrivals:
         rules = (board[AP_COSTS][board[TILES][y][x]] for x, y in path)
         forecast = forecast_path(rules)
-        result[point(pos)] = dict(
+        result.append(dict(
             position=pos,
             minimumApCost=forecast.minimum,
             maximumApCost=forecast.maximum,
             expectedApCost=forecast.weighted / SCALE,
-        )
-    return list(result.values())
+        ))
+    return result

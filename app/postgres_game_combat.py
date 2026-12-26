@@ -8,7 +8,9 @@ from app.domain import game_states
 
 from app import escort_ai, story_companions as companions
 from app.postgres_game_battle_view import add_client_fields
-from app.postgres_game_movement import approach, move, surface, initialize_movement, preview
+from app.postgres_game_movement import (
+    MOVEMENT_RANDOM, approach, initialize_movement, move, preview, preview_paths, surface,
+)
 import secrets
 from string import hexdigits
 from uuid import uuid4
@@ -40,7 +42,6 @@ ENEMY_SIDE = "enemy"
 ALLY_SIDE = "ally"
 STORY_PREFIX = "story:"
 DAMAGE_RANDOM = "damageRandom"
-MOVEMENT_RANDOM = "movementRandom"
 
 
 def valid_random(state):
@@ -269,15 +270,18 @@ def public_battle(battle, viewer=None, player_name=None):
     if "partyId" in battle:
         view.update(ready=battle["ready"], votes=battle["votes"], preparationDeadline=battle["preparationDeadline"],
                     currentActorId=actor["id"] if battle["status"]==game_states.BATTLE_ACTIVE else None)
-    if "movementRandom" in battle and battle["status"]==game_states.BATTLE_ACTIVE and viewer in (None, actor["id"]):
-        view["movementOptions"] = preview(battle, actor)
+    arrivals = None
+    if MOVEMENT_RANDOM in battle and battle["status"] == game_states.BATTLE_ACTIVE and viewer in (None, actor["id"]):
+        # 이 응답 안에서만 비용과 전술 화면이 같은 경로를 공유한다. 저장 전투에는 남기지 않는다.
+        arrivals = tuple(preview_paths(battle, actor))
+        view["movementOptions"] = preview(battle, actor, arrivals=arrivals)
     if "lastMovement" in battle:
         view["lastMovement"] = battle["lastMovement"]
     own = next((u for u in battle["units"] if u["id"]==viewer), actor)
     view["battleSkillActions"] = own.get("battleSkillActions", {})
     if "excludedSupporters" in battle:
         view["excludedSupporters"] = battle["excludedSupporters"]
-    add_client_fields(view, battle, viewer, player_name)
+    add_client_fields(view, battle, viewer, player_name, arrivals=arrivals)
     return view
 
 

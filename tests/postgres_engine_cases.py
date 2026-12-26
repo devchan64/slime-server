@@ -86,3 +86,29 @@ class EngineCompatibility(TestCase):
         self.assertEqual((state["counter"], hero["ap"], hero["position"]), (1, 0, destination))
         charges = battle["lastMovement"]["movementCharges"]
         self.assertEqual([(item["cost"], item["balanceAfter"]) for item in charges], [(1, 3), (3, 0)])
+
+    def test_public_battle_shares_one_search_only_for_current_viewer(self):
+        from copy import deepcopy
+        from unittest.mock import patch
+        from app.domain.game_states import BATTLE_ACTIVE
+        from app.postgres_game_combat import public_battle
+        from slime_engine.routes import weighted_routes
+
+        board = dict(columns=2, rows=1, blocked=[], elevations=[[0, 0]], tiles=["aa"],
+                     apCosts={"a": dict(baseCost=1, extraCost=1, extraChanceBasisPoints=5000)})
+        hero = dict(id="hero", hp=1, ap=3, position=cell(0, 0), side="ally", range=[1, 1])
+        battle = dict(id="battle", status=BATTLE_ACTIVE, monsterId="m", version=1, turnId=1,
+                      battlefield=board, units=[hero], participants=["hero"], movementRandom=dict(counter=0))
+        original = deepcopy(battle)
+        with patch("app.postgres_game_movement.weighted_routes", wraps=weighted_routes) as search:
+            observer = public_battle(battle, "observer")
+            self.assertNotIn("movementOptions", observer)
+            self.assertEqual(observer["tactics"]["moves"], [])
+            search.assert_not_called()
+            own = public_battle(battle, "hero")
+            search.assert_called_once()
+            move = own["tactics"]["moves"][0]
+            self.assertEqual(move["path"], [cell(1, 0)])
+            self.assertEqual(move["expectedApCost"], 1.5)
+            self.assertNotIn("path", own["movementOptions"][0])
+            self.assertEqual(battle, original)
