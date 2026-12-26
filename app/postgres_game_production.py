@@ -1,35 +1,15 @@
 """도시 공방의 품질 계산, 부족 재료 견적, 배치 소비와 생산 이력."""
+from app.production_catalog import (
+    policies as policies,
+    recipes as recipes,
+)
+from app import rule_codes
 from copy import deepcopy
 from fractions import Fraction
-from functools import lru_cache
 
-import yaml
 
-from app.content_release import collect
 from app.postgres_game_inventory import catalog, debit
 from app.rule_errors import require
-
-
-@lru_cache(maxsize=1)
-def policies():
-    files = collect()
-
-    def read(path):
-        return yaml.safe_load(files["ledger/" + path + ".yaml"])["data"]
-
-    production = {name: read("items/production/" + name) for name in (
-        "material-recipes", "equipment-material-recipes", "consumable-batch-recipes", "performance", "level-policy")}
-    production.update({name: read("economy/" + name) for name in (
-        "guild-material-prices", "refined-material-prices", "crafting-material-substitution")})
-    return production
-
-
-def recipes(kind):
-    if kind == "material":
-        return policies()["material-recipes"]["items"]
-    if kind == "consumable":
-        return {k: catalog()["consumables"][k] for k in catalog()["consumablePolicy"]["itemIds"]}
-    return catalog()["craft"]
 
 
 def family(key):
@@ -96,7 +76,7 @@ def options(data, kind, key, spec):
 
 def inputs(values, key):
     result = {getattr(v, key): v.quantity for v in values or []}
-    require(len(result) == len(values or []), "INVALID_RECIPE", "중복된 재료 선택입니다.")
+    require(len(result) == len(values or []), rule_codes.INVALID_RECIPE, "중복된 재료 선택입니다.")
     return result
 
 
@@ -119,7 +99,7 @@ def select(data, kind, key, spec, count, materials, batches):
                     continue
                 amount = chosen.pop(bid)
                 require(amount <= batch["quantity"] and batch["productionResult"]["usage"] == "material",
-                        "INVALID_RECIPE", "사용 가능한 중간재 배치를 선택하세요.")
+                        rule_codes.INVALID_RECIPE, "사용 가능한 중간재 배치를 선택하세요.")
                 quality = batch["productionResult"]["quality"]
                 score += amount * Fraction(quality["numerator"], quality["denominator"])
                 quantity += amount
@@ -134,10 +114,10 @@ def select(data, kind, key, spec, count, materials, batches):
                 score += amount * (policy["gradeScores"][grade] if grade else 1)
                 needed.append(dict(materialId=mid, quantity=amount))
                 origins.append(dict(materialId=mid, quantity=amount, sourceBatchId=None))
-        require(quantity == total, "INVALID_RECIPE", "레시피의 재료와 수량을 확인하세요.")
+        require(quantity == total, rule_codes.INVALID_RECIPE, "레시피의 재료와 수량을 확인하세요.")
         weighted += score / total * part["contributionWeight"]
         weight += part["contributionWeight"]
-    require(not selection and not chosen, "INVALID_RECIPE", "레시피에 없는 재료입니다.")
+    require(not selection and not chosen, rule_codes.INVALID_RECIPE, "레시피에 없는 재료입니다.")
     result = dict(recipeId=key, recipeVersion=version, requiredMaterials=needed, materialOrigins=origins)
     if batches:
         result["requestedBatches"] = [b.model_dump() for b in batches]
@@ -176,16 +156,16 @@ def price(q, data):
 
 
 def quote(db, player, facility, kind, key, count, materials=None, batches=None):
-    from app.postgres_game_workshop import quote as basic, quote_token, CITY_FORMAT
+    from app.workshop_quotes import quote as basic, quote_token, CITY_FORMAT
 
     data = player["data"]
     if kind == "repair":
-        require(not materials and not batches, "INVALID_RECIPE", "수리에는 재료를 지정할 수 없습니다.")
+        require(not materials and not batches, rule_codes.INVALID_RECIPE, "수리에는 재료를 지정할 수 없습니다.")
         q, _ = basic(db, player["id"], kind, key, count)
         q["instanceId"] = key
     else:
         spec = recipes(kind).get(key)
-        require(spec and (kind != "craft" or count == 1), "INVALID_RECIPE", "제작 품목과 수량을 확인하세요.")
+        require(spec and (kind != "craft" or count == 1), rule_codes.INVALID_RECIPE, "제작 품목과 수량을 확인하세요.")
         if kind == "material":
             policy = policies()["material-recipes"]["policy"]
             fee = max(policy["minimumFeeP"], (spec["valueP"] * policy["feePercentOfReferencePrice"] + 99) // 100)
@@ -206,7 +186,6 @@ def quote(db, player, facility, kind, key, count, materials=None, batches=None):
     q.update(format=CITY_FORMAT, facilityId=facility)
     q.pop("inputs", None)
     return q, quote_token(player["id"], q)
-
 
 
 def consume(data, q):

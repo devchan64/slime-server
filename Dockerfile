@@ -14,7 +14,7 @@ FROM postgres-migrate AS postgres-auth
 USER root
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-COPY --chmod=644 app/community_accounts.py app/runtime_options.py app/login_credentials.py app/account_ownership.py app/rule_errors.py app/postgres_accounts.py app/postgres_auth_api.py ./app/
+COPY --chmod=644 app/community_accounts.py app/runtime_options.py app/login_credentials.py app/account_ownership.py app/rule_errors.py app/rule_codes.py app/postgres_accounts.py app/postgres_auth_api.py ./app/
 USER slime
 EXPOSE 18080
 CMD ["python", "-m", "uvicorn", "app.postgres_auth_api:create_auth_api", "--factory", "--host", "0.0.0.0", "--port", "18080"]
@@ -23,6 +23,8 @@ FROM postgres-auth AS postgres-game
 # 게임 이미지의 최상위 Python 모듈은 .dockerignore의 명시적 허용 목록으로 제한한다.
 COPY --chmod=644 app/*.py ./app/
 COPY --chmod=644 app/depot-main.json ./app/
+COPY app/application/*.py ./app/application/
+COPY app/repositories/*.py ./app/repositories/
 COPY app/story_engine/*.py ./app/story_engine/
 COPY app/postgres_game_events/*.py ./app/postgres_game_events/
 COPY story/garam-main.json ./story/

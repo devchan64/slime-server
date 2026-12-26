@@ -1,21 +1,25 @@
 """샘플 공방과 도시 공방의 공통 계약 저장 및 수령."""
+from app.workshop_quotes import (
+    FORMAT as FORMAT,
+    CITY_FORMAT as CITY_FORMAT,
+    REPAIR as REPAIR,
+    REFINING as REFINING,
+    CRAFT as CRAFT,
+    quote as quote,
+    quote_token as quote_token,
+    public_quote as public_quote,
+)
+from slime_core.rewards import COINS, pay_cost
+from app import rule_codes
 
-import json
-from hashlib import sha256
 from uuid import uuid4
 
 from psycopg.types.json import Jsonb
 
-from app.postgres_game_inventory import catalog, change, debit, history, owned
+from app.postgres_game_inventory import change, debit, history, owned
 from app.rule_errors import require
 
-FACILITY = "community"
-FORMAT = "community-workshop-1"
-FORMAT_KEY = "format"
-CITY_FORMAT = "city-workshop-1"
-REPAIR = "repair"
-REFINING = "refining"
-CRAFT = "craft"
+from app.workshop_quotes import FACILITY as FACILITY, FORMAT_KEY as FORMAT_KEY
 ORDER = "order"
 CITY_ORDER = "city_order"
 REFINE = "refine"
@@ -31,110 +35,30 @@ TABLES = {
 }
 
 
-def quote(db, pid, kind, target, quantity=1, grade=None):
-    items = catalog()
-    q = {"format": FORMAT, "kind": kind, "targetId": target, "quantity": quantity, "inputs": []}
-    if kind == REFINING:
-        output = items["collections"].get(target, {}).get("outputs", {}).get(grade)
-        require(output and target in items["materials"], "INVALID_RECIPE", "정제 품목과 등급을 확인하세요.")
-        rule = items["refining"]["gradeRules"][grade]
-        q.update(
-            grade=grade,
-            outputId=output["materialId"],
-            name=output["name"],
-            inputs=[{"group": "materials", "id": target, "quantity": rule["inputQuantity"] * quantity}],
-            costP=rule["costP"] * quantity,
-            durationSeconds=rule["durationSeconds"] * quantity,
-        )
-    elif kind == REPAIR:
-        row = owned(db, pid, target)
-        policy = items["repair"]
-        maximum = row["max_durability"]
-        after = maximum - policy["maximumLoss"]
-        require(
-            quantity == 1
-            and not row["equipped_slot"]
-            and not row["reservation_id"]
-            and maximum >= policy["minimumMaximumBeforeRepair"]
-            and after > row["current_durability"],
-            "INVALID_REPAIR",
-            "해제한 장비의 수리 가능 여부를 확인하세요.",
-        )
-        divisor = policy["missingPointsPerP"]
-        price = (maximum - row["current_durability"] + divisor - 1) // divisor
-        q.update(
-            instanceVersion=row["state_version"],
-            before=dict(currentDurability=row["current_durability"], maxDurability=maximum),
-            after=after,
-            costP=max(policy["minimumCostP"], price),
-            durationSeconds=policy["durationSeconds"],
-        )
-    else:
-        policy = items[kind + "Policy"]
-        spec = items["craft" if kind == CRAFT else "consumables"].get(target)
-        require(
-            spec and (quantity == 1 if kind == CRAFT else target in policy["itemIds"]),
-            "INVALID_RECIPE",
-            "제작 품목과 수량을 확인하세요.",
-        )
-        price = spec["referencePriceP"] if kind == CRAFT else spec["valueP"]
-        fee = max(policy["minimumFeeP"], (price * policy["feePercentOfReferencePrice"] + 99) // 100)
-        for part in spec["recipe"]:
-            key = part["materialId"]
-            group = "materials" if key in items["materials"] else "refinedMaterials"
-            q["inputs"].append({"group": group, "id": key, "quantity": part["quantity"] * quantity})
-        q.update(
-            name=spec["name"],
-            outputId=target,
-            costP=fee * quantity,
-            durationSeconds=spec["craftSeconds"] * quantity,
-            definition=spec,
-        )
-        if kind == "consumable":
-            require(quantity <= spec["stackLimit"], "STACK_LIMIT", "한 계약의 수량 한도를 초과했습니다.")
-    return q, quote_token(pid, q)
-
-
-def quote_token(pid, q):
-    parts = [pid, q] if q[FORMAT_KEY] == CITY_FORMAT else [FACILITY, pid, q]
-    return sha256(json.dumps(parts, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
-
-
-def public_quote(q):
-    result = {k: v for k, v in q.items() if k not in ("definition", "format")}
-    if q.get(FORMAT_KEY) == CITY_FORMAT:
-        if q["kind"] == REPAIR:
-            result["after"] = dict(currentDurability=q["after"], maxDurability=q["after"])
-        else:
-            spec = q["definition"]
-            result["definitionSnapshot"] = {k: spec[k] for k in ("name", "englishName", "effect") if k in spec}
-    return result
-
-
 def create(db, player, body, now, facility=FACILITY):
     pid, data = player["id"], player["data"]
     if facility != FACILITY:
         from app.postgres_game_production import quote as production_quote
         q, token = production_quote(db, player, facility, body.kind, body.targetId, body.quantity,
                                     body.materialInputs, body.batchInputs)
-        require(body.expectedInstanceVersion == q.get("instanceVersion"), "STATE_CHANGED", "장비 버전을 확인하세요.")
+        require(body.expectedInstanceVersion == q.get("instanceVersion"), rule_codes.STATE_CHANGED, "장비 버전을 확인하세요.")
     elif hasattr(body, "collectionId"):
         q, token = quote(db, pid, "refining", body.collectionId, body.quantity, body.grade)
     else:
         q, token = quote(db, pid, body.kind, body.targetId, body.quantity)
         require(
             body.expectedInstanceVersion == q.get("instanceVersion"),
-            "STATE_CHANGED",
+            rule_codes.STATE_CHANGED,
             "장비 버전을 확인하세요.",
         )
-    require(body.quoteToken == token, "STATE_CHANGED", "최신 견적을 확인하세요.")
-    require(data.get("coins", 0) >= q["costP"], "INSUFFICIENT_COINS", "제작 비용이 부족합니다.")
+    require(body.quoteToken == token, rule_codes.STATE_CHANGED, "최신 견적을 확인하세요.")
+    require(data.get("coins", 0) >= q["costP"], rule_codes.INSUFFICIENT_COINS, "제작 비용이 부족합니다.")
     if facility != FACILITY:
         from app.postgres_game_production import consume
         consume(data, q)
     for part in q.get("inputs", []):
         debit(data, part["group"], part["id"], part["quantity"])
-    data["coins"] -= q["costP"]
+    data[COINS] = pay_cost(data[COINS], q["costP"])
     cid, kind = str(uuid4()), q["kind"]
     ready = now + q["durationSeconds"]
     columns = "id,owner_player_id,facility_id,request_id,quote,started_at,ready_at"
@@ -150,13 +74,13 @@ def create(db, player, body, now, facility=FACILITY):
     placeholders = ",".join(["%s"] * len(values))
     inserted = db.execute(f"""INSERT INTO game.{TABLES[kind]} ({columns}) VALUES ({placeholders})
         ON CONFLICT (owner_player_id,request_id) DO NOTHING RETURNING id""", values).fetchone()
-    require(inserted, "IDEMPOTENCY_CONFLICT", "이미 사용된 계약 요청입니다.")
+    require(inserted, rule_codes.IDEMPOTENCY_CONFLICT, "이미 사용된 계약 요청입니다.")
     return {"contractId": cid, "readyAt": ready, "kind": kind}
 
 
 def order_matches(row, q, command):
     """누락된 형식을 가정해 원래 요청을 재구성한다. 주문 시 저장한 해시와 같을 때만 인정한다."""
-    from app.postgres_game_items import Craft, CityOrder, Refine, command_digest
+    from app.order_commands import Craft, CityOrder, Refine, command_digest
 
     pid, rid = row["owner_player_id"], row["request_id"]
     facility = None if row["facility_id"] == FACILITY else row["facility_id"]
@@ -250,11 +174,11 @@ def claim(db, player, kind, cid, now, facility=FACILITY):
     row = db.execute(
         f"""SELECT * FROM game.{table} WHERE id=%s AND owner_player_id=%s AND facility_id=%s
             FOR UPDATE""", (cid, pid, facility)).fetchone()
-    require(row, "NOT_FOUND", "계약을 찾을 수 없습니다.", 404)
-    require(row["claimed_at"] is None, "NOT_READY", "수령 가능한 계약이 아닙니다.")
+    require(row, rule_codes.NOT_FOUND, "계약을 찾을 수 없습니다.", 404)
+    require(row["claimed_at"] is None, rule_codes.NOT_READY, "수령 가능한 계약이 아닙니다.")
     q = verified_quote(db, row, kind)
     require(q, REVIEW, GUIDANCE)
-    require(now >= row["ready_at"], "NOT_READY", "수령 가능한 계약이 아닙니다.")
+    require(now >= row["ready_at"], rule_codes.NOT_READY, "수령 가능한 계약이 아닙니다.")
     result = {"contractId": cid, "kind": kind}
     if kind == CRAFT:
         spec = q["definition"]
@@ -287,7 +211,7 @@ def claim(db, player, kind, cid, now, facility=FACILITY):
             item["reservation_id"] == cid and item["state_version"] == row["reserved_version"]
             and item["current_durability"] == q["before"]["currentDurability"]
             and item["max_durability"] == q["before"]["maxDurability"],
-            "STATE_CHANGED",
+            rule_codes.STATE_CHANGED,
             "수리 예약 정보가 변경되었습니다.",
         )
         change(
@@ -310,7 +234,7 @@ def claim(db, player, kind, cid, now, facility=FACILITY):
         key = q["outputId"]
         count = stock.get(key, 0) + q["quantity"]
         if kind == "consumable":
-            require(count <= q["definition"]["stackLimit"], "STACK_LIMIT", "가방의 소모품을 먼저 사용하세요.")
+            require(count <= q["definition"]["stackLimit"], rule_codes.STACK_LIMIT, "가방의 소모품을 먼저 사용하세요.")
         stock[key] = count
         result.update(itemId=key, quantity=q["quantity"])
     db.execute(f"UPDATE game.{table} SET claimed_at=%s WHERE id=%s", (now, cid))

@@ -1,0 +1,131 @@
+"""계정 의상 지급과 월드 접근 조건을 함께 검증한다."""
+
+from psycopg.types.json import Jsonb
+
+from app import rule_codes
+from app.account_ownership import account_owner
+from app.costume_policy import policy
+from app.rule_errors import require
+from slime_core import game_states
+
+
+def access(player):
+    series, _ = policy()
+    require(
+        series["serviceStatus"] == game_states.SERIES_OPEN,
+        rule_codes.WORLD_SERIES_PREPARING,
+        "오픈월드는 준비 중입니다.",
+        403,
+    )
+    data = player["data"]
+    season = data.get("achievementSeasonId")
+    result = dict(
+        seasonId=season,
+        serviceStatus=game_states.SERIES_OPEN,
+        qualified=True,
+        unlocked=True,
+        reason=None,
+        remaining=[],
+        progress=None,
+    )
+    if data.get("openWorldOnly") and data.get(game_states.PLAY_MODE) == game_states.WORLD_STORY:
+        return result
+    spec = series["seasons"].get(season)
+    require(
+        spec and spec["episodes"] and "developerStoryCheckpoint" not in data,
+        rule_codes.WORLD_SERIES_LOCKED,
+        "스토리 완료 기록을 확인하세요.",
+        403,
+    )
+    saved = data.get("garamPlayback") or {}
+    completed = set(saved.get("completedScenes", []))
+    story = data.get("storyPrologue")
+    if (
+        isinstance(story, dict)
+        and story.get("storyId") == spec["storyId"]
+        and not story.get("developerStoryReview")
+        and (
+            "developerRehearsalSource" not in story
+            and story.get("completionScope") == dict(playerId=player["id"], seasonId=season)
+        )
+    ):
+        completed.update(story.get("completedScenes", []))
+    total = spec["sceneCount"]
+    required = [f"{spec['storyId']}-SC{i:04}" for i in range(1, total + 1)]
+    require(set(required) <= completed, rule_codes.WORLD_SERIES_LOCKED, "현재 스토리를 모두 완료하세요.", 403)
+    result["progress"] = dict(
+        number=spec["number"],
+        storyId=spec["storyId"],
+        completed=total,
+        total=total,
+        percent=100,
+        endingReached=(
+            saved.get("sceneId") == required[-1]
+            or bool(
+                story
+                and story.get("stage") == game_states.STORY_COMPLETE
+                and story.get("sceneId") == required[-1]
+            )
+        ),
+    )
+    return result
+
+
+def allowed(player):
+    data = player["data"]
+    require(
+        data.get("openWorldOnly") is True
+        and data.get(game_states.PLAY_MODE) == game_states.WORLD_STORY
+        and policy()[0]["serviceStatus"] == game_states.SERIES_OPEN,
+        rule_codes.INVALID_STATE,
+        "코스튬은 오픈월드 전용 캐릭터만 이용할 수 있습니다.",
+        403,
+    )
+
+
+def public(spec):
+    return {k: v for k, v in spec.items() if k != "valueP"}
+
+
+def receive(db, player, parcel, key, now):
+    allowed(player)
+    spec = policy()[1]["costumes"].get(key)
+    require(spec, rule_codes.NOT_FOUND, "의상을 확인하세요.", 404)
+    record = dict(source="parcel", parcelId=parcel, acquiredAt=now, definitionSnapshot=spec)
+    inserted = db.execute(
+        """INSERT INTO game.account_costumes(owner_id,costume_id,acquisition)
+        VALUES (%s,%s,%s) ON CONFLICT DO NOTHING RETURNING costume_id""",
+        (account_owner(db, player["id"]), key, Jsonb(record)),
+    ).fetchone()
+    require(inserted, rule_codes.INVALID_STATE, "이미 보유한 의상입니다.")
+
+
+def equip(db, player, key):
+    allowed(player)
+    data = player["data"]
+    require(
+        data["mode"] in (game_states.PLAYER_FIELD, game_states.PLAYER_LOBBY),
+        rule_codes.INVALID_STATE,
+        "전투를 종료하세요.",
+    )
+    rules = policy()[1]
+    spec = rules["costumes"].get(key)
+    require(spec, rule_codes.NOT_FOUND, "등록된 의상을 선택하세요.", 404)
+    if key != rules["defaultCostumeId"]:
+        row = db.execute(
+            "SELECT acquisition FROM game.account_costumes WHERE owner_id=%s AND costume_id=%s",
+            (account_owner(db, player["id"]), key),
+        ).fetchone()
+        require(row, rule_codes.COSTUME_NOT_OWNED, "보유한 의상만 착용할 수 있습니다.")
+        spec = row["acquisition"]["definitionSnapshot"]
+    require(
+        (spec["designId"], spec["designVersion"]) == ("default", 1),
+        rule_codes.COSTUME_UNSUPPORTED,
+        "지원되지 않는 의상 디자인입니다.",
+    )
+    data["costumeAppearance"] = dict(
+        costumeId=key,
+        costumeVersion=spec["version"],
+        designId=spec["designId"],
+        designVersion=spec["designVersion"],
+    )

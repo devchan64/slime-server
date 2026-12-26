@@ -64,7 +64,7 @@ class CombatTests(TestCase):
                      spawn=dict(startPoint=dict(column=0,row=0), safeRadius=1))
         monsters = [dict(id=k, monsterInstanceId=k, position=dict(column=x,row=0),
                          disposition="AGGRESSIVE",state="AVAILABLE") for k,x in [("a",4),("b",3)]]
-        with patch("app.postgres_game_encounter.engage") as engage:
+        with patch("app.application.battle_turn.engage") as engage:
             aggro(None,player,field,dict(monsters=monsters),1)
             engage.assert_not_called()
             player["data"]["position"]["column"] = 2

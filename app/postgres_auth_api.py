@@ -1,4 +1,5 @@
 """PostgreSQL 자체 운영 인증 API."""
+from app import rule_codes
 from fastapi import FastAPI, Header, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -13,7 +14,7 @@ from app.rule_errors import RuleError, require
 def bearer(header):
     scheme, _, token = header.partition(" ")
     require(scheme.lower() == "bearer" and token and len(token) <= 256,
-            "UNAUTHENTICATED", "로그인이 필요합니다.", 401)
+            rule_codes.UNAUTHENTICATED, "로그인이 필요합니다.", 401)
     return token
 
 

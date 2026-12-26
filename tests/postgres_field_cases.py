@@ -34,7 +34,7 @@ class FieldSteps(TestCase):
         data = dict(position=self.start, fp=0, fpUpdatedAt=0, fpLoginDate=None)
         with self.assertRaises(RuleError):
             charge(self.field, "field", data, self.end, 59, "a")
-        with patch("app.postgres_game_field.secrets.randbelow", return_value=999):
+        with patch("app.field_movement.secrets.randbelow", return_value=999):
             charge(self.field, "field", data, self.end, 120, "b")
         self.assertEqual(data["fp"], 0)
         self.assertEqual(data["lastMovementCost"]["cost"], 2)

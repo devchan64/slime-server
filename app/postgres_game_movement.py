@@ -1,4 +1,5 @@
 """전투 지형과 비용을 고정하고 경로 미리보기와 실제 AP 정산을 분리한다."""
+from app import rule_codes
 from functools import lru_cache
 from hashlib import sha256
 from heapq import heappop, heappush
@@ -169,7 +170,7 @@ def draw(state):
 
 def move(battle, actor, dest):
     path = path_to(battle, actor, dest)
-    require(path, "UNREACHABLE", "이동할 수 없는 칸입니다.")
+    require(path, rule_codes.UNREACHABLE, "이동할 수 없는 칸입니다.")
     board = battle["battlefield"]
     origin = dict(actor["position"])
     traversed = []
@@ -189,7 +190,7 @@ def move(battle, actor, dest):
         traversed.append(cell.copy())
         actor["position"] = cell
         if actor.get("protectingId") or actor.get("protectedById"):
-            from app.postgres_game_tactics import release_broken_links
+            from app.guard_links import release_broken_links
             release_broken_links(battle)
     if "movementRandom" in battle and actor is battle["units"][battle.get("actorIndex",0)]:
         battle["lastMovement"] = dict(turnId=battle["turnId"], unitId=actor["id"], requestedPosition=dest,
@@ -224,7 +225,7 @@ def fit_spawns(battle):
                 return True
         return False
 
-    require(place(0, frozenset(blocked)), "PARTY_FORMATION_INVALID", "체급에 맞는 시작 칸이 부족합니다.")
+    require(place(0, frozenset(blocked)), rule_codes.PARTY_FORMATION_INVALID, "체급에 맞는 시작 칸이 부족합니다.")
 
 
 def preview(battle, actor):

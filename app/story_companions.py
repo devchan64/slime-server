@@ -1,4 +1,5 @@
 """가람편 동행자는 계정이나 대여 계약 없이 해당 조우에만 참가한다."""
+from app import rule_codes
 from copy import deepcopy
 
 from app.postgres_game_movement import footprint
@@ -21,7 +22,7 @@ COMBATANT = "combatant"
 ESCORT = "escort_tactics"
 MAX_ALLIES = 4
 MAX_AP = 6
-FORMATION_ERROR = "PARTY_FORMATION_INVALID"
+FORMATION_ERROR = rule_codes.PARTY_FORMATION_INVALID
 PROFILES = {
     RAON: ("라온", "Raon", DEFENDER, 10),
     MIRE: ("미레", "Mire", ATTACKER, 16),
@@ -31,7 +32,7 @@ PROFILES = {
 
 def encounter_party(scene):
     """저장된 동행 정보가 없어도 발행본의 장면 연결 순서로 합류와 해산을 복원한다."""
-    from app.postgres_game_story import release
+    from app.story_playback import release
 
     document, graphs = release()
     party = []
@@ -61,7 +62,7 @@ def party_summary(scene):
 
 
 def companion_unit(key, position, role):
-    from app.postgres_game_combat import player_stats
+    from app.combat_stats import player_stats
     from app.postgres_game_tactics import capture_tactics
 
     ko, en, _, hp = PROFILES[key]

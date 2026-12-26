@@ -1,42 +1,22 @@
 """시즌 첫 처치 후 FP를 쓰는 대체 사냥. 실제 전투와 처치 기록은 생성하지 않는다."""
-from functools import lru_cache
-import yaml
+from app.hunt_drops import (
+    release as release,
+    adjusted as adjusted,
+)
+from app import rule_codes
+from slime_core import game_states
 
-from app.content_release import collect
 from app.postgres_game_achievements import has_completed_species_hunt, prepare
-from app.postgres_game_monsters import profiles
+from app.monster_profiles import profiles
 from app.postgres_game_observation import enemy_points
 from app.postgres_game_points import recover
 from app.rule_errors import require
 
 
-@lru_cache(maxsize=1)
-def release():
-    files = collect()
-
-    def read(path):
-        return yaml.safe_load(files["ledger/" + path])["data"]
-
-    index = read("monster_encounters/index.yaml")
-    encounters = {k: read("monster_encounters/" + v) for k,v in index["includes"]["encounters"].items()}
-    drops = read("monsters/drops.yaml")
-    materials = {k: read("monsters/" + v) for k,v in drops["includes"]["species"].items()}
-    return index["version"], encounters, drops["version"], materials, read("monsters/dissection.yaml")
-
-
-def adjusted(drop, species, level):
-    policy = release()[4]
-    difficulty = policy["difficultyBySpecies"][species]
-    values = policy["efficiencyBasisPointsByDifficulty"][str(difficulty)]
-    rate = values[min(level, len(values)-1)]
-    return dict(drop, materials=[dict(item, chanceBasisPoints=item["chanceBasisPoints"] * rate // 10000)
-                                 for item in drop["materials"]])
-
-
 def quote(key):
     version, encounters, _, _, _ = release()
     encounter = encounters.get(key)
-    require(encounter, "INVALID_ENCOUNTER", "등록된 조우를 선택하세요.")
+    require(encounter, rule_codes.INVALID_ENCOUNTER, "등록된 조우를 선택하세요.")
     species = encounter["speciesId"]
     cost = enemy_points(dict(speciesId=species))
     return dict(policyVersion=1, encounterId=key, encounterCatalogVersion=version, speciesId=species,
@@ -53,7 +33,7 @@ def listing(data, now):
         unit = profiles()[2][q["speciesId"]]
         eligible = has_completed_species_hunt(data, q["speciesId"])
         reason = None
-        if data["mode"] not in ("FIELD", "AWAY") or data.get("battleId"):
+        if data["mode"] not in (game_states.PLAYER_FIELD, "AWAY") or data.get("battleId"):
             reason = "INVALID_STATE"
         elif not eligible:
             reason = "FIRST_HUNT_REQUIRED"
@@ -69,17 +49,17 @@ def hunt(data, key, now, rid):
     from app.postgres_game_combat import loot
 
     prepare(data)
-    require(data["mode"] in ("FIELD", "AWAY"), "INVALID_STATE", "필드에서 대체 사냥을 실행하세요.")
+    require(data["mode"] in (game_states.PLAYER_FIELD, "AWAY"), rule_codes.INVALID_STATE, "필드에서 대체 사냥을 실행하세요.")
     q = quote(key)
     species = q["speciesId"]
-    require(has_completed_species_hunt(data, species), "FIRST_HUNT_REQUIRED", "해당 종을 먼저 사냥하세요.")
+    require(has_completed_species_hunt(data, species), rule_codes.FIRST_HUNT_REQUIRED, "해당 종을 먼저 사냥하세요.")
     recover(data, now)
-    require(data["fp"] >= q["fpCost"], "INSUFFICIENT_FP", "대체 사냥에 필요한 FP가 부족합니다.")
+    require(data["fp"] >= q["fpCost"], rule_codes.INSUFFICIENT_FP, "대체 사냥에 필요한 FP가 부족합니다.")
     _, _, version, drops, policy = release()
     level = data["skills"].get(policy["skillId"], 0)
     context = dict(id=rid, drops=adjusted(drops[species], species, level),
                    units=[dict(id=f"substitute:{i}", side="enemy", hp=0) for i in range(q["enemyCount"])])
-    materials = loot(context, "WIN")["materials"]
+    materials = loot(context, game_states.BATTLE_WIN)["materials"]
     data["fp"] -= q["fpCost"]
     data["lastUserActivityAt"] = now
     stock = data.setdefault("materials", {})

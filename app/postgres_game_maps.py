@@ -1,9 +1,10 @@
 """잠금 에셋으로 필드·도시의 이동 가능 위치와 양방향 연결을 구성한다."""
+from app import rule_codes
 
 from app.rule_errors import RuleError
 from app.waypoints import waypoint_arrival
 
-WORLD_UNAVAILABLE = "WORLD_UNAVAILABLE"
+WORLD_UNAVAILABLE = rule_codes.WORLD_UNAVAILABLE
 TOWER_NEIGHBORS = ((0, 1), (1, 0), (0, -1), (-1, 0))
 
 

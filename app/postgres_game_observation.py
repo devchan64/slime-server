@@ -4,14 +4,19 @@ from secrets import randbelow
 
 import yaml
 
+from app import rule_codes, world_commands
 from app.content_release import collect
+from app.monster_profiles import profiles
 from app.postgres_game_inventory import catalog
-from app.postgres_game_monsters import profiles
 from app.postgres_game_points import recover
 from app.postgres_game_progression import growth_cost
-from app.postgres_game_scouting_history import read_scouting_repeat_attempts, record_scouting_attempt_result
+from app.postgres_game_scouting_history import (
+    read_scouting_repeat_attempts,
+    record_scouting_attempt_result,
+)
 from app.postgres_game_world import distance, point
 from app.rule_errors import require
+from slime_core import game_states
 from slime_core.health_precision import read_health_hundredths
 from slime_core.rewards import apply_currency_reward
 
@@ -39,12 +44,12 @@ def skill_location(db, player, fields):
     row = db.execute("""SELECT c.data FROM game.channels c JOIN game.channel_directory d
         ON d.channel_id=c.id AND c.data->>'mapDefinitionId'=d.map_definition_id
         WHERE c.id=%s AND c.data->>'status'='OPEN' FOR UPDATE OF c""", (player["channel"],)).fetchone()
-    require(row, "CHANNEL_CLOSED", "열린 채널을 선택하세요.")
+    require(row, rule_codes.CHANNEL_CLOSED, "열린 채널을 선택하세요.")
     world = row["data"]
     field = fields.get(world["mapDefinitionId"])
-    require(field and not field.get("town") and data["mode"] == "FIELD" and not data.get("fieldRestStartedAt"),
-            "INVALID_STATE", "도시 밖 필드에서 사용하세요.")
-    require(not safe(field, data["position"]), "SKILL_SAFE_ZONE", "안전지대 밖에서 사용하세요.")
+    require(field and not field.get("town") and data["mode"] == game_states.PLAYER_FIELD and not data.get("fieldRestStartedAt"),
+            rule_codes.INVALID_STATE, "도시 밖 필드에서 사용하세요.")
+    require(not safe(field, data["position"]), rule_codes.SKILL_SAFE_ZONE, "안전지대 밖에서 사용하세요.")
     return world, field
 
 
@@ -52,25 +57,25 @@ def observe(db, player, fields, body, now, kind):
     data = player["data"]
     world, field = skill_location(db, player, fields)
     recover(data, now)
-    if kind == "explore":
+    if kind == world_commands.EXPLORE:
         return dict(exploration=explore(data, field, body.position.model_dump(), body.resourceKind, now))
     return dict(scouting=scout(db, player, world, fields, field, body.monsterId, now))
 
 
 def explore(data, field, pos, kind, now):
     policy = rules()[0]
-    require(point(pos) in field["cells"], "EXPLORATION_TARGET_BLOCKED", "통행 가능한 셀을 지정하세요.")
-    require(not safe(field, pos), "SKILL_SAFE_ZONE", "안전지대 밖에서 탐색하세요.")
+    require(point(pos) in field["cells"], rule_codes.EXPLORATION_TARGET_BLOCKED, "통행 가능한 셀을 지정하세요.")
+    require(not safe(field, pos), rule_codes.SKILL_SAFE_ZONE, "안전지대 밖에서 탐색하세요.")
     spec = policy["rewards"][kind]
     level = data["skills"].get(spec["skillId"], 0)
     require(level >= policy["minimumUseLevel"] and data["skills"].get("literacy", 0) >= policy["literacyRequired"],
-            "EXPLORATION_SKILL_REQUIRED", "탐색과 문해 레벨을 확인하세요.")
+            rule_codes.EXPLORATION_SKILL_REQUIRED, "탐색과 문해 레벨을 확인하세요.")
     require(distance(point(pos), point(data["position"])) <= min(policy["maximumRange"], 1 + level),
-            "EXPLORATION_OUT_OF_RANGE", "탐색 가능한 거리를 벗어났습니다.")
+            rule_codes.EXPLORATION_OUT_OF_RANGE, "탐색 가능한 거리를 벗어났습니다.")
     key = f"{field['name']}:{kind}:{pos['column']}:{pos['row']}"
     history = {k: v for k, v in data.get("explorationCooldowns", {}).items() if v > now}
-    require(key not in history, "EXPLORATION_COOLDOWN", "재탐색 대기시간이 남아 있습니다.")
-    require(data["fp"] >= policy["fpCost"], "FP_REQUIRED", "탐색에 필요한 FP가 부족합니다.")
+    require(key not in history, rule_codes.EXPLORATION_COOLDOWN, "재탐색 대기시간이 남아 있습니다.")
+    require(data["fp"] >= policy["fpCost"], rule_codes.FP_REQUIRED, "탐색에 필요한 FP가 부족합니다.")
     data["fp"] -= policy["fpCost"]
     success = randbelow(100) < min(policy["maximumSuccessPercent"],
                                    policy["baseSuccessPercent"] + (level - 1) * policy["levelSuccessBonus"])
@@ -126,11 +131,11 @@ def participants(db, player, world, fields, field, now):
             (player["channel"], party["members"], player["id"], now-30, data["partyId"])).fetchall()
         for row in rows:
             member = row["data"]
-            if (member["mode"] == "FIELD" and not safe(field, member["position"])
+            if (member["mode"] == game_states.PLAYER_FIELD and not safe(field, member["position"])
                     and now - member.get("lastUserActivityAt", row["seen"]) < 300):
                 yield member
     elif data.get("borrowedPartyLoanIds"):
-        from app.postgres_game_guild import project_formation
+        from app.loan_formation import project_formation
         loans, _ = project_formation(db, player, now, fields)
         for loan, health, _ in loans:
             yield dict(loan["snapshot"], **health)
@@ -153,14 +158,14 @@ def scout(db, player, world, fields, field, mid, now):
     _, policy, risk, _ = rules()
     monster = next((m for m in world["monsters"] if m["id"] == mid), None)
     require(monster and monster["state"] == "AVAILABLE" and mid in field["slots"],
-            "SCOUTING_TARGET_UNAVAILABLE", "정찰할 수 없는 대상입니다.")
+            rule_codes.SCOUTING_TARGET_UNAVAILABLE, "정찰할 수 없는 대상입니다.")
     level = data["skills"].get("scouting", 0)
     require(level >= policy["minimumUseLevel"] and data["skills"].get("literacy", 0) >= policy["literacyRequired"],
-            "SCOUTING_SKILL_REQUIRED", "정찰과 문해 레벨을 확인하세요.")
+            rule_codes.SCOUTING_SKILL_REQUIRED, "정찰과 문해 레벨을 확인하세요.")
     tiles = distance(point(data["position"]), point(monster["position"]))
     require(tiles <= max(r["tiles"] for r in policy["ranges"] if level >= r["minimumLevel"]),
-            "SCOUTING_OUT_OF_RANGE", "정찰 가능한 거리를 벗어났습니다.")
-    require(data["fp"] >= policy["fpCost"], "SCOUTING_FP_REQUIRED", "정찰에 필요한 FP가 부족합니다.")
+            rule_codes.SCOUTING_OUT_OF_RANGE, "정찰 가능한 거리를 벗어났습니다.")
+    require(data["fp"] >= policy["fpCost"], rule_codes.SCOUTING_FP_REQUIRED, "정찰에 필요한 FP가 부족합니다.")
     identity = (data, field["name"], mid, monster["monsterInstanceId"])
     attempts = read_scouting_repeat_attempts(*identity)
     odds = policy["success"]

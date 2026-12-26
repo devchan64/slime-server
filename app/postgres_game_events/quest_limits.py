@@ -36,8 +36,8 @@ ADDITIONAL_EVENT_RECORDS = TypeAdapter(dict[Annotated[str,Field(min_length=1)],A
 
 
 def count_accepted_quests(current_player_data,current_player_identifier,*,current_server_timestamp=None):
-    from .main_event_progress import MAIN_PROGRESS_RECORD_ADAPTER
-    from .guild_training import GuildTrainingProgress
+    from .main_records import MAIN_PROGRESS_RECORD_ADAPTER
+    from .training_records import GuildTrainingProgress
     current_progress_records = MAIN_PROGRESS_RECORD_ADAPTER.validate_python(current_player_data.get('mainEvents',{}),strict=True)
     current_accepted_count = 0
     for current_event_identifier,current_progress_record in current_progress_records.items():

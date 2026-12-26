@@ -1,4 +1,6 @@
 """도시별 시민권 가격과 길드 매입. 가격 기준은 한국 시각 매일 04시다."""
+from slime_core.rewards import COINS, apply_currency_reward, pay_cost
+from app import rule_codes
 import calendar
 from datetime import datetime, timedelta
 from functools import lru_cache
@@ -71,7 +73,7 @@ def city_rate(db, city, now):
     row = db.execute("SELECT * FROM game.city_tax_snapshots WHERE starts_at=%s AND expires_at=%s AND policy_version=4",
                      (start, end)).fetchone()
     require(row and row["city_rates"] == rates(row["city_counts"]) and city in row["city_rates"],
-            "TRANSACTION_UNAVAILABLE", "도시 가격 집계를 확인하세요.", 503)
+            rule_codes.TRANSACTION_UNAVAILABLE, "도시 가격 집계를 확인하세요.", 503)
     return row["city_rates"][city]
 
 
@@ -88,24 +90,24 @@ def purchase(db, player, facility, body):
     now = database_time(db)
     city = facilities()[facility]["cityId"]
     q = quote(db, city, now)
-    require(now < body.quotedExpiresAt <= q["expiresAt"], "CITIZENSHIP_QUOTE_EXPIRED", "견적을 갱신하세요.")
+    require(now < body.quotedExpiresAt <= q["expiresAt"], rule_codes.CITIZENSHIP_QUOTE_EXPIRED, "견적을 갱신하세요.")
     require((body.policyVersion, body.priceP) == (q["policyVersion"], q["priceP"]),
-            "STATE_CHANGED", "시민권 가격을 확인하세요.")
+            rule_codes.STATE_CHANGED, "시민권 가격을 확인하세요.")
     data = player["data"]
     records = data.setdefault("citizenships", [])
     require(not any(r["cityId"] == city and r["startsAt"] <= now < r["expiresAt"] for r in records),
-            "CITIZENSHIP_ALREADY_VALID", "이미 유효한 시민권이 있습니다.")
-    require(data["coins"] >= body.priceP, "CITIZENSHIP_MONEY_REQUIRED", "발급 비용이 부족합니다.")
+            rule_codes.CITIZENSHIP_ALREADY_VALID, "이미 유효한 시민권이 있습니다.")
+    require(data["coins"] >= body.priceP, rule_codes.CITIZENSHIP_MONEY_REQUIRED, "발급 비용이 부족합니다.")
     rid = str(body.requestId)
     previous = data.setdefault("citizenshipPurchases", {})
-    require(rid not in previous, "IDEMPOTENCY_CONFLICT", "이미 사용한 발급 요청입니다.")
+    require(rid not in previous, rule_codes.IDEMPOTENCY_CONFLICT, "이미 사용한 발급 요청입니다.")
     record = dict(playerId=player["id"], cityId=city, source="purchase", startsAt=now, expiresAt=expiry(now))
     receipt = dict(requestId=rid, facilityId=facility, cityId=city, policyVersion=body.policyVersion,
                    priceP=body.priceP, issuedAt=now, citizenship=record)
     previous[rid] = dict(facilityId=facility, policyVersion=body.policyVersion, priceP=body.priceP,
                          quotedExpiresAt=body.quotedExpiresAt, receipt=receipt)
     records.append(record)
-    data["coins"] -= body.priceP
+    data[COINS] = pay_cost(data[COINS], body.priceP)
     return receipt
 
 
@@ -115,7 +117,7 @@ def sale_quote(key, count):
     if group(key) == "refinedMaterials":
         policy = policies()["refined-material-prices"]
     unit = policy["prices"].get(key)
-    require(unit and 1 <= count <= limit, "GUILD_SALE_REJECTED", "매입 품목과 거래 수량을 확인하세요.")
+    require(unit and 1 <= count <= limit, rule_codes.GUILD_SALE_REJECTED, "매입 품목과 거래 수량을 확인하세요.")
     return dict(policyVersion=policy["version"], materialId=key, quantity=count, unitPriceP=unit,
                 totalPriceP=unit * count, maximumQuantity=limit)
 
@@ -135,24 +137,24 @@ def materials(data):
 def sell(db, player, facility, body, now, digest):
     q = sale_quote(body.materialId, body.quantity)
     require(q["policyVersion"] == body.policyVersion and q["unitPriceP"] == body.unitPriceP,
-            "STATE_CHANGED", "매입가를 확인하세요.")
+            rule_codes.STATE_CHANGED, "매입가를 확인하세요.")
     data = player["data"]
     debit(data, group(body.materialId), body.materialId, body.quantity)
-    data["coins"] += q["totalPriceP"]
+    data[COINS] = apply_currency_reward(data[COINS], q["totalPriceP"])
     rid = str(body.requestId)
     receipt = dict(saleId=str(uuid4()), requestId=rid, facilityId=facility, completedAt=now, **q)
     row = db.execute("""INSERT INTO game.guild_material_sales
         (id,owner_player_id,request_id,request_hash,receipt,created_at) VALUES (%s,%s,%s,%s,%s,%s)
         ON CONFLICT (owner_player_id,request_id) DO NOTHING RETURNING id""",
         (receipt["saleId"], player["id"], rid, digest, Jsonb(receipt), now)).fetchone()
-    require(row, "IDEMPOTENCY_CONFLICT", "이미 처리된 판매 요청입니다.")
+    require(row, rule_codes.IDEMPOTENCY_CONFLICT, "이미 처리된 판매 요청입니다.")
     return receipt
 
 
 RAW_STOCK = "materials"
 REFINED_STOCK = "refinedMaterials"
 REFINED_PRICES = "refined-material-prices"
-INSUFFICIENT_MATERIALS = "INSUFFICIENT_ITEMS"
+INSUFFICIENT_MATERIALS = rule_codes.INSUFFICIENT_ITEMS
 INSUFFICIENT_PERMIT_VALUE = "INSUFFICIENT_PERMIT_VALUE"
 
 
@@ -188,7 +190,7 @@ def permit_payment_options(field, data):
 
 
 def barter(data, payment, price):
-    require(data["coins"] >= payment.cashP, "INSUFFICIENT_COINS", "현금이 부족합니다.")
+    require(data["coins"] >= payment.cashP, rule_codes.INSUFFICIENT_COINS, "현금이 부족합니다.")
     total = payment.cashP
     for key, count in payment.materials.items():
         value = permit_unit_value(key)
@@ -215,7 +217,7 @@ def bookshop(db, player, facility, now):
     data = player["data"]
     require(any(r["playerId"] == player["id"] and r["cityId"] == city and r["source"] in ("initial", "purchase")
                 and r["startsAt"] <= now < r["expiresAt"] for r in data.get("citizenships", [])),
-            "BOOKSHOP_ACCESS_REQUIRED", "현지 시민권을 확인하세요.")
+            rule_codes.BOOKSHOP_ACCESS_REQUIRED, "현지 시민권을 확인하세요.")
     rate = city_rate(db, city, now)
     return [dict(card_info(data, key, spec), owned=key in data.get("skillCards", {}),
                  priceP=(rate * spec["basePriceP"] + 5000) // 10000)
@@ -233,28 +235,28 @@ def card_command(db, player, body, key, facility, now):
     data = player["data"]
     rid = str(body.requestId)
     receipts = data.setdefault("skillCardReceipts", {})
-    require(rid not in receipts, "IDEMPOTENCY_CONFLICT", "이미 처리한 카드 요청입니다.")
+    require(rid not in receipts, rule_codes.IDEMPOTENCY_CONFLICT, "이미 처리한 카드 요청입니다.")
     owned = data.setdefault("skillCards", {})
     command = dict(kind="purchase" if facility else "use", cardId=key)
     if facility:
         entry = next((e for e in bookshop(db, player, facility, now) if e["cardId"] == key), None)
-        require(entry, "SKILL_CARD_NOT_SOLD", "이 서점에서 판매하지 않는 스킬카드입니다.")
-        require(not entry["learned"], "SKILL_ALREADY_LEARNED", "이미 습득한 스킬입니다.")
-        require(not entry["owned"], "SKILL_CARD_ALREADY_OWNED", "이미 보관 중인 스킬카드입니다.")
+        require(entry, rule_codes.SKILL_CARD_NOT_SOLD, "이 서점에서 판매하지 않는 스킬카드입니다.")
+        require(not entry["learned"], rule_codes.SKILL_ALREADY_LEARNED, "이미 습득한 스킬입니다.")
+        require(not entry["owned"], rule_codes.SKILL_CARD_ALREADY_OWNED, "이미 보관 중인 스킬카드입니다.")
         require((entry["definitionVersion"], entry["priceP"]) == (body.definitionVersion, body.priceP),
-                "STATE_CHANGED", "스킬카드 가격과 버전을 확인하세요.")
-        require(data["coins"] >= body.priceP, "SKILL_CARD_MONEY_REQUIRED", "잔액이 부족합니다.")
+                rule_codes.STATE_CHANGED, "스킬카드 가격과 버전을 확인하세요.")
+        require(data["coins"] >= body.priceP, rule_codes.SKILL_CARD_MONEY_REQUIRED, "잔액이 부족합니다.")
         command.update(facilityId=facility, definitionVersion=body.definitionVersion, priceP=body.priceP)
         owned[key] = dict(source="purchase", sourceId=rid, acquiredAt=now, definitionSnapshot=cards()[key])
-        data["coins"] -= body.priceP
+        data[COINS] = pay_cost(data[COINS], body.priceP)
         result = dict(cardId=key, priceP=body.priceP, storage="ACCOUNT", expiresAt=None)
     else:
-        require(key in owned, "SKILL_CARD_NOT_OWNED", "보유한 스킬카드를 선택하세요.")
+        require(key in owned, rule_codes.SKILL_CARD_NOT_OWNED, "보유한 스킬카드를 선택하세요.")
         spec = owned[key]["definitionSnapshot"]
         skill = spec["grantsSkill"]
-        require(skill not in data["skills"], "SKILL_ALREADY_LEARNED", "이미 습득한 스킬입니다.")
+        require(skill not in data["skills"], rule_codes.SKILL_ALREADY_LEARNED, "이미 습득한 스킬입니다.")
         require(data["skills"].get("literacy", 0) >= spec["literacyRequired"],
-                "SKILL_CARD_LITERACY_REQUIRED", "문해 레벨이 부족합니다.")
+                rule_codes.SKILL_CARD_LITERACY_REQUIRED, "문해 레벨이 부족합니다.")
         del owned[key]
         data["skills"][skill] = 0
         data.setdefault("skillGrowthBaselines", {})[skill] = 0

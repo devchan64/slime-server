@@ -55,7 +55,36 @@ class GameTests(TestCase):
         self.credentials = {"login_name": uuid4().hex, "password": uuid4().hex}
         with connect() as db:
             self.player = create_account(db, **self.credentials)
-        for module in ("postgres_game_events.api", "postgres_game_message_api", "postgres_game_costumes", "postgres_game_parcels", "postgres_game_entry", "postgres_game_rewards", "postgres_game_guild", "postgres_game_party", "postgres_game_spectating", "postgres_game_chat", "game_extensions", "postgres_game_api", "postgres_auth_api", "postgres_game_players", "player_save_slots", "postgres_game_field", "postgres_game_stream", "postgres_game_encounter", "postgres_game_items", "postgres_game_travel"):
+        # HTTP 경계와 서비스가 여는 모든 연결에 운영 API와 동일한 제한 역할을 적용한다.
+        for module in (
+            "application.chat_access",
+            "application.direct_messages",
+            "application.encounters",
+            "application.field_move",
+            "application.item_operations",
+            "application.parcels",
+            "application.reward_claims",
+            "application.spectating",
+            "application.stream",
+            "application.travel",
+            "application.world_entry",
+            "game_extensions",
+            "player_save_slots",
+            "postgres_auth_api",
+            "postgres_game_api",
+            "postgres_game_chat",
+            "postgres_game_costumes",
+            "postgres_game_entry",
+            "postgres_game_events.api",
+            "postgres_game_guild",
+            "postgres_game_items",
+            "postgres_game_parcels",
+            "postgres_game_party",
+            "postgres_game_players",
+            "postgres_game_rewards",
+            "postgres_game_stream",
+            "postgres_game_travel",
+):
             override = patch("app." + module + ".connect", api_connection)
             override.start()
             self.addCleanup(override.stop)
@@ -583,7 +612,7 @@ class GameTests(TestCase):
             self.assertIn("CONTRACT_REVIEW_REQUIRED", self.client.post(claim, json=dict(expectedVersion=1)).text)
             with connect() as db:
                 db.execute("UPDATE game.refining_contracts SET quote=%s WHERE id=%s", (Jsonb(q["quote"]), cid))
-        with patch("app.postgres_game_items.database_time", return_value=r.json()["receipt"]["readyAt"]+1):
+        with patch("app.application.item_operations.database_time", return_value=r.json()["receipt"]["readyAt"]+1):
             for _ in range(2):
                 self.assertEqual(self.client.post(claim,json=dict(expectedVersion=1)).json()["receipt"]["quantity"],2)
         self.assertEqual(self.client.get(url).json()["entries"][0]["status"],"CLAIMED")
@@ -616,7 +645,7 @@ class GameTests(TestCase):
                     db.execute(f"UPDATE game.{table} SET quote=quote-'format' WHERE id=%s", (cid,))
                 entry = self.client.get(shop+"contracts?kind="+kind).json()["entries"][0]
                 self.assertEqual(entry["status"], "IN_PROGRESS")
-                with patch("app.postgres_game_items.database_time", return_value=result.json()["receipt"]["readyAt"]+1):
+                with patch("app.application.item_operations.database_time", return_value=result.json()["receipt"]["readyAt"]+1):
                     claim = shop+"contracts/"+cid+"/claim"
                     payload = dict(kind=kind, expectedVersion=version+1)
                     received = self.client.post(claim, json=payload)
@@ -929,6 +958,18 @@ class GameTests(TestCase):
         hello = dict(ticket=secret, protocolVersion=2)
         path = "/v1/game/moves"
         move = dict(expectedVersion=0, requestId=str(uuid4()), position=target)
+        # 영수증을 쓴 뒤 이벤트 기록에 실패해도 동일 요청으로 처음부터 재시도할 수 있어야 한다.
+        with patch("app.application.field_move.append_state", side_effect=RuntimeError("event write failed")):
+            with self.assertRaisesRegex(RuntimeError, "event write failed"):
+                self.client.post(path, json=move)
+        with connect() as db:
+            saved = db.execute("SELECT head,data FROM game.players WHERE id=%s", (self.player,)).fetchone()
+            self.assertEqual((saved["head"], saved["data"]["version"], saved["data"]["fp"]), (0, 0, 10))
+            self.assertEqual(saved["data"]["position"], pos)
+            self.assertIsNone(db.execute(
+                "SELECT 1 FROM game.commands WHERE player=%s AND request_id=%s",
+                (self.player, move["requestId"]),
+            ).fetchone())
         with self.client.websocket_connect("/v1/realtime") as ws:
             ws.send_json(hello)
             initial = ws.receive_json()["state"]
@@ -1038,7 +1079,7 @@ class GameTests(TestCase):
             db.execute("INSERT INTO game.battles(id,channel,data) VALUES (%s,'sample',%s)",(bid,Jsonb(battle)))
         for rolls in ([0,1,2,9],[]):
             result=dict(materials=[dict(materialId="timber",quantity=4)])
-            with api_connection() as db, patch("app.postgres_game_rewards.randbelow",side_effect=rolls):
+            with api_connection() as db, patch("app.application.party_rewards.randbelow",side_effect=rolls):
                 distribute(db,battle,result)
             self.assertEqual(result["materials"],[dict(materialId="timber",quantity=2)])
             self.assertNotIn(other,str(result))
@@ -1320,7 +1361,7 @@ class GameTests(TestCase):
             with worker_connection() as db:
                 return tick_auto(db,self.client.app.state.fields)
         with patch("app.postgres_game_tactics.roll_attack_damage",return_value=10), patch(
-                "app.postgres_game_rewards.randbelow",side_effect=[0,9]), ThreadPoolExecutor(2) as pool:
+                "app.application.party_rewards.randbelow",side_effect=[0,9]), ThreadPoolExecutor(2) as pool:
             self.assertEqual(sum(pool.map(step,range(2))),1)
         state=self.client.get("/v1/game/state").json()
         self.assertIsNone(state["battle"])
@@ -1400,7 +1441,7 @@ class GameTests(TestCase):
         path="/v1/game/battle/commands"
         body=dict(requestId=str(uuid4()),expectedVersion=0,action=dict(type="END_TURN",battleId=bid,turnId=1))
         with patch("app.postgres_game_combat.roll_attack_damage",return_value=10), patch(
-                "app.postgres_game_rewards.randbelow",side_effect=[0,9]):
+                "app.application.party_rewards.randbelow",side_effect=[0,9]):
             win=self.client.post(path,json=body)
             self.assertEqual(win.json()["result"],"WIN")
             self.assertEqual(self.client.post(path,json=body).json(),win.json())
@@ -2129,7 +2170,7 @@ class GameTests(TestCase):
         with connect() as db:
             db.execute("UPDATE game.refining_contracts SET quote=%s WHERE id=%s", (Jsonb(original), cid))
             db.execute("DELETE FROM game.commands WHERE player=%s AND request_id=%s", (self.player, body["requestId"]))
-        with patch("app.postgres_game_items.database_time", return_value=order["readyAt"]+1):
+        with patch("app.application.item_operations.database_time", return_value=order["readyAt"]+1):
             self.assertIn("CONTRACT_REVIEW_REQUIRED", self.client.post(claim, json=dict(expectedVersion=1)).text)
         with connect() as db:
             self.assertEqual(db.execute("SELECT data FROM game.players WHERE id=%s",
@@ -2188,7 +2229,7 @@ class GameTests(TestCase):
             with connect() as db:
                 db.execute(f"UPDATE game.{table} SET quote=quote-'format' WHERE id=%s", (cid,))
             self.assertEqual(self.client.get(url).json()["contracts"][0]["contractId"], cid)
-            with patch("app.postgres_game_items.database_time", return_value=order.json()["readyAt"]+1):
+            with patch("app.application.item_operations.database_time", return_value=order.json()["readyAt"]+1):
                 with ThreadPoolExecutor(2) as pool:
                     results = list(pool.map(lambda _: self.client.post(claim,json=data), range(2)))
             self.assertEqual(results[0].status_code, 200, results[0].text)
@@ -2301,7 +2342,7 @@ class GameTests(TestCase):
         worlds = load_worlds(maps)
         self.client.app.state.fields = maps
         # snapshot은 앱 상태와 별도로 맵을 읽는다. 테스트에서 로드한 동일한 판본을 사용한다.
-        self.enterContext(patch("app.postgres_game_field.runtime_fields", return_value=maps))
+        self.enterContext(patch("app.runtime_fields.runtime_fields", return_value=maps))
         with connect() as db:
             channel = "zgaram1"
             db.execute("INSERT INTO game.channels(id,data) VALUES (%s,%s)", (channel, Jsonb(worlds["meadow"])))
@@ -2491,7 +2532,7 @@ class GameTests(TestCase):
         worlds = load_worlds(maps)
         self.client.app.state.fields = maps
         # 현재 맵과 플레이어 상태가 개발 환경 변수와 무관하게 같은 도시 원본을 읽어야 한다.
-        self.enterContext(patch("app.postgres_game_field.runtime_fields", return_value=maps))
+        self.enterContext(patch("app.runtime_fields.runtime_fields", return_value=maps))
         data = dict(mode="FIELD",name="visitor",achievementSeasonId="initial",version=0,coins=12,
                     position=dict(column=16,row=1),attributes=dict(body=10),hp=55,fp=20,fpUpdatedAt=0,fpLoginDate=None)
         with connect() as db:

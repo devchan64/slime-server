@@ -1,4 +1,5 @@
 """잠금 맵과 발행 대상 원장에서 기본 채널을 구성한다."""
+from slime_core import game_states
 import argparse
 import random
 from uuid import uuid4
@@ -153,7 +154,7 @@ def load_worlds(fields_out=None):
                        ledger("monsters/index.yaml")["includes"]["monsters"].items()}
             drops = {key: ledger("monsters/" + path) for key, path in
                      ledger("monsters/drops.yaml")["includes"]["species"].items()}
-            from app.postgres_game_monsters import validate_encounters
+            from app.monster_profiles import validate_encounters
             validate_encounters(encounters)
             for encounter in encounters.values():
                 key = encounter["speciesId"]
@@ -196,7 +197,7 @@ def load_worlds(fields_out=None):
                                             arenas=arenas[name], species=species, drops=drops, lock=snapshot[1],
                                             costVersion=costs["version"],
                                             costs=fp_by_tile)
-            worlds[name] = dict(mapDefinitionId=name, version=0, status="OPEN", spawnVersion=index["version"],
+            worlds[name] = dict(mapDefinitionId=name, version=0, status=game_states.CHANNEL_OPEN, spawnVersion=index["version"],
                                 monsters=monsters, parties={}, invitations=[], reservations={}, messages=[])
         if fields_out is not None:
             link_maps(fields_out, towns, ledger("economy/traveler-permit-policy.yaml"))

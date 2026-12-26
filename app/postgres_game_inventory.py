@@ -1,13 +1,16 @@
 """기존 플레이어의 수량형 가방, 장비 개체와 전투용 장착 사본."""
+from app.item_catalog import (
+    catalog as catalog,
+)
+from app.stock import debit as debit
+from slime_core.vitality import maximum_health, reached_recovery_threshold
+from app import rule_codes
 
 import secrets
-from functools import lru_cache
 from uuid import uuid4
 
-import yaml
 from psycopg.types.json import Jsonb
 
-from app.content_release import collect
 from app.rule_errors import require
 from slime_core.health_precision import read_health_hundredths, write_health_hundredths
 from slime_core.player_precision import read_attribute_hundredths
@@ -18,54 +21,6 @@ INSTANCE_ID = "instanceId"
 STATE_VERSION = "stateVersion"
 WEAPON_REVIEW = "WEAPON_REVIEW_REQUIRED"
 WEAPON_GUIDANCE = "주무기와 장착 기록이 일치하지 않습니다. 관리자에게 장비 이력 대조를 요청하세요."
-
-
-@lru_cache(maxsize=1)
-def catalog():
-    files = collect()
-
-    def read(path):
-        return yaml.safe_load(files["ledger/items/" + path])["data"]
-
-    def entries(folder, index, group):
-        refs = read(folder + "/" + index)["includes"][group]
-        return {key: read(folder + "/" + path) for key, path in refs.items()}
-
-    collections = entries("refining", "catalog.yaml", "collections")
-    refined = {
-        output["materialId"]: dict(output, grade=grade)
-        for item in collections.values()
-        for grade, output in item["outputs"].items()
-    }
-    items = entries("equipment", "index.yaml", "items")
-    for key in read("equipment/index.yaml")["closedSupplyItemIds"]:
-        items.pop(key, None)
-    goods = entries("consumables", "index.yaml", "consumables")
-    raw = entries("materials", "index.yaml", "materials")
-    for item in [*items.values(), *goods.values()]:
-        for part in item["recipe"]:
-            key = part["materialId"]
-            if key not in raw and key not in refined:
-                raise ValueError(f"등록되지 않은 제작 재료 {key}")
-    return {
-        "materials": raw,
-        "refinedMaterials": refined,
-        "consumables": goods,
-        "craft": items,
-        "collections": collections,
-        "refining": read("refining/policy.yaml"),
-        "citySizes": read("refining/cities.yaml"),
-        "refiningVersion": read("refining/catalog.yaml")["version"],
-        "craftPolicy": read("equipment/craft.yaml"),
-        "consumablePolicy": read("consumables/craft-policy.yaml"),
-        "repair": read("equipment/repair.yaml"),
-        "wear": read("equipment/wear.yaml"),
-        "legacyWeights": {(r["definitionId"],r["definitionVersion"]):r["weightG"] for r in read("equipment/legacy-weights.yaml")["entries"]},
-        "actionPoints": read("equipment/action-points.yaml"),
-        "firstAid": yaml.safe_load(files["ledger/skills/first-aid.yaml"])["data"],
-        "skillIndex": yaml.safe_load(files["ledger/skills/index.yaml"])["data"],
-        "actions": yaml.safe_load(files["ledger/skills/actions.yaml"])["data"]["actions"],
-    }
 
 
 def bag(data, include_refining=False):
@@ -106,7 +61,7 @@ def bag(data, include_refining=False):
                 set_action(item, spec)
             entries.append(item)
     for batch in data.get("productionBatches", []):
-        from app.postgres_game_production import recipes
+        from app.production_catalog import recipes
         result = batch["productionResult"]
         group = result["usage"]
         if group not in ("material", "consumable"):
@@ -129,14 +84,6 @@ def bag(data, include_refining=False):
     return {"items": entries, "knownWeightG": weight, "unknownWeightQuantity": unknown, "capacityG": capacity}
 
 
-def debit(data, group, key, count):
-    stock = data.get(group, {})
-    require(count > 0 and stock.get(key, 0) >= count, "INSUFFICIENT_ITEMS", "재료 또는 소모품이 부족합니다.")
-    stock[key] -= count
-    if not stock[key]:
-        del stock[key]
-
-
 def set_action(item, spec, performance=None):
     effect = spec.get("effect")
     if effect == "restore_hp":
@@ -150,7 +97,7 @@ def set_action(item, spec, performance=None):
 
 def consume(data, key, channel, now, rid):
     item = next((i for i in bag(data)["items"] if i["id"] == key and i["kind"] == "consumable"), None)
-    require(item and item.get("useAction"), "CONSUMABLE_NOT_USABLE", "사용 가능한 소모품을 선택하세요.")
+    require(item and item.get("useAction"), rule_codes.CONSUMABLE_NOT_USABLE, "사용 가능한 소모품을 선택하세요.")
     action = item["useAction"]
     if action["type"] == "PLACE_MARKER":
         markers = [r for r in data.get("personalMarkers", []) if r["expiresAt"] > now]
@@ -170,11 +117,11 @@ def consume(data, key, channel, now, rid):
 
 
 def heal(data, amount):
-    maximum = 5 + read_attribute_hundredths(data, "body") * 5 // 100
+    maximum = maximum_health(read_attribute_hundredths(data, "body"))
     health = read_health_hundredths(data)
-    require(health < maximum * 100, "HEALTH_ALREADY_FULL", "이미 최대 HP입니다.")
+    require(health < maximum * 100, rule_codes.HEALTH_ALREADY_FULL, "이미 최대 HP입니다.")
     write_health_hundredths(data, health + 100 * amount, maximum)
-    if read_health_hundredths(data) * 2 >= maximum * 100:
+    if reached_recovery_threshold(data, maximum):
         data["healthRecoveryPending"] = False
         data.pop("soloRecoveryAt", None)
 
@@ -185,7 +132,7 @@ def owned(db, pid, iid):
         AND owner_player_id=%s AND retired_at IS NULL FOR UPDATE""",
         (str(iid), pid),
     ).fetchone()
-    require(row, "EQUIPMENT_NOT_FOUND", "장비가 없습니다.", 404)
+    require(row, rule_codes.EQUIPMENT_NOT_FOUND, "장비가 없습니다.", 404)
     return row
 
 
@@ -253,7 +200,7 @@ def change(db, row, kind, source, now, **updates):
             row["state_version"],
         ),
     ).fetchone()
-    require(changed, "STATE_CHANGED", "장비가 변경되었습니다.")
+    require(changed, rule_codes.STATE_CHANGED, "장비가 변경되었습니다.")
     history(db, changed, kind, source, now, row)
     return changed
 
@@ -277,7 +224,7 @@ def equip(db, player, body, now):
             and target["equipped_slot"] is None
             and target["current_durability"] > 0
             and target["definition_snapshot"]["slot"] == body.slot,
-            "INVALID_EQUIPMENT",
+            rule_codes.INVALID_EQUIPMENT,
             "장비 상태와 슬롯을 확인하세요.",
         )
     current = db.execute(
@@ -285,7 +232,7 @@ def equip(db, player, body, now):
                           FOR UPDATE""",
         (pid, body.slot),
     ).fetchone()
-    require(current or target, "EMPTY_SLOT", "장착된 장비가 없습니다.")
+    require(current or target, rule_codes.EMPTY_SLOT, "장착된 장비가 없습니다.")
     if current:
         change(db, current, "UNEQUIPPED", str(body.requestId), now, equipped_slot=None)
     if target:
@@ -298,7 +245,7 @@ def locked_weapon(db, pid, weapon, battle):
     if INSTANCE_ID in weapon and STATE_VERSION in weapon:
         row = owned(db, pid, weapon[INSTANCE_ID])
         require(row["state_version"] == weapon[STATE_VERSION] and row["equipped_slot"] == MAIN_HAND,
-                "STATE_CHANGED", "무기 상태를 확인하세요.")
+                rule_codes.STATE_CHANGED, "무기 상태를 확인하세요.")
         return row
 
     require(INSTANCE_ID in weapon or STATE_VERSION in weapon, WEAPON_REVIEW, WEAPON_GUIDANCE)
@@ -340,7 +287,7 @@ def wear_weapon(db, player, battle, now):
         SET current_durability=greatest(0,current_durability-%s),state_version=state_version+1
         WHERE id=%s AND owner_player_id=%s AND state_version=%s RETURNING *""",
         (policy["loss"], row["id"], player["id"], row["state_version"])).fetchone()
-    require(worn, "STATE_CHANGED", "무기 상태를 확인하세요.")
+    require(worn, rule_codes.STATE_CHANGED, "무기 상태를 확인하세요.")
     history(db, worn, "WORN", battle["id"], now, row)
     refresh(db, player)
     return worn["current_durability"] == 0

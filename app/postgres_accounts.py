@@ -1,4 +1,5 @@
 """자체 운영 계정 발급과 PostgreSQL 세션. 게임 상태는 월드 진입 시 생성한다."""
+from app import rule_codes
 import argparse
 import getpass
 import hashlib
@@ -65,7 +66,7 @@ def authenticate(db, token):
         FROM game_auth.accounts a JOIN game_auth.sessions s USING(account_id,generation)
         WHERE s.token_digest=%s AND a.enabled AND s.expires_at>clock_timestamp()""",
         (hashlib.sha256(token.encode()).digest(),)).fetchone()
-    require(row, "SESSION_EXPIRED", "다시 로그인하세요.", 401)
+    require(row, rule_codes.SESSION_EXPIRED, "다시 로그인하세요.", 401)
     return row
 
 
@@ -79,14 +80,14 @@ def require_player(db, token, player_id=None):
                              WHERE owner_id=%s AND selected""", (owner,)).fetchone()
     expected = selected["player_id"] if selected else owner
     require(player_id == expected and account_owner(db, player_id) == owner,
-            "FORBIDDEN", "선택된 본인 플레이어가 필요합니다.", 403)
+            rule_codes.FORBIDDEN, "선택된 본인 플레이어가 필요합니다.", 403)
     return session
 
 
 def logout(db, token):
     result = db.execute("DELETE FROM game_auth.sessions WHERE token_digest=%s",
                         (hashlib.sha256(token.encode()).digest(),))
-    require(result.rowcount == 1, "SESSION_EXPIRED", "다시 로그인하세요.", 401)
+    require(result.rowcount == 1, rule_codes.SESSION_EXPIRED, "다시 로그인하세요.", 401)
 
 
 def grant_auth_role(db, role):

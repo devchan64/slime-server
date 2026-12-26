@@ -1,4 +1,5 @@
 """채널 입장과 리젠에 같은 접속·자리 예약 기준을 사용한다."""
+from app import rule_codes
 import os
 
 from app.rule_errors import require
@@ -32,7 +33,7 @@ def channels(db, now, channel=None):
 
 def check_seat(db, channel, now):
     rows = channels(db, now, channel)
-    require(rows and rows[0]["reservedSeats"] < CAPACITY, "CHANNEL_FULL", "채널 정원이 찼습니다.")
+    require(rows and rows[0]["reservedSeats"] < CAPACITY, rule_codes.CHANNEL_FULL, "채널 정원이 찼습니다.")
 
 
 def respawn_delay(db, channel, seconds, now):

@@ -32,3 +32,14 @@ def read_attribute_hundredths(current_player_record,current_attribute_name):
         raise ValueError('기본 능력치 정수 부분은 1 이상이어야 합니다.')
     current_fraction_value=current_precision_record['attributeFractionHundredths'][current_attribute_name] if current_precision_record else 0
     return current_attribute_value*ATTRIBUTE_POINT_FRACTION_SCALE+current_fraction_value
+
+
+GROWTH_COST_DIVISOR = 4
+
+
+def growth_cost(count):
+    """1~20단계는 1~100, 이후에도 같은 제곱식으로 증가한다."""
+    if type(count) is not int or count < 0:
+        raise ValueError("성장 횟수는 0 이상의 정수여야 합니다.")
+    step = count + 1
+    return max(step, step * step // GROWTH_COST_DIVISOR)

@@ -1,4 +1,6 @@
 """공개 서버에서 확인한 접속만으로 대여 정원을 반환한다. 호출 전에 플레이어를 잠근다."""
+from slime_core.player import advance_player
+from slime_core.vitality import maximum_health, reached_recovery_threshold
 
 from psycopg.types.json import Jsonb
 from app.channel_jobs import database_time
@@ -35,12 +37,11 @@ def release_due(db, player, now):
     if rows or data.get("borrowedPartyLoanIds"):
         data.update(
             borrowedPartyLoanIds=[],
-            version=data["version"] + 1,
             lastPartyDisband=dict(
                 reason="LEADER_OFFLINE", at=deadline, processedAt=now, leaderId=player["id"], partyId=None
             ),
         )
-        player["head"] += 1
+        advance_player(player)
     db.execute(
         "UPDATE game.players SET data=%s,head=%s WHERE id=%s", (Jsonb(data), player["head"], player["id"])
     )
@@ -63,9 +64,9 @@ def recover_loans(db, pid, offline, now):
         if minutes <= 0:
             continue
         body = read_attribute_hundredths(h, "body")
-        maximum = 5 + body * 5 // 100
+        maximum = maximum_health(body)
         write_health_hundredths(h, read_health_hundredths(h) + minutes * body, maximum)
-        if read_health_hundredths(h) * 2 >= maximum * 100:
+        if reached_recovery_threshold(h, maximum):
             h["healthRecoveryPending"] = False
         h.pop("healthLogoutAt", None)
         h["version"] = h.get("version", 0) + 1

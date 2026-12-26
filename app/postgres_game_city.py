@@ -1,4 +1,7 @@
 """도시 시설 방문 검증과 도시별 정제 계약."""
+from slime_core.rewards import COINS, pay_cost
+from app import rule_codes
+from slime_core import game_states
 from functools import lru_cache
 from hashlib import sha256
 import json
@@ -24,17 +27,17 @@ def facilities():
 
 def visit(db, fields, player, facility, kind="workshop"):
     spec = facilities().get(facility)
-    require(spec and spec["kind"] == kind, "FACILITY_NOT_FOUND", "시설을 확인하세요.", 404)
+    require(spec and spec["kind"] == kind, rule_codes.FACILITY_NOT_FOUND, "시설을 확인하세요.", 404)
     city = spec["cityId"]
     field = fields.get(city, {})
     data = player["data"]
     entrance = next((b["entrance"] for b in field.get("facilities", []) if b.get("facilityId") == facility), None)
-    require(entrance and data.get("position") == entrance and data.get("mode") == "FIELD"
+    require(entrance and data.get("position") == entrance and data.get("mode") == game_states.PLAYER_FIELD
             and not data.get("battleId") and not player["active"] and db.execute("""
             SELECT 1 FROM game.channels c JOIN game.channel_directory d ON c.id=d.channel_id
             WHERE c.id=%s AND d.map_definition_id=%s AND c.data->>'mapDefinitionId'=d.map_definition_id
             AND c.data->>'status'='OPEN'""", (player["channel"], city)).fetchone(),
-            "FACILITY_ACCESS_REQUIRED", "해당 도시의 시설 입구를 방문하세요.")
+            rule_codes.FACILITY_ACCESS_REQUIRED, "해당 도시의 시설 입구를 방문하세요.")
     return city
 
 
@@ -55,7 +58,7 @@ def refining_catalog(facility):
 def recipe(key, grade, quantity):
     rules = catalog()
     entry = rules["collections"].get(key)
-    require(entry and grade in entry["outputs"], "INVALID_RECIPE", "정제 품목과 등급을 확인하세요.")
+    require(entry and grade in entry["outputs"], rule_codes.INVALID_RECIPE, "정제 품목과 등급을 확인하세요.")
     rule = rules["refining"]["gradeRules"][grade]
     return dict(policyVersion=rules["refining"]["version"], grade=grade, outputQuantity=quantity,
                 inputQuantity=rule["inputQuantity"] * quantity, costP=rule["costP"] * quantity,
@@ -66,7 +69,7 @@ def recipe(key, grade, quantity):
 
 def refining_quote(player, facility, key, grade, quantity):
     policy = refining_catalog(facility)
-    require(grade in policy["grades"], "INVALID_RECIPE", "도시에서 지원하는 등급을 선택하세요.")
+    require(grade in policy["grades"], rule_codes.INVALID_RECIPE, "도시에서 지원하는 등급을 선택하세요.")
     data = player["data"]
     q = recipe(key, grade, quantity)
     q.update(cityId=policy["cityId"], citySize=policy["citySize"], cityPolicyVersion=policy["cityPolicyVersion"],
@@ -82,16 +85,16 @@ def receipt(row):
 
 def create_refining(db, player, facility, body, now):
     estimate = refining_quote(player, facility, body.collectionId, body.grade, body.quantity)
-    require(body.quoteToken == estimate["quoteToken"], "STATE_CHANGED", "최신 견적을 확인하세요.")
+    require(body.quoteToken == estimate["quoteToken"], rule_codes.STATE_CHANGED, "최신 견적을 확인하세요.")
     q, data = estimate["quote"], player["data"]
-    require(data["coins"] >= q["costP"], "INSUFFICIENT_COINS", "정제 비용이 부족합니다.")
+    require(data["coins"] >= q["costP"], rule_codes.INSUFFICIENT_COINS, "정제 비용이 부족합니다.")
     debit(data, "materials", body.collectionId, q["inputQuantity"])
-    data["coins"] -= q["costP"]
+    data[COINS] = pay_cost(data[COINS], q["costP"])
     row = db.execute("""INSERT INTO game.refining_contracts
         (id,owner_player_id,facility_id,request_id,quote,started_at,ready_at)
         VALUES (%s,%s,%s,%s,%s,%s,%s) ON CONFLICT (owner_player_id,request_id) DO NOTHING RETURNING *""",
         (str(uuid4()), player["id"], facility, str(body.requestId), Jsonb(q), now, now + q["durationSeconds"])).fetchone()
-    require(row, "IDEMPOTENCY_CONFLICT", "이미 사용한 정제 요청입니다.")
+    require(row, rule_codes.IDEMPOTENCY_CONFLICT, "이미 사용한 정제 요청입니다.")
     return receipt(row)
 
 
@@ -115,11 +118,11 @@ def claim_refining(db, player, facility, cid, now):
     row = db.execute("""SELECT * FROM game.refining_contracts
         WHERE id=%s AND owner_player_id=%s AND facility_id=%s FOR UPDATE""",
         (str(cid), player["id"], facility)).fetchone()
-    require(row, "NOT_FOUND", "정제 계약을 확인하세요.", 404)
+    require(row, rule_codes.NOT_FOUND, "정제 계약을 확인하세요.", 404)
     from app.postgres_game_workshop import GUIDANCE, REVIEW
-    require(row["claimed_at"] is None, "NOT_READY", "수령 가능 상태를 확인하세요.")
+    require(row["claimed_at"] is None, rule_codes.NOT_READY, "수령 가능 상태를 확인하세요.")
     require(verified_refining(db, row), REVIEW, GUIDANCE)
-    require(now >= row["ready_at"], "NOT_READY", "수령 가능 상태를 확인하세요.")
+    require(now >= row["ready_at"], rule_codes.NOT_READY, "수령 가능 상태를 확인하세요.")
     q = row["quote"]
     item, count = q["outputMaterial"]["materialId"], q["outputQuantity"]
     stock = player["data"].setdefault("refinedMaterials", {})
@@ -136,7 +139,7 @@ def page(db, player, facility, kind, after, now):
     cursor = str(after) if after else ""
     if cursor:
         require(db.execute(f"SELECT 1 FROM game.{table} WHERE owner_player_id=%s AND facility_id=%s AND id=%s",
-                           (*args, cursor)).fetchone(), "NOT_FOUND", "계약 커서를 확인하세요.", 404)
+                           (*args, cursor)).fetchone(), rule_codes.NOT_FOUND, "계약 커서를 확인하세요.", 404)
     rows = db.execute(f"""SELECT * FROM game.{table} WHERE owner_player_id=%s AND facility_id=%s
         AND id>%s ORDER BY id LIMIT 51""", (*args, cursor)).fetchall()
     entries, reviews = [], []

@@ -1,4 +1,8 @@
 """기존 파티의 조우 예약, 준비 확인, 참가자별 상태 동기화."""
+from app.repositories.players import save_progress
+from slime_core.player import advance_version
+from app import rule_codes
+from slime_core import game_states
 from uuid import uuid4
 
 from psycopg.types.json import Jsonb
@@ -19,10 +23,10 @@ def lock_members(db, channel, ids, party_id, current=None, *, cleanup=False):
     if cleanup and (len(rows)!=len(ids) or any(r["active"] or r["data"].get("partyId")!=party_id for r in rows)):
         return None
     require(len(rows)==len(ids) and all(not r["active"] and r["data"].get("partyId")==party_id
-            for r in rows), "PARTY_LOCKED", "파티 구성과 진행 중인 명령을 확인하세요.")
+            for r in rows), rule_codes.PARTY_LOCKED, "파티 구성과 진행 중인 명령을 확인하세요.")
     players = {r["id"]:r for r in rows}
     if current:
-        require(current["id"] in players, "INVALID_PARTICIPANT", "참가자가 아닙니다.")
+        require(current["id"] in players, rule_codes.INVALID_PARTICIPANT, "참가자가 아닙니다.")
         players[current["id"]] = current
     return players
 
@@ -30,14 +34,14 @@ def lock_members(db, channel, ids, party_id, current=None, *, cleanup=False):
 def save_others(db, players, caller=None):
     for pid, row in players.items():
         if pid != caller:
-            row["data"]["version"] += 1
-            db.execute("UPDATE game.players SET data=%s,head=head+1 WHERE id=%s",(Jsonb(row["data"]),pid))
+            advance_version(row["data"])
+            save_progress(db, pid, row['data'])
 
 
 def connected(db, ids):
     live = db.execute("SELECT DISTINCT player FROM game.live_auto_connections WHERE player=ANY(%s)",
                       (ids,)).fetchall()
-    require(len(live)==len(ids),"PARTY_OFFLINE","모든 참가자의 실시간 연결이 필요합니다.")
+    require(len(live)==len(ids),rule_codes.PARTY_OFFLINE,"모든 참가자의 실시간 연결이 필요합니다.")
 
 
 def check_members(db, players, monster, field, mode):
@@ -45,23 +49,23 @@ def check_members(db, players, monster, field, mode):
     for row in players.values():
         data = row["data"]
         require(data["mode"]==mode and not data.get("borrowedPartyLoanIds") and data.get("position")
-                and eligible(dict(data, mode="FIELD", partyId=None), field)
+                and eligible(dict(data, mode=game_states.PLAYER_FIELD, partyId=None), field)
                 and distance(point(data["position"]),point(monster["position"])) <= 3,
-                "INVALID_PARTICIPANT","모든 파티원이 안전구간 밖에서 몬스터 3칸 이내에 있어야 합니다.")
+                rule_codes.INVALID_PARTICIPANT,"모든 파티원이 안전구간 밖에서 몬스터 3칸 이내에 있어야 합니다.")
 
 
 def begin(players, ids, field, monster, now):
     leader = players[ids[0]]
     party_id = leader["data"]["partyId"]
     for row in players.values():
-        row["data"].update(mode="FIELD",partyId=None)
+        row["data"].update(mode=game_states.PLAYER_FIELD,partyId=None)
     battle = start(leader,field,monster,now)
     battle["dissectionLevel"] = max(players[k]["data"].get("skills", {}).get("monster_dissection", 0) for k in ids)
     enemies = battle["units"][1:]
     try:
         positions = select_battle_positions(battle["battlefield"],len(ids),len(enemies))
     except ValueError:
-        require(False,"PARTY_FORMATION_INVALID","전투 시작 칸이 부족합니다.")
+        require(False,rule_codes.PARTY_FORMATION_INVALID,"전투 시작 칸이 부족합니다.")
     allies = []
     for pid,pos in zip(ids,positions["ally"],strict=True):
         player = players[pid]
@@ -71,11 +75,11 @@ def begin(players, ids, field, monster, now):
                     range=[1,1],hp=(read_health_hundredths(data)+99)//100)
         deploy_party(None,player,dict(units=[unit]),now,{})
         allies.append(unit)
-        data.update(mode="IN_BATTLE",battleId=battle["id"],partyId=party_id)
+        data.update(mode=game_states.PLAYER_IN_BATTLE,battleId=battle["id"],partyId=party_id)
         data.pop("spectatedBattleId",None)
         data.pop("spectatorResult",None)
     battle.update(units=allies+enemies,participants=ids,partyId=party_id,actorIndex=0,
-                  status="PREPARING",ready=[],votes=[],preparationDeadline=now+30)
+                  status=game_states.BATTLE_PREPARING,ready=[],votes=[],preparationDeadline=now+30)
     fit_spawns(battle)
     return battle
 
@@ -83,56 +87,56 @@ def begin(players, ids, field, monster, now):
 def cancel(world, reservation, players):
     world["reservations"].pop(reservation["id"])
     for monster in world["monsters"]:
-        if monster["id"]==reservation["monsterId"] and monster["state"]=="RESERVED":
-            monster["state"]="AVAILABLE"
+        if monster["id"]==reservation["monsterId"] and monster["state"]==game_states.MONSTER_RESERVED:
+            monster["state"]=game_states.MONSTER_AVAILABLE
     for player in players.values():
-        if player["data"]["mode"]=="RESERVED":
-            player["data"]["mode"]="FIELD"
+        if player["data"]["mode"]==game_states.PLAYER_RESERVED:
+            player["data"]["mode"]=game_states.PLAYER_FIELD
 
 
 def reservation(db, player, field, world, body, kind, now):
-    from app.postgres_game_encounter import save_world
+    from app.application.battle_turn import save_world
     pid, data = player["id"], player["data"]
-    require(data["version"]==body.expectedVersion,"STALE_STATE","플레이어 버전을 확인하세요.")
+    require(data["version"]==body.expectedVersion,rule_codes.STALE_STATE,"플레이어 버전을 확인하세요.")
     key = data.get("partyId")
     party = world.get("parties",{}).get(key)
     require(party and pid in party["members"] and party["leader"] in party["members"],
-            "PARTY_REQUIRED","현재 파티를 확인하세요.")
+            rule_codes.PARTY_REQUIRED,"현재 파티를 확인하세요.")
     ids = [party["leader"]]+[p for p in party["members"] if p!=party["leader"]]
     players = lock_members(db,player["channel"],ids,key,player)
     reservations = world.setdefault("reservations",{})
     battle = None
-    if kind=="reserve":
-        require(pid==ids[0],"LEADER_REQUIRED","파티장만 조우를 요청할 수 있습니다.")
+    if kind==game_states.COMMAND_RESERVE:
+        require(pid==ids[0],rule_codes.LEADER_REQUIRED,"파티장만 조우를 요청할 수 있습니다.")
         monster = next((m for m in world["monsters"] if m["id"]==body.monsterId),None)
-        require(monster and monster["state"]=="AVAILABLE" and monster["id"] in field["slots"]
-                and monster.get("monsterInstanceId"),"ENCOUNTER_BUSY","조우 가능한 몬스터를 선택하세요.")
-        check_members(db,players,monster,field,"FIELD")
+        require(monster and monster["state"]==game_states.MONSTER_AVAILABLE and monster["id"] in field["slots"]
+                and monster.get("monsterInstanceId"),rule_codes.ENCOUNTER_BUSY,"조우 가능한 몬스터를 선택하세요.")
+        check_members(db,players,monster,field,game_states.PLAYER_FIELD)
         require(distance(point(data["position"]),point(monster["position"]))<=1,
-                "OUT_OF_RANGE","파티장은 몬스터와 인접해야 합니다.")
+                rule_codes.OUT_OF_RANGE,"파티장은 몬스터와 인접해야 합니다.")
         if len(ids)==1:
             battle = begin(players,ids,field,monster,now)
-            battle.update(status="ACTIVE")
+            battle.update(status=game_states.BATTLE_ACTIVE)
         else:
             rid = str(uuid4())
             reservations[rid] = dict(id=rid,partyId=key,monsterId=monster["id"],members=ids,
                 instance=monster["monsterInstanceId"],ready=[pid],deadline=now+15)
-            monster["state"]="RESERVED"
+            monster["state"]=game_states.MONSTER_RESERVED
             for row in players.values():
-                row["data"]["mode"]="RESERVED"
+                row["data"]["mode"]=game_states.PLAYER_RESERVED
     else:
         rid = str(body.reservationId)
         res = reservations.get(rid)
-        require(res and res.get("partyId")==key and res["members"]==ids and data["mode"]=="RESERVED",
-                "RESERVATION_GONE","유효한 예약이 없습니다.")
-        if kind=="cancel":
+        require(res and res.get("partyId")==key and res["members"]==ids and data["mode"]==game_states.PLAYER_RESERVED,
+                rule_codes.RESERVATION_GONE,"유효한 예약이 없습니다.")
+        if kind==game_states.COMMAND_CANCEL:
             cancel(world,res,players)
         else:
-            require(now<res["deadline"],"RESERVATION_EXPIRED","예약 시간이 지났습니다.")
+            require(now<res["deadline"],rule_codes.RESERVATION_EXPIRED,"예약 시간이 지났습니다.")
             monster = next((m for m in world["monsters"] if m["id"]==res["monsterId"]),None)
-            require(monster and monster["state"]=="RESERVED" and monster["monsterInstanceId"]==res["instance"],
-                    "ENCOUNTER_CHANGED","전투 대상이 변경되었습니다.")
-            check_members(db,players,monster,field,"RESERVED")
+            require(monster and monster["state"]==game_states.MONSTER_RESERVED and monster["monsterInstanceId"]==res["instance"],
+                    rule_codes.ENCOUNTER_CHANGED,"전투 대상이 변경되었습니다.")
+            check_members(db,players,monster,field,game_states.PLAYER_RESERVED)
             if pid not in res["ready"]:
                 res["ready"].append(pid)
             if set(res["ready"])==set(ids):
@@ -147,7 +151,7 @@ def reservation(db, player, field, world, body, kind, now):
 
 
 def expire(db):
-    from app.postgres_game_encounter import save_world
+    from app.application.battle_turn import save_world
     now = database_time(db)
     rows = db.execute("""SELECT id,data FROM game.channels c WHERE
         EXISTS (SELECT FROM jsonb_each(c.data->'reservations') r WHERE r.value ? 'instance'
@@ -177,11 +181,11 @@ def expire(db):
             changed = True
             for player in players.values():
                 if player["data"].get("battleId")==battle["id"]:
-                    player["data"].update(mode="FIELD",battleId=None)
+                    player["data"].update(mode=game_states.PLAYER_FIELD,battleId=None)
             for monster in world["monsters"]:
                 if monster.get("battleId")==battle["id"]:
-                    monster.update(state="AVAILABLE",battleId=None)
-            battle.update(status="FINISHED",result="PREPARATION_FAILED",finishedAt=now)
+                    monster.update(state=game_states.MONSTER_AVAILABLE,battleId=None)
+            battle.update(status=game_states.BATTLE_FINISHED,result=game_states.BATTLE_PREPARATION_FAILED,finishedAt=now)
             db.execute("UPDATE game.battles SET data=%s WHERE id=%s",(Jsonb(battle),battle["id"]))
             save_others(db,players)
         if changed:
@@ -190,11 +194,11 @@ def expire(db):
 
 def settle_party(db, players, field, world, battle, outcome, now):
     from app.postgres_game_combat import loot
-    from app.postgres_game_encounter import grant_result, save_world
+    from app.application.battle_turn import grant_result, save_world
     monster = next((m for m in world["monsters"] if m.get("battleId")==battle["id"]),None)
-    require(monster and monster["state"]=="ENGAGED" and monster["id"]==battle["monsterId"]
+    require(monster and monster["state"]==game_states.MONSTER_ENGAGED and monster["id"]==battle["monsterId"]
             and monster["monsterInstanceId"]==battle["monsterInstanceId"],
-            "ENCOUNTER_CHANGED","전투 대상을 확인하세요.")
+            rule_codes.ENCOUNTER_CHANGED,"전투 대상을 확인하세요.")
     result = loot(battle,outcome)
     ids = sorted(players)
     count = len(ids)
@@ -213,44 +217,44 @@ def settle_party(db, players, field, world, battle, outcome, now):
         awards[pid] = dict(result, coins=coins,
             materials=[dict(materialId=k,quantity=q) for k,q in sorted(items[pid].items())])
         grant_result(db,players[pid],field,monster,battle,outcome,awards[pid],now)
-    battle.update(status="FINISHED",result=outcome,lootResult=awards,finishedAt=now)
+    battle.update(status=game_states.BATTLE_FINISHED,result=outcome,lootResult=awards,finishedAt=now)
     battle.pop("spectatorMessages",None)
     from app.postgres_game_population import respawn_delay
-    monster.update(state="COOLDOWN",until=now+respawn_delay(db, battle["channel"], battle["respawnSeconds"], now),battleId=None,soloRespawn=True)
+    monster.update(state=game_states.MONSTER_COOLDOWN,until=now+respawn_delay(db, battle["channel"], battle["respawnSeconds"], now),battleId=None,soloRespawn=True)
     save_world(db,battle["channel"],world)
 
 
 def command(db, player, field, world, battle, action, now):
-    from app.postgres_game_encounter import perform
+    from app.application.battle_turn import perform
     from app.postgres_game_tactics import exact_hp
     from slime_core.health_precision import write_health_hundredths
     ids = battle["participants"]
     pid = player["id"]
-    require(action.turnId==battle["turnId"],"STALE_TURN","현재 턴을 확인하세요.")
-    require(action.type!="AUTO_PLAY" and action.enabled is None,
-            "INVALID_ACTION","파티 전투에서는 한 턴 자동 행동을 사용하세요.")
+    require(action.turnId==battle["turnId"],rule_codes.STALE_TURN,"현재 턴을 확인하세요.")
+    require(action.type!=game_states.ACTION_AUTO_PLAY and action.enabled is None,
+            rule_codes.INVALID_ACTION,"파티 전투에서는 한 턴 자동 행동을 사용하세요.")
     players = lock_members(db,player["channel"],ids,battle["partyId"],player)
-    require(all(r["data"].get("battleId")==battle["id"] and r["data"]["mode"]=="IN_BATTLE"
-                for r in players.values()),"INVALID_PARTICIPANT","파티 전투 상태를 확인하세요.")
-    if battle["status"]=="PREPARING":
-        require(now<battle["preparationDeadline"],"PREPARATION_EXPIRED","전투 준비 시간이 지났습니다.")
+    require(all(r["data"].get("battleId")==battle["id"] and r["data"]["mode"]==game_states.PLAYER_IN_BATTLE
+                for r in players.values()),rule_codes.INVALID_PARTICIPANT,"파티 전투 상태를 확인하세요.")
+    if battle["status"]==game_states.BATTLE_PREPARING:
+        require(now<battle["preparationDeadline"],rule_codes.PREPARATION_EXPIRED,"전투 준비 시간이 지났습니다.")
     if action.type=="READY":
-        require(battle["status"]=="PREPARING" and now<battle["preparationDeadline"],
-                "INVALID_STATE","전투 준비 시간을 확인하세요.")
+        require(battle["status"]==game_states.BATTLE_PREPARING and now<battle["preparationDeadline"],
+                rule_codes.INVALID_STATE,"전투 준비 시간을 확인하세요.")
         connected(db,ids)
         if pid not in battle["ready"]:
             battle["ready"].append(pid)
         if set(battle["ready"])==set(ids):
-            battle["status"]="ACTIVE"
+            battle["status"]=game_states.BATTLE_ACTIVE
     else:
-        require(battle["status"]=="ACTIVE" or action.type=="SURRENDER",
-                "BATTLE_PREPARING","다른 참가자를 기다리고 있습니다.")
-        require(ids[battle["actorIndex"]]==pid or action.type=="SURRENDER",
-                "NOT_YOUR_TURN","본인의 턴을 기다리세요.")
-        if action.type=="SURRENDER":
+        require(battle["status"]==game_states.BATTLE_ACTIVE or action.type==game_states.SURRENDER_ACTION,
+                rule_codes.BATTLE_PREPARING,"다른 참가자를 기다리고 있습니다.")
+        require(ids[battle["actorIndex"]]==pid or action.type==game_states.SURRENDER_ACTION,
+                rule_codes.NOT_YOUR_TURN,"본인의 턴을 기다리세요.")
+        if action.type==game_states.SURRENDER_ACTION:
             if pid not in battle["votes"]:
                 battle["votes"].append(pid)
-            outcome = "SURRENDER" if set(battle["votes"])==set(ids) else None
+            outcome = game_states.BATTLE_SURRENDER if set(battle["votes"])==set(ids) else None
         else:
             outcome = perform(db,player,field,world,battle,action,now)
         for unit in battle["units"][:len(ids)]:

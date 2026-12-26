@@ -1,4 +1,5 @@
 """저장 전투를 변경하지 않고 참가자의 전장과 행동 선택지를 구성한다."""
+from slime_core import game_states
 
 from app.story_companions import display_fields
 from app.postgres_game_movement import routes
@@ -13,7 +14,7 @@ HUMAN = "human"
 
 def enemy_name_fields(unit):
     """대본의 고유 이름을 우선하고 종 ID만 남은 저장 전투는 공개 원장에서 복원한다."""
-    from app.postgres_game_monsters import profiles
+    from app.monster_profiles import profiles
 
     species = unit.get("monsterTypeId") or unit.get("appearance")
     names = unit.get("nameTranslations")
@@ -99,9 +100,9 @@ def action_log(battle):
 
 def attach_final_action(result, battle, outcome):
     """정산 후 전장 대신 전달할 실제 결정타만 선택한다."""
-    if outcome not in ("WIN", "LOSE") or not battle.get("spectatorActions"):
+    if outcome not in (game_states.BATTLE_WIN, game_states.BATTLE_LOSS) or not battle.get("spectatorActions"):
         return
-    defeated = "enemy" if outcome == "WIN" else "ally"
+    defeated = "enemy" if outcome == game_states.BATTLE_WIN else "ally"
     sides = {unit["id"]: unit["side"] for unit in battle.get("units", [])}
     for action in reversed(action_log(battle)):
         if (sides.get(action.get("targetId")) == defeated
@@ -134,7 +135,7 @@ def legacy_final_action(battle, outcome):
     source, victim = units[actor], units[target]
     if not all(isinstance(u, dict) and isinstance(u.get("id"), str) and u["id"] for u in (source, victim)):
         return None
-    sides = ("ally", "enemy") if outcome == "WIN" else ("enemy", "ally")
+    sides = ("ally", "enemy") if outcome == game_states.BATTLE_WIN else ("enemy", "ally")
     if (source.get("side"), victim.get("side")) != sides or victim.get("hp") != 0:
         return None
     hit = {k: record[k] for k in ("action", "turnId", "actorIndex", "damage", "presentation")}
@@ -152,14 +153,14 @@ def restore_result(result, battle, player_id):
     outcome = result.get("result")
     if (not isinstance(participants, list) or player_id not in participants
             or battle.get("status") != "FINISHED" or battle.get("id") != result.get("battleId")
-            or outcome not in ("WIN", "LOSE", "SURRENDER") or battle.get("result") != outcome):
+            or outcome not in (game_states.BATTLE_WIN, game_states.BATTLE_LOSS, game_states.BATTLE_SURRENDER) or battle.get("result") != outcome):
         return
     scene = battle.get("storySceneId")
     if result.get("storySceneId", scene) != scene:
         return
     if isinstance(scene, str) and scene:
         result.setdefault("storySceneId", scene)
-    if outcome != "SURRENDER" and "finalAction" not in result:
+    if outcome != game_states.BATTLE_SURRENDER and "finalAction" not in result:
         final = legacy_final_action(battle, outcome)
         if final:
             result["finalAction"] = final
@@ -207,7 +208,7 @@ def skill_options(battle, actor):
 
 
 def player_tactics(battle, actor, viewer, options):
-    enabled = (battle["status"] == "ACTIVE" and actor["hp"] > 0
+    enabled = (battle["status"] == game_states.BATTLE_ACTIVE and actor["hp"] > 0
                and actor["id"] in battle["participants"] and viewer in (None, actor["id"]))
     tactics = dict(canAct=enabled, moves=[], attacks=[], attackRange=[], skillActions=[])
     if not enabled:

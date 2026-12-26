@@ -1,0 +1,218 @@
+"""채널 이동·통행증 발급·스토리 전이를 같은 영수증 경계에서 처리한다."""
+
+from hashlib import sha256 as digest256
+from uuid import uuid4
+
+from app import postgres_game_story as story
+from app import rule_codes, world_commands
+from app.application.player_view import snapshot
+from app.application.receipts import RESULT, previous_command
+from app.application.sessions import lock_roster
+from app.channel_jobs import database_time
+from app.db import connect
+from app.postgres_game_documents import PERMIT_ITEM
+from app.postgres_game_economy import barter, group
+from app.postgres_game_inventory import debit
+from app.postgres_game_maps import INITIAL_MAPS
+from app.repositories.commands import record_command
+from app.repositories.players import append_state, save_travel
+from app.rule_errors import require
+from app.waypoints import waypoint_arrival
+from slime_core import game_states
+from slime_core.player import advance_player, enter_channel
+from slime_core.rewards import COINS, pay_cost
+
+
+def source(db, player, maps):
+    data = player["data"]
+    require(
+        not player["active"]
+        and data.get("mode") == game_states.PLAYER_FIELD
+        and not data.get("battleId")
+        and not data.get("healthRecoveryPending")
+        and not data.get("fieldRestStartedAt"),
+        rule_codes.INVALID_STATE,
+        "이동 가능한 필드 캐릭터가 필요합니다.",
+    )
+    row = db.execute(
+        """SELECT map_definition_id FROM game.channel_directory WHERE channel_id=%s""", (player["channel"],)
+    ).fetchone()
+    field = row and maps.get(row["map_definition_id"])
+    require(field and field.get("view"), rule_codes.WORLD_UNAVAILABLE, "맵 설정을 확인하세요.")
+    return field
+
+
+def guard_quote(field, data, guard, now):
+    center = next((g for g in field["view"]["guardCenters"] if g["id"] == guard), None)
+    require(
+        center and center["position"] == data["position"],
+        rule_codes.GUARD_REQUIRED,
+        "경비센터 위치를 확인하세요.",
+    )
+    policy = field["policy"]
+    return {
+        "guardCenterId": guard,
+        "cityId": center["cityId"],
+        "policyVersion": policy["version"],
+        "priceP": policy["issuancePriceP"],
+        "validitySeconds": policy["validitySeconds"],
+        "serverTime": now,
+        "expiresAt": now + policy["quoteSeconds"],
+    }
+
+
+def admitted(player, city, now, maps):
+    data = player["data"]
+    for r in data.get("citizenships", []):
+        if r["cityId"] == city and r["playerId"] == player["id"] and r["startsAt"] <= now < r["expiresAt"]:
+            return True
+    issuers = {g["id"] for f in maps.values() for g in f["view"]["guardCenters"] if g["cityId"] == city}
+    for r in data.get("travelerPermits", []):
+        if (
+            r["cityId"] == city
+            and r["playerId"] == player["id"]
+            and r["issuerId"] in issuers
+            and r["itemId"] == PERMIT_ITEM
+            and r["issuedAt"] <= now < r["expiresAt"]
+            and r["expiresAt"] == r["issuedAt"] + maps[city]["policy"]["validitySeconds"]
+        ):
+            return True
+    return False
+
+
+def issue(player, field, maps, guard, body, now):
+    data = player["data"]
+    q = guard_quote(field, data, guard, now)
+    require(
+        now < body.quotedExpiresAt <= q["expiresAt"]
+        and q["priceP"] == body.priceP
+        and q["policyVersion"] == body.policyVersion,
+        rule_codes.STATE_CHANGED,
+        "발급 견적을 다시 조회하세요.",
+    )
+    require(
+        not admitted(player, q["cityId"], now, maps),
+        rule_codes.ALREADY_ADMITTED,
+        "이미 유효한 입장 권한이 있습니다.",
+    )
+    if body.payment:
+        barter(data, body.payment, q["priceP"])
+        for key, count in body.payment.materials.items():
+            debit(data, group(key), key, count)
+        data[COINS] = pay_cost(data[COINS], body.payment.cashP)
+    else:
+        require(data.get("coins", 0) >= q["priceP"], rule_codes.INSUFFICIENT_COINS, "발급 비용이 부족합니다.")
+        data[COINS] = pay_cost(data[COINS], q["priceP"])
+    permit = {
+        "instanceId": str(uuid4()),
+        "itemId": PERMIT_ITEM,
+        "playerId": player["id"],
+        "cityId": q["cityId"],
+        "issuerId": guard,
+        "issuedAt": now,
+        "expiresAt": now + q["validitySeconds"],
+    }
+    data.setdefault("travelerPermits", []).append(permit)
+    rid = str(body.requestId)
+    records = data.setdefault("travelerPermitPurchases", {})
+    require(rid not in records, rule_codes.IDEMPOTENCY_CONFLICT, "이미 사용된 발급 요청입니다.")
+    purchase = dict(
+        guardCenterId=guard,
+        policyVersion=body.policyVersion,
+        priceP=body.priceP,
+        quotedExpiresAt=body.quotedExpiresAt,
+    )
+    if body.payment:
+        purchase["payment"] = body.payment.model_dump()
+    receipt = dict(requestId=rid, permit=permit, **purchase)
+    records[rid] = dict(request=purchase, receipt=receipt)
+    return {"permit": permit, "receipt": receipt}
+
+
+def execute(token, maps, body, kind, guard=None):
+    rid = str(body.requestId)
+    digest = digest256(f"{kind}:{guard}:{body.model_dump_json()}".encode()).hexdigest()
+    with connect() as db:
+        session, player, _ = lock_roster(db, token)
+        pid, data = player["id"], player["data"]
+        prior = previous_command(db, pid, rid, digest)
+        if prior:
+            return prior[RESULT]
+        require(
+            data.get("version") == body.expectedVersion, rule_codes.STALE_STATE, "플레이어 버전을 확인하세요."
+        )
+        field = source(db, player, maps)
+        channels = {player["channel"]: field["name"]}
+        if kind == world_commands.TRANSITION:
+            require(not data.get("partyId"), rule_codes.PARTY_LEAVE_REQUIRED, "파티를 먼저 탈퇴하세요.")
+            gate = next((g for g in field["connections"] if g["id"] == body.connectionId), None)
+            require(
+                gate and data["position"] == {"column": gate["column"], "row": gate["row"]},
+                rule_codes.INVALID_CONNECTION,
+                "해당 웨이포인트 위에서 이동하세요.",
+            )
+            dest = gate["target"]
+            require(
+                data.get("achievementSeasonId") == "initial" and dest in INITIAL_MAPS,
+                rule_codes.STORY_MAP_LOCKED,
+                "해당 시즌에서 이용할 수 없는 맵입니다.",
+                403,
+            )
+            channels[dest] = dest
+        rows = db.execute(
+            """SELECT c.id,c.data,d.map_definition_id FROM game.channels c
+            JOIN game.channel_directory d ON d.channel_id=c.id WHERE c.id=ANY(%s) ORDER BY c.id FOR UPDATE OF c""",
+            (list(channels),),
+        ).fetchall()
+        require(
+            len(rows) == len(channels)
+            and all(
+                r["data"].get("status") == game_states.CHANNEL_OPEN
+                and r["data"].get("mapDefinitionId") == r["map_definition_id"] == channels[r["id"]]
+                for r in rows
+            ),
+            rule_codes.CHANNEL_CLOSED,
+            "출발 또는 도착 채널을 확인하세요.",
+        )
+        now = database_time(db)
+        from app.postgres_game_recovery import settle, sync_town
+
+        settle(player, maps, now)
+        if kind == world_commands.TRANSITION:
+            from app.postgres_game_population import check_seat
+
+            check_seat(db, dest, now)
+            target = maps[dest]
+            if target.get("town"):
+                require(
+                    admitted(player, dest, now, maps),
+                    rule_codes.CITY_ENTRY_PERMIT_REQUIRED,
+                    "시민권 또는 여행자증명서가 필요합니다.",
+                    403,
+                )
+            arrival = waypoint_arrival(field["view"], gate, target["view"])
+            data.pop("spectatorResult", None)
+            data.pop("spectatedBattleId", None)
+            data.update(position=arrival, lastPosition=arrival, lastMapId=dest, movedAt=now)
+            data.pop("scoutingRepeatHistory", None)
+            enter_channel(player, dest)
+            result = {"mapId": dest, "position": arrival}
+        elif kind == world_commands.PERMIT:
+            result = issue(player, field, maps, guard, body, now)
+        else:
+            result = story.act(db, player, field, body, now, maps)
+        sync_town(data, maps, now)
+        advance_player(player)
+        save_travel(db, player)
+        result["state"] = snapshot(db, session, player)
+        result.update(
+            ok=True,
+            kind=kind,
+            requestId=rid,
+            version=data["version"],
+            epoch=player["epoch"],
+            cursor=player["head"],
+        )
+        record_command(db, pid, rid, digest, result, now)
+        append_state(db, player, result["state"], now)
+        return result

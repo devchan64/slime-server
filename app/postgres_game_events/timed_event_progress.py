@@ -1,4 +1,6 @@
 """기간 의뢰의 수령·납품 전이. 호출자가 인증·잠금·시설 접근·저장을 담당한다."""
+from slime_core.player import advance_version
+from slime_core.rewards import COINS, apply_currency_reward
 from copy import deepcopy
 from .facility_access import CITIZENSHIP_TIME_ADAPTER, require_facility_citizenship
 from .content import NPC_DEFINITION_CATALOG
@@ -52,10 +54,10 @@ def process_timed_event_action(current_player_data, current_player_identifier, c
                 current_material_inventory[current_material_identifier] = current_remaining_quantity
             else:
                 del current_material_inventory[current_material_identifier]
-        current_updated_player['coins'] += current_event_definition.reward.moneyP
+        current_updated_player[COINS] = apply_currency_reward(current_updated_player[COINS], current_event_definition.reward.moneyP)
         current_progress_record = TimedEventProgress.model_validate(current_progress_record.model_dump() | dict(
             completedAt=current_validated_timestamp, consumedMaterials=current_required_materials, coinsGranted=current_event_definition.reward.moneyP))
     current_updated_player.setdefault('timedEvents', {})[current_offer_identifier] = current_progress_record.model_dump()
-    current_updated_player['version'] += 1
+    advance_version(current_updated_player)
     current_player_data.update(current_updated_player)
     return current_progress_record.model_dump()

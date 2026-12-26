@@ -10,6 +10,24 @@
 
 신규 설치는 [빠른 시작](#빠른-시작)부터 진행한다. 아래 원장 검사와 발행은 샘플 실행에 필요하지 않다. Python 모듈 예시는 저장소 루트에서 의존성을 설치한 가상환경을 활성화하고 실행한다.
 
+## 서버 코드를 처음 읽을 때
+
+한 요청의 정상 처리와 재시도를 함께 따라간다. SQLite 샘플은 PostgreSQL 연결이나 별도 저장소 없이 실행된다.
+
+| 확인할 동작 | 처음 읽을 함수 | 저장과 실패 처리 |
+|---|---|---|
+| SQLite 탐사 | `app/community_world.py`의 `submit_exploration`, `settle_next_exploration` | 접수 시 보상액을 고정한다. worker가 영수증과 잔고를 함께 정산한다. |
+| PostgreSQL 이동 | `app/application/field_move.py`의 `move_player` | 세션과 플레이어를 잠근 다음 영수증을 확인한다. 새 요청만 채널을 잠그고 이동 비용과 조우를 처리한다. |
+| 전투 | `app/application/encounters.py`의 `execute`, `app/application/battle_turn.py`의 `perform` | 명령 종류에 따라 플레이어 또는 전투 버전을 확인한다. 자동전투도 같은 턴 처리 규칙을 사용한다. |
+| 조회와 복구 | `app/application/player_view.py`의 `snapshot`, `app/application/save_slots.py`의 `lock_approved_restore_payload` | 공개 상태와 복구 자료는 별도로 만든다. 승인된 복구 자료를 잠그는 함수는 재산을 변경하지 않는다. |
+| 주기 작업 | `app/postgres_worker.py`의 `run`, `app/application/worker_jobs.py`의 `advance_channel` | 선점한 작업의 임대와 채널 버전을 확인한다. 실패하면 해당 트랜잭션만 되돌린다. |
+
+공통 계산은 표준 라이브러리와 `slime_core/`만 사용한다. HP와 능력치의 원본은 0.01 단위이며 정수 프로필의 초기 HP는 `starting_health`로 계산한다. `app/application/`은 처리 순서를 정하고 `app/repositories/`는 호출자가 연 연결을 사용한다. 같은 명령의 상태·영수증·이벤트를 따로 커밋하지 않는다.
+
+재전송 규칙을 변경할 때는 요청 필드 순서와 기본값 생략 여부를 먼저 확인한다. 이동과 전투는 저장한 응답을 돌려준다. 파티와 관전은 같은 요청인지 확인한 뒤 최신 상태를 조회한다. 대리 사냥은 일반 명령이 정리된 뒤에도 별도 영수증을 조회한다.
+
+`python -m unittest discover -s tests`로 SQLite와 의존 방향을 검사한다. 함수 안에서 가져온 모듈도 순환 검사에 포함된다. Docker가 있으면 `bash scripts/test_postgres.sh`로 임시 PostgreSQL에서 권한, 중복 요청, 동시 실행과 롤백을 검증한다.
+
 ## 게임 데이터
 
 SQLite 샘플은 계속 `config/community-*.yaml`을 사용한다. `ledger/`에는 도시, 아이템, 몬스터, 스킬 등 게임 원장의 이관본이 있다. 아직 SQLite 샘플에 이 데이터를 자동 적용하지 않는다.

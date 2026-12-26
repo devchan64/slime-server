@@ -1,10 +1,13 @@
 """실시간 연결이 유지된 전투만 한 번에 한 행동씩 진행한다."""
+from slime_core import game_states
 import logging
 
 from app.rule_errors import RuleError
 from app.channel_jobs import database_time
 from app.postgres_game_combat import FORMAT, compatible_battle, clear_previous_guard, player_auto_step
-from app.postgres_game_encounter import Action, perform, persist_battle, publish, stop_auto
+from app.battle_commands import Action
+from app.application.player_events import publish
+from app.application.battle_turn import perform, persist_battle, stop_auto
 
 
 AUTO_BATCH = 32
@@ -35,7 +38,7 @@ def advance(db, fields, row, *, cancel=False):
     if (not isinstance(auto, dict) or not isinstance(auto.get("nextAt"), (int, float))
             or not isinstance(auto.get("connection"), str) or type(auto.get("generation")) is not int
             or auto["nextAt"] > now or battle["version"] != row["version"]
-            or battle["status"] != "ACTIVE" or battle["format"] != FORMAT
+            or battle["status"] != game_states.BATTLE_ACTIVE or battle["format"] != FORMAT
             or battle["participants"] != [player["id"]] or battle["id"] != row["id"]):
         return False
     live = db.execute("""SELECT 1 FROM game.live_auto_connections
@@ -43,7 +46,7 @@ def advance(db, fields, row, *, cancel=False):
         (player["id"], auto["generation"], auto["connection"])).fetchone()
     outcome = None
     if (cancel or not live or player["active"] or not field or field["name"] != battle["mapId"]
-            or world.get("status") != "OPEN"):
+            or world.get("status") != game_states.CHANNEL_OPEN):
         stop_auto(battle)
     else:
         clear_previous_guard(battle)

@@ -1,0 +1,72 @@
+"""전투 참가자 사본을 기준으로 분배하고 계정·길드 원장을 함께 기록한다."""
+
+from collections import Counter
+from secrets import randbelow
+
+from app import rule_codes
+from app.postgres_game_party_reward_distribution import (
+    AcquiredMaterialReward,
+    RewardParticipant,
+    create_reward_snapshot,
+)
+from app.postgres_game_party_reward_ledger import (
+    deposit_supporter_rewards,
+    store_reward_settlement,
+)
+from app.postgres_game_party_reward_report import build_party_reward_report
+from app.repositories.reward_deposits import deposit_guild_support_rewards
+from app.rule_errors import require
+from slime_core import game_states
+
+
+def reward_snapshot(battle, loans):
+    from app.loan_formation import source_kind
+
+    pid = battle["participants"][0]
+    leader = RewardParticipant(participant_id=pid, recipient_kind="account", recipient_id=pid)
+    others = []
+    for loan in loans:
+        guild = source_kind(loan) == game_states.LOAN_GUILD
+        others.append(
+            RewardParticipant(
+                participant_id="loan:" + loan["id"],
+                recipient_kind="guild" if guild else "account",
+                recipient_id=loan["snapshot"]["guildSource"]["guildId"]
+                if guild
+                else loan["source_player_id"],
+            )
+        )
+    return create_reward_snapshot(battle["id"], leader, tuple(others))
+
+
+def distribute(db, battle, result):
+    pid = battle["participants"][0]
+    ids = [u["id"][5:] for u in battle["units"] if u["side"] == "ally" and u["id"].startswith("loan:")]
+    if not ids:
+        return
+    loans = db.execute(
+        """SELECT * FROM game.player_loans WHERE id=ANY(%s) AND borrower_account_id=%s
+        AND health_state->>'battleId'=%s ORDER BY id FOR UPDATE""",
+        (ids, pid, battle["id"]),
+    ).fetchall()
+    require(len(loans) == len(ids), rule_codes.INVALID_BATTLE, "대여 계약과 전투를 확인하세요.")
+    plan = reward_snapshot(battle, loans)
+    # 이전 공개 서버의 진행 중 전투는 저장된 배정표가 없다.
+    require(
+        battle.get("partyRewardSnapshot", plan.model_dump(mode="json")) == plan.model_dump(mode="json"),
+        rule_codes.INVALID_BATTLE,
+        "대여 보상 귀속이 변경되었습니다.",
+    )
+    items = result["materials"]
+    acquired = tuple(
+        AcquiredMaterialReward(
+            acquisition_id="retained:" + m["materialId"], material_id=m["materialId"], quantity=m["quantity"]
+        )
+        for m in sorted(items, key=lambda m: m["materialId"])
+    )
+    settlement = store_reward_settlement(db, plan, acquired, sample_random_index=randbelow)
+    deposit_guild_support_rewards(db, settlement)
+    deposit_supporter_rewards(db, settlement)
+    mine = Counter(a.material_id for a in settlement.individual_allocations if a.participant_id == pid)
+    result["materials"] = [dict(materialId=k, quantity=v) for k, v in sorted(mine.items())]
+    result["rewardDistribution"] = build_party_reward_report(battle, settlement, items)

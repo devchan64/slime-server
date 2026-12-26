@@ -1,4 +1,11 @@
 """가람편 발행본의 현재 단계와 서버가 승인한 사건만 저장한다."""
+from app.story_playback import (
+    release as release,
+    current as current,
+)
+from slime_core.vitality import maximum_health
+from app import rule_codes
+from slime_core import game_states
 
 from uuid import uuid4
 
@@ -17,16 +24,14 @@ from app.story_engine import (
     project_story_step,
     start_story_playback,
 )
-from app.story_continuation import restore_progress
 from app.story_engine.player import FINISH_INSPECTION
-from app.story_live import LiveRelease
 from app.story_release import SPEAKERS, portraits, story_root
 from slime_core.battle_spawn_positions import select_battle_positions
 from slime_core.health_precision import read_health_hundredths
 
 INSPECT = "inspect"
 COLLECTED = "collected"
-INVALID_TARGET = "INVALID_TARGET"
+INVALID_TARGET = rule_codes.INVALID_TARGET
 APPROVED = "approved"
 EVIDENCE = "evidence"
 FINDINGS = "findings"
@@ -34,7 +39,6 @@ FIXED_BATTLEFIELD = "battlefieldId"
 ENTRY_LABEL = "entryLabel"
 ENTRY_REGION = "entryRegion"
 STORY_POSITION = "STORY_POSITION"
-release = LiveRelease()
 
 
 def image_url(asset, doc):
@@ -59,19 +63,6 @@ def opening():
         )
         state = advance_story_playback(graph, state, request_id=state.current_request_id, event="shown")
     return {"hash": graph.digest, "frames": frames}
-
-
-def current(data, snapshot=None):
-    doc, graphs = snapshot or release()
-    saved = data.get("garamPlayback")
-    scene = saved["sceneId"] if saved else "opening"
-    graph = graphs[scene]
-    state = (
-        restore_progress(saved, graph, (doc, graphs))
-        if saved
-        else start_story_playback(graph, "opening", facts={"openingPending": True})
-    )
-    return scene, graph, state, doc["scenes"][scene].get("bindings", {})
 
 
 def required_region(step, state, bindings, header):
@@ -164,7 +155,7 @@ def story_combat_power(data):
     unit = {"equipment": data.get("equipmentLoadout") or {"slots": {}}}
     capture_tactics(unit, data)
     attack, defense = player_stats(data)
-    maximum = 5 + 5 * read_attribute_hundredths(data, "body") // 100
+    maximum = maximum_health(read_attribute_hundredths(data, "body"))
     return maximum + 2 * attack + 3 * defense + 2 * unit["maxAp"]
 
 
@@ -308,7 +299,7 @@ def begin_battle(db, player, field, scene, state, encounter, now, fields):
     data = player["data"]
     require(
         not data.get("partyId") and not data.get("requiresStartSpawn") and read_health_hundredths(data) > 0,
-        "INVALID_PARTICIPANT",
+        rule_codes.INVALID_PARTICIPANT,
         "전투 가능한 1인 캐릭터가 필요합니다.",
     )
     board = story_battlefield(field, encounter)
@@ -352,7 +343,7 @@ def begin_battle(db, player, field, scene, state, encounter, now, fields):
     battle = {
         "id": bid,
         "format": FORMAT,
-        "status": "ACTIVE",
+        "status": game_states.BATTLE_ACTIVE,
         "version": 0,
         "turnId": 1,
         "participants": [player["id"]],
@@ -375,24 +366,24 @@ def begin_battle(db, player, field, scene, state, encounter, now, fields):
     )
     data.pop("spectatorResult", None)
     data.pop("spectatedBattleId", None)
-    data.update(mode="IN_BATTLE", battleId=bid)
+    data.update(mode=game_states.PLAYER_IN_BATTLE, battleId=bid)
     return {"battleId": bid}
 
 
 def act(db, player, field, body, now, fields=None):
     data = player["data"]
-    require(data.get("achievementSeasonId") == "initial", "STORY_LOCKED", "가람편 캐릭터가 필요합니다.")
+    require(data.get("achievementSeasonId") == "initial", rule_codes.STORY_LOCKED, "가람편 캐릭터가 필요합니다.")
     projected = view(data)
     require(
         projected.get("requestId") and projected["status"] != "COMPLETED",
-        "STORY_UNAVAILABLE",
+        rule_codes.STORY_UNAVAILABLE,
         "실행 단계를 확인하세요.",
     )
-    scene, graph, state, bindings = current(data)
+    scene, graph, state, bindings = current(data, release())
     step = graph.steps[state.step_id]
     if body.stepRequestId is not None:
         require(
-            body.stepRequestId == state.current_request_id, "STALE_STATE", "현재 이야기 단계를 확인하세요."
+            body.stepRequestId == state.current_request_id, rule_codes.STALE_STATE, "현재 이야기 단계를 확인하세요."
         )
     region = projected.get("region")
     if region:
@@ -410,7 +401,7 @@ def act(db, player, field, body, now, fields=None):
     if (scene, state.step_id) in story_depot.ROUTES:
         require(data.get("lastMapId") == field["name"], STORY_POSITION, "창고 입구를 확인하세요.")
     if step["op"] == "choice":
-        require(action in {o["id"] for o in step["options"]}, "INVALID_CHOICE", "선택지를 확인하세요.")
+        require(action in {o["id"] for o in step["options"]}, rule_codes.INVALID_CHOICE, "선택지를 확인하세요.")
         advance(data, "choice", action)
     elif step["op"] == INSPECT:
         saved = data["garamPlayback"]
@@ -425,7 +416,7 @@ def act(db, player, field, body, now, fields=None):
         saved[FINDINGS] = {**findings, action: finding}
         return {"finding": finding}
     else:
-        require(action == projected["action"], "INVALID_ACTION", "현재 단계에 허용된 행동이 아닙니다.")
+        require(action == projected["action"], rule_codes.INVALID_ACTION, "현재 단계에 허용된 행동이 아닙니다.")
         if step["op"] == "battle":
             return begin_battle(
                 db, player, field, scene, state, bindings["encounters"][step["encounter"]], now, fields or {}
@@ -436,17 +427,17 @@ def act(db, player, field, body, now, fields=None):
 
 
 def finish_story_battle(data, battle, outcome, now):
-    scene, graph, state, bindings = current(data)
+    scene, graph, state, bindings = current(data, release())
     require(
         scene == battle["storySceneId"] and state.current_request_id == battle["storyRequest"],
-        "STORY_CHANGED",
+        rule_codes.STORY_CHANGED,
         "전투와 이야기 진행 상태가 다릅니다.",
     )
     encounter = bindings["encounters"][graph.steps[state.step_id]["encounter"]]
-    advance(data, "battle", {"WIN": "victory", "LOSE": "defeat", "SURRENDER": "escape"}[outcome])
+    advance(data, "battle", {game_states.BATTLE_WIN: "victory", game_states.BATTLE_LOSS: "defeat", game_states.BATTLE_SURRENDER: "escape"}[outcome])
     pos = encounter["returnPosition"]
     data.update(
-        mode="FIELD",
+        mode=game_states.PLAYER_FIELD,
         battleId=None,
         position=pos,
         lastPosition=pos,
@@ -456,6 +447,6 @@ def finish_story_battle(data, battle, outcome, now):
                     "xp": 0, "coins": 0, "materials": []},
     )
     attach_final_action(data["lastResult"], battle, outcome)
-    if outcome == "LOSE":
+    if outcome == game_states.BATTLE_LOSS:
         data.update(healthRecoveryPending=True, soloRecoveryAt=now)
     battle.update(status="FINISHED", result=outcome, finishedAt=now)

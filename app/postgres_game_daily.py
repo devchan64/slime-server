@@ -1,10 +1,11 @@
 """캐릭터별 일일 로그인 보상. 호출자는 플레이어 잠금·트랜잭션을 소유한다."""
+from slime_core import game_states
 from copy import deepcopy
 from datetime import datetime
 from zoneinfo import ZoneInfo
 import math
 import time
-from app.postgres_game_achievements import CATALOG
+from app.achievement_catalog import CATALOG
 from app.postgres_game_progression import grant_cp, validate_cp
 
 SEASON_LOGIN_ACHIEVEMENT_ID = 'seasonal_daily_login'
@@ -18,9 +19,9 @@ def season_login_date(current_server_time):
 
 
 def season_login_active(current_player_data):
-    from app.postgres_game_costumes import policy
+    from app.costume_policy import policy
     return bool(current_player_data.get('name') and current_player_data.get('achievementSeasonId')
-                and current_player_data.get("playMode") == "WORLD_STORY" and policy()[0]["serviceStatus"] == "OPEN")
+                and current_player_data.get("playMode") == "WORLD_STORY" and policy()[0]["serviceStatus"] == game_states.SERIES_OPEN)
 
 
 def daily_login_receipt(current_player_data, current_reward_date):

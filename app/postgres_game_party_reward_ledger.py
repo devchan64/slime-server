@@ -59,7 +59,7 @@ def deposit_supporter_rewards(
     """저장된 분배 중 유저 지원자의 몫만 소유 계정 보관함에 입고한다."""
     from collections import Counter
     from hashlib import sha256
-    from app.postgres_game_rewards import deposit_account_reward
+    from app.repositories.reward_deposits import deposit_account_reward
 
     stored_settlement_row = database_connection.execute(
         "SELECT result FROM game.party_reward_settlements WHERE battle_id=%s",

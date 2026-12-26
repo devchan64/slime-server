@@ -1,4 +1,8 @@
 """플레이어와 대여 동료의 전투 시작 AP와 장착 스킬을 고정한다."""
+from app.guard_links import (
+    adjacent as adjacent,
+    release_broken_links as release_broken_links,
+)
 
 from fractions import Fraction
 from typing import Annotated, Literal
@@ -123,15 +127,6 @@ def heal(unit, amount):
     unit.update(hp=(hp + 99) // 100, hpOffset=(-hp) % 100)
 
 
-def adjacent(battle, actor, target):
-    a, b = actor["position"], target["position"]
-    heights = battle["battlefield"]["elevations"]
-    return (
-        distance(point(a), point(b)) == 1
-        and abs(heights[a["row"]][a["column"]] - heights[b["row"]][b["column"]]) <= 1
-    )
-
-
 def hit_target(battle, target):
     guard = target.get("protectedById")
     if guard:
@@ -214,17 +209,6 @@ def push_destination(battle, actor, target, intended):
             break
         position = step
     return position
-
-
-def release_broken_links(battle):
-    for guard in battle["units"]:
-        if not guard.get("protectingId"):
-            continue
-        ward = next((u for u in battle["units"] if u["id"] == guard["protectingId"]), None)
-        if not ward or not guard["hp"] or not ward["hp"] or not adjacent(battle, guard, ward):
-            guard.pop("protectingId")
-            if ward and ward.get("protectedById") == guard["id"]:
-                ward.pop("protectedById")
 
 
 def recover_ap(unit, battle=None):

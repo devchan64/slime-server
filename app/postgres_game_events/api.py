@@ -1,4 +1,5 @@
 """방문한 NPC, 플레이어 소유권과 저장 버전을 한 트랜잭션에서 검사한다."""
+from app import rule_codes
 from contextlib import contextmanager
 from typing import Annotated, Literal
 from uuid import UUID
@@ -11,10 +12,12 @@ from app import postgres_game_story, story_confirmations
 from app.db import connect
 from app.postgres_game_achievements import prepare
 from app.postgres_game_city import facilities, visit
-from app.postgres_game_costumes import policy
-from app.postgres_game_encounter import publish
+from app.application.costumes import policy
+from app.application.player_events import publish
 from app.postgres_game_items import Version
-from app.postgres_game_players import access_token, lock_roster, snapshot
+from app.postgres_game_players import access_token
+from app.application.player_view import snapshot
+from app.application.sessions import lock_roster
 from app.rule_errors import require, RuleError
 from .content import NPC_DEFINITION_CATALOG
 from .guild_training import GUILD_TRAINING_DEFINITION, process_guild_training
@@ -50,16 +53,16 @@ def locked(token, timed=False):
         data = player["data"]
         if timed:
             require(data.get("playMode") == "WORLD_STORY" and policy()[0]["serviceStatus"] == "OPEN",
-                    "INVALID_STATE", "기간 의뢰는 오픈월드에서만 이용할 수 있습니다.", 403)
+                    rule_codes.INVALID_STATE, "기간 의뢰는 오픈월드에서만 이용할 수 있습니다.", 403)
         try:
             yield db, session, player, database_time(db)
         except ValueError as exc:
-            raise RuleError("QUEST_ACTION_REJECTED", "의뢰 조건과 위치, 의뢰 기한 및 재료를 확인하세요.") from exc
+            raise RuleError(rule_codes.QUEST_ACTION_REJECTED, "의뢰 조건과 위치, 의뢰 기한 및 재료를 확인하세요.") from exc
 
 
 def npc_visit(db, fields, player, key):
     npc = NPC_DEFINITION_CATALOG.npcs.get(key)
-    require(npc, "QUEST_ACTION_REJECTED", "등록된 NPC를 확인하세요.", 404)
+    require(npc, rule_codes.QUEST_ACTION_REJECTED, "등록된 NPC를 확인하세요.", 404)
     visit(db, fields, player, npc.facilityId, facilities()[npc.facilityId]["kind"])
     return npc
 
@@ -70,7 +73,7 @@ def capacity(player, now):
 
 
 def city_names(fields, city):
-    require(city in fields, "WORLD_UNAVAILABLE", "도시 맵을 확인하세요.", 503)
+    require(city in fields, rule_codes.WORLD_UNAVAILABLE, "도시 맵을 확인하세요.", 503)
     return fields[city]["worldV2"]["nameTranslations"]
 
 
@@ -151,7 +154,7 @@ def update(key, action, body, token, fields, timed=False, language="ko"):
                 process_main_event(data, pid, key, body.npcId, citizens, now, complete_event_requested=action == "complete")
             entry = next(r for r in project_event_journal(data, pid) if r["eventId"] == key)
         if data["version"] != before:
-            require(body.expectedVersion == before, "STATE_CHANGED", "플레이어 버전을 확인하세요.")
+            require(body.expectedVersion == before, rule_codes.STATE_CHANGED, "플레이어 버전을 확인하세요.")
             data.update(version=before, lastUserActivityAt=now)
             publish(db, session, player, now)
         return dict(entry=entry, state=snapshot(db, session, player))
@@ -190,12 +193,12 @@ def cancel(rid: UUID, body: Version, token: Token):
     with locked(token) as (db, session, player, now):
         data = player["data"]
         require(data["mode"] == "FIELD" and not data.get("battleId") and not player["active"],
-                "INVALID_STATE", "필드에서 임무를 취소하세요.")
+                rule_codes.INVALID_STATE, "필드에서 임무를 취소하세요.")
         row = read_refining_mission_records(data, player["id"]).get(str(rid))
-        require(row, "QUEST_ACTION_REJECTED", "정제 임무를 찾을 수 없습니다.", 404)
+        require(row, rule_codes.QUEST_ACTION_REJECTED, "정제 임무를 찾을 수 없습니다.", 404)
         if row["status"] != "CANCELLED":
-            require(row["status"] == "ACTIVE" and now >= row["acceptedAt"], "QUEST_ACTION_REJECTED", "진행 중인 임무를 확인하세요.")
-            require(body.expectedVersion == data["version"], "STATE_CHANGED", "플레이어 버전을 확인하세요.")
+            require(row["status"] == "ACTIVE" and now >= row["acceptedAt"], rule_codes.QUEST_ACTION_REJECTED, "진행 중인 임무를 확인하세요.")
+            require(body.expectedVersion == data["version"], rule_codes.STATE_CHANGED, "플레이어 버전을 확인하세요.")
             row.update(status="CANCELLED", cancelledAt=now)
             data["lastUserActivityAt"] = now
             publish(db, session, player, now)

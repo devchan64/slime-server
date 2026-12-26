@@ -1,0 +1,394 @@
+"""캐릭터 생성·월드 전이와 접속 회복을 플레이어 잠금 아래 처리한다."""
+
+import calendar
+import json
+from datetime import datetime
+from functools import lru_cache
+from hashlib import sha256
+from uuid import uuid4
+from zoneinfo import ZoneInfo
+
+from psycopg.types.json import Jsonb
+
+from app import rule_codes, world_commands
+from app.application.player_events import publish
+from app.application.receipts import RESULT, previous_command
+from app.application.sessions import lock_session, selected_roster
+from app.application.travel import admitted
+from app.channel_jobs import database_time
+from app.content_release import collect
+from app.db import connect
+from app.postgres_game_inventory import catalog, history, refresh
+from app.postgres_game_maps import safe_start_position
+from app.postgres_game_population import check_seat
+from app.postgres_game_progression import allocate, grow_skill
+from app.postgres_game_recovery import first_aid, rest, settle, sync_town
+from app.postgres_game_world import point
+from app.repositories.commands import record_command
+from app.rule_errors import require
+from slime_core import game_states
+from slime_core.field_points import grant_login_points, recover
+from slime_core.player_precision import ATTRIBUTE_PRECISION_POLICY_VERSION
+from slime_core.vitality import starting_health
+
+SEOUL = ZoneInfo("Asia/Seoul")
+
+
+@lru_cache(maxsize=1)
+def initial():
+    profile = json.loads(collect()["deploy/initial-player.json"])
+    rules = catalog()
+    if (
+        not set(profile["skills"]) <= rules["skillIndex"]["includes"]["skills"].keys()
+        or not set(profile["battleSkillLoadout"]) <= profile["skills"].keys()
+        or any(rules["craft"][key]["slot"] != slot for slot, key in profile["equipment"].items())
+    ):
+        raise ValueError("시작 스킬과 장비를 확인하세요.")
+    return profile
+
+
+def daily_points(data, now):
+    recover(data, now)
+    if data.get(game_states.PLAY_MODE) == game_states.WORLD_STORY:
+        from app.postgres_game_daily import grant_season_login
+
+        grant_season_login(data, now)
+    day = datetime.fromtimestamp(now, SEOUL).date().isoformat()
+    grant_login_points(data, day, now)
+
+
+def create(db, pid, body, fields, now):
+    profile = initial()
+    name = profile["startMapId"]
+    pos = profile["startPosition"]
+    field = fields.get(name)
+    require(body.expectedVersion == 0, rule_codes.STALE_STATE, "생성 버전을 확인하세요.")
+    require(field and point(pos) in field["cells"], rule_codes.WORLD_UNAVAILABLE, "시작 맵을 확인하세요.")
+    row = db.execute(
+        """SELECT c.id FROM game.channels c JOIN game.channel_directory d ON d.channel_id=c.id
+        WHERE d.map_definition_id=%s AND c.data->>'mapDefinitionId'=d.map_definition_id
+          AND c.data->>'status'='OPEN' ORDER BY c.id LIMIT 1 FOR UPDATE OF c""",
+        (name,),
+    ).fetchone()
+    require(row, rule_codes.WORLD_UNAVAILABLE, "시작 채널을 초기화하세요.")
+    start = datetime.fromtimestamp(now, SEOUL)
+    end = start.replace(
+        year=start.year + 1, day=min(start.day, calendar.monthrange(start.year + 1, start.month)[1])
+    )
+    attrs = profile["attributes"]
+    data = dict(
+        name=body.nickname,
+        version=0,
+        mode=game_states.PLAYER_LOBBY,
+        achievementSeasonId="initial",
+        attributes=attrs,
+        attributeGrowthBaselines=attrs,
+        attributePrecisionPolicyVersion=ATTRIBUTE_PRECISION_POLICY_VERSION,
+        attributeFractionHundredths=dict.fromkeys(attrs, 0),
+        skills=profile["skills"],
+        skillGrowthBaselines=profile["skills"],
+        battleSkillLoadout=profile["battleSkillLoadout"],
+        cp=profile["cp"],
+        cpGeneral=profile["cp"],
+        cpSeasonal=0,
+        cpLedger=[],
+        sp=profile["sp"],
+        spLedger=[],
+        xp=0,
+        coins=profile["coins"],
+        hp=starting_health(attrs["body"]),
+        healthRecoveryPending=False,
+        achievements={},
+        seasonalAchievements={},
+        seasonTransitions=[],
+        storyProloguePending=True,
+        position=pos,
+        lastPosition=pos,
+        lastMapId=name,
+        fieldFacing="row_positive",
+        battleId=None,
+        partyId=None,
+        requiresStartSpawn=True,
+        initialSpawnPending=True,
+        movedAt=0,
+        citizenships=[
+            dict(
+                playerId=pid,
+                cityId=profile["citizenshipCityId"],
+                source="initial",
+                startsAt=now,
+                expiresAt=end.timestamp(),
+            )
+        ],
+    )
+    from app.application.costumes import policy
+
+    costumes = policy()[1]
+    key = profile["costumeId"]
+    require(key == costumes["defaultCostumeId"], rule_codes.INVALID_STATE, "기본 의상 설정을 확인하세요.")
+    spec = costumes["costumes"][key]
+    data["costumeAppearance"] = dict(
+        costumeId=key,
+        costumeVersion=spec["version"],
+        designId=spec["designId"],
+        designVersion=spec["designVersion"],
+    )
+    daily_points(data, now)
+    player = db.execute(
+        """INSERT INTO game.players(id,channel,data,seen) VALUES (%s,%s,%s,%s)
+        ON CONFLICT DO NOTHING RETURNING id,channel,data,active,head,epoch""",
+        (pid, row["id"], Jsonb(data), now),
+    ).fetchone()
+    require(player, rule_codes.PLAYER_EXISTS, "이 계정에는 이미 플레이어가 있습니다.")
+    for slot, key in profile["equipment"].items():
+        spec = catalog()["craft"][key]
+        source = ("starter-longsword:" if slot == "main_hand" else f"starter-{slot}:") + pid
+        item = db.execute(
+            """INSERT INTO game.equipment_instances(id,owner_player_id,definition_id,
+            definition_version,definition_snapshot,current_durability,max_durability,created_at,
+            origin_contract_id,equipped_slot) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING *""",
+            (
+                str(uuid4()),
+                pid,
+                key,
+                spec["version"],
+                Jsonb(spec),
+                spec["maxDurability"],
+                spec["maxDurability"],
+                now,
+                source,
+                slot,
+            ),
+        ).fetchone()
+        history(db, item, "ACQUIRED", source, now)
+    refresh(db, player)
+    return player
+
+
+ENTER_WORLD = world_commands.ENTER
+
+
+def recover_tower_position(data, field):
+    """기존 결계탑 중심 저장만 복구하고 정상 위치와 도시 시작점은 보존한다."""
+    if field.get("town") or data.get("position") != field["spawn"]["startPoint"]:
+        return
+    start = data["position"]
+    if (start["column"], start["row"]) not in field["cells"]:
+        position = safe_start_position(field)
+        data.update(position=position, lastPosition=position.copy())
+
+
+def transition(db, player, kind, body, fields, now):
+    data = player["data"]
+    require(
+        not player["active"] and not data.get("battleId"),
+        rule_codes.PLAYER_BUSY,
+        "전투나 기존 접속을 확인하세요.",
+    )
+    require(body.expectedVersion == data["version"], rule_codes.STALE_STATE, "플레이어 버전을 확인하세요.")
+    if kind == world_commands.SUBSTITUTE_HUNT:
+        from app.postgres_game_hunting import hunt
+
+        return hunt(data, body.encounterId, now, str(body.requestId))
+    if kind == world_commands.COSTUME:
+        from app.application.costumes import equip
+
+        return equip(db, player, body.costumeId)
+    if kind in (world_commands.EXPLORE, world_commands.SCOUT):
+        from app.postgres_game_observation import observe
+
+        return observe(db, player, fields, body, now, kind)
+    if kind in (world_commands.REST_START, world_commands.REST_STOP):
+        return rest(db, player, fields, now, kind == world_commands.REST_START)
+    if kind == world_commands.FIRST_AID:
+        from app.postgres_game_observation import skill_location
+
+        skill_location(db, player, fields)
+        return first_aid(data, body.batchId)
+    if kind == world_commands.ALLOCATE:
+        return allocate(data, body.attribute)
+    if kind == world_commands.GROW_SKILL:
+        return grow_skill(data, body.skill)
+    if kind in (world_commands.AWAY, world_commands.RESUME):
+        require(
+            data["mode"]
+            == (game_states.PLAYER_FIELD if kind == world_commands.AWAY else game_states.PLAYER_AWAY)
+            and not data.get("fieldRestStartedAt"),
+            rule_codes.INVALID_STATE,
+            "필드 상태를 확인하세요.",
+        )
+        data["mode"] = game_states.PLAYER_AWAY if kind == world_commands.AWAY else game_states.PLAYER_FIELD
+        return
+    require(
+        data["mode"] in (game_states.PLAYER_LOBBY, game_states.PLAYER_FIELD),
+        rule_codes.INVALID_STATE,
+        "입장 상태를 확인하세요.",
+    )
+    destination = player["channel"]
+    if kind == world_commands.CHANNEL_JOIN:
+        require(
+            data["mode"] == game_states.PLAYER_FIELD
+            and not data.get("partyId")
+            and not data.get("fieldRestStartedAt"),
+            rule_codes.INVALID_STATE,
+            "필드에서 파티와 휴식 상태를 확인하세요.",
+        )
+        found = db.execute(
+            """SELECT channel_id FROM game.channel_directory WHERE channel_id=%s OR address=%s""",
+            (body.channelId, body.address),
+        ).fetchone()
+        require(found, rule_codes.NOT_FOUND, "채널을 확인하세요.", 404)
+        destination = found["channel_id"]
+    rows = db.execute(
+        """SELECT c.id,d.map_definition_id,c.data->>'status' AS status
+        FROM game.channels c JOIN game.channel_directory d ON c.id=d.channel_id
+        WHERE c.id=ANY(%s) AND c.data->>'mapDefinitionId'=d.map_definition_id
+        ORDER BY c.id FOR UPDATE OF c""",
+        ([player["channel"], destination],),
+    ).fetchall()
+    by_id = {r["id"]: r for r in rows}
+    require(
+        destination in by_id
+        and player["channel"] in by_id
+        and by_id[destination]["status"] == game_states.CHANNEL_OPEN,
+        rule_codes.CHANNEL_CLOSED,
+        "열린 채널을 선택하세요.",
+    )
+    name = by_id[destination]["map_definition_id"]
+    require(
+        name in fields and name == by_id[player["channel"]]["map_definition_id"],
+        rule_codes.INVALID_CONNECTION,
+        "같은 맵에서만 채널을 변경할 수 있습니다.",
+    )
+    if destination != player["channel"] or data["mode"] == game_states.PLAYER_LOBBY:
+        if fields[name].get("town"):
+            require(
+                admitted(player, name, now, fields),
+                rule_codes.CITY_ENTRY_PERMIT_REQUIRED,
+                "도시 입장 자격을 확인하세요.",
+            )
+        check_seat(db, destination, now)
+        if data["mode"] == game_states.PLAYER_LOBBY and not data.pop("initialSpawnPending", False):
+            data["position"] = safe_start_position(fields[name])
+        data.update(
+            mode=game_states.PLAYER_FIELD,
+            requiresStartSpawn=False,
+            lastPosition=data["position"].copy(),
+            lastMapId=name,
+        )
+        player.update(channel=destination, head=0, epoch=player["epoch"] + 1)
+        db.execute(
+            "UPDATE game.players SET channel=%s,epoch=epoch+1,head=0 WHERE id=%s", (destination, player["id"])
+        )
+    if kind == ENTER_WORLD:
+        recover_tower_position(data, fields[name])
+    daily_points(data, now)
+
+
+def execute(token, fields, body, kind):
+    rid = str(body.requestId)
+    digest = sha256((kind + ":" + body.model_dump_json()).encode()).hexdigest()
+    with connect() as db:
+        session = lock_session(db, token)
+        player = None
+        pid = session["user_id"]
+        if kind != world_commands.PLAYER:
+            _, player, _ = selected_roster(db, session)
+            pid = player["id"]
+        if kind == world_commands.SUBSTITUTE_HUNT:
+            digest = sha256(
+                json.dumps(
+                    dict(kind=kind, **body.model_dump(mode="json")), sort_keys=True, separators=(",", ":")
+                ).encode()
+            ).hexdigest()
+        prior = previous_command(db, pid, rid, digest, include_hunt=True, message="요청 ID를 확인하세요.")
+        if prior:
+            return prior[RESULT]
+        now = database_time(db)
+        details = None
+        if kind == world_commands.PLAYER:
+            player = create(db, pid, body, fields, now)
+        else:
+            settle(player, fields, now)
+            details = transition(db, player, kind, body, fields, now)
+            if kind in (world_commands.EXPLORE, world_commands.SCOUT, world_commands.FIRST_AID):
+                from app.postgres_game_achievements import prepare, record_event
+                from app.postgres_game_observation import rules
+
+                skill = (
+                    rules()[0]["rewards"][body.resourceKind]["skillId"]
+                    if kind == world_commands.EXPLORE
+                    else "scouting"
+                    if kind == world_commands.SCOUT
+                    else "first_aid"
+                )
+                prepare(player["data"])
+                record_event(player["data"], "skill_use", rid, now, current_target_identifier=skill)
+        player["data"]["lastUserActivityAt"] = now
+        sync_town(player["data"], fields, now)
+        db.execute("UPDATE game.players SET seen=%s WHERE id=%s", (now, pid))
+        state = publish(db, session, player, now)
+        result = dict(
+            state=state,
+            ok=True,
+            playerId=pid,
+            version=player["data"]["version"],
+            epoch=player["epoch"],
+            cursor=player["head"],
+            kind=kind,
+            requestId=rid,
+        )
+        if details:
+            result.update(details)
+        record_command(db, pid, rid, digest, result, now)
+        return result
+
+
+def update_presence(db, session, player, activity, fields):
+    now = database_time(db)
+    require(not player["active"], rule_codes.PLAYER_BUSY, "기존 접속을 종료하세요.")
+    changed = settle(player, fields, now)
+    if sync_town(player["data"], fields, now) or changed:
+        publish(db, session, player, now)
+    if activity:
+        db.execute(
+            """UPDATE game.players SET seen=%s,data=jsonb_set(data,'{lastUserActivityAt}',%s)
+            WHERE id=%s""",
+            (now, Jsonb(now), player["id"]),
+        )
+        return dict(ok=True)
+    db.execute("UPDATE game.players SET seen=%s WHERE id=%s", (now, player["id"]))
+    return dict(epoch=player["epoch"], cursor=player["head"])
+
+
+def read_hunts(c, player, after, limit, fields, species):
+    rows = c.execute(
+        """SELECT id, monster_instance_id AS "monsterInstanceId",
+        monster_type_id AS "monsterTypeId", battle_id AS "battleId",
+        spawn_id AS "spawnId", map_id AS "mapId", quantity, result, created AS "createdAt"
+        FROM game.hunt_ledger WHERE player=%s AND id>%s ORDER BY id LIMIT %s""",
+        (player, after, limit + 1),
+    ).fetchall()
+    totals = c.execute(
+        """SELECT monster_type_id AS "monsterTypeId", sum(quantity) AS quantity
+        FROM game.hunt_ledger WHERE player=%s GROUP BY monster_type_id ORDER BY monster_type_id""",
+        (player,),
+    ).fetchall()
+    current_monster_names = {}
+    for current_species_total in totals:
+        current_species_identifier = current_species_total["monsterTypeId"]
+        current_species_definition = species[current_species_identifier]
+        current_monster_names[current_species_identifier] = dict(
+            ko=current_species_definition["name"], en=current_species_definition["englishName"]
+        )
+    current_map_names = {
+        current_hunt_entry["mapId"]: fields[current_hunt_entry["mapId"]]["worldV2"]["nameTranslations"]
+        for current_hunt_entry in rows[:limit]
+    }
+    return dict(
+        entries=rows[:limit],
+        totals=totals,
+        monsterNames=current_monster_names,
+        mapNames=current_map_names,
+        nextCursor=rows[limit - 1]["id"] if len(rows) > limit else None,
+    )

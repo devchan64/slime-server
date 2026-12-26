@@ -1,4 +1,9 @@
 """공개 원장으로 구성하는 1인 필드 전투. 실행 중인 전투는 시작 시점의 수치를 사용한다."""
+from app.combat_stats import (
+    player_stats as player_stats,
+)
+from app import rule_codes
+from slime_core import game_states
 
 from app import escort_ai, story_companions as companions
 from app.postgres_game_battle_view import add_client_fields
@@ -17,17 +22,16 @@ from app.rule_errors import require
 from slime_core.battle_spawn_positions import select_battle_positions
 from slime_core.combat import resolve_hit_damage
 from slime_core.health_precision import read_health_hundredths, write_health_hundredths
-from slime_core.player_precision import read_attribute_hundredths
 
 MOVE_ACTION = escort_ai.MOVE
 FORMAT = "solo-field-1"
 FIXED_SELECTION = "fixed"
 BATTLEFIELD_PATH = "terrain/battlefields/{}.yaml"
-WORLD_UNAVAILABLE = "WORLD_UNAVAILABLE"
+WORLD_UNAVAILABLE = rule_codes.WORLD_UNAVAILABLE
 DISPLAY_PROPERTIES = "sprite-display-properties.yaml"
 BATTLE_FORMAT_KEY = "format"
-BATTLE_ACTIVE = "ACTIVE"
-BATTLE_REVIEW = "INVALID_BATTLE"
+BATTLE_ACTIVE = game_states.BATTLE_ACTIVE
+BATTLE_REVIEW = rule_codes.INVALID_BATTLE
 BATTLE_GUIDANCE = "진행 전투와 저장 기록이 일치하지 않습니다. 관리자에게 전투 복구 또는 정산을 요청하세요."
 ENGAGED_STATE = "ENGAGED"
 ENEMY_SIDE = "enemy"
@@ -46,7 +50,7 @@ def valid_random(state):
 def linked_encounter(battle, player, world, field):
     """스토리는 진행 요청, 필드는 점유 중인 개체와 실행 시점의 보상 규칙으로 대조한다."""
     if "storySceneId" in battle:
-        from app.postgres_game_story import current
+        from app.story_playback import current
         scene, _, state, _ = current(player["data"])
         return (battle["storySceneId"] == scene and battle["monsterId"] == STORY_PREFIX + scene
                 and battle["storyRequest"] and battle["storyRequest"] == state.current_request_id
@@ -151,23 +155,9 @@ def arena(field, identifier, *, fixed=False):
     )
 
 
-def player_stats(data):
-    body = read_attribute_hundredths(data, "body")
-    slots = data.get("equipmentLoadout", {}).get("slots", {})
-    equipped = {k: v for k, v in slots.items() if v and v.get("currentDurability", 0) > 0}
-    weapon = equipped.get("main_hand", {})
-    skills = data.get("skills", {})
-    support = skills.get("physical_activity", 0)
-    if weapon.get("category") == "longsword":
-        support = max(support, skills.get("longsword_technique", 0))
-    attack = (1000 + 2 * body) * (100 + 5 * support) // 10000 + weapon.get("attackFlat", 0)
-    defense = body // 100 + sum(v.get("defenseFlat", 0) for v in equipped.values())
-    return attack, defense
-
-
 def eligible(data, field):
     return (
-        data.get("mode") == "FIELD"
+        data.get("mode") == game_states.PLAYER_FIELD
         and not data.get("battleId")
         and not data.get("partyId")
         and not data.get("healthRecoveryPending")
@@ -183,7 +173,7 @@ def eligible(data, field):
 
 def start(player, field, monster, now):
     data = player["data"]
-    require(eligible(data, field), "INVALID_PARTICIPANT", "안전구간 밖의 1인 필드 캐릭터가 필요합니다.")
+    require(eligible(data, field), rule_codes.INVALID_PARTICIPANT, "안전구간 밖의 1인 필드 캐릭터가 필요합니다.")
     slot = field["slots"][monster["id"]]
     encounter = slot["encounter"]
     species = encounter["speciesId"]
@@ -245,7 +235,7 @@ def start(player, field, monster, now):
     monster.update(state=ENGAGED_STATE, battleId=battle["id"])
     data.pop("spectatorResult", None)
     data.pop("spectatedBattleId", None)
-    data.update(mode="IN_BATTLE", battleId=battle["id"])
+    data.update(mode=game_states.PLAYER_IN_BATTLE, battleId=battle["id"])
     return battle
 
 
@@ -278,8 +268,8 @@ def public_battle(battle, viewer=None, player_name=None):
     actor = battle["units"][battle.get("actorIndex", 0)]
     if "partyId" in battle:
         view.update(ready=battle["ready"], votes=battle["votes"], preparationDeadline=battle["preparationDeadline"],
-                    currentActorId=actor["id"] if battle["status"]=="ACTIVE" else None)
-    if "movementRandom" in battle and battle["status"]=="ACTIVE" and viewer in (None, actor["id"]):
+                    currentActorId=actor["id"] if battle["status"]==game_states.BATTLE_ACTIVE else None)
+    if "movementRandom" in battle and battle["status"]==game_states.BATTLE_ACTIVE and viewer in (None, actor["id"]):
         view["movementOptions"] = preview(battle, actor)
     if "lastMovement" in battle:
         view["lastMovement"] = battle["lastMovement"]
@@ -372,7 +362,7 @@ def automatic_action(battle, actor, target):
         and pattern.get("version") == 1
         and isinstance(pattern.get("rules"), list)
         and 1 <= len(pattern["rules"]) <= 10,
-        "INVALID_PATTERN",
+        rule_codes.INVALID_PATTERN,
         "자동전투 패턴을 확인하세요.",
     )
     for rule in pattern["rules"]:
@@ -408,7 +398,7 @@ def player_auto_step(battle):
     """Select one legal command without mutating the active battle."""
     battle = companions.projected_battle(battle)
     hero = battle["units"][battle.get("actorIndex", 0)]
-    require("ap" in hero, "INVALID_AUTOMATION", "AP 전투에서만 사용할 수 있습니다.")
+    require("ap" in hero, rule_codes.INVALID_AUTOMATION, "AP 전투에서만 사용할 수 있습니다.")
     enemies = [u for u in battle["units"] if u["side"] == ENEMY_SIDE and u["hp"]]
     target = min(enemies, key=lambda u: (distance(point(hero["position"]), point(u["position"])), u["id"]))
     choice = automatic_action(battle, hero, target)
@@ -499,33 +489,33 @@ def clear_previous_guard(battle):
 
 
 def turn(battle, action, data):
-    require(action.turnId == battle["turnId"], "STALE_TURN", "현재 턴을 확인하세요.")
+    require(action.turnId == battle["turnId"], rule_codes.STALE_TURN, "현재 턴을 확인하세요.")
     companions.restore_party(battle)
     hero = battle["units"][battle.get("actorIndex", 0)]
     enemies = [u for u in battle["units"] if u["side"] == ENEMY_SIDE]
     clear_previous_guard(battle)
     if action.type == "GUARD":
         hero["guard"] = True
-    if action.type == "SURRENDER":
-        return "SURRENDER"
+    if action.type == game_states.SURRENDER_ACTION:
+        return game_states.BATTLE_SURRENDER
     movement = None
     hit = {}
     cost = {"ATTACK": 3, MOVE_ACTION: 1}.get(action.type, 0)
     if "ap" in hero:
-        require(not cost or hero["ap"] >= cost, "INSUFFICIENT_AP", "행동력이 부족합니다.")
+        require(not cost or hero["ap"] >= cost, rule_codes.INSUFFICIENT_AP, "행동력이 부족합니다.")
     if action.type == "SKILL":
         definition = hero.get("battleSkillActions", {}).get(action.actionId)
-        require(definition, "SKILL_UNAVAILABLE", "장착 스킬을 확인하세요.")
-        require(hero["ap"] >= definition["apCost"], "INSUFFICIENT_AP", "행동력이 부족합니다.")
+        require(definition, rule_codes.SKILL_UNAVAILABLE, "장착 스킬을 확인하세요.")
+        require(hero["ap"] >= definition["apCost"], rule_codes.INSUFFICIENT_AP, "행동력이 부족합니다.")
         choice = skill_choice(battle, hero, dict(actionId=action.actionId, targetId=action.targetId,
                                                  condition="ALWAYS"))
-        require(choice, "SKILL_UNAVAILABLE", "장착 스킬, 행동력, 장비와 대상을 확인하세요.")
+        require(choice, rule_codes.SKILL_UNAVAILABLE, "장착 스킬, 행동력, 장비와 대상을 확인하세요.")
         _, skill, target = choice
         target = execute_skill(battle, hero, skill, target, action.actionId, hit=hit) or target
     elif action.type == "ATTACK":
         target = next((u for u in enemies if u["id"] == action.targetId and u["hp"] > 0), None)
         require(
-            target and in_range(hero, hero["position"], target), "OUT_OF_RANGE", "공격 대상을 확인하세요."
+            target and in_range(hero, hero["position"], target), rule_codes.OUT_OF_RANGE, "공격 대상을 확인하세요."
         )
         hit["damage"] = strike(battle, hero, target)
     elif action.type == MOVE_ACTION:
@@ -534,7 +524,7 @@ def turn(battle, action, data):
         cost = 0
         release_broken_links(battle)
     else:
-        require(action.type in ("GUARD", "END_TURN"), "INVALID_ACTION", "지원하지 않는 행동입니다.")
+        require(action.type in ("GUARD", "END_TURN"), rule_codes.INVALID_ACTION, "지원하지 않는 행동입니다.")
     if "ap" in hero:
         hero["ap"] -= cost
     if action.type in ("ATTACK", "SKILL"):
@@ -565,7 +555,7 @@ def turn(battle, action, data):
     if "hpOffset" in hero:
         write_health_hundredths(data, exact_hp(hero), hero["maxHp"])
     if not any(u["hp"] for u in enemies):
-        return "WIN"
+        return game_states.BATTLE_WIN
     damage = 0
     allies = [u for u in battle["units"] if u["side"] == "ally"]
     for enemy in enemies:
@@ -583,12 +573,12 @@ def turn(battle, action, data):
         write_health_hundredths(data, health, max(1, data["hp"] + 1))
     recover_ap(hero, battle)
     battle["turnId"] += 1
-    return None if hero["hp"] else "LOSE"
+    return None if hero["hp"] else game_states.BATTLE_LOSS
 
 
 def party_turn_end(battle, enemies):
     if not any(u["hp"] for u in enemies):
-        return "WIN"
+        return game_states.BATTLE_WIN
     allies = battle["units"][:len(battle["participants"])]
     battle["turnId"] += 1
     for index in range(battle["actorIndex"]+1, len(allies)):
@@ -605,7 +595,7 @@ def party_turn_end(battle, enemies):
             if enemy.get("combatSkillPolicy") != 1 or not 0 < enemy["ap"] < before:
                 break
     if not any(u["hp"] for u in allies):
-        return "LOSE"
+        return game_states.BATTLE_LOSS
     battle.update(actorIndex=0, roundStarted=False)
     clear_previous_guard(battle)
     for unit in allies:
@@ -618,7 +608,7 @@ def party_turn_end(battle, enemies):
 def loot(battle, outcome):
     drop = battle["drops"]
     if "dissectionLevel" in battle:
-        from app.postgres_game_hunting import adjusted, release
+        from app.hunt_drops import adjusted, release
         species = next(u["appearance"] for u in battle["units"] if u["side"] == ENEMY_SIDE)
         if species in release()[4]["difficultyBySpecies"]:
             drop = adjusted(drop, species, battle["dissectionLevel"])
@@ -632,7 +622,7 @@ def loot(battle, outcome):
             qty = 0
             if roll < item["chanceBasisPoints"]:
                 qty = item["minimum"] + secrets.randbelow(item["maximum"] - item["minimum"] + 1)
-            if outcome == "SURRENDER":
+            if outcome == game_states.BATTLE_SURRENDER:
                 qty -= sum(secrets.randbelow(10000) < 5000 for _ in range(qty))
             key = item["materialId"]
             rolls.append(dict(unitId=unit["id"], materialId=key, roll=roll, quantity=qty))

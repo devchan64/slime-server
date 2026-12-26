@@ -1,4 +1,7 @@
 """대여 계약의 전투 시작 및 종료를 전투 명령과 같은 트랜잭션으로 처리한다."""
+from slime_core.vitality import maximum_health
+from app import rule_codes
+from slime_core import game_states
 
 from psycopg.types.json import Jsonb
 
@@ -23,7 +26,7 @@ def deploy_party(db, player, battle, now, fields):
     data = player["data"]
     hero = battle["units"][0]
     hero["equipment"] = data.get("equipmentLoadout") or {"slots": {}}
-    hero["maxHp"] = 5 + read_attribute_hundredths(data, "body") * 5 // 100
+    hero["maxHp"] = maximum_health(read_attribute_hundredths(data, "body"))
     hero["hpOffset"] = (-read_health_hundredths(data)) % 100
     capture_tactics(hero, data)
     if data.get("automaticPattern"):
@@ -31,7 +34,7 @@ def deploy_party(db, player, battle, now, fields):
         hero["automaticPattern"] = AutomaticBattlePattern.model_validate(data["automaticPattern"]).model_dump()
     if not data.get("borrowedPartyLoanIds"):
         return
-    from app.postgres_game_guild import NOVICE, project_formation
+    from app.loan_formation import NOVICE, project_formation
 
     selected, excluded = project_formation(db, player, now, fields)
     if battle.get("storySceneId"):
@@ -40,7 +43,7 @@ def deploy_party(db, player, battle, now, fields):
     battle["excludedSupporters"] = excluded
     if not selected:
         return
-    from app.postgres_game_rewards import reward_snapshot
+    from app.application.party_rewards import reward_snapshot
 
     battle["partyRewardSnapshot"] = reward_snapshot(battle, [r[0] for r in selected]).model_dump(mode="json")
     hero, *enemies = battle["units"]
@@ -48,7 +51,7 @@ def deploy_party(db, player, battle, now, fields):
     try:
         positions = select_battle_positions(battle["battlefield"], 1 + len(selected), len(enemies))
     except ValueError as error:
-        raise RuleError("PARTY_FORMATION_INVALID", "전투 시작 칸과 편성 인원을 확인하세요.") from error
+        raise RuleError(rule_codes.PARTY_FORMATION_INVALID, "전투 시작 칸과 편성 인원을 확인하세요.") from error
     hero["position"] = positions["ally"][0]
     for unit, pos in zip(enemies, positions["enemy"], strict=True):
         unit["position"] = pos
@@ -71,7 +74,7 @@ def deploy_party(db, player, battle, now, fields):
                 position=pos,
                 hp=(exact + 99) // 100,
                 hpOffset=(-exact) % 100,
-                maxHp=5 + read_attribute_hundredths(stats, "body") * 5 // 100,
+                maxHp=maximum_health(read_attribute_hundredths(stats, "body")),
                 automaticPattern=stats.get("automaticPattern"),
                 attack=attack,
                 defense=defense,
@@ -91,7 +94,7 @@ def deploy_party(db, player, battle, now, fields):
         capture_tactics(allies[-1], stats)
         if loan["source_player_id"] == NOVICE and member["sourceKind"] == "GUILD":
             equip_guild_novice(allies[-1])
-        health = dict(health, battleId=battle["id"], mode="IN_BATTLE", version=health.get("version", 0) + 1)
+        health = dict(health, battleId=battle["id"], mode=game_states.PLAYER_IN_BATTLE, version=health.get("version", 0) + 1)
         for key in ("fieldRestStartedAt", "fieldRestSettledAt"):
             health.pop(key, None)
         changed = db.execute(
@@ -99,7 +102,7 @@ def deploy_party(db, player, battle, now, fields):
             AND expires_at>%s AND health_state->>'battleId' IS NULL""",
             (Jsonb(health), loan["id"], player["id"], now),
         )
-        require(changed.rowcount == 1, "STATE_CHANGED", "대여 계약이 변경되었습니다.")
+        require(changed.rowcount == 1, rule_codes.STATE_CHANGED, "대여 계약이 변경되었습니다.")
     battle["units"] = [hero, *allies, *enemies]
 
 
@@ -111,7 +114,7 @@ def settle_support(db, player, battle, now):
             continue
         require(
             unit.get("owner") == unit["id"] and unit["id"].startswith("loan:"),
-            "INVALID_BATTLE",
+            rule_codes.INVALID_BATTLE,
             "대여 소유자를 확인하세요.",
         )
         lid = unit["id"][5:]
@@ -120,13 +123,13 @@ def settle_support(db, player, battle, now):
             AND health_state->>'battleId'=%s FOR UPDATE""",
             (lid, player["id"], battle["id"]),
         ).fetchone()
-        require(row, "INVALID_BATTLE", "대여 계약과 전투가 일치하지 않습니다.")
+        require(row, rule_codes.INVALID_BATTLE, "대여 계약과 전투가 일치하지 않습니다.")
         health = row["health_state"]
         exact = max(0, unit["hp"] * 100 - unit["hpOffset"])
-        write_health_hundredths(health, exact, 5 + read_attribute_hundredths(health, "body") * 5 // 100)
+        write_health_hundredths(health, exact, maximum_health(read_attribute_hundredths(health, "body")))
         health.update(
             battleId=None,
-            mode="FIELD",
+            mode=game_states.PLAYER_FIELD,
             version=health["version"] + 1,
             healthRecoveryPending=not exact,
             healthBattleEndedAt=now,
