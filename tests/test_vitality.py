@@ -3,9 +3,9 @@
 import unittest
 
 from app.player_rest import rested, settle
-from slime_core.field_points import grant_login_points, recover
-from slime_core.player_precision import growth_cost
-from slime_core.vitality import (
+from app.domain.field_points import grant_login_points, recover
+from app.domain.player_precision import growth_cost
+from app.domain.vitality import (
     maximum_health,
     reached_recovery_threshold,
     starting_health,

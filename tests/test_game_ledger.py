@@ -3,8 +3,8 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 
 from app.game_ledger import load_game_ledger
-from slime_core.health_precision import display_health_ceiling, read_health_hundredths, write_health_hundredths
-from slime_core.player_precision import read_attribute_hundredths
+from app.domain.health_precision import display_health_ceiling, read_health_hundredths, write_health_hundredths
+from app.domain.player_precision import read_attribute_hundredths
 
 
 class GameDataTests(TestCase):

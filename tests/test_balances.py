@@ -4,7 +4,7 @@ import unittest
 
 from app.rule_errors import RuleError
 from app.stock import debit
-from slime_core.rewards import apply_currency_reward, pay_cost
+from app.domain.rewards import apply_currency_reward, pay_cost
 
 
 class BalanceTests(unittest.TestCase):

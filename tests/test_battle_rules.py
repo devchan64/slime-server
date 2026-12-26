@@ -2,7 +2,7 @@ from copy import deepcopy
 from unittest import TestCase
 
 from app.battle_damage import initialize_damage_random, roll_attack_damage
-from slime_core.battle_footprint import battle_blocked_anchors, battle_unit_cells
+from app.domain.battle_footprint import battle_blocked_anchors, battle_unit_cells
 
 
 class BattleRules(TestCase):

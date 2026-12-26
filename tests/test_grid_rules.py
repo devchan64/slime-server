@@ -1,10 +1,11 @@
 import unittest
 from app.world_table import load_community_map
 from app.community_encounter import load_encounter
-from slime_core.battle_facing import facing_toward, movement_facings, validate_visual_state
-from slime_core.battle_spawn_positions import select_battle_positions
-from slime_core.routes import make_route_finder
-from slime_core.movement import permits_adjacent_step
+from app.domain.battle_facing import validate_visual_state
+from slime_engine.facing import facing_toward, movement_facings
+from slime_engine.spawn import select_battle_positions
+from slime_engine.routes import make_route_finder
+from slime_engine.terrain import permits_adjacent_step
 
 
 def cell(x, y):

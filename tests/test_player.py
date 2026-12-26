@@ -2,7 +2,7 @@
 
 from unittest import TestCase
 
-from slime_core.player import advance_player, advance_version, enter_channel
+from app.domain.player import advance_player, advance_version, enter_channel
 
 
 class PlayerTests(TestCase):
