@@ -8,7 +8,7 @@ from unittest.mock import patch
 from app import postgres_game_story as story
 from app.rule_errors import RuleError
 from app.story_confirmations import journal_scenes
-from app.story_engine import compile_story_scene, start_story_playback
+from app.story_continuation import RELEASED_GRAPH
 
 SCENE = "CS-GARAM-SC0033"
 FOLLOWING = "CS-GARAM-SC0034"
@@ -17,58 +17,44 @@ TOWN = dict(mapId="stonewarm", column=12, row=15)
 SITE = dict(mapId="broken-quarry", column=20, row=24)
 
 
-def extended_snapshot():
-    # 공개 대본에 최소 연결 단계만 추가한다. 비공개 후속 원장이 없어도 실행한다.
-    doc, graphs = story.release()
-    doc, graphs = deepcopy(doc), dict(graphs)
-    source = doc["scenes"][SCENE]
-    steps = source["script"]["steps"]
-    for step in steps:
-        if step.get("next") == "end":
-            step["next"] = "step-08"
-    steps[-1:] = [
-        dict(id="step-08", op="interact", action="CONFIRM_FORMATION", at="step-08",
-             label="편성", objective="편성 확인", next="step-09"),
-        dict(id="step-09", op="arrive", region="step-09", objective="도착", next="end"),
-        dict(id="end", op="complete", nextScene=FOLLOWING),
-    ]
-    bindings = source["bindings"]
-    bindings["positions"]["step-08"] = TOWN
-    bindings["regions"]["step-09"] = dict(position=SITE)
-    bindings["confirmations"]["step-08"] = dict(party=["raon", "mire"])
-    graphs[SCENE] = compile_story_scene(source["script"])
-    script = dict(source["script"], sceneId=FOLLOWING, entry="end",
-                  steps=[dict(id="end", op="complete", nextScene=None)])
-    doc["scenes"][FOLLOWING] = dict(script=script)
-    graphs[FOLLOWING] = compile_story_scene(script)
-    doc["releaseEnd"] = dict(sceneId=FOLLOWING, beatIndex=0)
-    return doc, graphs
-
-
 def completed_player(choice):
-    graph = story.release()[1][SCENE]
-    saved = dict(sceneId=SCENE, checkpoint=start_story_playback(graph, SCENE).save_story_checkpoint())
-    data = dict(achievementSeasonId="initial", garamPlayback=saved, position=dict(column=12, row=15))
-    for _ in range(15):
-        view = story.view(data)
-        if view["status"] == "COMPLETED":
-            return json.loads(json.dumps(data))
-        event = {"WAIT_INPUT": "continue", "WAIT_CHOICE": "choice",
-                 "WAIT_ANIMATION": "shown"}.get(view["status"], "approved")
-        story.advance(data, event, choice if event == "choice" else None)
-    raise AssertionError("이전 종료점에 도달하지 못했습니다.")
+    # 확장 전 7슬롯 실행본으로 두 준비 경로를 끝까지 진행한 저장 형태다.
+    checkpoint = dict(execution_id=SCENE, graph_hash=RELEASED_GRAPH, step_id="end", sequence=11,
+                      finished_children=[], completed=True, paused=False)
+    saved = dict(sceneId=SCENE, checkpoint=checkpoint, completedScenes=[SCENE],
+                 choices={PREPARATION: choice}, findings={},
+                 confirmedRecords={SCENE: ["step-03-1", "step-03-2", "step-03-3"]})
+    return dict(achievementSeasonId="initial", garamPlayback=saved, position=dict(column=12, row=15))
 
 
 class ContinuationTests(TestCase):
+    def test_resume_before_completion(self):
+        for choice in ("PREPARE_ROUTE", "PREPARE_IN_TOWN"):
+            for step, sequence, expected in (("step-07", 8, "step-07"),
+                                             (f"step-07-{choice}-1", 9, f"step-07-{choice}-1"),
+                                             ("end", 10, "step-08")):
+                data = completed_player(choice)
+                saved = data["garamPlayback"]
+                saved["completedScenes"].clear()
+                saved.pop("confirmedRecords")
+                if sequence == 8:
+                    saved.pop("choices")
+                saved["checkpoint"].update(completed=False, step_id=step, sequence=sequence)
+                before = deepcopy(data)
+                self.assertEqual(story.view(data)["stepId"], expected)
+                self.assertEqual(len(journal_scenes(data, story.release())[0]["records"]), 3)
+                self.assertEqual(data, before)
+                saved["checkpoint"]["sequence"] += 1
+                self.assertEqual(story.view(data)["status"], "CHECKPOINT_MISMATCH")
+
     def test_resume_on_accepted_action_only(self):
-        snapshot = extended_snapshot()
+        snapshot = story.release()
         for choice in ("PREPARE_ROUTE", "PREPARE_IN_TOWN"):
             data = completed_player(choice)
             if choice == "PREPARE_ROUTE":
                 data["garamPlayback"].pop("confirmedRecords")
             before = deepcopy(data)
             records = journal_scenes(data, story.release())
-            self.assertEqual(story.view(data)["status"], "COMPLETED")
             with patch.object(story, "release", return_value=snapshot):
                 first = story.view(data)
                 self.assertEqual(first["action"], "CONFIRM_FORMATION")
@@ -99,7 +85,7 @@ class ContinuationTests(TestCase):
 
     def test_reject_unrecognized_completion(self):
         data = completed_player("PREPARE_ROUTE")
-        snapshot = extended_snapshot()
+        snapshot = story.release()
         with patch.object(story, "release", return_value=snapshot):
             for change in (dict(graph_hash="unknown"), dict(completed=False), dict(paused=True),
                            dict(sequence=0), dict(step_id="step-07"), dict(execution_id="other")):
@@ -114,7 +100,8 @@ class ContinuationTests(TestCase):
     def test_missing_destination_keeps_save_untouched(self):
         data = completed_player("PREPARE_IN_TOWN")
         before = deepcopy(data)
-        snapshot = extended_snapshot()
+        snapshot = story.release()
+        snapshot = deepcopy(snapshot[0]), snapshot[1]
         del snapshot[0]["scenes"][SCENE]["bindings"]["regions"]["step-09"]
         with patch.object(story, "release", return_value=snapshot):
             self.assertEqual(story.view(data)["status"], "CHECKPOINT_MISMATCH")

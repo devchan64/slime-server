@@ -1,6 +1,6 @@
 """스토리에서 확인한 단서만 저장하고 문구는 현재 발행본에서 읽는다."""
 
-from app.story_engine import StoryPlaybackState
+from app.story_continuation import restore_progress
 
 CONFIRMED_RECORDS = "confirmedRecords"
 CONFIRM_IDS = "onConfirmRecords"
@@ -54,7 +54,7 @@ def confirmed_ids(saved, snapshot):
             if scene != saved.get("sceneId"):
                 continue
             try:
-                checkpoint = StoryPlaybackState.restore_story_checkpoint(graph, saved["checkpoint"])
+                checkpoint = restore_progress(saved, graph, snapshot)
             except (KeyError, TypeError, ValueError):
                 continue
         ids = _legacy_path(scene, graph, saved.get("choices", {}), checkpoint)

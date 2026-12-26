@@ -14,6 +14,7 @@ from app.postgres_game_movement import BATTLEFIELD, MAX_REACHABLE_STEPS, TILES, 
 from slime_engine.battlefield import EXPLICIT_LAYOUT, terrain_cells
 from slime_engine.spawn import SPAWNS
 from slime_engine.routes import path_cells
+from app import story_duel
 from app.battle_damage import DAMAGE_RANDOM
 from slime_engine.combat import damage_bounds
 from app.postgres_game_tactics import (
@@ -321,7 +322,7 @@ def add_client_fields(view, battle, viewer, player_name, *, arrivals=None):
                     guard=bool(raw.get("guard")), maxHp=raw.get("maxHp", max(1, raw["hp"])))
         if not ally:
             unit.update(enemy_name_fields(raw))
-        for key in ("storyOpponent", PROTECTING_ID, PROTECTED_BY_ID, "facing", BASIC_ATTACK_AVAILABLE):
+        for key in (story_duel.WARD, story_duel.DANGER, "storyOpponent", PROTECTING_ID, PROTECTED_BY_ID, "facing", BASIC_ATTACK_AVAILABLE):
             if key in raw:
                 unit[key] = raw[key]
         if ally and AP in raw and MAX_AP in raw:

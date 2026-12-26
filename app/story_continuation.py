@@ -1,4 +1,4 @@
-"""공개 종료 장면이 확장된 경우에만 이전 완료 위치를 다음 입력으로 연결한다."""
+"""이전 공개본의 진행 중 위치와 완료 위치를 확장된 장면에 연결한다."""
 
 from app.story_engine import StoryPlaybackState
 
@@ -24,10 +24,42 @@ def restore_progress(saved, graph, snapshot):
             or graph.digest == RELEASED_GRAPH):
         return StoryPlaybackState.restore_story_checkpoint(graph, checkpoint)
 
+    if checkpoint["completed"] is False:
+        return restore_unfinished(saved, graph, snapshot)
     validate_previous_completion(saved, checkpoint)
     validate_continuation_path(saved, graph, snapshot)
     # 이전 마지막 입력은 10번이다. 완료 시 증가한 11번으로 시작해 이전 요청을 재사용하지 않는다.
     return StoryPlaybackState(EPISODE_END, graph.digest, FORMATION, sequence=COMPLETION_SEQUENCE)
+
+
+def restore_unfinished(saved, graph, snapshot):
+    """구판에서 실제 도달할 수 있던 순번과 선택만 허용한다. 종료 확인 직전이면 편성으로 잇는다."""
+    checkpoint = saved["checkpoint"]
+    completed = saved.get("completedScenes", [])
+    if (checkpoint["execution_id"] != EPISODE_END or not isinstance(completed, list)
+            or EPISODE_END in completed or NEXT_SCENE in completed
+            or checkpoint["finished_children"] not in ([], ())):
+        raise ValueError("이전 장면 진행 기록이 일치하지 않습니다.")
+
+    cursor = graph.header["entry"]
+    for sequence in range(COMPLETION_SEQUENCE):
+        if checkpoint["step_id"] == cursor and checkpoint["sequence"] == sequence:
+            if cursor == END_STEP:
+                validate_continuation_path(saved, graph, snapshot)
+                cursor = FORMATION
+            updated = dict(checkpoint, graph_hash=graph.digest, step_id=cursor)
+            return StoryPlaybackState.restore_story_checkpoint(graph, updated)
+        if cursor == PREPARATION:
+            validate_continuation_path(saved, graph, snapshot)
+            choice = saved["choices"][PREPARATION_CHOICE]
+            cursor = next(item["next"] for item in graph.steps[cursor]["options"] if item["id"] == choice)
+        elif cursor == END_STEP:
+            break
+        else:
+            cursor = graph.steps[cursor]["next"]
+            if cursor == FORMATION:
+                cursor = END_STEP
+    raise ValueError("이전 장면의 순번 또는 선택 경로가 일치하지 않습니다.")
 
 
 def validate_previous_completion(saved, checkpoint):

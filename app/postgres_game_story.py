@@ -5,7 +5,7 @@ from app.story_playback import (
 )
 from app.domain.vitality import maximum_health
 from app.domain.action_points import battle_action_costs
-from app import rule_codes
+from app import rule_codes, story_duel
 from app.domain import game_states
 
 from uuid import uuid4
@@ -95,7 +95,26 @@ def portrait(actor):
 FIELD_OPS = {"motion", "moveVisual", "appear", "disappear", "face", "camera"}
 
 
-def project_stage(graph, state, bindings, map_id):
+def stage_commands(graph, state, choices):
+    """선택 합류 뒤에는 실제 지나온 경로의 동작만 복원한다."""
+    cursor = graph.header["entry"]
+    visited = set()
+    while cursor and cursor not in visited:
+        command = graph.steps[cursor]
+        yield cursor, command
+        if cursor == state.step_id:
+            return
+        visited.add(cursor)
+        if command["op"] == story_confirmations.CHOICE:
+            selected = choices.get(f'{graph.header["sceneId"]}/{cursor}')
+            cursor = next((item["next"] for item in command["options"] if item["id"] == selected), None)
+        elif command["op"] == story_confirmations.BATTLE:
+            cursor = command[story_confirmations.VICTORY]
+        else:
+            cursor = command.get("next")
+
+
+def project_stage(graph, state, bindings, map_id, choices=None):
     stage = bindings.get("stage")
     stages = bindings.get("stages", {})
     if not stage:
@@ -114,7 +133,8 @@ def project_stage(graph, state, bindings, map_id):
             cast.pop(item["actor"], None)
     result = dict(mapId=stage["mapId"], anchors=anchors, cast=cast)
     direction_map = None
-    for key, command in graph.steps.items():
+    commands = stage_commands(graph, state, choices) if choices and stage is bindings.get("stage") else graph.steps.items()
+    for key, command in commands:
         if command["op"] not in FIELD_OPS:
             direction_map = bindings.get("directionMaps", {}).get(key)
         if stages and direction_map != stage["mapId"]:
@@ -209,7 +229,8 @@ def view(data, fields=None, *, db=None):
         region = dict(region, label=graph.header[ENTRY_LABEL])
     result["region"] = region
     result["beatIndex"] = state.sequence
-    stage = project_stage(graph, state, bindings, data.get("lastMapId"))
+    choices = data.get("garamPlayback", {}).get("choices", {})
+    stage = project_stage(graph, state, bindings, data.get("lastMapId"), choices)
     if stage:
         result["fieldStage"] = stage
     original = bindings.get("narration", {}).get(state.step_id, [])
@@ -355,11 +376,12 @@ def begin_battle(db, player, field, scene, state, encounter, now, fields):
                 side="enemy",
                 position=positions["enemy"][i],
                 appearance=enemy["battleActor"],
-                range=[1, 1],
+                range=enemy.get(story_duel.ATTACK_RANGE, [1, 1]),
                 **enemy["combatStats"],
             )
         )
         opponent = units[-1]
+        story_duel.configure(opponent, enemy)
         opponent.setdefault("maxHp", opponent["hp"])
         if not encounter.get("opponents"):
             from app.postgres_game_monsters import equip_monster

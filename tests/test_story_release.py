@@ -36,10 +36,11 @@ class StoryReleaseTests(TestCase):
                     state = advance_story_playback(graph, state, request_id=state.current_request_id,
                                                    event=event, value=value)
                 self.assertTrue(state.completed, scene)
-        self.assertEqual(len(self.graphs), 34)
-        final = self.graphs["CS-GARAM-SC0033"]
-        self.assertNotIn("step-08", final.steps)
-        self.assertNotIn("step-09", final.steps)
+        self.assertEqual(len(self.graphs), 70)
+        departure = self.graphs["CS-GARAM-SC0033"]
+        final = self.graphs["CS-GARAM-SC0069"]
+        self.assertEqual(departure.steps["step-08"]["action"], "CONFIRM_FORMATION")
+        self.assertEqual(departure.steps["step-09"]["op"], "arrive")
         self.assertIsNone(final.steps["end"]["nextScene"])
 
     def test_checkpoint_and_duplicate_event(self):

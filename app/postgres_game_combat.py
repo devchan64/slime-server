@@ -2,6 +2,7 @@
 from operator import itemgetter
 from typing import NamedTuple
 
+from app import story_duel
 from app.battle_commands import Action
 from slime_engine.geometry import grid_distance, within_range
 from slime_engine.targeting import (
@@ -366,6 +367,7 @@ def strike(battle, source, target, guard=False, defense_multiplier=1):
     maximum = hit_damage(source[ATTACK_VALUE], target[DEFENSE_VALUE], guard, defense_multiplier=defense_multiplier)
     damage = roll_attack_damage(battle, maximum)
     target["hp"] = max(0, target["hp"] - damage)
+    story_duel.release_ward(battle, target)
     release_broken_links(battle)
     return damage
 
@@ -534,6 +536,25 @@ def record_automatic_move(battle, actor, index, destination):
 
 
 def automatic_turn(battle, actor, targets, guard=False):
+    if actor.get(story_duel.WARD):
+        return 0
+    if not actor.get(story_duel.TELEGRAPH):
+        return resolve_automatic_turn(battle, actor, targets, guard)
+
+    # 예고 후 대상이 빠져나가면 다른 칸으로 공격을 돌리지 않는다.
+    threatened = story_duel.threatened_targets(actor, targets)
+    if threatened:
+        damage = resolve_automatic_turn(battle, actor, threatened, guard)
+    elif actor.get(story_duel.DANGER) or any(u[HP] and in_range(actor, actor[POSITION], u) for u in targets):
+        record_action(battle, battle[UNITS].index(actor), escort_ai.END_TURN)
+        damage = 0
+    else:
+        damage = resolve_automatic_turn(battle, actor, targets, guard)
+    story_duel.prepare_swing(actor, targets)
+    return damage
+
+
+def resolve_automatic_turn(battle, actor, targets, guard=False):
     living = [target for target in targets if target["hp"]]
     if not living:
         return 0
@@ -584,7 +605,8 @@ def automatic_turn(battle, actor, targets, guard=False):
     target, multiplier = hit_target(battle, target)
     victim = battle["units"].index(target)
     damage = strike(battle, actor, target, target.get(GUARDING, False) or (guard and victim == 0), multiplier)
-    record_action(battle, index, game_states.ACTION_ATTACK, victim, damage=damage, ap_before=ap_before)
+    record_action(battle, index, game_states.ACTION_ATTACK, victim, damage=damage, ap_before=ap_before,
+                  motion=actor.get(story_duel.MOTION, story_duel.MELEE))
     if actor["side"] == "ally":
         wear_support_weapon(battle, actor)
     return damage if victim == 0 else 0

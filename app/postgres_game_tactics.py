@@ -15,6 +15,7 @@ from app.domain.battle_stats import (
 from slime_engine.health import damage_loss
 from slime_engine.spawn import SIDE
 from slime_engine.costs import BASIS_POINTS, maximum_ap, scale_amount
+from app import story_duel
 from app.guard_links import (
     PROTECT, RALLY, SWAP, adjacent as adjacent, hit_target as hit_target,
     release_broken_links as release_broken_links,
@@ -257,6 +258,8 @@ def push_destination(battle, actor, target, intended):
     """의도한 상대의 방향으로 실제 피격자를 밀며 체급 차이로 거리를 정한다."""
     board = battle[BATTLEFIELD]
     origin = target[POSITION]
+    if target.get(story_duel.WARD):
+        return origin
     direction = cardinal_step(actor[POSITION], intended[POSITION])
     if direction is None:
         return origin
@@ -316,6 +319,7 @@ def execute_skill(battle, actor, action, target, action_id, *, hit=None):
         hit["damage"] = damage
     loss = damage_loss(exact_hp(target), damage)
     heal(target, -loss)
+    story_duel.release_ward(battle, target)
     if action[DRAIN]:
         heal(actor, scale_amount(loss, action[DRAIN]))
     if action_id == "longsword_harassing_cut" and loss and target["hp"] and "maxAp" in target:

@@ -24,7 +24,7 @@ class StoryProjectionTests(TestCase):
         data = {"achievementSeasonId": "initial"}
         completed, battles = [], []
         entry_verified = False
-        for _ in range(1000):
+        for _ in range(2200):
             step = view(data)
             if step.get("beatIndex") == 0 and step["sceneId"] == "CS-GARAM-SC0027":
                 entry_verified = True
@@ -64,19 +64,19 @@ class StoryProjectionTests(TestCase):
                 value = step["options"][0]["id"]
             if step["op"] == "complete":
                 self.assertNotIn("nextScene", step)
-                self.assertEqual(step["releaseEnd"], step["sceneId"] == "CS-GARAM-SC0033")
+                self.assertEqual(step["releaseEnd"], step["sceneId"] == "CS-GARAM-SC0069")
                 if step["sceneId"] == "CS-GARAM-SC0002":
                     self.assertIn("합류", step["objective"])
                 completed.append(step["sceneId"])
             advance(data, event, value)
         self.assertEqual(step["status"], "COMPLETED")
         self.assertTrue(entry_verified)
-        self.assertEqual(len(completed), 34)
-        self.assertEqual(len(battles), 10)
+        self.assertEqual(len(completed), 70)
+        self.assertEqual(len(battles), 29)
         scenes = journal_scenes(data, release())
-        self.assertEqual(len(scenes), 10)
-        self.assertEqual(sum(len(s["records"]) for s in scenes), 27)
-        self.assertEqual([row["title"] for row in scenes[0]["records"]], ["확인됨", "요청 내용", "현장 확인 필요"])
+        self.assertEqual(len(scenes), 29)
+        self.assertEqual(sum(len(s["records"]) for s in scenes), 48)
+        self.assertEqual([row["title"] for row in next(s for s in scenes if s["sceneId"] == "CS-GARAM-SC0033")["records"]], ["확인됨", "요청 내용", "현장 확인 필요"])
         legacy = deepcopy(data)
         del legacy["garamPlayback"]["confirmedRecords"]
         self.assertEqual(journal_scenes(legacy, release()), scenes)
@@ -213,12 +213,15 @@ class StoryProjectionTests(TestCase):
                 db = Mock()
                 player = dict(id="hero", channel="sample", data=dict(hp=10, attributes=dict(body=10)))
                 with patch("app.postgres_game_story.arena", return_value=board):
-                    begin_battle(db, player, dict(name="sample", arenas=["sample"]), scene,
+                    field = dict(name=encounter["mapId"], arenas=[encounter.get("battlefieldId", "sample")])
+                    begin_battle(db, player, field, scene,
                                  Mock(current_request_id="request"), encounter, 1, {})
                 battle = db.execute.call_args.args[1][-1].obj
                 number = int(scene[-4:])
                 expected = {17: ["raon"], 18: ["raon"], 20: ["raon"],
                             22: ["raon", "mire"], 29: ["raon", "mire"], 30: ["raon", "mire"]}
+                if 35 <= number <= 59:
+                    expected[number] = ["raon"] if number in (49, 52, 53) else ["raon", "mire"]
                 party = [u["storyCompanion"] for u in battle["units"] if u.get("storyCompanion")]
                 self.assertEqual(party, expected.get(number, []), scene)
                 legacy = deepcopy(battle)
@@ -242,8 +245,8 @@ class StoryProjectionTests(TestCase):
                             self.assertEqual((unit["appearance"], unit["sizeClass"], unit["monsterTypeId"]),
                                              ("human", "medium", sheet))
                     self.assertEqual(saved, before)
-        self.assertEqual(len(scenes), 10)
-        self.assertEqual(humans, {"guard", "pursuer", "captain"})
+        self.assertEqual(len(scenes), 27)
+        self.assertEqual(humans, {"guard", "pursuer", "captain", "serk"})
 
     def test_companion_actions_and_old_save(self):
         from app.postgres_game_combat import automatic_turn
