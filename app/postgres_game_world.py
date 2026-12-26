@@ -6,8 +6,8 @@ from app.domain.map_obstacles import OBJECTS, POSITION, TEXTURE, field_blocked_e
 import argparse
 from slime_engine.billboard import display_record
 from slime_engine.facing import DEFAULT_FACING
-from slime_engine.geometry import BLOCKED as BLOCKED_CELLS, COLUMNS, ROWS, board_cells, distance as distance, point as point
-from slime_engine.terrain import BRIDGES, ELEVATIONS, enumerate_bridge_cells
+from slime_engine.geometry import COLUMNS, ROWS, board_cells, distance as distance, point as point
+from slime_engine.terrain import BRIDGES, ELEVATIONS, FIELD_BLOCKED_TILES as BLOCKED, field_blocked_cells
 import random
 from uuid import uuid4
 
@@ -23,19 +23,12 @@ TERRAIN_COST_LEDGER = "movement/terrain-costs.yaml"
 OBJECT_KIND = "kind"
 WARD_TOWER = "ward-tower"
 TOWER_TEXTURE = "ward-tower-v1"
-BLOCKED = {"cactus", "boulder", "wall", "water", "shallow-water", "deep-water"}
 
 
 def field_cells(terrain, tiles, gates, codes, properties):
+    """교량 상판은 지면 차단만 해제한다. 상판의 결계탑과 장식은 여전히 이동을 막는다."""
     width, height = terrain[COLUMNS], terrain[ROWS]
-    if len(tiles[ROWS]) != height or any(len(row) != width for row in tiles[ROWS]):
-        raise ValueError("필드와 지형 크기 불일치")
-    blocked = {tuple(cell) for cell in terrain[BLOCKED_CELLS]}
-    blocked.update((x, y) for y, row in enumerate(tiles[ROWS])
-                   for x, code in enumerate(row) if codes[code] in BLOCKED)
-    for bridge in terrain.get(BRIDGES, []):
-        for cell in enumerate_bridge_cells(bridge)[1:-1]:
-            blocked.discard(point(cell))
+    blocked = field_blocked_cells(terrain, tiles[ROWS], codes, blocked_tiles=BLOCKED)
     for obj in tiles.get(OBJECTS, []):
         x, y = point(obj[POSITION])
         if obj[OBJECT_KIND] == WARD_TOWER:

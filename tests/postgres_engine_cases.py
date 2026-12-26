@@ -339,6 +339,13 @@ class BattleBridgeTests(TestCase):
 
 
 class FieldGridCompatibility(TestCase):
+    def test_battlefield_uses_movement_ids_instead_of_palette_names(self):
+        from app.postgres_game_movement import surface
+
+        board = surface(dict(terrain=["rtyeR"], elevations=["00000"]))
+        self.assertEqual(board["tiles"], [["boulder", "wall", "wall", "reed-bed", "dry-soil-branches"]])
+        self.assertEqual(board["blocked"], [cell(0, 0), cell(1, 0), cell(2, 0)])
+
     def test_bridge_opens_interior_before_objects_and_view_keeps_row_order(self):
         from app.postgres_game_maps import link_maps
         from app.postgres_game_world import field_cells

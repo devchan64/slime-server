@@ -18,21 +18,13 @@ from secrets import token_hex
 import yaml
 
 from app.content_release import collect
-from slime_engine.battlefield import terrain_cells
+from slime_engine.battlefield import MOVEMENT_TILES as CODES, terrain_cells
 from slime_engine.spawn import SPAWNS, find_placement
 from slime_engine.geometry import BLOCKED, END, START, cardinal_step, point
 from app.rule_errors import require
 from slime_engine.facing import movement_facings
 
 
-# 필드와 전투에서 r, e 코드의 의미가 다르다.
-CODES = dict(g="grass", d="dew", f="flowers", p=ROAD, r="boulder", t="wall", w="water",
-             a="ash", b="boulder", v="gravel", l="leaf-litter", m="moss", u="mud", c="paving",
-             e="reed-bed", s="stone", y="wall", x="wall", h="shallow-water", q="deep-water",
-             k="cactus", R="dry-soil-branches", A="wind-swept-grass", B="upland-grass-earth",
-             C="upland-rock-grass", D="golden-grain-field", E="tilled-furrows", F="farm-embankment",
-             G="fallen-orchard-fruit", H="dirt-road", I="stone-road", J="fractured-bedrock",
-             K="angular-quarry-scree")
 SEED = "seed"
 COUNTER = "counter"
 AP_COSTS = "apCosts"
