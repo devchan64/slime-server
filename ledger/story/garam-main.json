@@ -127827,11 +127827,11 @@
             "mapId": "dawn-overlook",
             "encounterPosition": {
               "column": 14,
-              "row": 20
+              "row": 12
             },
             "returnPosition": {
               "column": 14,
-              "row": 20
+              "row": 12
             },
             "battlefieldId": "dawn-overlook-field-1",
             "opponents": [
@@ -127865,17 +127865,17 @@
           "turn": {
             "mapId": "dawn-overlook",
             "column": 14,
-            "row": 18
+            "row": 14
           },
           "link": {
             "mapId": "dawn-overlook",
             "column": 14,
-            "row": 18
+            "row": 14
           },
           "check": {
             "mapId": "dawn-overlook",
             "column": 14,
-            "row": 20
+            "row": 12
           }
         }
       },

@@ -25,6 +25,19 @@ class StoryReleaseTests(TestCase):
                      if step["op"] == "complete"}
             self.assertEqual(exits, {successor}, scene)
 
+    def test_orsen_objectives_stay_on_the_upper_path(self):
+        # 남쪽 (14,18)은 절벽 아래라 호위조에서 두 칸으로 보여도 56칸을 우회한다.
+        bindings = self.doc["scenes"]["CS-GARAM-SC0399"]["bindings"]
+        positions = bindings["positions"]
+        encounters = bindings["encounters"]
+        for name, row in (("guard", 16), ("battle", 12)):
+            encounter = encounters[name]
+            self.assertEqual(encounter["mapId"], "dawn-overlook")
+            self.assertEqual(encounter["encounterPosition"], dict(column=14, row=row))
+            self.assertEqual(encounter["returnPosition"], encounter["encounterPosition"])
+        for name, row in (("turn", 14), ("link", 14), ("check", 12)):
+            self.assertEqual(positions[name], dict(mapId="dawn-overlook", column=14, row=row))
+
     def test_replay_to_release_end(self):
         for option in (0, -1):
             choices = {}
