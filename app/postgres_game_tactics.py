@@ -1,4 +1,5 @@
 """플레이어와 대여 동료의 전투 시작 AP와 장착 스킬을 고정한다."""
+from app.domain import game_states
 from copy import deepcopy
 
 from app.combat_stats import CATEGORY, DURABILITY, PHYSICAL_ACTIVITY, SKILLS, SLOTS
@@ -44,6 +45,8 @@ from app.domain.player_precision import (
 )
 
 
+HARASSING_CUT = "longsword_harassing_cut"
+PUSH_KICK = "longsword_push_kick"
 EFFECTIVE_MAX_AP = "effectiveMaxAp"
 LEGACY_WEIGHTS = "legacyWeights"
 AUTOMATIC_PATTERN_RULE_LIMIT = 10
@@ -77,7 +80,7 @@ class AutomaticBattleRule(BaseModel):
     def validate_pattern_rule(self):
         if (self.condition == ALWAYS) != (self.hpPercent is None):
             raise ValueError('HP 조건에만 1~100의 비율이 필요합니다.')
-        if (self.action == 'SKILL') != (self.actionId is not None):
+        if (self.action == game_states.ACTION_SKILL) != (self.actionId is not None):
             raise ValueError('스킬 행동에만 액션 ID가 필요합니다.')
         if self.actionId is not None and self.actionId not in catalog()['actions']:
             raise ValueError('등록되지 않은 자동전투 스킬 액션입니다.')
@@ -91,7 +94,7 @@ class AutomaticBattlePattern(BaseModel):
 
     @model_validator(mode='after')
     def validate_pattern_termination(self):
-        if self.rules[-1].condition != ALWAYS or self.rules[-1].action != 'END_TURN':
+        if self.rules[-1].condition != ALWAYS or self.rules[-1].action != game_states.ACTION_END_TURN:
             raise ValueError('마지막 규칙은 항상 턴 종료여야 합니다.')
         return self
 
@@ -116,7 +119,7 @@ def equip_guild_novice(unit):
 
 
 def guild_spear(unit):
-    return (unit.get("sourceKind") == "GUILD" and unit.get("side") == "ally"
+    return (unit.get("sourceKind") == game_states.LOAN_GUILD and unit.get("side") == game_states.ALLY_SIDE
             and unit["id"].startswith("loan:") and unit.get("owner") == unit["id"]
             and GUILD_THRUST in unit.get("battleSkillActions", {}))
 
@@ -339,9 +342,9 @@ def execute_skill(battle, actor, action, target, action_id, *, hit=None):
     story_duel.release_ward(battle, target)
     if action[DRAIN]:
         heal(actor, scale_amount(loss, action[DRAIN]))
-    if action_id == "longsword_harassing_cut" and loss and target["hp"] and "maxAp" in target:
+    if action_id == HARASSING_CUT and loss and target["hp"] and "maxAp" in target:
         target[RECOVERY_PENALTY] = 2
-    if action_id == "longsword_push_kick" and (target is intended or target["hp"]):
+    if action_id == PUSH_KICK and (target is intended or target["hp"]):
         target["position"] = push_destination(battle, actor, target, intended)
     release_broken_links(battle)
     return target

@@ -65,7 +65,7 @@ def deploy_party(db, player, battle, now, fields):
         stats = dict(loan["snapshot"], equipmentLoadout=equipment)
         attack, defense = player_stats(stats)
         initial = battle_health(read_health_hundredths(health))
-        owner = "loan:" + loan["id"]
+        owner = game_states.LOAN_UNIT_PREFIX + loan["id"]
         allies.append(
             dict(
                 id=owner,
@@ -94,7 +94,7 @@ def deploy_party(db, player, battle, now, fields):
             )
         )
         capture_tactics(allies[-1], stats)
-        if loan["source_player_id"] == NOVICE and member["sourceKind"] == "GUILD":
+        if loan["source_player_id"] == NOVICE and member["sourceKind"] == game_states.LOAN_GUILD:
             equip_guild_novice(allies[-1])
         health = dict(health, battleId=battle["id"], mode=game_states.PLAYER_IN_BATTLE, version=health.get("version", 0) + 1)
         for key in ("fieldRestStartedAt", "fieldRestSettledAt"):
@@ -110,16 +110,16 @@ def deploy_party(db, player, battle, now, fields):
 
 def settle_support(db, player, battle, now):
     for unit in battle["units"]:
-        if unit["side"] != "ally" or unit["id"] == player["id"]:
+        if unit["side"] != game_states.ALLY_SIDE or unit["id"] == player["id"]:
             continue
         if unit.get("storyCompanion") in companions.PROFILES and unit["id"] == companions.PREFIX + unit["storyCompanion"]:
             continue
         require(
-            unit.get("owner") == unit["id"] and unit["id"].startswith("loan:"),
+            unit.get("owner") == unit["id"] and unit["id"].startswith(game_states.LOAN_UNIT_PREFIX),
             rule_codes.INVALID_BATTLE,
             "대여 소유자를 확인하세요.",
         )
-        lid = unit["id"][5:]
+        lid = unit["id"].removeprefix(game_states.LOAN_UNIT_PREFIX)
         row = db.execute(
             """SELECT health_state FROM game.player_loans WHERE id=%s AND borrower_account_id=%s
             AND health_state->>'battleId'=%s FOR UPDATE""",

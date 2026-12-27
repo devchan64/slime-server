@@ -1,5 +1,6 @@
 """전투 시작·행동·정산 절차. 호출자가 플레이어와 채널 잠금 및 커밋을 책임진다."""
 
+from app.combat_stats import LONGSWORD_TECHNIQUE
 import random
 import secrets
 from uuid import uuid4
@@ -176,7 +177,7 @@ def perform(db, player, field, world, battle, action, now):
         outcome = turn(battle, action, data)
         if action.type == game_states.ACTION_ATTACK or (
             action.type == game_states.ACTION_SKILL
-            and hero["battleSkillActions"][action.actionId]["skillId"] == "longsword_technique"
+            and hero["battleSkillActions"][action.actionId]["skillId"] == LONGSWORD_TECHNIQUE
         ):
             if wear_weapon(db, player, battle, now):
                 hero["attack"], hero["defense"] = player_stats(data)

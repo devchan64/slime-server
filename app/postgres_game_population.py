@@ -1,5 +1,6 @@
 """채널 입장과 리젠에 같은 접속·자리 예약 기준을 사용한다."""
 from app import rule_codes
+from app.domain import game_states
 import os
 
 from app.rule_errors import require
@@ -14,7 +15,7 @@ def channels(db, now, channel=None):
     rows = db.execute("""
         WITH presence AS (
             SELECT channel, data->>'battleId' IS NOT NULL AS fighting,
-                   data->>'mode' != 'LOBBY' AND seen > %s AND seen <= %s
+                   data->>'mode' != %s AND seen > %s AND seen <= %s
                    AND coalesce((data->>'lastUserActivityAt')::float8, seen) > %s AS online
             FROM game.players
             WHERE (%s::text IS NULL OR channel=%s)
@@ -26,7 +27,7 @@ def channels(db, now, channel=None):
         LEFT JOIN presence p ON p.channel=c.id
         WHERE c.data->>'mapDefinitionId'=d.map_definition_id AND (%s::text IS NULL OR c.id=%s)
         GROUP BY c.id,d.address,d.map_definition_id ORDER BY c.id""",
-        (now-30, now, now-300, channel, channel, channel, channel)).fetchall()
+        (game_states.PLAYER_LOBBY, now-30, now, now-300, channel, channel, channel, channel)).fetchall()
     return [dict(id=r["id"],address=r["address"],mapDefinitionId=r["map_definition_id"],status=r["status"],
                  onlineUsers=r["online"],reservedSeats=r["reserved"],capacity=CAPACITY) for r in rows]
 

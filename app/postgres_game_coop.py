@@ -203,7 +203,7 @@ def settle_party(db, players, field, world, battle, outcome, now):
     result = loot(battle,outcome)
     ids = sorted(players)
     count = len(ids)
-    killed = sum(u["side"]=="enemy" and not u["hp"] for u in battle["units"])
+    killed = sum(u["side"]==game_states.ENEMY_SIDE and not u["hp"] for u in battle["units"])
     items = {pid:{} for pid in ids}
     cursor = 0
     for roll in battle["lootRolls"]:
@@ -239,7 +239,7 @@ def command(db, player, field, world, battle, action, now):
                 for r in players.values()),rule_codes.INVALID_PARTICIPANT,"파티 전투 상태를 확인하세요.")
     if battle["status"]==game_states.BATTLE_PREPARING:
         require(now<battle["preparationDeadline"],rule_codes.PREPARATION_EXPIRED,"전투 준비 시간이 지났습니다.")
-    if action.type=="READY":
+    if action.type==game_states.ACTION_READY:
         require(battle["status"]==game_states.BATTLE_PREPARING and now<battle["preparationDeadline"],
                 rule_codes.INVALID_STATE,"전투 준비 시간을 확인하세요.")
         connected(db,ids)

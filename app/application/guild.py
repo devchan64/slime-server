@@ -412,7 +412,7 @@ def loans(db, fields, after, token):
                 (
                     unit
                     for unit in r["units"] or []
-                    if unit.get("side") == "ally" and unit.get("owner") == "loan:" + r["id"]
+                    if unit.get("side") == game_states.ALLY_SIDE and unit.get("owner") == game_states.LOAN_UNIT_PREFIX + r["id"]
                 ),
                 None,
             )

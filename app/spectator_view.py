@@ -55,7 +55,7 @@ def public_view(battle, name, viewer):
     lore = skills.get("monster_lore") if isinstance(skills, dict) else None
     units = []
     for unit in battle["units"]:
-        ally = unit["side"] == "ally"
+        ally = unit["side"] == game_states.ALLY_SIDE
         display = dict(
             side=unit["side"],
             position=unit["position"],
@@ -64,7 +64,7 @@ def public_view(battle, name, viewer):
         if ally and unit.get("storyCompanion"):
             display.update(display_fields(unit))
         if not ally:
-            human = unit.get("storyOpponent") or unit.get("appearance") == "human"
+            human = unit.get("storyOpponent") or unit.get("appearance") == game_states.HUMAN_APPEARANCE
             if unit.get("storyOpponent"):
                 display.update(story_opponent_appearance(unit))
             elif unit.get("appearance"):

@@ -1,4 +1,5 @@
 """정찰 전 필드 심볼의 공개 필드만 복사한다. 내부 배치·전투 기록은 제외한다."""
+from app.domain import game_states
 from copy import deepcopy
 
 from app.domain import spore_snail
@@ -57,7 +58,7 @@ def project_field_monster(current_monster_record, field=None):
             for current_field_name, current_field_value in current_monster_record['movement'].items()
             if current_field_name in PUBLIC_MONSTER_MOVEMENT_KEYS
         }
-    if current_monster_record['state'] == 'ENGAGED':
+    if current_monster_record['state'] == game_states.MONSTER_ENGAGED:
         if current_monster_record.get('spectatableBattleId'):
             public_monster_record['spectatableBattleId'] = current_monster_record['spectatableBattleId']
         public_monster_record['combatIndicator'] = dict(effect='BATTLE_ACTIVE',

@@ -29,7 +29,7 @@ def reward_snapshot(battle, loans):
         guild = source_kind(loan) == game_states.LOAN_GUILD
         others.append(
             RewardParticipant(
-                participant_id="loan:" + loan["id"],
+                participant_id=game_states.LOAN_UNIT_PREFIX + loan["id"],
                 recipient_kind="guild" if guild else "account",
                 recipient_id=loan["snapshot"]["guildSource"]["guildId"]
                 if guild
@@ -41,7 +41,12 @@ def reward_snapshot(battle, loans):
 
 def distribute(db, battle, result):
     pid = battle["participants"][0]
-    ids = [u["id"][5:] for u in battle["units"] if u["side"] == "ally" and u["id"].startswith("loan:")]
+    ids = [
+        unit["id"].removeprefix(game_states.LOAN_UNIT_PREFIX)
+        for unit in battle["units"]
+        if unit["side"] == game_states.ALLY_SIDE
+        and unit["id"].startswith(game_states.LOAN_UNIT_PREFIX)
+    ]
     if not ids:
         return
     loans = db.execute(

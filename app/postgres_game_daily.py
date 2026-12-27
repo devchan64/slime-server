@@ -21,7 +21,7 @@ def season_login_date(current_server_time):
 def season_login_active(current_player_data):
     from app.costume_policy import policy
     return bool(current_player_data.get('name') and current_player_data.get('achievementSeasonId')
-                and current_player_data.get("playMode") == "WORLD_STORY" and policy()[0]["serviceStatus"] == game_states.SERIES_OPEN)
+                and current_player_data.get("playMode") == game_states.WORLD_STORY and policy()[0]["serviceStatus"] == game_states.SERIES_OPEN)
 
 
 def daily_login_receipt(current_player_data, current_reward_date):

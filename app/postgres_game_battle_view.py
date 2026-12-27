@@ -31,11 +31,11 @@ from slime_engine.spawn import SIDE
 
 
 CELLS = "cells"
-ENEMY = "enemy"
+ENEMY = game_states.ENEMY_SIDE
 ATTACKS = "attacks"
 CONDITIONAL_ATTACKS = "conditionalAttacks"
-ALLY = "ally"
-HUMAN = "human"
+ALLY = game_states.ALLY_SIDE
+HUMAN = game_states.HUMAN_APPEARANCE
 STORY_OPPONENT = "storyOpponent"
 
 
@@ -170,7 +170,7 @@ def legacy_final_action(battle, outcome):
     if isinstance(record.get("actionId"), str):
         hit["actionId"] = record["actionId"]
     hit["targetHealthDepleted"] = True
-    if victim["side"] == "ally":
+    if victim["side"] == ALLY:
         hit["targetHp"] = 0
     return action_log(dict(id=battle["id"], units=units, spectatorActions=[hit]))[0]
 
@@ -180,7 +180,7 @@ def restore_result(result, battle, player_id):
     participants = battle.get("participants")
     outcome = result.get("result")
     if (not isinstance(participants, list) or player_id not in participants
-            or battle.get("status") != "FINISHED" or battle.get("id") != result.get("battleId")
+            or battle.get("status") != game_states.BATTLE_FINISHED or battle.get("id") != result.get("battleId")
             or outcome not in (game_states.BATTLE_WIN, game_states.BATTLE_LOSS, game_states.BATTLE_SURRENDER) or battle.get("result") != outcome):
         return
     scene = battle.get("storySceneId")

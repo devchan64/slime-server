@@ -316,7 +316,7 @@ def settle_battle(data, pid, battle, now):
 
     prepare(data)
     defeated = Counter(unit["appearance"] for unit in battle["units"]
-                       if unit["side"] == "enemy" and not unit.get("storyOpponent") and not unit["hp"])
+                       if unit["side"] == game_states.ENEMY_SIDE and not unit.get("storyOpponent") and not unit["hp"])
     for key, count in defeated.items():
         if key in profiles()[2]:
             record_event(data, "species_hunt", battle["id"], now,

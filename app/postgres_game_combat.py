@@ -80,8 +80,8 @@ BATTLE_ACTIVE = game_states.BATTLE_ACTIVE
 BATTLE_REVIEW = rule_codes.INVALID_BATTLE
 BATTLE_GUIDANCE = "진행 전투와 저장 기록이 일치하지 않습니다. 관리자에게 전투 복구 또는 정산을 요청하세요."
 ENGAGED_STATE = "ENGAGED"
-ENEMY_SIDE = "enemy"
-ALLY_SIDE = "ally"
+ENEMY_SIDE = game_states.ENEMY_SIDE
+ALLY_SIDE = game_states.ALLY_SIDE
 STORY_PREFIX = "story:"
 
 
@@ -397,7 +397,7 @@ def record_action(battle, actor, action, target=None, *, motion="melee", damage=
             victim = battle["units"][target]
             # 이후 턴의 HP로 과거 타격을 사망 처리하지 않는다.
             entry["targetHealthDepleted"] = victim["hp"] <= 0
-            if victim["side"] == "ally":
+            if victim["side"] == ALLY_SIDE:
                 entry["targetHp"] = victim["hp"]
     if action_id is not None:
         entry["actionId"] = action_id
@@ -486,7 +486,7 @@ def automatic_action(battle, actor, target):
             ):
                 continue
         action = rule["action"]
-        if action == "SKILL":
+        if action == game_states.ACTION_SKILL:
             choice = skill_choice(battle, actor, rule)
             if choice:
                 return choice
@@ -495,7 +495,7 @@ def automatic_action(battle, actor, target):
         if action == APPROACH_ACTION and ap <= 0:
             continue
         if (
-            action == "END_TURN"
+            action == game_states.ACTION_END_TURN
             or (action == game_states.ACTION_ATTACK and reachable)
             or (action == APPROACH_ACTION and not reachable)
         ):
@@ -603,7 +603,7 @@ def resolve_automatic_turn(battle, actor, targets, guard=False):
         if skill[SKILL_ID] == LONGSWORD_TECHNIQUE:
             wear_support_weapon(battle, actor)
         return 0
-    if choice == "END_TURN":
+    if choice == game_states.ACTION_END_TURN:
         record_action(battle, index, "END_TURN")
         return 0
     if choice == APPROACH_ACTION:
@@ -622,7 +622,7 @@ def resolve_automatic_turn(battle, actor, targets, guard=False):
     story_duel.absorb(actor, before_hp - target[HP])
     record_action(battle, index, game_states.ACTION_ATTACK, victim, damage=damage, ap_before=ap_before,
                   motion=actor.get(story_duel.MOTION, story_duel.MELEE))
-    if actor["side"] == "ally":
+    if actor["side"] == ALLY_SIDE:
         wear_support_weapon(battle, actor)
     return damage if victim == 0 else 0
 
@@ -726,7 +726,7 @@ def turn(battle: dict, action: Action, data: dict) -> str | None:
     if len(battle.get("participants", [])) > 1:
         return party_turn_end(battle, enemies)
     for ally in battle["units"][1:]:
-        if ally["side"] == "ally" and ally["hp"]:
+        if ally["side"] == ALLY_SIDE and ally["hp"]:
             recover_ap(ally, battle)
             while ally[HP]:
                 before = ally.get(AP, 0)
@@ -740,7 +740,7 @@ def turn(battle: dict, action: Action, data: dict) -> str | None:
     if not any(u["hp"] for u in enemies):
         return game_states.BATTLE_WIN
     damage = 0
-    allies = [u for u in battle["units"] if u["side"] == "ally"]
+    allies = [u for u in battle["units"] if u["side"] == ALLY_SIDE]
     for enemy in enemies:
         if enemy["hp"] and hero["hp"]:
             recover_ap(enemy, battle)

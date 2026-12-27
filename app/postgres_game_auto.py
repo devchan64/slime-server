@@ -52,7 +52,7 @@ def advance(db, fields, row, *, cancel=False):
         action = Action(battleId=battle["id"], turnId=battle["turnId"], endTurn=False,
                         **player_auto_step(battle))
         outcome = perform(db, player, field, world, battle, action, now)
-        auto["nextAt"] = now + (0.33 if action.type == "MOVE" else 0.45)
+        auto["nextAt"] = now + (0.33 if action.type == game_states.ACTION_MOVE else 0.45)
     persist_battle(db, player, field, world, battle, now, outcome)
     publish(db, auto, player, now)
     return True

@@ -1,10 +1,11 @@
 """전투 준비 기한을 같은 저장 트랜잭션에서 영속 색인한다."""
+from app.domain import game_states
 from math import isfinite
 
 
 def synchronize_battle_preparation_deadline(current_database_connection, current_battle_record):
     current_battle_identifier = current_battle_record['id']
-    if current_battle_record['status'] != 'PREPARING':
+    if current_battle_record['status'] != game_states.BATTLE_PREPARING:
         current_database_connection.execute('DELETE FROM game.battle_preparation_deadlines WHERE battle_id=%s',
             (current_battle_identifier,))
         return
@@ -27,5 +28,5 @@ def remove_obsolete_preparation_deadlines(current_database_connection, current_c
     """구 실행기에서 종료한 전투의 파생 행도 채널 잠금 안에서 정리한다."""
     current_database_connection.execute('''DELETE FROM game.battle_preparation_deadlines AS deadlines
         USING game.battles AS battles WHERE deadlines.battle_id=battles.id
-        AND deadlines.channel_id=%s AND battles.data->>'status'!='PREPARING' ''',
-        (current_channel_identifier,))
+        AND deadlines.channel_id=%s AND battles.data->>'status' != %s ''',
+        (current_channel_identifier, game_states.BATTLE_PREPARING))

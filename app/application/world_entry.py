@@ -1,5 +1,6 @@
 """캐릭터 생성·월드 전이와 접속 회복을 플레이어 잠금 아래 처리한다."""
 
+from app.domain.battle_stats import MAIN_HAND
 import calendar
 import json
 from datetime import datetime
@@ -143,7 +144,7 @@ def create(db, pid, body, fields, now):
     require(player, rule_codes.PLAYER_EXISTS, "이 계정에는 이미 플레이어가 있습니다.")
     for slot, key in profile["equipment"].items():
         spec = catalog()["craft"][key]
-        source = ("starter-longsword:" if slot == "main_hand" else f"starter-{slot}:") + pid
+        source = ("starter-longsword:" if slot == MAIN_HAND else f"starter-{slot}:") + pid
         item = db.execute(
             """INSERT INTO game.equipment_instances(id,owner_player_id,definition_id,
             definition_version,definition_snapshot,current_durability,max_durability,created_at,
