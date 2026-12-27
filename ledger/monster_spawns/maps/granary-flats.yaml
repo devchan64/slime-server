@@ -24,7 +24,24 @@ data:
   aggroRange: 2
   placement:
     type: RANDOM
-    count: 3
+    count: 2
+    center:
+      column: 18
+      row: 25
+    radius: 4
+  respawnSeconds: 30
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 3
+- id: granary-flats-scarecrow
+  kind: passive
+  encounterId: straw-scarecrow
+  disposition: PASSIVE
+  aggroRange: 2
+  placement:
+    type: RANDOM
+    count: 1
     center:
       column: 18
       row: 25

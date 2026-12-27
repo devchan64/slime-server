@@ -1,0 +1,14 @@
+managementId: config.monsters.species.straw-scarecrow
+data:
+  name: 밀짚허수아비
+  englishName: Straw Scarecrow
+  hp: 12
+  defense: 1
+  body: 1
+  supportLevel: 0
+  attackPercent: 35
+  speed: 3
+  move: 1
+  range:
+  - 1
+  - 1

@@ -1,0 +1,14 @@
+managementId: config.monsters.drops.straw-scarecrow
+data:
+  humanoid: false
+  coins: 0
+  materials:
+  - materialId: grain
+    chanceBasisPoints: 4500
+    fixedDropChance: true
+    minimum: 1
+    maximum: 1
+  - materialId: timber
+    chanceBasisPoints: 5000
+    minimum: 1
+    maximum: 1
