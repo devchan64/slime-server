@@ -61,7 +61,7 @@ def process_guild_training(current_player_data, current_player_identifier, curre
         current_training_definition = current_training_progress.definitionSnapshot
     if (current_facility_identifier != current_training_definition.facilityId
             or current_npc_identifier != current_training_definition.npcId):
-        raise ValueError('수업을 수령한 길드의 하린에게 방문해야 합니다.')
+        raise ValueError('수업을 수령한 길드의 리네에게 방문해야 합니다.')
     if current_training_progress is not None and current_training_progress.completedAt is not None:
         return current_training_progress.model_dump()
     require_facility_citizenship(current_player_identifier,current_facility_identifier,

@@ -10,7 +10,7 @@ data:
   completionRecordOnly: true
   checklist:
     complete_guild_lesson:
-      description: 하린에게 단백질젤리를 전달하여 해부 입문 수업 완료
+      description: 리네에게 단백질젤리를 전달하여 해부 입문 수업 완료
       englishDescription: Complete Harin's introductory dissection lesson by delivering protein jelly.
       event: event_completed
       eventId: main-guild-dissection-practice

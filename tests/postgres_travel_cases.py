@@ -169,7 +169,7 @@ class TravelTests(TestCase):
                         self.assertNotIn("next", stage["current"])
                     if step["stepId"] == "step-06":
                         self.assertEqual([cue["actor"] for cue in stage["history"] if cue["op"] == "appear"],
-                                         ["세르크", "도윤"])
+                                         ["세르크", "카일"])
                 if step.get("action") == "TAKE_COMPASS":
                     names = {"ko": "이슬 초원", "en": "Dew Meadow"}
                     fields = {"meadow": {"worldV2": {"nameTranslations": names}}}

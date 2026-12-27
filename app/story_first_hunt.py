@@ -153,8 +153,8 @@ def instruction(data, stop):
         if DISSECTION_CARD in cards:
             return "보관함에서 몬스터 해부 카드를 사용하세요. 문해 1이 필요합니다.", "카드 사용 미루기"
         if not data.get(MATERIALS, {}).get(JELLY):
-            return "초원 슬라임에게서 단백질젤리 한 개를 구해 길드의 하린에게 전달하세요.", "수업은 다음에"
-        return "길드에서 하린의 해부 수업을 수락하고 젤리 한 개를 전달한 뒤 보관함의 카드를 사용하세요.", "수업은 다음에"
+            return "초원 슬라임에게서 단백질젤리 한 개를 구해 길드의 리네에게 전달하세요.", "수업은 다음에"
+        return "길드에서 리네의 해부 수업을 수락하고 젤리 한 개를 전달한 뒤 보관함의 카드를 사용하세요.", "수업은 다음에"
     if stop == Stop.STUDY:
         if skills.get(LORE, 0) >= 1:
             return "이제 몬스터의 체력 상태를 두 단계로 살필 수 있습니다.", "초원으로 돌아가기"
@@ -175,12 +175,12 @@ def instruction(data, stop):
         Stop.DELIVERY: ("이슬온 남문에서 첫 짐을 넘긴다.", f"짐 인계 · 호위비 {FEE} P 받기"),
         Stop.PAYMENT: (f"이슬온까지 호위 완료 · 중간 정산 +{FEE} P", "정산 확인"),
         Stop.JELLY: ("젤리 한 개는 수업에 남겨 둔다.", "길드로"),
-        Stop.GUILD: ("길드에서 하린에게 해부를 배운다.", "하린 만나기"),
-        Stop.LESSON: ("하린의 수업을 마쳤다.", "길드 나서기"),
+        Stop.GUILD: ("길드에서 리네에게 해부를 배운다.", "리네 만나기"),
+        Stop.LESSON: ("리네의 수업을 마쳤다.", "길드 나서기"),
         Stop.DETOUR: ("서점에 들른다.", "서점으로"),
         Stop.SHOP: ("장화 대신 몬스터학을 배운다.", "서점 둘러보기"),
         Stop.RABBIT: ("이슬온 남문으로 나가 들토끼 곁에서 수레를 세운다.", "사냥 준비"),
-        Stop.RETURN: ("기다려 준 도윤에게 돌아간다.", "수레에 합류"),
+        Stop.RETURN: ("기다려 준 카일에게 돌아간다.", "수레에 합류"),
     }[stop]
 
 

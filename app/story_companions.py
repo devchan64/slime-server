@@ -30,7 +30,7 @@ PROFILES = {
     MIRE: ("미레", "Mire", ATTACKER, 16),
     "tessa": ("테사", "Tessa", ATTACKER, 16),
     "seon": ("세온", "Seon", COMBATANT, 14),
-    "doyun": ("도윤", "Doyun", COMBATANT, 10),
+    "doyun": ("카일", "Kyle", COMBATANT, 10),
 }
 
 

@@ -17,8 +17,8 @@ data:
       reward:
         moneyP: 5
       dialogue:
-        offer: 운송 계약에 쓸 포장재가 모자랍니다. 질긴 가죽 하나를 무겸에게 전해 주세요.
-        progress: 질긴 가죽 하나를 무겸에게 전달해 주세요.
+        offer: 운송 계약에 쓸 포장재가 모자랍니다. 질긴 가죽 하나를 브루노에게 전해 주세요.
+        progress: 질긴 가죽 하나를 브루노에게 전달해 주세요.
         complete: 포장재를 받았습니다. 운송 준비를 마칠 수 있겠군요.
       english:
         title: A Shortage of Packing Materials

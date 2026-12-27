@@ -103,9 +103,9 @@ def read_image(doc, asset_id, root):
 
 # 공개 대사에 등장하는 화자만 허용한다. 실제 경로와 버전은 에셋 등록부에서 확인한다.
 SPEAKERS = {
-    "주인공": "garam", "도윤": "doyun", "유나": "yuna", "하린": "harin",
+    "주인공": "garam", "카일": "doyun", "유나": "yuna", "리네": "harin",
     "모라": "mora", "라온": "raon", "다온": "daon", "서린": "seorin",
-    "미레": "mire", "무겸": "mugyeom", "로엔": "roen", "세르크": "serk",
+    "미레": "mire", "브루노": "mugyeom", "로엔": "roen", "세르크": "serk",
     "다미": "dami", "이든": "eden", "포로1": "prisoner",
 }
 
