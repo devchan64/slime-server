@@ -1,4 +1,5 @@
 """기간 의뢰의 고정 콘텐츠·노출·수령·완료 원장 계약."""
+from . import event_actions
 from pathlib import Path
 from typing import Annotated, Literal
 from pydantic import Field, TypeAdapter, model_validator
@@ -18,7 +19,7 @@ TIMED_EVENT_DELIVERY_SECONDS = 86400
 class TimedEventDefinition(StrictEventDefinition):
     eventId: CityCatalogIdentifier
     version: Annotated[int, Field(ge=1)]
-    type: Literal['season', 'random']
+    type: event_actions.TimedEventType
     title: CityCatalogDisplayName
     giverNpcId: CityCatalogIdentifier
     receiverNpcId: CityCatalogIdentifier
@@ -79,7 +80,7 @@ class TimedEventProgress(StrictEventDefinition):
     def validate_timed_completion_receipt(self):
         current_offer_snapshot = self.offerSnapshot
         current_event_definition = current_offer_snapshot.definitionSnapshot
-        current_deadline_base = self.acceptedAt if current_event_definition.type == 'random' else current_offer_snapshot.endsAt
+        current_deadline_base = self.acceptedAt if current_event_definition.type == event_actions.RANDOM_EVENT else current_offer_snapshot.endsAt
         if (not current_offer_snapshot.startsAt <= self.acceptedAt < current_offer_snapshot.endsAt
                 or self.deliveryDeadline != current_deadline_base + TIMED_EVENT_DELIVERY_SECONDS):
             raise ValueError('기간 의뢰의 수령 또는 전달 마감 시각이 올바르지 않습니다.')

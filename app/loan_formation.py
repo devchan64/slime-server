@@ -1,5 +1,6 @@
 """계약 시점의 성장과 현재 체력으로 대여 동료의 참가 여부를 판정한다."""
 
+from app.domain import facility_codes
 from app.domain import achievement_codes
 from functools import lru_cache
 
@@ -34,7 +35,7 @@ def catalog():
     for path in files:
         if path.startswith("ledger/cities/facilities/") and path.endswith(".yaml"):
             entry = read(path[7:])
-            if entry["kind"] == "guild":
+            if entry["kind"] == facility_codes.GUILD:
                 guilds[path.split("/")[-1][:-5]] = entry["cityId"]
     skills = read("skills/index.yaml")["includes"]["skills"]
     initial = {

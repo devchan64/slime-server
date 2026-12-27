@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 from app import rule_codes
+from app.domain import game_states
 from app.domain.rewards import COINS, apply_currency_reward
 from app.postgres_game_achievements import has_completed_species_hunt
 from app.rule_errors import require
@@ -19,7 +20,7 @@ COMMAND = "ESCORT_"
 MEADOW = "meadow"
 CITY = "iseulon"
 LORE = "monster_lore"
-DISSECTION = "monster_dissection"
+DISSECTION = game_states.MONSTER_DISSECTION
 LITERACY = "literacy"
 LORE_CARD = "monster-lore-card"
 DISSECTION_CARD = "monster-dissection-card"

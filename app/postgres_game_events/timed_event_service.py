@@ -1,4 +1,5 @@
 """플레이어 잠금 안의 기간 의뢰 노출·조회·명령과 상태 저장."""
+from . import event_actions
 from psycopg.types.json import Jsonb
 from app.rule_errors import require, RuleError
 from .event_actions import (
@@ -84,9 +85,9 @@ def project_timed_event_entry(fields, current_player_data, current_player_identi
     if current_event_status == EVENT_AVAILABLE and current_block_reasons:
         current_event_status = EVENT_LOCKED
     current_dialogue_stage = 'complete' if current_event_status == EVENT_COMPLETED else 'progress' if current_progress_record else 'offer'
-    current_display_definition = current_event_definition if current_text_language == 'ko' else current_event_definition.english
+    current_display_definition = current_event_definition if current_text_language == event_actions.KOREAN else current_event_definition.english
     current_receiver_definition = NPC_DEFINITION_CATALOG.npcs[current_event_definition.receiverNpcId]
-    current_projected_deadline = (current_server_timestamp if current_event_definition.type == 'random' else current_offer_record.endsAt) + TIMED_EVENT_DELIVERY_SECONDS
+    current_projected_deadline = (current_server_timestamp if current_event_definition.type == event_actions.RANDOM_EVENT else current_offer_record.endsAt) + TIMED_EVENT_DELIVERY_SECONDS
     return dict(offerId=current_offer_record.offerId, eventId=current_event_definition.eventId, type=current_event_definition.type,
         periodId=current_offer_record.periodId, title=current_display_definition.title,
         dialogue=getattr(current_display_definition.dialogue, current_dialogue_stage), status=current_event_status,

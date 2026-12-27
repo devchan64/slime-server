@@ -1,4 +1,5 @@
 """본인 수령 의뢰의 읽기 전용 기록. 재료 충족과 완료 권한은 구분한다."""
+from . import event_actions
 import time
 from app.rule_errors import require
 from .main_event_progress import MAIN_PROGRESS_RECORD_ADAPTER
@@ -41,8 +42,8 @@ def project_event_journal(current_player_data,current_player_identifier):
             current_item_requirement['owned'] = current_owned_quantity
             current_material_definition = MATERIAL_DEFINITION_CATALOG.materials[current_item_requirement['itemId']]
             current_item_requirement['nameTranslations'] = dict(ko=current_material_definition.name,en=current_material_definition.englishName)
-        current_journal_entry['status'] = 'COMPLETED' if current_journal_entry['completedAt'] is not None else 'ACCEPTED'
-        current_journal_entry['materialsSufficient'] = current_journal_entry['status']=='ACCEPTED' and all(
+        current_journal_entry['status'] = event_actions.EVENT_COMPLETED if current_journal_entry['completedAt'] is not None else event_actions.EVENT_ACCEPTED
+        current_journal_entry['materialsSufficient'] = current_journal_entry['status']==event_actions.EVENT_ACCEPTED and all(
             current_item_requirement['owned']>=current_item_requirement['required'] for current_item_requirement in current_journal_entry['items'])
         for current_participant_role in ('giver','receiver'):
             current_npc_identifier = current_journal_entry.pop(current_participant_role+'NpcId')

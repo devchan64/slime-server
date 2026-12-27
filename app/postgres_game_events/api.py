@@ -1,7 +1,9 @@
 """방문한 NPC, 플레이어 소유권과 저장 버전을 한 트랜잭션에서 검사한다."""
+from app.domain import game_states
+from . import event_actions
 from app import rule_codes
 from contextlib import contextmanager
-from typing import Annotated, Literal
+from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request, Response
@@ -41,7 +43,7 @@ def no_cache(response: Response):
 
 router = APIRouter(prefix="/v1/game", dependencies=[Depends(no_cache)])
 Token = Annotated[str, Depends(access_token)]
-Lang = Literal["ko", "en"]
+Lang = event_actions.EventLanguage
 
 
 class Event(Version):
@@ -54,7 +56,7 @@ def locked(token, timed=False):
         session, player, _ = lock_roster(db, token)
         data = player["data"]
         if timed:
-            require(data.get("playMode") == "WORLD_STORY" and policy()[0]["serviceStatus"] == "OPEN",
+            require(data.get("playMode") == game_states.WORLD_STORY and policy()[0]["serviceStatus"] == game_states.SERIES_OPEN,
                     rule_codes.INVALID_STATE, "기간 의뢰는 오픈월드에서만 이용할 수 있습니다.", 403)
         try:
             yield db, session, player, database_time(db)
@@ -104,7 +106,7 @@ def main_list(npc: str, token: Token, request: Request, includeDestination: bool
                 entry["destination"] = dict(npcId=entry["receiverNpcId"], name=receiver.name,
                     cityId=receiver.cityId, facilityId=receiver.facilityId,
                     cityNameTranslations=city_names(fields, receiver.cityId))
-            stage = {"COMPLETED": "complete", "ACCEPTED": "progress"}.get(entry["status"], "offer")
+            stage = {event_actions.EVENT_COMPLETED: "complete", event_actions.EVENT_ACCEPTED: "progress"}.get(entry["status"], "offer")
             for field, key in (("title", "title"), ("dialogue", stage)):
                 entry[field] = localize_main_event_text(entry["eventId"], entry[field], language, key)
         return dict(serverTime=now, playerVersion=player["data"]["version"], **result)
@@ -194,14 +196,14 @@ def missions(request: Request, token: Token, offset: int = Query(0, ge=0)):
 def cancel(rid: UUID, body: Version, token: Token):
     with locked(token) as (db, session, player, now):
         data = player["data"]
-        require(data["mode"] == "FIELD" and not data.get("battleId") and not player["active"],
+        require(data["mode"] == game_states.PLAYER_FIELD and not data.get("battleId") and not player["active"],
                 rule_codes.INVALID_STATE, "필드에서 임무를 취소하세요.")
         row = read_refining_mission_records(data, player["id"]).get(str(rid))
         require(row, rule_codes.QUEST_ACTION_REJECTED, "정제 임무를 찾을 수 없습니다.", 404)
-        if row["status"] != "CANCELLED":
-            require(row["status"] == "ACTIVE" and now >= row["acceptedAt"], rule_codes.QUEST_ACTION_REJECTED, "진행 중인 임무를 확인하세요.")
+        if row["status"] != event_actions.MISSION_CANCELLED:
+            require(row["status"] == event_actions.MISSION_ACTIVE and now >= row["acceptedAt"], rule_codes.QUEST_ACTION_REJECTED, "진행 중인 임무를 확인하세요.")
             require(body.expectedVersion == data["version"], rule_codes.STATE_CHANGED, "플레이어 버전을 확인하세요.")
-            row.update(status="CANCELLED", cancelledAt=now)
+            row.update(status=event_actions.MISSION_CANCELLED, cancelledAt=now)
             data["lastUserActivityAt"] = now
             publish(db, session, player, now)
         return dict(receipt=row, state=snapshot(db, session, player))

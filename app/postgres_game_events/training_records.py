@@ -1,5 +1,7 @@
 """입문 의뢰의 정의와 정산 내역을 검증한다."""
 
+from app.domain import game_states
+from app.domain import facility_codes
 from app.domain import achievement_codes
 from typing import Annotated
 
@@ -30,7 +32,7 @@ class GuildTrainingDefinition(BaseModel):
 
     @model_validator(mode="after")
     def validate_training_content_references(self):
-        if resolve_city_facility(self.facilityId).kind != "guild":
+        if resolve_city_facility(self.facilityId).kind != facility_codes.GUILD:
             raise ValueError("입문 수업은 등록된 길드 시설이어야 합니다.")
         resolve_npc_facility(self.npcId, self.facilityId)
         if self.materialId not in MATERIAL_DEFINITION_CATALOG.materials:
@@ -54,7 +56,7 @@ class GuildTrainingDefinition(BaseModel):
             raise ValueError("수업과 업적 완료 이벤트가 일치하지 않습니다.")
         current_reward_definition = SKILL_CARD_CATALOG.cards[GUILD_TRAINING_CARD_IDENTIFIER]
         if (
-            current_reward_definition.grantsSkill != "monster_dissection"
+            current_reward_definition.grantsSkill != game_states.MONSTER_DISSECTION
             or current_reward_definition.literacyRequired != 1
         ):
             raise ValueError("해부 수업 보상 카드는 몬스터 해부·문해 1 조건이어야 합니다.")

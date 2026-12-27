@@ -1,4 +1,5 @@
 """기간 의뢰의 수령·납품 전이. 호출자가 인증·잠금·시설 접근·저장을 담당한다."""
+from . import event_actions
 from app.domain.player import advance_version
 from app.domain.rewards import COINS, apply_currency_reward
 from copy import deepcopy
@@ -40,7 +41,7 @@ def process_timed_event_action(current_player_data, current_player_identifier, c
         'accept_quest', current_player_data.get('citizenships', []), current_validated_timestamp)
     current_updated_player = deepcopy(current_player_data)
     if current_action_name == ACCEPT_EVENT:
-        current_deadline_base = current_validated_timestamp if current_event_definition.type == 'random' else current_offer_record.endsAt
+        current_deadline_base = current_validated_timestamp if current_event_definition.type == event_actions.RANDOM_EVENT else current_offer_record.endsAt
         current_progress_record = TimedEventProgress(offerSnapshot=current_offer_record, acceptedAt=current_validated_timestamp,
             deliveryDeadline=current_deadline_base + TIMED_EVENT_DELIVERY_SECONDS)
     else:

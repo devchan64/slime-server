@@ -1,4 +1,5 @@
 """확정 메인 의뢰의 순서·NPC·재료 참조를 검증하는 실행 카탈로그."""
+from . import event_actions
 from pathlib import Path
 from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -6,6 +7,8 @@ from .content import read_catalog
 from .content import CityCatalogIdentifier, CityCatalogDisplayName
 from .content import NPC_DEFINITION_CATALOG
 from .content import MATERIAL_DEFINITION_CATALOG
+
+EVENT_TITLE = "title"
 
 MAIN_EVENT_CATALOG_PATH = Path(__file__).resolve().parents[2]/'ledger/main_events/index.yaml'
 
@@ -107,16 +110,16 @@ MAIN_EVENT_DEFINITION_CATALOG = load_main_events()
 
 def localize_main_event_text(current_event_identifier,current_original_text,current_text_language,current_text_field):
     """같은 항목의 수령 원문과 일치하는 번역만 적용한다."""
-    if current_text_language not in ('ko','en'):
+    if current_text_language not in (event_actions.KOREAN, event_actions.ENGLISH):
         raise ValueError('의뢰 표시 언어는 한국어·영어만 지원합니다.')
-    if current_text_field not in ('title','offer','progress','complete'):
+    if current_text_field not in (EVENT_TITLE,'offer','progress','complete'):
         raise ValueError('의뢰 번역 항목은 제목·수령·진행·완료만 지원합니다.')
-    if current_text_language == 'ko':
+    if current_text_language == event_actions.KOREAN:
         return current_original_text
     current_event_definition = MAIN_EVENT_DEFINITION_CATALOG.events.get(current_event_identifier)
     if current_event_definition is None:
         return current_original_text  # 카탈로그에서 제거된 과거 수령 기록의 원문 보존
-    if current_text_field == 'title':
+    if current_text_field == EVENT_TITLE:
         current_source_text = current_event_definition.title
         current_translated_text = current_event_definition.english.title
     else:

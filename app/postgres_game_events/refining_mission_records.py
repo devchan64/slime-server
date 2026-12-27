@@ -1,14 +1,19 @@
 """현재 콘텐츠 정책을 재적용하지 않는 정제 임무 저장 기록의 구조 검증."""
+from . import event_actions
 import re
-from typing import Annotated, Literal
+from typing import Annotated
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, model_validator
+
+
+MATERIAL = "material"
+ESSENCE = "essence"
 
 
 class RefiningMissionRecord(BaseModel):
     model_config=ConfigDict(strict=True,extra='forbid',frozen=True)
     playerId: Annotated[str,Field(min_length=1)]
     requestId: Annotated[str,Field(min_length=1)]
-    status: Literal['ACTIVE','CANCELLED','COMPLETED']
+    status: event_actions.MissionStatus
     acceptedAt: Annotated[float,Field(ge=0,allow_inf_nan=False)]
     cancelledAt: Annotated[float,Field(ge=0,allow_inf_nan=False)] | None = None
     completedAt: Annotated[float,Field(ge=0,allow_inf_nan=False)] | None = None
@@ -18,11 +23,11 @@ class RefiningMissionRecord(BaseModel):
     def validate_mission_record(self):
         if not self.playerId.strip() or not self.requestId.strip():
             raise ValueError('정제 임무 소유자·요청 ID가 비어 있습니다.')
-        if self.status=='ACTIVE' and (self.cancelledAt is not None or self.completedAt is not None):
+        if self.status == event_actions.MISSION_ACTIVE and (self.cancelledAt is not None or self.completedAt is not None):
             raise ValueError('진행 중 임무에 종료 시각이 있습니다.')
-        if self.status=='CANCELLED' and (self.cancelledAt is None or self.completedAt is not None):
+        if self.status == event_actions.MISSION_CANCELLED and (self.cancelledAt is None or self.completedAt is not None):
             raise ValueError('취소 기록의 종료 시각이 올바르지 않습니다.')
-        if self.status=='COMPLETED' and (self.completedAt is None or self.cancelledAt is not None):
+        if self.status == event_actions.MISSION_COMPLETED and (self.completedAt is None or self.cancelledAt is not None):
             raise ValueError('완료 기록의 종료 시각이 올바르지 않습니다.')
         if any(current_terminal_time is not None and current_terminal_time<self.acceptedAt for current_terminal_time in (self.cancelledAt,self.completedAt)):
             raise ValueError('정제 임무 종료 시각이 수락보다 빠릅니다.')
@@ -97,8 +102,8 @@ def validate_saved_mission_quote(current_saved_quote):
         current_material_kind = current_output_material['materialKind']
         current_essence_attribute = current_output_material['essenceAttribute']
         if (current_material_kind not in ('material','essence')
-                or (current_material_kind == 'material' and current_essence_attribute is not None)
-                or (current_material_kind == 'essence' and (type(current_essence_attribute) is not str
+                or (current_material_kind == MATERIAL and current_essence_attribute is not None)
+                or (current_material_kind == ESSENCE and (type(current_essence_attribute) is not str
                     or re.fullmatch(r'[a-z][a-z0-9-]*', current_essence_attribute) is None
                     or not current_output_material['name'].endswith('정수')))):
             raise ValueError('저장된 가공재 종류와 정수 속성이 일치하지 않습니다.')

@@ -1,6 +1,15 @@
 """NPC 의뢰 조회와 실행이 공유하는 명령 및 상태 계약."""
 from typing import Literal, get_args
 
+EventLanguage = Literal["ko", "en"]
+KOREAN, ENGLISH = get_args(EventLanguage)
+
+TimedEventType = Literal["season", "random"]
+SEASON_EVENT, RANDOM_EVENT = get_args(TimedEventType)
+
+MissionStatus = Literal["ACTIVE", "CANCELLED", "COMPLETED"]
+MISSION_ACTIVE, MISSION_CANCELLED, MISSION_COMPLETED = get_args(MissionStatus)
+
 Action = Literal["accept", "complete"]
 ACCEPT_EVENT, COMPLETE_EVENT = get_args(Action)
 EVENT_ACCEPTED = "ACCEPTED"

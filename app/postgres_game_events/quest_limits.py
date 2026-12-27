@@ -1,4 +1,5 @@
 """종류를 합산하는 미완료 의뢰 한도. 도시 전달은 FP를 소비하지 않는다."""
+from . import event_actions
 from pathlib import Path
 from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, model_validator
@@ -21,7 +22,7 @@ class AdditionalEventProgress(BaseModel):
     model_config = ConfigDict(strict=True,extra='forbid',frozen=True)
     playerId: Annotated[str,Field(min_length=1)]
     eventId: Annotated[str,Field(min_length=1)]
-    type: Literal['season','random']
+    type: event_actions.TimedEventType
     acceptedAt: Annotated[float,Field(ge=0,allow_inf_nan=False)]
     completedAt: Annotated[float,Field(ge=0,allow_inf_nan=False)] | None
 
@@ -59,11 +60,11 @@ def count_accepted_quests(current_player_data,current_player_identifier,*,curren
         from .timed_event_records import read_timed_event_records, project_timed_event_status
         current_validated_timestamp = CITIZENSHIP_TIME_ADAPTER.validate_python(current_server_timestamp)
         _, current_timed_records = read_timed_event_records(current_player_data, current_player_identifier)
-        current_accepted_count += sum(project_timed_event_status(current_timed_record, current_validated_timestamp) == 'ACCEPTED'
+        current_accepted_count += sum(project_timed_event_status(current_timed_record, current_validated_timestamp) == event_actions.EVENT_ACCEPTED
             for current_timed_record in current_timed_records.values())
     from .refining_mission_records import read_refining_mission_records
     current_refining_records = read_refining_mission_records(current_player_data,current_player_identifier)
-    current_accepted_count += sum(current_mission_record['status']=='ACTIVE' for current_mission_record in current_refining_records.values())
+    current_accepted_count += sum(current_mission_record['status']==event_actions.MISSION_ACTIVE for current_mission_record in current_refining_records.values())
     return current_accepted_count
 
 
