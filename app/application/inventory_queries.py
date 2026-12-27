@@ -8,7 +8,9 @@ from app.channel_jobs import database_time
 from app.domain.player import DATA, VERSION
 from app.repositories.players import PLAYER_ID
 from app.postgres_game_documents import permit_summary
-from app.postgres_game_inventory import CRAFT_RESULT, INSTANCE_ID, ROW_ID, bag, catalog, display, owned
+from app.postgres_game_inventory import (
+    CRAFT_RESULT, INSTANCE_ID, ROW_ID, bag, catalog, display, owned, summarize_bag_weight,
+)
 from app.postgres_game_tactics import equipment_ap_summary
 from app.rule_errors import require
 from app.production_catalog import PRODUCTION_RESULT
@@ -27,9 +29,6 @@ EQUIPMENT_SELECT = f"""
 EQUIPMENT_PAGE_SIZE = 50
 EQUIPMENT_PAGE = EQUIPMENT_SELECT + f" AND item.id>%s ORDER BY item.id LIMIT {EQUIPMENT_PAGE_SIZE + 1}"
 EQUIPPED_SLOT_COLUMN = "equipped_slot"
-KNOWN_WEIGHT = "knownWeightG"
-UNKNOWN_WEIGHT_QUANTITY = "unknownWeightQuantity"
-PERMIT_RECORDS = "records"
 TOTAL_WEIGHT = "total"
 EQUIPPED_ITEMS = EQUIPMENT_SELECT + " AND item.equipped_slot IS NOT NULL"
 SLOT = "slot"
@@ -74,9 +73,7 @@ def equipment(db, token, after, includeRefining):
 
     now = database_time(db)
     permits = permit_summary(player, runtime_fields(), now)
-    summary = bag(player[DATA], includeRefining)
-    summary[KNOWN_WEIGHT] += weight
-    summary[UNKNOWN_WEIGHT_QUANTITY] += len(permits[PERMIT_RECORDS])
+    summary = summarize_bag_weight(bag(player[DATA], includeRefining), permits, equipment_grams=weight)
     items, next_cursor = equipment_page(rows)
     equipped = {row[EQUIPPED_SLOT_COLUMN]: display(row) for row in slots}
     return {

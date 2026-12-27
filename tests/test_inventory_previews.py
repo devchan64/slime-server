@@ -3,7 +3,7 @@ from unittest.mock import Mock, patch
 
 from app.application import inventory_queries
 from app import postgres_game_tactics as tactics
-from app.postgres_game_inventory import bag, consume
+from app.postgres_game_inventory import bag, consume, summarize_bag_weight
 
 
 class InventoryPreviewTests(TestCase):
@@ -76,3 +76,14 @@ class EquipmentPageTests(TestCase):
                 self.assertEqual(display.call_count, min(count, 50) + 1)
                 previews.assert_called_once_with(player["data"], {"body": worn}, rows[:50])
                 self.assertEqual(result["bag"], dict(knownWeightG=1000, unknownWeightQuantity=1))
+
+
+class BagWeightTests(TestCase):
+    def test_player_and_equipment_views_can_reuse_the_same_summary(self):
+        summary = dict(knownWeightG=400, unknownWeightQuantity=3, capacityG=20000)
+        permits = dict(records=[{}, {}])
+        player_view = summarize_bag_weight(summary, permits)
+        equipment_view = summarize_bag_weight(summary, permits, equipment_grams=600)
+        self.assertEqual(player_view, dict(knownWeightG=400, unknownWeightQuantity=5, capacityG=20000))
+        self.assertEqual(equipment_view, dict(knownWeightG=1000, unknownWeightQuantity=5, capacityG=20000))
+        self.assertEqual(summary, dict(knownWeightG=400, unknownWeightQuantity=3, capacityG=20000))

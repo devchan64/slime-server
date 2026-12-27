@@ -26,6 +26,9 @@ RESTORATION_HP = "restorationHp"
 BASE_CAPACITY_GRAMS = 20_000
 GRAMS_PER_BODY_POINT = 5_000
 WEIGHT_GRAMS = "weightG"
+KNOWN_WEIGHT = "knownWeightG"
+UNKNOWN_WEIGHT_QUANTITY = "unknownWeightQuantity"
+PERMIT_RECORDS = "records"
 DEFINITION_ID = "definitionId"
 DEFINITION_VERSION = "definitionVersion"
 WORN_EVENT = "WORN"
@@ -102,7 +105,16 @@ def bag(data, include_refining=False):
             extra_body, base=BASE_CAPACITY_GRAMS, gain_per_point=GRAMS_PER_BODY_POINT,
             units_per_point=ATTRIBUTE_POINT_FRACTION_SCALE,
         )
-    return {"items": entries, "knownWeightG": weight, "unknownWeightQuantity": unknown, "capacityG": capacity}
+    return {"items": entries, KNOWN_WEIGHT: weight, UNKNOWN_WEIGHT_QUANTITY: unknown, "capacityG": capacity}
+
+
+def summarize_bag_weight(summary: dict, permits: dict, *, equipment_grams: int = 0) -> dict:
+    """통행증은 무게 미상 수량에만 더한다. 장비 무게는 전체 장비를 조회한 화면에서만 전달한다."""
+    return {
+        **summary,
+        KNOWN_WEIGHT: summary[KNOWN_WEIGHT] + equipment_grams,
+        UNKNOWN_WEIGHT_QUANTITY: summary[UNKNOWN_WEIGHT_QUANTITY] + len(permits[PERMIT_RECORDS]),
+    }
 
 
 def set_action(item, spec, performance=None):

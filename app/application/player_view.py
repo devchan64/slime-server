@@ -11,7 +11,7 @@ from app.postgres_game_combat import (
     public_battle,
 )
 from app.postgres_game_documents import citizenship_summary, permit_summary
-from app.postgres_game_inventory import bag, catalog
+from app.postgres_game_inventory import bag, catalog, summarize_bag_weight
 from app.postgres_game_points import FP_MAX
 from app.postgres_game_progression import SKILL_BASELINES, growth_quotes
 from app.postgres_game_observation import exploration_options, scouting_options
@@ -234,11 +234,14 @@ def snapshot(db, session, player):
     if permit_options is not None:
         me["travelerPayment"] = permit_options
     me["citizenshipSummary"] = citizenship_summary(player, fields, now)
-    me["travelerPermitSummary"] = permit_summary(player, fields, now)
+    permits = permit_summary(player, fields, now)
     me.update(
-        id=player["id"], nickname=data["name"], bag=bag(data), storyPrologue=story_view(data, fields, db=db)
+        id=player["id"],
+        nickname=data["name"],
+        travelerPermitSummary=permits,
+        bag=summarize_bag_weight(bag(data), permits),
+        storyPrologue=story_view(data, fields, db=db),
     )
-    me["bag"]["unknownWeightQuantity"] += len(me["travelerPermitSummary"]["records"])
     if data.get("achievementSeasonId") == "initial":
         me["protagonistNames"] = (
             dict(ko=data["name"], en=data["name"])
