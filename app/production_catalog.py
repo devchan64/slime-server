@@ -1,5 +1,6 @@
 """제작 정책과 가방에 표시할 생산 배치의 원본을 읽는다."""
 
+from app.domain import item_codes
 from functools import lru_cache
 
 import yaml
@@ -62,8 +63,8 @@ def policies():
 
 
 def recipes(kind):
-    if kind == "material":
+    if kind == item_codes.MATERIAL:
         return policies()["material-recipes"]["items"]
-    if kind == "consumable":
+    if kind == item_codes.CONSUMABLE:
         return {k: catalog()["consumables"][k] for k in catalog()["consumablePolicy"]["itemIds"]}
     return catalog()["craft"]

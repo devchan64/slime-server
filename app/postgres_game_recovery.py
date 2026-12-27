@@ -1,4 +1,5 @@
 """필드 휴식과 응급처치. 정산 시각과 HP를 같은 트랜잭션에서 저장한다."""
+from app.domain import item_codes
 from app import rule_codes
 from app.domain import game_states
 from psycopg.types.json import Jsonb
@@ -62,7 +63,7 @@ def first_aid(data, batch_id):
         batches = data.get("productionBatches", [])
         batch = next((b for b in batches if b["batchId"] == batch_id), None)
         product = batch and batch["productionResult"]
-        require(product and product["usage"] == "consumable" and product["productId"] == key
+        require(product and product["usage"] == item_codes.CONSUMABLE and product["productId"] == key
                 and batch["quantity"] >= count, rule_codes.FIRST_AID_REAGENT_REQUIRED, "붕대 배치를 확인하세요.")
         bonus = product["performance"].get("first_aid_bonus_hp")
         require(type(bonus) is int and bonus >= 0, rule_codes.INVALID_STATE, "붕대 성능을 확인하세요.")

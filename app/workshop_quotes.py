@@ -1,5 +1,6 @@
 """일반·도시 공방이 공유하는 견적 산출과 견적 토큰."""
 
+from app.domain import item_codes
 import json
 from hashlib import sha256
 
@@ -13,9 +14,9 @@ FACILITY = "community"
 FORMAT_KEY = "format"
 FORMAT = "community-workshop-1"
 CITY_FORMAT = "city-workshop-1"
-REPAIR = "repair"
+REPAIR = item_codes.REPAIR
 REFINING = "refining"
-CRAFT = "craft"
+CRAFT = item_codes.CRAFT
 MINIMUM_FEE = "minimumFeeP"
 FEE_PERCENT = "feePercentOfReferencePrice"
 REFERENCE_PRICE = "referencePriceP"
@@ -94,7 +95,7 @@ def quote(db, pid, kind, target, quantity=1, grade=None):
             durationSeconds=spec["craftSeconds"] * quantity,
             definition=spec,
         )
-        if kind == "consumable":
+        if kind == item_codes.CONSUMABLE:
             require(
                 quantity <= spec["stackLimit"], rule_codes.STACK_LIMIT, "한 계약의 수량 한도를 초과했습니다."
             )

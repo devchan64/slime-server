@@ -1,8 +1,9 @@
 """대여 파티의 참가 스냅샷과 개별 재료 10면 분배 계약."""
 
+from app.domain import reward_recipients
 from collections import Counter
 from secrets import randbelow
-from typing import Annotated, Callable, Literal
+from typing import Annotated, Callable
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -15,7 +16,7 @@ IdentifierValue = Annotated[str, Field(min_length=1, pattern=r"^\S+$")]
 class RewardParticipant(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid", frozen=True)
     participant_id: IdentifierValue
-    recipient_kind: Literal["account", "guild"]
+    recipient_kind: reward_recipients.RecipientKind
     recipient_id: IdentifierValue
 
 
@@ -45,7 +46,7 @@ class PartyRewardSnapshot(BaseModel):
             for party_participant_entry in self.participants
             if party_participant_entry.participant_id == self.initiator_participant_id
         )
-        if initiator_participant_entry.recipient_kind != "account":
+        if initiator_participant_entry.recipient_kind != reward_recipients.ACCOUNT:
             raise ValueError("진행자 보상은 계정에 귀속되어야 합니다.")
         expected_face_counts = Counter(
             {participant_identifier_value: 1 for participant_identifier_value in participant_identifier_list}
@@ -72,7 +73,7 @@ class IndividualRewardAllocation(BaseModel):
     item_sequence: Annotated[int, Field(ge=1)]
     dice_face: Annotated[int, Field(ge=1, le=10)]
     participant_id: IdentifierValue
-    recipient_kind: Literal["account", "guild"]
+    recipient_kind: reward_recipients.RecipientKind
     recipient_id: IdentifierValue
 
 

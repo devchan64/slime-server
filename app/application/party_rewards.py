@@ -4,6 +4,7 @@ from collections import Counter
 from secrets import randbelow
 
 from app import rule_codes
+from app.domain import reward_recipients
 from app.postgres_game_party_reward_distribution import (
     AcquiredMaterialReward,
     RewardParticipant,
@@ -23,14 +24,14 @@ def reward_snapshot(battle, loans):
     from app.loan_formation import source_kind
 
     pid = battle["participants"][0]
-    leader = RewardParticipant(participant_id=pid, recipient_kind="account", recipient_id=pid)
+    leader = RewardParticipant(participant_id=pid, recipient_kind=reward_recipients.ACCOUNT, recipient_id=pid)
     others = []
     for loan in loans:
         guild = source_kind(loan) == game_states.LOAN_GUILD
         others.append(
             RewardParticipant(
                 participant_id=game_states.LOAN_UNIT_PREFIX + loan["id"],
-                recipient_kind="guild" if guild else "account",
+                recipient_kind=reward_recipients.GUILD if guild else reward_recipients.ACCOUNT,
                 recipient_id=loan["snapshot"]["guildSource"]["guildId"]
                 if guild
                 else loan["source_player_id"],

@@ -1,5 +1,6 @@
 """분배 원장에서 계정 식별자를 제외한 전투 리포트를 구성한다."""
 
+from app.domain import reward_recipients
 from collections import Counter
 from copy import deepcopy
 
@@ -19,7 +20,7 @@ def build_party_reward_report(finished_battle_state, party_settlement_record, re
             if participant_identifier_value == reward_snapshot_record.initiator_participant_id
             else "supporter",
             isMine=participant_identifier_value == reward_snapshot_record.initiator_participant_id,
-            **({"recipientKind": "guild"} if reward_participant_entry.recipient_kind == "guild" else {}),
+            **({"recipientKind": reward_recipients.GUILD} if reward_participant_entry.recipient_kind == reward_recipients.GUILD else {}),
         )
     report_material_entries = []
     for retained_material_entry in retained_material_entries:

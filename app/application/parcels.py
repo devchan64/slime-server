@@ -1,5 +1,6 @@
 """계정 소포의 첨부 지급과 만료 처리."""
 
+from app.domain import item_codes
 from uuid import uuid4
 
 from psycopg.types.json import Jsonb
@@ -19,13 +20,16 @@ from app.rule_errors import require
 from app.domain import game_states
 from app.domain.rewards import COINS, apply_currency_reward
 
+MONEY_ATTACHMENT = "money"
+COSTUME_ATTACHMENT = "costume"
+ITEM_ATTACHMENT = "item"
 CLAIMED = "CLAIMED"
 STORED = "STORED"
 STOCK = {
-    "material": "materials",
-    "collection": "materials",
-    "consumable": "consumables",
-    "refined_material": "refinedMaterials",
+    item_codes.MATERIAL: item_codes.RAW_STOCK,
+    "collection": item_codes.RAW_STOCK,
+    item_codes.CONSUMABLE: "consumables",
+    "refined_material": item_codes.REFINED_STOCK,
 }
 
 
@@ -41,9 +45,9 @@ def expire(db):
 def definition(item):
     key = item.get("itemId")
     category = item.get("category")
-    if category == "skill_card":
+    if category == item_codes.SKILL_CARD:
         return cards().get(key)
-    if category == "equipment":
+    if category == item_codes.EQUIPMENT:
         return catalog()["craft"].get(key)
     return catalog().get(STOCK.get(category), {}).get(key)
 
@@ -55,19 +59,19 @@ def label(item):
 
 def grant(db, player, parcel, item, now):
     data = player["data"]
-    if item.get("kind") == "money":
+    if item.get("kind") == MONEY_ATTACHMENT:
         amount = item.get("amountP")
         require(type(amount) is int and amount > 0, rule_codes.INVALID_STATE, "소포 금액을 확인하세요.")
         data[COINS] = apply_currency_reward(data[COINS], amount)
         return
-    if item.get("kind") == "costume":
+    if item.get("kind") == COSTUME_ATTACHMENT:
         from app.application.costumes import receive
 
         return receive(db, player, parcel, item["costumeId"], now)
     spec = definition(item)
     quantity = item.get("quantity")
     require(
-        item.get("kind") == "item" and spec and type(quantity) is int and quantity > 0,
+        item.get("kind") == ITEM_ATTACHMENT and spec and type(quantity) is int and quantity > 0,
         rule_codes.INVALID_STATE,
         "첨부 품목과 수량을 확인하세요.",
     )
@@ -75,7 +79,7 @@ def grant(db, player, parcel, item, now):
     if category in STOCK:
         stock = data.setdefault(STOCK[category], {})
         stock[key] = stock.get(key, 0) + quantity
-    elif category == "skill_card":
+    elif category == item_codes.SKILL_CARD:
         owned = data.setdefault("skillCards", {})
         require(
             quantity == 1 and key not in owned and spec["grantsSkill"] not in data["skills"],

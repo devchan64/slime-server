@@ -1,4 +1,5 @@
 """샘플 공방과 도시 공방의 공통 계약 저장 및 수령."""
+from app.domain import item_codes
 from app.workshop_quotes import (
     FORMAT as FORMAT,
     CITY_FORMAT as CITY_FORMAT,
@@ -235,7 +236,7 @@ def claim(db, player, kind, cid, now, facility=FACILITY):
         stock = data.setdefault("refinedMaterials" if kind == REFINING else "consumables", {})
         key = q["outputId"]
         count = stock.get(key, 0) + q["quantity"]
-        if kind == "consumable":
+        if kind == item_codes.CONSUMABLE:
             require(count <= q["definition"]["stackLimit"], rule_codes.STACK_LIMIT, "가방의 소모품을 먼저 사용하세요.")
         stock[key] = count
         result.update(itemId=key, quantity=q["quantity"])

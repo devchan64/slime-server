@@ -1,4 +1,6 @@
 """도시별 시민권 가격과 길드 매입. 가격 기준은 한국 시각 매일 04시다."""
+from app.domain import item_codes
+from app.domain import facility_codes
 from app.domain.rewards import COINS, apply_currency_reward, pay_cost
 from app import rule_codes
 import calendar
@@ -54,7 +56,7 @@ def refresh_prices(db):
     start, end = window(now)
     if db.execute("SELECT 1 FROM game.city_tax_snapshots WHERE starts_at=%s", (start,)).fetchone():
         return
-    counts = {f["cityId"]: 0 for f in facilities().values() if f["kind"] == "guild"}
+    counts = {f["cityId"]: 0 for f in facilities().values() if f["kind"] == facility_codes.GUILD}
     rows = db.execute("""SELECT r->>'cityId' AS city, count(DISTINCT p.id) AS n
         FROM game.players p CROSS JOIN LATERAL jsonb_array_elements(p.data->'citizenships') r
         WHERE r->>'source'='purchase' AND r->>'playerId'=p.id
@@ -119,7 +121,7 @@ def purchase(db, player, facility, body):
 def sale_quote(key, count):
     policy = policies()["guild-material-prices"]
     limit = policy["maximumQuantity"]
-    if group(key) == "refinedMaterials":
+    if group(key) == item_codes.REFINED_STOCK:
         policy = policies()["refined-material-prices"]
     unit = policy["prices"].get(key)
     require(unit and 1 <= count <= limit, rule_codes.GUILD_SALE_REJECTED, "매입 품목과 거래 수량을 확인하세요.")
@@ -156,8 +158,8 @@ def sell(db, player, facility, body, now, digest):
     return receipt
 
 
-RAW_STOCK = "materials"
-REFINED_STOCK = "refinedMaterials"
+RAW_STOCK = item_codes.RAW_STOCK
+REFINED_STOCK = item_codes.REFINED_STOCK
 REFINED_PRICES = "refined-material-prices"
 INSUFFICIENT_MATERIALS = rule_codes.INSUFFICIENT_ITEMS
 INSUFFICIENT_PERMIT_VALUE = "INSUFFICIENT_PERMIT_VALUE"

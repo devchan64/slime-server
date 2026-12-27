@@ -1,5 +1,6 @@
 """대여 파티 분배 결과를 전투별로 한 번 확정하는 서버 내부 원장."""
 
+from app.domain import reward_recipients
 import json
 import time
 from secrets import randbelow
@@ -74,7 +75,7 @@ def deposit_supporter_rewards(
     supporter_material_counts = {}
     for individual_allocation_entry in party_settlement_record.individual_allocations:
         if (
-            individual_allocation_entry.recipient_kind != "account"
+            individual_allocation_entry.recipient_kind != reward_recipients.ACCOUNT
             or individual_allocation_entry.participant_id
             == party_settlement_record.participant_snapshot.initiator_participant_id
         ):

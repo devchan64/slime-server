@@ -9,6 +9,9 @@ from app.rule_errors import require
 from app.domain import game_states
 
 
+COSTUME_VALUE = "valueP"
+
+
 def access(player):
     series, _ = policy()
     require(
@@ -84,7 +87,7 @@ def allowed(player):
 
 
 def public(spec):
-    return {k: v for k, v in spec.items() if k != "valueP"}
+    return {k: v for k, v in spec.items() if k != COSTUME_VALUE}
 
 
 def receive(db, player, parcel, key, now):

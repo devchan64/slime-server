@@ -1,4 +1,5 @@
 """기존 플레이어의 수량형 가방, 장비 개체와 전투용 장착 사본."""
+from app.domain import item_codes
 from app.item_catalog import (
     catalog as catalog,
 )
@@ -22,6 +23,11 @@ from app.domain.player_precision import ATTRIBUTES, ATTRIBUTE_POINT_FRACTION_SCA
 from slime_engine.costs import attribute_limit
 
 
+RESTORE_HP = "restore_hp"
+PLACE_LIGHT_MARKER = "place_light_marker"
+PLACE_MARKER = "PLACE_MARKER"
+LIGHT_MARKER = "LIGHT"
+ROUTE_MARKER = "ROUTE"
 RESTORATION_HP = "restorationHp"
 BASE_CAPACITY_GRAMS = 20_000
 GRAMS_PER_BODY_POINT = 5_000
@@ -46,7 +52,7 @@ def bag(data, include_refining=False):
     entries = []
     weight = unknown = 0
     for group in ("materials", "refinedMaterials", "consumables"):
-        if group == "refinedMaterials" and not include_refining:
+        if group == item_codes.REFINED_STOCK and not include_refining:
             continue
         for key, count in sorted(data.get(group, {}).items()):
             if not count:
@@ -72,9 +78,9 @@ def bag(data, include_refining=False):
                 "nameTranslations": {"ko": name, "en": spec.get("englishName", name)},
                 "description": spec.get("description", ""),
             }
-            if group == "refinedMaterials":
+            if group == item_codes.REFINED_STOCK:
                 item.update(grade=spec.get("grade"), processingStage="processed")
-            elif group == "materials":
+            elif group == item_codes.RAW_STOCK:
                 item["processingStage"] = spec.get("processingStage")
             else:
                 set_action(item, spec)
@@ -83,7 +89,7 @@ def bag(data, include_refining=False):
         from app.production_catalog import recipes
         result = batch["productionResult"]
         group = result["usage"]
-        if group not in ("material", "consumable"):
+        if group not in (item_codes.MATERIAL, item_codes.CONSUMABLE):
             continue
         key = result["productId"]
         spec = recipes(group)[key]
@@ -94,7 +100,7 @@ def bag(data, include_refining=False):
                     weightG=spec[WEIGHT_GRAMS], itemLevel=result["itemLevel"],
                     performanceVersion=result["performanceVersion"])
         weight += item[WEIGHT_GRAMS] * item["quantity"]
-        if group == "consumable":
+        if group == item_codes.CONSUMABLE:
             set_action(item, spec, result["performance"])
         entries.append(item)
     capacity = None
@@ -119,20 +125,20 @@ def summarize_bag_weight(summary: dict, permits: dict, *, equipment_grams: int =
 
 def set_action(item, spec, performance=None):
     effect = spec.get("effect")
-    if effect == "restore_hp":
+    if effect == RESTORE_HP:
         hp = spec[RESTORATION_HP] if performance is None else performance["restoration_hp_value"]
         item["useAction"] = dict(type="RESTORE_HP", restorationHp=hp, consumedOnSuccess=1)
     elif effect in ("place_route_marker", "place_light_marker"):
         seconds = spec["validSeconds"] if performance is None else performance["effect_duration_seconds"]
-        item["useAction"] = dict(type="PLACE_MARKER", validSeconds=seconds, consumedOnSuccess=1,
-                                 markerKind="LIGHT" if effect == "place_light_marker" else "ROUTE")
+        item["useAction"] = dict(type=PLACE_MARKER, validSeconds=seconds, consumedOnSuccess=1,
+                                 markerKind=LIGHT_MARKER if effect == PLACE_LIGHT_MARKER else ROUTE_MARKER)
 
 
 def consume(data, key, channel, now, rid):
-    item = next((i for i in bag(data)["items"] if i["id"] == key and i["kind"] == "consumable"), None)
+    item = next((i for i in bag(data)["items"] if i["id"] == key and i["kind"] == item_codes.CONSUMABLE), None)
     require(item and item.get("useAction"), rule_codes.CONSUMABLE_NOT_USABLE, "사용 가능한 소모품을 선택하세요.")
     action = item["useAction"]
-    if action["type"] == "PLACE_MARKER":
+    if action["type"] == PLACE_MARKER:
         markers = [r for r in data.get("personalMarkers", []) if r["expiresAt"] > now]
         markers.append(dict(id=rid, mapId=channel, kind=action["markerKind"], position=dict(data["position"]),
                             createdAt=now, expiresAt=now + action["validSeconds"]))

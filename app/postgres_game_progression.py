@@ -9,14 +9,18 @@ from app.combat_stats import SKILLS
 
 from app.domain.player_precision import growth_cost, GROWTH_COST_DIVISOR as GROWTH_COST_DIVISOR
 
+SKILL_POINTS = "sp"
+CHARACTER_POINTS = "cp"
+
+
 ATTRIBUTES = ("body", "intellect", "spirit")
 SKILL_BASELINES = "skillGrowthBaselines"
 ATTRIBUTE_BASELINES = "attributeGrowthBaselines"
 
 def validate_cp(data):
-    if any(type(data[k]) is not int or data[k] < 0 for k in ("cp", "cpGeneral", "cpSeasonal")):
+    if any(type(data[k]) is not int or data[k] < 0 for k in (CHARACTER_POINTS, "cpGeneral", "cpSeasonal")):
         raise ValueError("일반·시즌 CP 잔고는 0 이상의 정수여야 합니다.")
-    if data["cp"] != data["cpGeneral"] + data["cpSeasonal"]:
+    if data[CHARACTER_POINTS] != data["cpGeneral"] + data["cpSeasonal"]:
         raise ValueError("CP 합계가 일반·시즌 잔고와 일치하지 않습니다.")
 
 
@@ -25,18 +29,18 @@ def grant_cp(data, amount, scope):
     if type(amount) is not int or amount <= 0 or scope not in (achievement_codes.GENERAL, achievement_codes.SEASONAL):
         raise ValueError("CP 지급량 또는 분류가 올바르지 않습니다.")
     data["cpGeneral" if scope == achievement_codes.GENERAL else "cpSeasonal"] += amount
-    data["cp"] += amount
+    data[CHARACTER_POINTS] += amount
 
 
 def spend_cp(data, amount):
     validate_cp(data)
     if type(amount) is not int or amount <= 0:
         raise ValueError("CP 소비량은 양의 정수여야 합니다.")
-    require(data["cp"] >= amount, rule_codes.INSUFFICIENT_CP, "CP가 부족합니다.")
+    require(data[CHARACTER_POINTS] >= amount, rule_codes.INSUFFICIENT_CP, "CP가 부족합니다.")
     seasonal = min(data["cpSeasonal"], amount)
     data["cpSeasonal"] -= seasonal
     data["cpGeneral"] -= amount - seasonal
-    data["cp"] -= amount
+    data[CHARACTER_POINTS] -= amount
     return dict(general=amount-seasonal, seasonal=seasonal)
 
 
@@ -46,8 +50,8 @@ def allocate(data, attribute):
 
 
 def grow_skill(data, skill):
-    require(skill in catalog()["skillIndex"]["includes"]["skills"] and skill in data["skills"], rule_codes.INVALID_SKILL, "성장시킬 스킬을 선택하세요.")
-    _grow(data, "skills", skill)
+    require(skill in catalog()["skillIndex"]["includes"][SKILLS] and skill in data[SKILLS], rule_codes.INVALID_SKILL, "성장시킬 스킬을 선택하세요.")
+    _grow(data, SKILLS, skill)
 
 
 def growth_count(data, category, skill=None):
@@ -99,16 +103,17 @@ def _grow(data, category, key):
     require(data["mode"] in (game_states.PLAYER_LOBBY, game_states.PLAYER_FIELD) and not data.get("battleId"),
             rule_codes.INVALID_STATE, "탐색 중 또는 로비에서 CP를 분배하세요.")
     validate_cp(data)
-    count = growth_count(data, category, key if category == "skills" else None)
-    currency = "sp" if category == "skills" else "cp"
+    is_skill = category == SKILLS
+    count = growth_count(data, category, key if is_skill else None)
+    currency = SKILL_POINTS if is_skill else CHARACTER_POINTS
     balance = data[currency]
     require(type(balance) is int and balance >= 0, rule_codes.INVALID_PROGRESSION, "성장 저장 상태가 올바르지 않습니다.")
-    code = "INSUFFICIENT_SP" if currency == "sp" else "INSUFFICIENT_CP"
-    message = "SP가 부족합니다." if currency == "sp" else "CP가 부족합니다."
+    code = rule_codes.INSUFFICIENT_SP if is_skill else rule_codes.INSUFFICIENT_CP
+    message = "SP가 부족합니다." if is_skill else "CP가 부족합니다."
     cost = growth_cost(count)
     require(balance >= cost, code, message)
-    if currency == "sp":
-        data["sp"] -= cost
+    if is_skill:
+        data[SKILL_POINTS] -= cost
     else:
         spend_cp(data, cost)
     data[category][key] += 1

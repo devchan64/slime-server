@@ -1,5 +1,6 @@
 """보상 원장에 기록하고 재시도 시 기존 수령자와 수량을 대조한다."""
 
+from app.domain import reward_recipients
 import json
 from collections import Counter
 from hashlib import sha256
@@ -17,7 +18,7 @@ def deposit_guild_support_rewards(current_database_connection, current_settlemen
     """길드 몫은 계정 보관함과 분리한 전투별 불변 원장에 저장한다."""
     current_guild_materials = {}
     for current_allocation_entry in current_settlement_record.individual_allocations:
-        if current_allocation_entry.recipient_kind == "guild":
+        if current_allocation_entry.recipient_kind == reward_recipients.GUILD:
             current_material_counts = current_guild_materials.setdefault(
                 current_allocation_entry.recipient_id, Counter()
             )

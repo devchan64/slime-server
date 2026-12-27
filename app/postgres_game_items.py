@@ -1,5 +1,6 @@
 """플레이어 버전, 명령 영수증, 인벤토리와 계약 변경을 함께 커밋한다."""
 
+from app.domain import item_codes
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -91,7 +92,7 @@ def recipes(token: Token):
                 {"kind": kind, "targetId": key, "name": spec["name"], "recipe": spec["recipe"]}
                 for kind, group in (("craft", "craft"), ("consumable", "consumables"))
                 for key, spec in items[group].items()
-                if kind == "craft" or key in items["consumablePolicy"]["itemIds"]
+                if kind == item_codes.CRAFT or key in items["consumablePolicy"]["itemIds"]
             ]
         }
 

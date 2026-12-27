@@ -1,4 +1,5 @@
 """도시 공방의 품질 계산, 부족 재료 견적, 배치 소비와 생산 이력."""
+from app.domain import item_codes
 from app.production_catalog import (
     PRODUCTION_RESULT, PRODUCT_ID, USAGE,
     policies as policies,
@@ -19,13 +20,14 @@ from app.rule_errors import require
 
 BATCH_ID = "batchId"
 BATCHES = "productionBatches"
+INVENTORY_SOURCE = "inventory_material"
 BATCH_SOURCE = "production_batch"
 SOURCE = "source"
-MATERIAL = "material"
+MATERIAL = item_codes.MATERIAL
 QUANTITY = "quantity"
 QUALITY = "quality"
 ALLOWED_MATERIALS = "allowedMaterialIds"
-REFINED_MATERIALS = "refinedMaterials"
+REFINED_MATERIALS = item_codes.REFINED_STOCK
 GRADE = "grade"
 GRADE_SCORES = "gradeScores"
 CONTRIBUTION_WEIGHT = "contributionWeight"
@@ -46,11 +48,11 @@ def family(key):
 
 
 def slots(kind, key, spec):
-    if kind == "material":
+    if kind == item_codes.MATERIAL:
         return spec["version"], [dict(materialId=spec["defaultMaterialId"], quantity=spec["requiredQuantity"],
             source="refined_material", contributionWeight=spec["contributionWeight"],
             allowedMaterialIds=spec["allowedMaterialIds"])]
-    table = "equipment-material-recipes" if kind == "craft" else "consumable-batch-recipes"
+    table = "equipment-material-recipes" if kind == item_codes.CRAFT else "consumable-batch-recipes"
     custom = policies()[table]["items"].get(key)
     if custom:
         return custom["version"], custom["slots"]
@@ -58,8 +60,8 @@ def slots(kind, key, spec):
     for part in spec["recipe"]:
         item = part["materialId"]
         refined = item in catalog()["refinedMaterials"]
-        weight = 1 if kind == "craft" else spec.get("productionQualityWeights", {}).get(item, 0)
-        result.append(dict(part, source="refined_material" if refined else "inventory_material",
+        weight = 1 if kind == item_codes.CRAFT else spec.get("productionQualityWeights", {}).get(item, 0)
+        result.append(dict(part, source="refined_material" if refined else INVENTORY_SOURCE,
                            contributionWeight=weight, allowedMaterialIds=family(item) if weight or
                            spec.get("productionQualityWeights") else [item]))
     return spec.get("version", 1), result
@@ -78,14 +80,14 @@ def options(data, kind, key, spec):
     choices, batches = [], []
     for part in parts:
         default = part["materialId"]
-        if part["source"] == "production_batch":
+        if part["source"] == BATCH_SOURCE:
             batches.append(dict(materialId=default, requiredQuantity=part["quantity"],
                 nameTranslations=names(recipes("material")[default]), choices=[
                     dict(batchId=b["batchId"], ownedQuantity=b["quantity"], itemLevel=b["productionResult"]["itemLevel"])
                     for b in data.get("productionBatches", []) if b["productionResult"]["productId"] == default]))
             continue
         slot = dict(slotId=default, requiredQuantity=part["quantity"], defaultMaterialId=default, choices=[])
-        if part["source"] == "inventory_material":
+        if part["source"] == INVENTORY_SOURCE:
             slot["source"] = part["source"]
         for item in part.get("allowedMaterialIds", [default]):
             record = catalog()[group(item)][item]
@@ -211,14 +213,14 @@ def quote(db, player, facility, kind, key, count, materials=None, batches=None):
     from app.workshop_quotes import CITY_FORMAT, VALUE, quote as basic, quote_token, unit_fee
 
     data = player["data"]
-    if kind == "repair":
+    if kind == item_codes.REPAIR:
         require(not materials and not batches, rule_codes.INVALID_RECIPE, "수리에는 재료를 지정할 수 없습니다.")
         q, _ = basic(db, player["id"], kind, key, count)
         q["instanceId"] = key
     else:
         spec = recipes(kind).get(key)
-        require(spec and (kind != "craft" or count == 1), rule_codes.INVALID_RECIPE, "제작 품목과 수량을 확인하세요.")
-        if kind == "material":
+        require(spec and (kind != item_codes.CRAFT or count == 1), rule_codes.INVALID_RECIPE, "제작 품목과 수량을 확인하세요.")
+        if kind == item_codes.MATERIAL:
             policy = policies()["material-recipes"]["policy"]
             fee = unit_fee(spec[VALUE], policy)
             q = dict(kind=kind, quantity=count, targetId=key, outputId=key, definition=spec,
@@ -228,7 +230,7 @@ def quote(db, player, facility, kind, key, count, materials=None, batches=None):
         q.update(select(data, kind, key, spec, count, materials, batches))
         q.update(unitCostP=q["costP"]//count, unitDurationSeconds=q["durationSeconds"]//count,
                  definitionId=key, selectedMaterials=q["requiredMaterials"])
-        if kind == "craft":
+        if kind == item_codes.CRAFT:
             definition = deepcopy(spec)
             metrics = q["productionResult"]["performance"]
             definition["maxDurability"] = metrics["maximum_durability_value"]
