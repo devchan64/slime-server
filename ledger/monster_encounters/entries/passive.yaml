@@ -3,3 +3,5 @@ data:
   speciesId: slime
   sizeClass: small
   enemyCount: 2
+  minEnemyCount: 1
+  maxEnemyCount: 2

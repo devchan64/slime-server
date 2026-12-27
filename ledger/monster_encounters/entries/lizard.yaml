@@ -3,3 +3,5 @@ data:
   speciesId: crystal-lizard
   sizeClass: medium
   enemyCount: 1
+  minEnemyCount: 1
+  maxEnemyCount: 1

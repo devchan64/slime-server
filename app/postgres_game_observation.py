@@ -24,6 +24,7 @@ from slime_engine.field_encounter import (
     scouting_chance, scouting_range, within_field_range,
 )
 from app.domain.battle_footprint import POSITION
+from app.domain.spawn_count import ENEMY_COUNT, spawned_enemy_count
 from app.domain.field_encounter import FIELD_SLOTS, INSTANCE_ID, STATE, find_monster
 from app.domain.field_points import BALANCE
 from app.domain.player import DATA, VERSION
@@ -61,7 +62,6 @@ FP_COST = "fpCost"
 MAP_NAME = "name"
 VALID_SECONDS = "validSeconds"
 ENCOUNTER = "encounter"
-ENEMY_COUNT = "enemyCount"
 COUNT_BAND = "countBand"
 COUNT_MINIMUMS = "countBandMinimums"
 
@@ -269,7 +269,8 @@ def scout(db, player, world, fields, field, mid, now):
     result = dict(monsterId=mid, mapId=field[MAP_NAME], succeeded=success, observedAt=now,
                   expiresAt=now + policy[VALID_SECONDS], fpCost=policy[FP_COST])
     if success:
-        encounter = field[FIELD_SLOTS][mid][ENCOUNTER]
+        template = field[FIELD_SLOTS][mid][ENCOUNTER]
+        encounter = template | {ENEMY_COUNT: spawned_enemy_count(monster, template)}
         band = count_band(encounter[ENEMY_COUNT], policy[COUNT_MINIMUMS])
         result[COUNT_BAND] = dict(minimumCount=band.minimum, maximumCount=band.maximum)
         result.update(riskGrade=grade(participants(db, player, world, fields, field, now), encounter),

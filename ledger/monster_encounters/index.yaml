@@ -1,6 +1,6 @@
 managementId: config.monster-encounters.index
 data:
-  version: 1
+  version: 2
   includes:
     encounters:
       passive: entries/passive.yaml

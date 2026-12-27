@@ -21,12 +21,12 @@ data:
     radius: 3
 - id: moss-clearing-wild
   kind: strong
-  encounterId: strong
+  encounterId: rabbit
   disposition: PASSIVE
   aggroRange: 2
   placement:
     type: RANDOM
-    count: 1
+    count: 2
     center:
       column: 7
       row: 8
@@ -60,7 +60,7 @@ data:
   aggroRange: 2
   placement:
     type: RANDOM
-    count: 2
+    count: 1
     center:
       column: 0
       row: 3

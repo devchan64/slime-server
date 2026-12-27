@@ -43,7 +43,8 @@ from app.postgres_game_tactics import (
     ALWAYS, AUTOMATIC_PATTERN, CONDITION, GUILD_THRUST, HP_PERCENT as HP_PERCENT, SELF_HP, SKILL_ACTIONS, execute_skill, guild_spear,
     health_threshold, hit_target, meets_skill_requirements, recover_ap, release_broken_links, skill_choice,
 )
-from app.postgres_game_world import field_visuals
+from app.postgres_game_world import BATTLEFIELD_PATH, field_visuals
+from app.domain.spawn_count import spawned_enemy_count
 from slime_engine.field_spawn import in_safe_zone
 from app.domain.vitality import SPAWN
 from app.rule_errors import RuleError, require
@@ -72,7 +73,6 @@ MOVE_ACTION = escort_ai.MOVE
 APPROACH_ACTION = "APPROACH"
 FORMAT = "solo-field-1"
 FIXED_SELECTION = "fixed"
-BATTLEFIELD_PATH = "terrain/battlefields/{}.yaml"
 WORLD_UNAVAILABLE = rule_codes.WORLD_UNAVAILABLE
 DISPLAY_PROPERTIES = "sprite-display-properties.yaml"
 BATTLE_FORMAT_KEY = "format"
@@ -238,7 +238,7 @@ def start(player, field, monster, now):
     species = encounter["speciesId"]
     stats = field["species"][species]
     board = arena(field, secrets.choice(field["arenas"]))
-    positions = select_battle_positions(board, 1, encounter["enemyCount"])
+    positions = select_battle_positions(board, 1, spawned_enemy_count(monster, encounter))
     attack, defense = player_stats(data)
     units = [
         dict(

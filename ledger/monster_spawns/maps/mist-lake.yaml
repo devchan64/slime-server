@@ -30,6 +30,7 @@ data:
     mode: ROAM
     interval: 8
     radius: 3
+  encounterId: crawler
 - id: strong
   kind: strong
   disposition: PASSIVE
@@ -44,6 +45,7 @@ data:
     mode: STATIONARY
     interval: 6
     radius: 3
+  encounterId: rabbit
 - id: extra-slimes
   kind: passive
   disposition: PASSIVE

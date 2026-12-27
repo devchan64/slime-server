@@ -38,12 +38,12 @@ data:
     radius: 3
 - id: ash-edge-secondary
   kind: passive
-  encounterId: moth
+  encounterId: rabbit
   disposition: PASSIVE
   aggroRange: 2
   placement:
     type: RANDOM
-    count: 1
+    count: 2
     center:
       column: 23
       row: 24
@@ -60,7 +60,7 @@ data:
   aggroRange: 2
   placement:
     type: RANDOM
-    count: 2
+    count: 1
     center:
       column: 0
       row: 4

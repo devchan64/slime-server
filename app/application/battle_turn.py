@@ -28,6 +28,7 @@ from slime_engine.geometry import point
 from app.domain.field_encounter import FIELD_SLOTS, aggressive_monster, can_engage
 from app.rule_errors import require
 from app.domain import game_states
+from app.domain.spawn_count import roll_spawn_count
 from app.domain.battle_footprint import POSITION, SIZE
 from app.domain.field_terrain import TERRAIN, ROAD_BUFFER, monster_spawn_cells
 from slime_engine.field_spawn import spawn_candidates
@@ -266,9 +267,11 @@ def respawn(world, field, now):
                 continue
             x, y = random.choice(choices)
             pos = dict(column=x, row=y)
+        count = roll_spawn_count(slot["encounter"])
         m.pop("soloRespawn")
         m.update(
             monsterInstanceId=str(uuid4()),
+            enemyCount=count,
             position=pos,
             state=game_states.MONSTER_AVAILABLE,
             until=0,

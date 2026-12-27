@@ -4,3 +4,5 @@ data:
   sizeClass: large
   enemyCount: 1
   skillVariantId: giant-frost-reader
+  minEnemyCount: 1
+  maxEnemyCount: 1

@@ -12,10 +12,6 @@ data:
       row: 14
     - column: 18
       row: 12
-    - column: 14
-      row: 20
-    - column: 31
-      row: 31
   respawnSeconds: 30
   movement:
     mode: ROAM
@@ -40,12 +36,12 @@ data:
     radius: 3
 - id: boar-ridge-secondary
   kind: aggro
-  encounterId: aggro
+  encounterId: rabbit
   disposition: PASSIVE
   aggroRange: 2
   placement:
     type: RANDOM
-    count: 1
+    count: 3
     center:
       column: 21
       row: 25

@@ -40,7 +40,7 @@ data:
     radius: 3
 - id: broken-quarry-secondary
   kind: aggro
-  encounterId: boar
+  encounterId: crawler
   disposition: AGGRESSIVE
   aggroRange: 2
   placement:

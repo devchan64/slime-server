@@ -34,15 +34,15 @@ class FieldEncounterTests(TestCase):
                       ranges=[dict(minimumLevel=1, tiles=3)], countBandMinimums=[1, 2, 4, 7],
                       success=dict(basePercent=40, levelBonusPercent=20, distancePenaltyPercent=15,
                                    repeatBonusPercent=10, repeatDistancePenaltyPercent=2, maximumPercent=95))
-        monster = dict(id="m", state="AVAILABLE", position=cell(4), monsterInstanceId=str(uuid4()))
+        monster = dict(id="m", state="AVAILABLE", enemyCount=5, position=cell(4), monsterInstanceId=str(uuid4()))
         data = dict(position=cell(0), skills=dict(scouting=1, literacy=2), fp=2)
-        field = dict(name="sample", slots=dict(m=dict(encounter=dict(enemyCount=5))))
+        field = dict(name="sample", slots=dict(m=dict(encounter=dict(enemyCount=1))))
         args = (None, dict(data=data), dict(monsters=[monster]), {}, field, "m", 10)
         before = deepcopy(data)
         with (
             patch.object(observation, "rules", return_value=(None, policy, dict(version=2), None)),
             patch.object(observation, "randbelow", return_value=15) as draw,
-            patch.object(observation, "grade", return_value="EVEN"),
+            patch.object(observation, "grade", return_value="EVEN") as grade,
         ):
             with self.assertRaises(RuleError) as error:
                 observation.scout(*args)
@@ -56,6 +56,8 @@ class FieldEncounterTests(TestCase):
             self.assertEqual(data["scoutingRepeatHistory"]["m"]["failedAttempts"], 1)
             result = observation.scout(*args)
             self.assertEqual(result["countBand"], dict(minimumCount=4, maximumCount=6))
+            self.assertEqual(grade.call_args.args[1]["enemyCount"], 5)
+            self.assertEqual(field["slots"]["m"]["encounter"]["enemyCount"], 1)
             self.assertNotIn("scoutingRepeatHistory", data)
             self.assertEqual(data["fp"], 0)
             self.assertEqual(draw.call_count, 2)

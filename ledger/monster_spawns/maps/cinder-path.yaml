@@ -14,8 +14,6 @@ data:
       row: 15
     - column: 14
       row: 18
-    - column: 31
-      row: 31
   respawnSeconds: 30
   movement:
     mode: ROAM
@@ -62,7 +60,7 @@ data:
   aggroRange: 2
   placement:
     type: RANDOM
-    count: 1
+    count: 2
     center:
       column: 8
       row: 2

@@ -3,3 +3,5 @@ data:
   speciesId: crystal-bat
   sizeClass: small
   enemyCount: 1
+  minEnemyCount: 1
+  maxEnemyCount: 1

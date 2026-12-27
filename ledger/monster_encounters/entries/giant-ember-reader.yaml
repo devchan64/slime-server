@@ -4,3 +4,5 @@ data:
   sizeClass: large
   enemyCount: 1
   skillVariantId: giant-ember-reader
+  minEnemyCount: 1
+  maxEnemyCount: 1

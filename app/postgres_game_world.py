@@ -1,5 +1,6 @@
 """잠금 맵과 발행 대상 원장에서 기본 채널을 구성한다."""
 from app.domain import game_states
+from app.domain.spawn_count import roll_spawn_count, spawn_bounds
 from app.domain.battle_footprint import SIZE
 from app.domain.field_terrain import (
     MOVEMENT_VERSION, SPAWN_CELLS, TERRAIN, field_terrain_for_movement,
@@ -9,6 +10,8 @@ from app.domain.map_obstacles import OBJECTS, TEXTURE, field_blocked_edges, obje
 from app.domain.field_encounter import MONSTERS, STATE
 from app.domain.vitality import SPAWN
 from slime_engine.units import footprint_width
+from slime_engine.spawn import SPAWNS, plan_formation, spawn_positions
+from app.postgres_game_movement import surface
 import argparse
 from slime_engine.billboard import display_record
 from slime_engine.facing import DEFAULT_FACING
@@ -29,6 +32,9 @@ from app.map_asset_source import open_verified_map_read_snapshot, read_verified_
 
 from app.terrain_costs import BATTLE_COSTS, field_cost_view, release_costs
 
+BATTLEFIELD_PATH = "terrain/battlefields/{}.yaml"
+PARTY_POLICY = "party/eligibility.yaml"
+MAXIMUM_PARTY_MEMBERS = "maximumPartyMembers"
 FIELD_TILE_CODES = "field_tiles/codes.yaml"
 TOWER_TEXTURE = "ward-tower-v1"
 PLACEMENT = "placement"
@@ -37,6 +43,8 @@ PLACEMENT_RANDOM = "RANDOM"
 POSITIONS = "positions"
 COUNT = "count"
 SPAWN_VERSION = "spawnVersion"
+ENCOUNTER_VERSION = "encounterCatalogVersion"
+ENCOUNTER_INDEX = "monster_encounters/index.yaml"
 SPAWN_GROUPS = "spawn_groups"
 SPAWN_ENCOUNTERS = "spawn_encounters"
 RESERVATIONS = "reservations"
@@ -55,6 +63,43 @@ def field_cells(terrain, tiles, gates, codes, properties, *, blocked_tiles=BLOCK
         terrain, tiles[ROWS], codes, blocked_tiles=blocked_tiles, occupied=occupied,
     )
     return set(board_cells(width, height)) - blocked
+
+
+def validate_spawn_capacity(board: dict, party_limit: int, size: str, maximum: int) -> None:
+    """가장 큰 편성이 들어가면 일부를 뺀 작은 편성도 같은 칸을 사용할 수 있다."""
+    units = []
+    for side, count in ((game_states.ALLY_SIDE, party_limit), (game_states.ENEMY_SIDE, maximum)):
+        positions = board[SPAWNS[side]]
+        if count > len(positions):
+            raise ValueError("조우 인원이 전장 시작 칸 수를 초과합니다.")
+        for position in positions[:count]:
+            unit = dict(side=side, position=position)
+            if side == game_states.ENEMY_SIDE:
+                unit[SIZE] = size
+            units.append(unit)
+    if plan_formation(board, units) is None:
+        raise ValueError("최대 조우 인원의 체급에 맞는 시작 칸이 부족합니다.")
+
+
+def validate_field_encounters(arenas, groups, encounters, party_limit, asset, costs):
+    """추첨 결과와 무관하게 해당 필드의 모든 일반 전장에서 최대 편성을 검사한다."""
+    limits = set()
+    for group in groups:
+        encounter = encounters[group.get("encounterId", group["kind"])]
+        _, maximum = spawn_bounds(encounter)
+        limits.add((encounter[SIZE], maximum))
+    if not limits:
+        return
+    if not arenas:
+        raise ValueError("몬스터를 배치한 필드에 전장이 없습니다.")
+    for identifier in arenas:
+        raw = asset(BATTLEFIELD_PATH.format(identifier))
+        board = {COLUMNS: raw[COLUMNS], ROWS: raw[ROWS], **surface(raw, table=costs), **spawn_positions(raw)}
+        for size, maximum in limits:
+            try:
+                validate_spawn_capacity(board, party_limit, size, maximum)
+            except ValueError as error:
+                raise ValueError(f"{identifier} ({size}, {maximum}) {error}") from error
 
 
 def create_monsters(name, groups, encounters, terrain, spawn, cells, sizes=None, slots=None):
@@ -95,6 +140,7 @@ def create_monsters(name, groups, encounters, terrain, spawn, cells, sizes=None,
                 slots[mid] = dict(group=group, index=i, encounter=encounter)
             pos = dict(column=cell[0], row=cell[1])
             monster = dict(id=mid, monsterInstanceId=str(uuid4()), position=pos, facing=DEFAULT_FACING,
+                           enemyCount=roll_spawn_count(encounter),
                            disposition=group["disposition"], state="AVAILABLE", until=0, battleId=None,
                            movement=dict(group["movement"], origin=pos.copy(), nextAt=0, turn=0))
             if group.get("encounterId"):
@@ -154,8 +200,11 @@ def load_worlds(fields_out=None):
 
     index = ledger("monster_spawns/index.yaml")
     maps = index["includes"]["maps"]
+    encounter_index = ledger(ENCOUNTER_INDEX)
     encounters = {key: ledger("monster_encounters/" + path) for key, path in
-                  ledger("monster_encounters/index.yaml")["includes"]["encounters"].items()}
+                  encounter_index["includes"]["encounters"].items()}
+    for encounter in encounters.values():
+        spawn_bounds(encounter)
     worlds = {}
     with open_verified_map_read_snapshot() as snapshot:
         validate_map_asset_sources()
@@ -168,10 +217,11 @@ def load_worlds(fields_out=None):
         codes = asset(FIELD_TILE_CODES)
         costs = release_costs(files, field_tiles=codes.values())
         movement_costs = field_cost_view(costs)
+        arenas = asset("battlefield_encounters.yaml")["mapBattlefields"]
+        party_limit = ledger(PARTY_POLICY)[MAXIMUM_PARTY_MEMBERS]
         blocked_tiles = costs.blocked_tiles
         if fields_out is not None:
             facility_index = city_facilities(ledger)
-            arenas = asset("battlefield_encounters.yaml")["mapBattlefields"]
             species = {key: ledger("monsters/" + path) for key, path in
                        ledger("monsters/index.yaml")["includes"]["monsters"].items()}
             drops = {key: ledger("monsters/" + path) for key, path in
@@ -202,6 +252,7 @@ def load_worlds(fields_out=None):
                 spawn_cells = cells - {point(g) for g in connections} - protected
                 spawn = asset(f"map_spawns/{name}.yaml")
                 groups = ledger("monster_spawns/" + maps[name])
+                validate_field_encounters(arenas[name], groups, encounters, party_limit, asset, costs)
                 sizes, slots = {}, {}
                 monsters = create_monsters(name, groups, encounters, terrain, spawn, spawn_cells, sizes, slots)
                 if fields_out is not None:
@@ -211,6 +262,7 @@ def load_worlds(fields_out=None):
                                             connections=connections, spawn_cells=spawn_cells,
                                             large_spawn_cells=large_spawn_cells(spawn_cells, terrain),
                                             road_buffer=protected, spawnVersion=index["version"],
+                                            encounterCatalogVersion=encounter_index["version"],
                                             spawn_groups=groups, spawn_encounters=encounters,
                                             edges=edges, spawn=spawn, sizes=sizes, slots=slots,
                                             arenas=arenas[name], species=species, drops=drops, lock=snapshot[1],

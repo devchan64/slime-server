@@ -2,11 +2,11 @@ managementId: config.monsters.species.mist-frog
 data:
   name: 물안개개구리
   englishName: Mist Frog
-  hp: 20
+  hp: 14
   defense: 1
   body: 2
   supportLevel: 0
-  attackPercent: 45
+  attackPercent: 35
   speed: 8
   move: 3
   range:

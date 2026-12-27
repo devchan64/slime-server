@@ -22,11 +22,11 @@ data:
 - id: old-orchard-wild
   kind: passive
   encounterId: moth
-  disposition: AGGRESSIVE
+  disposition: PASSIVE
   aggroRange: 2
   placement:
     type: RANDOM
-    count: 3
+    count: 2
     center:
       column: 8
       row: 8
@@ -43,7 +43,7 @@ data:
   aggroRange: 2
   placement:
     type: RANDOM
-    count: 2
+    count: 3
     center:
       column: 24
       row: 24

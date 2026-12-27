@@ -3,3 +3,5 @@ data:
   speciesId: moss-turtle
   sizeClass: small
   enemyCount: 1
+  minEnemyCount: 1
+  maxEnemyCount: 1

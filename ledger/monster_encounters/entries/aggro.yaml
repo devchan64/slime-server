@@ -3,3 +3,5 @@ data:
   speciesId: beast
   sizeClass: medium
   enemyCount: 2
+  minEnemyCount: 1
+  maxEnemyCount: 2

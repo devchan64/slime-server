@@ -1,8 +1,8 @@
 managementId: config.monster-spawns.maps.lantern-wood
 data:
-- id: lantern-wood-slime-fixed
+- id: lantern-wood-rabbit-fixed
   kind: passive
-  encounterId: passive
+  encounterId: rabbit
   disposition: PASSIVE
   aggroRange: 2
   placement:
@@ -38,7 +38,7 @@ data:
     radius: 3
 - id: lantern-wood-secondary
   kind: aggro
-  encounterId: aggro
+  encounterId: crawler
   disposition: AGGRESSIVE
   aggroRange: 2
   placement:

@@ -2,11 +2,11 @@ managementId: config.monsters.species.crystal-lizard
 data:
   name: 결정도마뱀
   englishName: Crystal Lizard
-  hp: 36
+  hp: 13
   defense: 4
   body: 2
   supportLevel: 0
-  attackPercent: 75
+  attackPercent: 25
   speed: 5
   move: 3
   range:

@@ -12,8 +12,6 @@ data:
       row: 14
     - column: 19
       row: 14
-    - column: 14
-      row: 18
   respawnSeconds: 30
   movement:
     mode: ROAM
@@ -21,7 +19,7 @@ data:
     radius: 3
 - id: root-trail-wild
   kind: aggro
-  encounterId: aggro
+  encounterId: moth
   disposition: AGGRESSIVE
   aggroRange: 2
   placement:
@@ -38,12 +36,12 @@ data:
     radius: 3
 - id: root-trail-secondary
   kind: strong
-  encounterId: strong
+  encounterId: rabbit
   disposition: PASSIVE
   aggroRange: 2
   placement:
     type: RANDOM
-    count: 1
+    count: 2
     center:
       column: 23
       row: 24

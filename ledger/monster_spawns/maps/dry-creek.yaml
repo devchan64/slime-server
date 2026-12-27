@@ -38,12 +38,12 @@ data:
     radius: 3
 - id: dry-creek-secondary
   kind: passive
-  encounterId: passive
+  encounterId: ember-hedgehog
   disposition: PASSIVE
   aggroRange: 2
   placement:
     type: RANDOM
-    count: 2
+    count: 1
     center:
       column: 24
       row: 24
@@ -66,6 +66,23 @@ data:
       row: 0
     radius: 5
   respawnSeconds: 90
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 3
+- id: dry-creek-bank
+  kind: passive
+  encounterId: passive
+  disposition: PASSIVE
+  aggroRange: 2
+  placement:
+    type: RANDOM
+    count: 1
+    center:
+      column: 8
+      row: 8
+    radius: 5
+  respawnSeconds: 30
   movement:
     mode: ROAM
     interval: 12
