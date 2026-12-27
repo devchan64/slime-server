@@ -2928,7 +2928,7 @@
         },
         "encounters": {
           "story-passage": {
-            "recommendedPower": 45,
+            "recommendedPower": 63,
             "label": "적재문 앞 통로를 돌파한다",
             "mapId": "meadow",
             "returnPosition": {
@@ -9032,7 +9032,7 @@
                 "battleActor": "guard",
                 "combatStats": {
                   "hp": 60,
-                  "attack": 12,
+                  "attack": 9,
                   "defense": 6
                 }
               }
@@ -47067,8 +47067,8 @@
                 "en": "Dren",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 130,
-                  "attack": 21,
+                  "hp": 175,
+                  "attack": 20,
                   "defense": 12
                 },
                 "telegraph": true
@@ -75711,7 +75711,7 @@
                 "en": "Barden",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 147,
+                  "hp": 207,
                   "attack": 23,
                   "defense": 12
                 },
@@ -75748,7 +75748,7 @@
                 "en": "Barden",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 147,
+                  "hp": 207,
                   "attack": 23,
                   "defense": 12
                 },
@@ -84985,8 +84985,8 @@
                 "en": "Territory lord",
                 "battleActor": "beast",
                 "combatStats": {
-                  "hp": 153,
-                  "attack": 23,
+                  "hp": 243,
+                  "attack": 25,
                   "defense": 12
                 },
                 "telegraph": true
@@ -110602,8 +110602,8 @@
                 "en": "Sabel",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 168,
-                  "attack": 25,
+                  "hp": 268,
+                  "attack": 27,
                   "defense": 12
                 },
                 "telegraph": true
@@ -127851,8 +127851,8 @@
                 "en": "Orsen",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 180,
-                  "attack": 27,
+                  "hp": 225,
+                  "attack": 25,
                   "defense": 12
                 },
                 "telegraph": true
@@ -129426,8 +129426,8 @@
                 "en": "Left link",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 85,
-                  "attack": 19,
+                  "hp": 105,
+                  "attack": 20,
                   "defense": 11
                 },
                 "ward": true,
@@ -129444,8 +129444,8 @@
                 "en": "Central link",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 85,
-                  "attack": 19,
+                  "hp": 105,
+                  "attack": 20,
                   "defense": 11
                 },
                 "ward": true,
@@ -129462,8 +129462,8 @@
                 "en": "Right link",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 85,
-                  "attack": 19,
+                  "hp": 105,
+                  "attack": 20,
                   "defense": 11
                 },
                 "ward": true,
