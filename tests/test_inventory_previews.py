@@ -1,5 +1,5 @@
 from unittest import TestCase
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from app.application import inventory_queries
 from app import postgres_game_tactics as tactics
@@ -47,3 +47,32 @@ class InventoryPreviewTests(TestCase):
             self.assertEqual(bag(data)["knownWeightG"], 300)
             consume(data, "production-batch:2", "field", 11, "next")
             self.assertEqual([row["batchId"] for row in batches], ["1"])
+
+
+class EquipmentPageTests(TestCase):
+    def test_lookahead_is_not_displayed_or_used_for_previews(self):
+        for count, expected_cursor in ((0, None), (50, None), (51, "item-49")):
+            with self.subTest(count=count):
+                rows = [dict(id=f"item-{index}") for index in range(count)]
+                page, weight, db = Mock(), Mock(), Mock()
+                page.fetchall.return_value = rows
+                weight.fetchone.return_value = dict(total=900)
+                worn = dict(id="other-page", equipped_slot="body")
+                db.execute.side_effect = [page, [worn], weight]
+                player = dict(id=7, data=dict(version=4))
+                with (
+                    patch.object(inventory_queries, "lock_roster", return_value=(None, player, None)),
+                    patch.object(inventory_queries, "database_time", return_value=10),
+                    patch("app.runtime_fields.runtime_fields", return_value={}),
+                    patch.object(inventory_queries, "permit_summary", return_value=dict(records=[{}])),
+                    patch.object(inventory_queries, "bag", return_value=dict(knownWeightG=100, unknownWeightQuantity=0)),
+                    patch.object(inventory_queries, "display", side_effect=lambda row: row) as display,
+                    patch.object(inventory_queries, "loadout_previews", return_value={}) as previews,
+                ):
+                    result = inventory_queries.equipment(db, "token", None, False)
+                self.assertIn("LIMIT 51", db.execute.call_args_list[0].args[0])
+                self.assertEqual(result["nextCursor"], expected_cursor)
+                self.assertEqual(result["items"], rows[:50])
+                self.assertEqual(display.call_count, min(count, 50) + 1)
+                previews.assert_called_once_with(player["data"], {"body": worn}, rows[:50])
+                self.assertEqual(result["bag"], dict(knownWeightG=1000, unknownWeightQuantity=1))
