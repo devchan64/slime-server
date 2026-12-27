@@ -94,3 +94,18 @@ class SporeFieldTests(unittest.TestCase):
         self.assertNotIn("hp", view)
         self.assertNotIn("monsterTypeId", symbol)
         self.assertEqual(project_field_monster(symbol, {}), dict(id="slot", state="AVAILABLE"))
+
+
+class SporeAttackTests(unittest.TestCase):
+    def test_spent_snail_only_considers_basic_attack(self):
+        from unittest.mock import patch
+        from app.postgres_game_monsters import decide
+
+        snail = dict(sporePhase="spent", ap=6, basicAttackAvailable=True, range=[1, 1],
+                     battleSkillActions=dict(hunting_strike={}))
+        with patch("app.postgres_game_monsters.can_use_skill") as check_skill, patch(
+                "app.postgres_game_monsters.attack_approach", return_value=None) as approach:
+            decide({}, snail, [dict(hp=5)])
+        check_skill.assert_not_called()
+        self.assertEqual(approach.call_args.args[-1], [([1, 1], 3)])
+        self.assertIn("hunting_strike", snail["battleSkillActions"])

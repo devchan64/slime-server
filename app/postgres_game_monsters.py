@@ -1,5 +1,5 @@
 """공개 몬스터 원장을 전투 시작에 고정하고 난수 소모 없이 다음 행동을 선택한다."""
-from app.domain import battle_priorities
+from app.domain import battle_priorities, spore_snail
 from app.domain.action_points import AP, AP_COST, basic_attack_cost, can_accumulate_ap
 from app.domain.game_states import ACTION_ATTACK, ACTION_END_TURN, ACTION_MOVE
 from app.combat_stats import PHYSICAL_ACTIVITY, SLOTS
@@ -92,7 +92,9 @@ def decide(battle: dict, actor: dict, targets: list[dict]) -> tuple:
     """회복을 우선하고 이동 또는 공격 한 건을 고른다. 선택만으로 AP나 난수 순번은 바뀌지 않는다."""
     healing_skills, attacks = {}, {}
     attack_ranges = []
-    for key, skill in actor[SKILL_ACTIONS].items():
+    # 방출 뒤에는 배운 스킬을 보존하되 접근 거리와 공격 선택 모두 기본 공격만 기준으로 삼는다.
+    available_skills = {} if actor.get(spore_snail.PHASE) == spore_snail.SPENT else actor[SKILL_ACTIONS]
+    for key, skill in available_skills.items():
         if not can_use_skill(actor, key, skill, actor[AP]):
             continue
         if skill[EFFECT] == HEALING:
