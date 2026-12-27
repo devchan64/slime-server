@@ -19,7 +19,7 @@ data:
     radius: 3
 - id: clover-bank-wild
   kind: passive
-  encounterId: rabbit
+  encounterId: crawler
   disposition: PASSIVE
   aggroRange: 2
   placement:

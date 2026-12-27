@@ -12,8 +12,6 @@ data:
       row: 13
     - column: 17
       row: 15
-    - column: 14
-      row: 18
   respawnSeconds: 30
   movement:
     mode: ROAM
@@ -66,6 +64,21 @@ data:
       row: 2
     radius: 5
   respawnSeconds: 240
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 3
+- id: cinder-path-moss-turtle-fixed
+  kind: passive
+  encounterId: moss-turtle
+  disposition: PASSIVE
+  aggroRange: 2
+  placement:
+    type: FIXED
+    positions:
+    - column: 14
+      row: 18
+  respawnSeconds: 30
   movement:
     mode: ROAM
     interval: 12

@@ -4,8 +4,8 @@ data:
   englishName: Slime
   body: 1
   supportLevel: 0
-  attackPercent: 25
-  hp: 12
+  attackPercent: 50
+  hp: 5
   defense: 1
   speed: 4
   move: 2

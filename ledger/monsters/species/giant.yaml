@@ -5,7 +5,7 @@ data:
   body: 1
   supportLevel: 0
   attackPercent: 100
-  hp: 40
+  hp: 17
   defense: 4
   speed: 8
   move: 3

@@ -10,10 +10,6 @@ data:
     positions:
     - column: 14
       row: 14
-    - column: 18
-      row: 14
-    - column: 14
-      row: 18
   respawnSeconds: 30
   movement:
     mode: ROAM
@@ -68,5 +64,35 @@ data:
   respawnSeconds: 240
   movement:
     mode: STATIONARY
+    interval: 12
+    radius: 3
+- id: old-boundary-gate-moss-turtle-fixed
+  kind: passive
+  encounterId: moss-turtle
+  disposition: PASSIVE
+  aggroRange: 2
+  placement:
+    type: FIXED
+    positions:
+    - column: 14
+      row: 18
+  respawnSeconds: 30
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 3
+- id: old-boundary-gate-crawler-fixed
+  kind: passive
+  encounterId: crawler
+  disposition: PASSIVE
+  aggroRange: 2
+  placement:
+    type: FIXED
+    positions:
+    - column: 18
+      row: 14
+  respawnSeconds: 30
+  movement:
+    mode: ROAM
     interval: 12
     radius: 3

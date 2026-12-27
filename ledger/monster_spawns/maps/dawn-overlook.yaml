@@ -10,8 +10,6 @@ data:
     positions:
     - column: 14
       row: 11
-    - column: 18
-      row: 11
   respawnSeconds: 30
   movement:
     mode: ROAM
@@ -81,6 +79,21 @@ data:
     radius: 5
     count: 1
   respawnSeconds: 120
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 3
+- id: dawn-overlook-moss-turtle-fixed
+  kind: passive
+  encounterId: moss-turtle
+  disposition: PASSIVE
+  aggroRange: 2
+  placement:
+    type: FIXED
+    positions:
+    - column: 18
+      row: 11
+  respawnSeconds: 30
   movement:
     mode: ROAM
     interval: 12
