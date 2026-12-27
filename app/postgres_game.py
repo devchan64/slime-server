@@ -15,6 +15,13 @@ from app.rule_errors import require
 from slime_engine.combat import resolve_hit_damage
 from slime_engine.terrain import permits_adjacent_step
 
+WORLD_ACTION = "world"
+EXPLORE_ACTION = "explore"
+ATTACK_ACTION = "attack"
+MOVE_ACTION = "move"
+EXPLORATION_RECEIPT = "community_explore"
+
+
 def channel_id(world):
     return "community:" + world["channel"]
 
@@ -41,7 +48,7 @@ def save_player(db, player, state):
 def execute(db, token, world, action, command=None):
     player = require_player(db, token)["user_id"]
     channel = channel_id(world)
-    if action == "world":
+    if action == WORLD_ACTION:
         enter(db, player, world)
     current = db.execute("SELECT data FROM game.channels WHERE id=%s", (channel,)).fetchone()
     require(current and current["data"].get("status") == game_states.CHANNEL_OPEN and
@@ -51,22 +58,22 @@ def execute(db, token, world, action, command=None):
                         FOR UPDATE""", (player, channel)).fetchone()
     require(row and row["data"].get("format") == FORMAT, rule_codes.INVALID_PLAYER, "공개 월드에 먼저 입장하세요.")
     state = row["data"]
-    if action == "explore":
+    if action == EXPLORE_ACTION:
         request = str(command.requestId)
-        body = ["community_explore", {"revision": command.revision}]
+        body = [EXPLORATION_RECEIPT, {"revision": command.revision}]
         digest = sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
         previous = db.execute("SELECT hash,result FROM game.commands WHERE player=%s AND request_id=%s",
                               (player, request)).fetchone()
         if previous:
             result = previous["result"]
-            require(previous["hash"] == digest and result.get("kind") == "community_explore" and result["revision"] == command.revision,
+            require(previous["hash"] == digest and result.get("kind") == EXPLORATION_RECEIPT and result["revision"] == command.revision,
                     rule_codes.IDEMPOTENCY_CONFLICT, "다른 명령에 사용한 요청 ID입니다.")
             return receipt(result)
-    if action != "world":
+    if action != WORLD_ACTION:
         require(command.revision == state["version"] and state["pendingExploration"] is None,
                 rule_codes.STALE_STATE, "최신 월드 상태와 진행 중인 탐사를 확인하세요.")
-    if action == "explore":
-        result = dict(kind="community_explore", requestId=request, revision=command.revision,
+    if action == EXPLORE_ACTION:
+        result = dict(kind=EXPLORATION_RECEIPT, requestId=request, revision=command.revision,
                       reward=world["reward"], settled=False)
         db.execute("""INSERT INTO game.commands(player,request_id,hash,result,created)
                       VALUES (%s,%s,%s,%s,extract(epoch FROM clock_timestamp()))""",
@@ -82,12 +89,12 @@ def execute(db, token, world, action, command=None):
     require(record and record["data"].get("format") == FORMAT and record["data"]["playerId"] == player,
             rule_codes.INVALID_BATTLE, "전투 상태를 확인하세요.")
     battle = record["data"]
-    if action == "move":
+    if action == MOVE_ACTION:
         dest = {"column": command.column, "row": command.row}
         require(permits_adjacent_step(state["position"], dest, world["map"]),
                 rule_codes.INVALID_MOVE, "인접한 통행 가능 셀을 선택하세요.")
         state["position"] = dest
-    elif action == "attack":
+    elif action == ATTACK_ACTION:
         require(state["position"] == encounter["position"] and battle["status"] == game_states.BATTLE_ACTIVE,
                 rule_codes.INVALID_ATTACK, "전투 위치와 대상을 확인하세요.")
         maximum = resolve_hit_damage(encounter["playerAttack"], encounter["defense"], False,
@@ -97,7 +104,7 @@ def execute(db, token, world, action, command=None):
             battle["status"] = "WON"
         db.execute("UPDATE game.battles SET data=%s WHERE id=%s", (Jsonb(battle), battle_id))
         synchronize_battle_preparation_deadline(db, battle)
-    if action in ("move", "attack"):
+    if action in (MOVE_ACTION, ATTACK_ACTION):
         advance_version(state)
         save_player(db, player, state)
     return dict(playerId=player, channel=world["channel"], coins=state["coins"], revision=state["version"],

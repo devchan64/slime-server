@@ -8,6 +8,10 @@ from app.content_release import collect
 from app.postgres_game_inventory import catalog
 
 
+GIANT_SPECIES = "giant"
+LONGSWORD_CATEGORY = "longsword"
+
+
 @lru_cache(maxsize=1)
 def profiles():
     files = collect()
@@ -37,7 +41,7 @@ def profiles():
             raise ValueError("몬스터 주문 능력치를 확인하세요.")
         if bool(weapon) != bool(skills.get("longsword_technique")) or (
             weapon
-            and (entry.get("baseSpecies") != "giant" or rules["craft"][weapon]["category"] != "longsword")
+            and (entry.get("baseSpecies") != GIANT_SPECIES or rules["craft"][weapon]["category"] != LONGSWORD_CATEGORY)
         ):
             raise ValueError("몬스터 무기와 검술 조합을 확인하세요.")
     return base["profiles"], variants["variants"], {k: read(v) for k, v in definitions.items()}

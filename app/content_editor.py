@@ -13,10 +13,18 @@ from app.content_release import (
     ROOT, approved_documents, approved_ledger, catalog_hash, collect, fingerprint, matches_baseline, publish, read_catalog,
 )
 from app.db import connect
+from app.runtime_options import APP_ENVIRONMENT_KEY, LOCAL_STAGE
+
+
+INITIALIZE = "initialize"
+STATUS = "status"
+FLUSH = "flush"
+READ = "read"
+EDIT = "edit"
 
 
 def catalog(db):
-    if os.getenv("APP_ENV", "local") != "local":
+    if os.getenv(APP_ENVIRONMENT_KEY, LOCAL_STAGE) != LOCAL_STAGE:
         raise ValueError("로컬 개발 환경 전용 편집 도구입니다.")
     if db.execute("SELECT to_regnamespace('game') AS game").fetchone()["game"] is not None:
         raise ValueError("게임 DB와 분리한 편집 DB가 필요합니다.")
@@ -107,12 +115,12 @@ def flush(db, files, directory):
 def main():
     parser = argparse.ArgumentParser()
     commands = parser.add_subparsers(dest="command", required=True)
-    for command in ("initialize", "status", "flush"):
+    for command in (INITIALIZE, STATUS, FLUSH):
         commands.add_parser(command)
-    read = commands.add_parser("read")
+    read = commands.add_parser(READ)
     read.add_argument("path")
     read.add_argument("destination", type=Path)
-    save = commands.add_parser("edit")
+    save = commands.add_parser(EDIT)
     save.add_argument("path")
     save.add_argument("candidate", type=Path)
     save.add_argument("--revision", type=int, required=True)
@@ -121,13 +129,13 @@ def main():
     args = parser.parse_args()
     files = collect()
     with connect() as db:
-        if args.command == "initialize":
+        if args.command == INITIALIZE:
             initialize(db, files)
-        elif args.command in ("read", "status"):
+        elif args.command in (READ, STATUS):
             with db.transaction():
                 entries, state = locked(db, files)
                 names = json.loads(files["deploy/game-ledger.json"])
-                if args.command == "read":
+                if args.command == READ:
                     if args.path not in names:
                         raise ValueError("승인되지 않은 편집 경로")
                     body = approved_documents(db, files, entries)[args.path]
@@ -138,7 +146,7 @@ def main():
                     hashes = {k: entries[k.removeprefix("ledger/")][1] for k in names}
                     print(json.dumps(dict(state, hashes=hashes)))
             return
-        elif args.command == "edit":
+        elif args.command == EDIT:
             print(edit(db, files, args.path, args.candidate.read_bytes(), args.revision,
                        args.previous, args.request))
         print(flush(db, files, ROOT / ".local/editor-releases"))

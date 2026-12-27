@@ -7,8 +7,9 @@ from contextvars import ContextVar
 from pathlib import Path
 import yaml
 
+MAP_REPOSITORY = "slime-assets"
 BACKEND_REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
-MAP_ASSET_ROOT_DIRECTORY = Path(os.environ.get('SLIME_MAP_ASSET_ROOT', str(BACKEND_REPOSITORY_ROOT.parent/'slime-assets/assets/maps'))).resolve()
+MAP_ASSET_ROOT_DIRECTORY = Path(os.environ.get('SLIME_MAP_ASSET_ROOT', str(BACKEND_REPOSITORY_ROOT.parent / MAP_REPOSITORY / 'assets/maps'))).resolve()
 MAP_ASSET_LOCK_PATH = BACKEND_REPOSITORY_ROOT/'map-data.lock.yaml'
 CURRENT_MAP_READ_CONTEXT = ContextVar('map_asset_read_context', default=None)
 
@@ -27,7 +28,7 @@ class UniqueMapAssetLoader(yaml.SafeLoader):
 def parse_map_asset_lock_bytes(current_lock_bytes):
     """맵 잠금의 모든 항목을 검증하고 경로별 해시를 반환한다."""
     current_lock_record=yaml.load(current_lock_bytes,Loader=UniqueMapAssetLoader)
-    if not isinstance(current_lock_record,dict) or set(current_lock_record)!={'schema_version','repository','files'} or type(current_lock_record['schema_version']) is not int or current_lock_record['schema_version']!=1 or current_lock_record['repository']!='slime-assets':
+    if not isinstance(current_lock_record,dict) or set(current_lock_record)!={'schema_version','repository','files'} or type(current_lock_record['schema_version']) is not int or current_lock_record['schema_version']!=1 or current_lock_record['repository'] != MAP_REPOSITORY:
         raise ValueError('맵 에셋 잠금 목록 계약 오류')
     if not isinstance(current_lock_record['files'],list) or not current_lock_record['files']:
         raise ValueError('맵 에셋 잠금 목록이 비어 있습니다.')

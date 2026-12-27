@@ -18,6 +18,10 @@ from app.db import connect
 from app.postgres_game_players import access_token
 from app.rule_errors import RuleError
 
+HEARTBEAT = "heartbeat"
+ACTIVITY = "activity"
+
+
 router = APIRouter()
 
 
@@ -66,12 +70,12 @@ async def realtime(ws: WebSocket):
                 message = await asyncio.wait_for(ws.receive_json(), 0.5)
             except asyncio.TimeoutError:
                 continue
-            if message not in ({"type": "heartbeat"}, {"type": "activity"}):
+            if message not in ({"type": HEARTBEAT}, {"type": ACTIVITY}):
                 raise ValueError
             head = await run_in_threadpool(
-                socket_presence, grant, ws.app.state.fields, message["type"] == "activity"
+                socket_presence, grant, ws.app.state.fields, message["type"] == ACTIVITY
             )
-            await asyncio.wait_for(ws.send_json(dict(type="heartbeat", **head)), 3)
+            await asyncio.wait_for(ws.send_json(dict(type=HEARTBEAT, **head)), 3)
             await asyncio.sleep(0.1)
     except WebSocketDisconnect:
         return
