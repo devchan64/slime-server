@@ -7,6 +7,7 @@ from app import channel_jobs
 from app.application.field_tick import tick_field
 from app.application.parcels import expire as expire_parcels
 from app.db import worker_channel_transaction
+from app.postgres_game_world import SPAWN_VERSION
 from app.postgres_game import FORMAT, save_player
 from app.postgres_game_coop import expire as expire_party
 from app.postgres_game_loan_presence import release_inactive
@@ -149,17 +150,28 @@ def cleanup(session, fields):
         prune_stream(session)
 
 
+FIELD_CHANNELS = """
+    SELECT d.channel_id, d.map_definition_id, c.data -> %s::text AS spawn_version,
+           EXISTS (SELECT 1 FROM game.players p WHERE p.channel=d.channel_id
+                   AND p.data->>'mode'=%s AND NOT p.active)
+           OR c.data @> '{"monsters":[{"soloRespawn":true}]}'::jsonb AS needs_tick
+    FROM game.channel_directory d JOIN game.channels c ON c.id=d.channel_id
+    ORDER BY d.channel_id
+"""
+
+
 def tick_active_fields(session, fields):
-    if fields:
-        with session.transaction():
-            expire_party(session)
-        rows = session.execute("""SELECT d.channel_id,d.map_definition_id FROM game.channel_directory d
-            WHERE EXISTS (SELECT 1 FROM game.players p WHERE p.channel=d.channel_id
-                AND p.data->>'mode'='FIELD' AND NOT p.active)
-               OR EXISTS (SELECT 1 FROM game.channels c WHERE c.id=d.channel_id
-                   AND c.data @> '{"monsters":[{"soloRespawn":true}]}'::jsonb)
-            ORDER BY d.channel_id""").fetchall()
-        for row in rows:
-            field = fields.get(row["map_definition_id"])
-            if field:
-                tick_field(session, row["channel_id"], field)
+    """기동 첫 주기부터 비활성 필드도 검사한다. 잠금·전투로 보류한 구버전은 다음 주기에 다시 선택한다."""
+    if not fields:
+        return
+    with session.transaction():
+        expire_party(session)
+    rows = session.execute(FIELD_CHANNELS, (SPAWN_VERSION, game_states.PLAYER_FIELD)).fetchall()
+    for row in rows:
+        field = fields.get(row["map_definition_id"])
+        if not field:
+            continue
+        if row["needs_tick"]:
+            tick_field(session, row["channel_id"], field)
+        elif SPAWN_VERSION in field and (row["spawn_version"] or 0) < field[SPAWN_VERSION]:
+            tick_field(session, row["channel_id"], field, refresh_only=True)
