@@ -1,6 +1,11 @@
 """플레이어 잠금 안의 기간 의뢰 노출·조회·명령과 상태 저장."""
 from psycopg.types.json import Jsonb
 from app.rule_errors import require, RuleError
+from .event_actions import (
+    ACCEPT_EVENT, COMPLETE_EVENT, EVENT_AVAILABLE, EVENT_LOCKED, EVENT_COMPLETED,
+    GIVER_REQUIRED, RECEIVER_REQUIRED,
+    required_event_npc, timed_event_action,
+)
 from .facility_access import require_facility_citizenship
 from .content import MATERIAL_DEFINITION_CATALOG
 from .content import NPC_DEFINITION_CATALOG
@@ -51,8 +56,8 @@ def persist_current_timed_offers(current_database_connection, current_player_rec
 def project_timed_event_entry(fields, current_player_data, current_player_identifier, current_offer_record,
         current_progress_record, current_server_timestamp, current_npc_identifier, current_text_language):
     current_event_definition = current_offer_record.definitionSnapshot
-    current_event_status = project_timed_event_status(current_progress_record, current_server_timestamp) if current_progress_record else 'AVAILABLE'
-    current_action_name = None if current_event_status in ('COMPLETED', 'EXPIRED') else 'complete' if current_progress_record else 'accept'
+    current_event_status = project_timed_event_status(current_progress_record, current_server_timestamp) if current_progress_record else EVENT_AVAILABLE
+    current_action_name = timed_event_action(current_event_status, bool(current_progress_record))
     current_block_reasons = []
     current_item_entries = []
     for current_item_requirement in current_event_definition.objective.items:
@@ -63,22 +68,22 @@ def project_timed_event_entry(fields, current_player_data, current_player_identi
         current_item_entries.append(dict(itemId=current_item_requirement.itemId, required=current_item_requirement.quantity,
             owned=current_owned_quantity, nameTranslations=dict(ko=current_material_definition.name, en=current_material_definition.englishName)))
     if current_action_name:
-        current_required_npc = current_event_definition.giverNpcId if current_action_name == 'accept' else current_event_definition.receiverNpcId
+        current_required_npc = required_event_npc(current_event_definition, current_action_name)
         if current_npc_identifier != current_required_npc:
-            current_block_reasons.append('GIVER_REQUIRED' if current_action_name == 'accept' else 'RECEIVER_REQUIRED')
+            current_block_reasons.append(GIVER_REQUIRED if current_action_name == ACCEPT_EVENT else RECEIVER_REQUIRED)
         try:
             require_facility_citizenship(current_player_identifier, NPC_DEFINITION_CATALOG.npcs[current_required_npc].facilityId,
                 'accept_quest', current_player_data.get('citizenships', []), current_server_timestamp)
         except ValueError:
             current_block_reasons.append('CITIZENSHIP_REQUIRED')
-        if current_action_name == 'accept' and count_accepted_quests(current_player_data, current_player_identifier,
+        if current_action_name == ACCEPT_EVENT and count_accepted_quests(current_player_data, current_player_identifier,
                 current_server_timestamp=current_server_timestamp) >= QUEST_ACCEPTANCE_POLICY.maximumAcceptedCount:
             current_block_reasons.append('QUEST_LIMIT_REACHED')
-        if current_action_name == 'complete' and any(current_item_entry['owned'] < current_item_entry['required'] for current_item_entry in current_item_entries):
+        if current_action_name == COMPLETE_EVENT and any(current_item_entry['owned'] < current_item_entry['required'] for current_item_entry in current_item_entries):
             current_block_reasons.append('MATERIALS_REQUIRED')
-    if current_event_status == 'AVAILABLE' and current_block_reasons:
-        current_event_status = 'LOCKED'
-    current_dialogue_stage = 'complete' if current_event_status == 'COMPLETED' else 'progress' if current_progress_record else 'offer'
+    if current_event_status == EVENT_AVAILABLE and current_block_reasons:
+        current_event_status = EVENT_LOCKED
+    current_dialogue_stage = 'complete' if current_event_status == EVENT_COMPLETED else 'progress' if current_progress_record else 'offer'
     current_display_definition = current_event_definition if current_text_language == 'ko' else current_event_definition.english
     current_receiver_definition = NPC_DEFINITION_CATALOG.npcs[current_event_definition.receiverNpcId]
     current_projected_deadline = (current_server_timestamp if current_event_definition.type == 'random' else current_offer_record.endsAt) + TIMED_EVENT_DELIVERY_SECONDS

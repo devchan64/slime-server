@@ -1,6 +1,10 @@
 """현지 NPC의 의뢰 조건·대사 조회. 조회는 수령이나 보상 지급을 실행하지 않는다."""
 import time
 from app.rule_errors import require
+from .event_actions import (
+    ACCEPT_EVENT, COMPLETE_EVENT, EVENT_AVAILABLE, EVENT_LOCKED, EVENT_ACCEPTED, EVENT_COMPLETED,
+    GIVER_REQUIRED, RECEIVER_REQUIRED,
+)
 from .facility_access import CITIZENSHIP_RECORD_ADAPTER
 from .main_event_catalog import MAIN_EVENT_DEFINITION_CATALOG, localize_main_event_text
 from .main_event_progress import MAIN_PROGRESS_RECORD_ADAPTER
@@ -33,15 +37,15 @@ def project_npc_main_events(current_player_data,current_player_identifier,curren
         current_block_reasons = []
         current_action_name = None
         if current_journal_entry is None:
-            current_event_status = 'AVAILABLE'
+            current_event_status = EVENT_AVAILABLE
             current_dialogue_text = current_event_definition.dialogue.offer
             if current_npc_identifier != current_event_definition.giverNpcId:
-                current_block_reasons.append('GIVER_REQUIRED')
-            if current_event_definition.previousEventId and current_journal_entries.get(current_event_definition.previousEventId,{}).get('status')!='COMPLETED':
+                current_block_reasons.append(GIVER_REQUIRED)
+            if current_event_definition.previousEventId and current_journal_entries.get(current_event_definition.previousEventId,{}).get('status')!=EVENT_COMPLETED:
                 current_block_reasons.append('PREREQUISITE_REQUIRED')
             if current_accepted_count>=QUEST_ACCEPTANCE_POLICY.maximumAcceptedCount:
                 current_block_reasons.append('QUEST_LIMIT_REACHED')
-            current_action_name = 'accept'
+            current_action_name = ACCEPT_EVENT
             current_item_entries = []
             for current_item_requirement in current_event_definition.objective.items:
                 current_material_definition = MATERIAL_DEFINITION_CATALOG.materials[current_item_requirement.itemId]
@@ -53,19 +57,19 @@ def project_npc_main_events(current_player_data,current_player_identifier,curren
             current_money_reward = current_event_definition.reward.moneyP
         else:
             current_event_status = current_journal_entry['status']
-            current_dialogue_text = current_event_definition.dialogue.complete if current_event_status=='COMPLETED' else current_event_definition.dialogue.progress
+            current_dialogue_text = current_event_definition.dialogue.complete if current_event_status==EVENT_COMPLETED else current_event_definition.dialogue.progress
             current_item_entries = current_journal_entry['items']
             current_money_reward = current_journal_entry['moneyP']
-            if current_event_status=='ACCEPTED':
-                current_action_name = 'complete'
+            if current_event_status==EVENT_ACCEPTED:
+                current_action_name = COMPLETE_EVENT
                 if current_npc_identifier != current_journal_entry['receiver']['id']:
-                    current_block_reasons.append('RECEIVER_REQUIRED')
+                    current_block_reasons.append(RECEIVER_REQUIRED)
                 if not current_journal_entry['materialsSufficient']:
                     current_block_reasons.append('MATERIALS_REQUIRED')
         if current_action_name is not None and not current_citizenship_valid:
             current_block_reasons.append('CITIZENSHIP_REQUIRED')
-        if current_event_status=='AVAILABLE' and current_block_reasons:
-            current_event_status='LOCKED'
+        if current_event_status==EVENT_AVAILABLE and current_block_reasons:
+            current_event_status=EVENT_LOCKED
         current_event_entries.append(dict(eventId=current_event_identifier,title=current_event_definition.title,
             status=current_event_status,dialogue=current_dialogue_text,items=current_item_entries,moneyP=current_money_reward,
             action=current_action_name,canExecute=current_action_name is not None and not current_block_reasons,

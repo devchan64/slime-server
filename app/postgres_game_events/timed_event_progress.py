@@ -2,6 +2,9 @@
 from app.domain.player import advance_version
 from app.domain.rewards import COINS, apply_currency_reward
 from copy import deepcopy
+from .event_actions import (
+    ACCEPT_EVENT, COMPLETE_EVENT, EVENT_EXPIRED, required_event_npc,
+)
 from .facility_access import CITIZENSHIP_TIME_ADAPTER, require_facility_citizenship
 from .content import NPC_DEFINITION_CATALOG
 from .quest_limits import require_quest_capacity
@@ -12,7 +15,7 @@ from .timed_event_records import (read_timed_event_records, TimedEventProgress,
 def process_timed_event_action(current_player_data, current_player_identifier, current_offer_identifier,
         current_npc_identifier, current_action_name, current_server_timestamp):
     current_validated_timestamp = CITIZENSHIP_TIME_ADAPTER.validate_python(current_server_timestamp)
-    if current_action_name not in ('accept', 'complete'):
+    if current_action_name not in (ACCEPT_EVENT, COMPLETE_EVENT):
         raise ValueError('지원하는 기간 의뢰 명령이 아닙니다.')
     current_offer_records, current_progress_records = read_timed_event_records(current_player_data, current_player_identifier)
     current_offer_record = current_offer_records.get(current_offer_identifier)
@@ -20,23 +23,23 @@ def process_timed_event_action(current_player_data, current_player_identifier, c
         raise ValueError('먼저 NPC에게 해당 의뢰의 노출·조건을 확인하세요.')
     current_progress_record = current_progress_records.get(current_offer_identifier)
     current_event_definition = current_offer_record.definitionSnapshot
-    current_expected_npc = current_event_definition.giverNpcId if current_action_name == 'accept' else current_event_definition.receiverNpcId
+    current_expected_npc = required_event_npc(current_event_definition, current_action_name)
     if current_npc_identifier != current_expected_npc:
         raise ValueError('지정된 수령·전달 NPC가 아닙니다.')
-    if current_progress_record and (current_action_name == 'accept' or current_progress_record.completedAt is not None):
+    if current_progress_record and (current_action_name == ACCEPT_EVENT or current_progress_record.completedAt is not None):
         return current_progress_record.model_dump()
-    if current_action_name == 'complete' and current_progress_record is None:
+    if current_action_name == COMPLETE_EVENT and current_progress_record is None:
         raise ValueError('먼저 의뢰를 수령하세요.')
-    if current_action_name == 'accept':
+    if current_action_name == ACCEPT_EVENT:
         if not current_offer_record.startsAt <= current_validated_timestamp < current_offer_record.endsAt:
             raise ValueError('의뢰 수령 기한이 지났습니다.')
         require_quest_capacity(current_player_data, current_player_identifier, current_server_timestamp=current_validated_timestamp)
-    elif project_timed_event_status(current_progress_record, current_validated_timestamp) == 'EXPIRED':
+    elif project_timed_event_status(current_progress_record, current_validated_timestamp) == EVENT_EXPIRED:
         raise ValueError('의뢰 전달 기한이 지났습니다.')
     require_facility_citizenship(current_player_identifier, NPC_DEFINITION_CATALOG.npcs[current_npc_identifier].facilityId,
         'accept_quest', current_player_data.get('citizenships', []), current_validated_timestamp)
     current_updated_player = deepcopy(current_player_data)
-    if current_action_name == 'accept':
+    if current_action_name == ACCEPT_EVENT:
         current_deadline_base = current_validated_timestamp if current_event_definition.type == 'random' else current_offer_record.endsAt
         current_progress_record = TimedEventProgress(offerSnapshot=current_offer_record, acceptedAt=current_validated_timestamp,
             deliveryDeadline=current_deadline_base + TIMED_EVENT_DELIVERY_SECONDS)

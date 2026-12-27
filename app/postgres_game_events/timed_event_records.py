@@ -2,6 +2,9 @@
 from pathlib import Path
 from typing import Annotated, Literal
 from pydantic import Field, TypeAdapter, model_validator
+from .event_actions import (
+    EVENT_ACCEPTED, EVENT_COMPLETED, EVENT_EXPIRED,
+)
 from .content import read_catalog
 from .main_event_catalog import (StrictEventDefinition, MainEventObjective, MainEventReward,
     MainEventDialogue, MainEventEnglishText)
@@ -108,5 +111,5 @@ def read_timed_event_records(current_player_data, current_player_identifier):
 
 def project_timed_event_status(current_progress_record, current_server_timestamp):
     if current_progress_record.completedAt is not None:
-        return 'COMPLETED'
-    return 'ACCEPTED' if current_server_timestamp < current_progress_record.deliveryDeadline else 'EXPIRED'
+        return EVENT_COMPLETED
+    return EVENT_ACCEPTED if current_server_timestamp < current_progress_record.deliveryDeadline else EVENT_EXPIRED

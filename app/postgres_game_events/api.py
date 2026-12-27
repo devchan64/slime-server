@@ -19,6 +19,9 @@ from app.postgres_game_players import access_token
 from app.application.player_view import snapshot
 from app.application.sessions import lock_roster
 from app.rule_errors import require, RuleError
+from .event_actions import (
+    Action, COMPLETE_EVENT,
+)
 from .content import NPC_DEFINITION_CATALOG
 from .guild_training import GUILD_TRAINING_DEFINITION, process_guild_training
 from .main_event_catalog import localize_main_event_text
@@ -39,7 +42,6 @@ def no_cache(response: Response):
 router = APIRouter(prefix="/v1/game", dependencies=[Depends(no_cache)])
 Token = Annotated[str, Depends(access_token)]
 Lang = Literal["ko", "en"]
-Action = Literal["accept", "complete"]
 
 
 class Event(Version):
@@ -149,9 +151,9 @@ def update(key, action, body, token, fields, timed=False, language="ko"):
         else:
             if key == GUILD_TRAINING_DEFINITION.eventId:
                 process_guild_training(data, pid, npc.facilityId, body.npcId, citizens, now,
-                                       complete_training_requested=action == "complete")
+                                       complete_training_requested=action == COMPLETE_EVENT)
             else:
-                process_main_event(data, pid, key, body.npcId, citizens, now, complete_event_requested=action == "complete")
+                process_main_event(data, pid, key, body.npcId, citizens, now, complete_event_requested=action == COMPLETE_EVENT)
             entry = next(r for r in project_event_journal(data, pid) if r["eventId"] == key)
         if data["version"] != before:
             require(body.expectedVersion == before, rule_codes.STATE_CHANGED, "플레이어 버전을 확인하세요.")
