@@ -3,7 +3,7 @@ from app.domain.field_terrain import MOVEMENT_VERSION
 from app.domain.battle_stats import ATTACK_VALUE, BASIC_ATTACK_AVAILABLE, DEFENSE_VALUE, GUARDING, hit_damage
 from app.domain.battle_stats import HEALING, effective_healing, healing_power
 from app.domain import game_states
-from app.domain.battle_skills import DEFENSE_RATE, NAME, SKILL_ID, defense_rate
+from app.domain.battle_skills import DEFENSE_RATE, NAME, SKILL_ID, PROTECT, RALLY, SWAP, defense_rate
 from app import rule_codes
 from app.domain.action_points import (
     AP, AP_AFTER, AP_COST, MAX_AP, basic_attack_cost, guard_cost, EXPECTED_AP_COST, MAXIMUM_AP_COST, MINIMUM_AP_COST, RECOVERY_POLICY,
@@ -18,7 +18,7 @@ from app import story_duel
 from app.battle_damage import DAMAGE_RANDOM
 from slime_engine.combat import damage_bounds
 from app.postgres_game_tactics import (
-    ALWAYS, DAMAGE_EFFECTS, EFFECT, SKILL_ACTIONS, hit_target, next_turn_ap, skill_choice, skill_damage,
+    ACTION_ID, ALWAYS, DAMAGE_EFFECTS, EFFECT, SKILL_ACTIONS, hit_target, next_turn_ap, skill_choice, skill_damage,
 )
 from slime_engine.geometry import cells_in_range, point
 from slime_engine.targeting import ATTACK_RANGE, PROTECTED_BY_ID, PROTECTING_ID
@@ -98,6 +98,10 @@ def client_field(board):
     return field
 
 
+INTENDED_TARGET_ID = "intendedTargetId"
+ESCORT_EFFECTS = (PROTECT, RALLY, SWAP)
+
+
 def action_log(battle):
     units = battle["units"]
     result = []
@@ -112,7 +116,12 @@ def action_log(battle):
             entry["targetId"] = units[target]["id"]
         if "sequence" in presentation:
             entry["executionId"] = f'{battle["id"]}:{presentation["sequence"]}'
-        for key in (AP_COST, AP_AFTER, "at", "damage", "actionId", "healing", "targetHp",
+        # 행동자의 저장 스킬을 사용해 이전 전투 기록에도 호위 효과를 표시한다.
+        if entry["action"] == game_states.ACTION_SKILL:
+            skill = units[index].get(SKILL_ACTIONS, {}).get(record.get(ACTION_ID), {})
+            if skill.get(EFFECT) in ESCORT_EFFECTS:
+                entry.update(escortEffect=skill[EFFECT])
+        for key in (AP_COST, AP_AFTER, "at", "damage", ACTION_ID, INTENDED_TARGET_ID, "healing", "targetHp",
                     "origin", "path", "pathFacings", "position", "facing", "movementStopped"):
             if key in record:
                 entry[key] = record[key]

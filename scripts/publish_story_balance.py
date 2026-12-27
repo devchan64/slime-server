@@ -1,4 +1,5 @@
 """편집 서비스에서 승인한 조우 수치와 동선만 로컬 게임 실행본으로 동기화한다."""
+from copy import deepcopy
 import argparse
 import fcntl
 import json
@@ -29,6 +30,35 @@ ENCOUNTER_POINTS = ("encounterPosition", "returnPosition")
 AXES = ("column", "row")
 
 
+ACTOR = "battleActor"
+HEALTH = "hp"
+LANGUAGES = ("ko", "en")
+FORMATION_FIELDS = frozenset((*LANGUAGES, ACTOR, STATS, "telegraph", "attackRange", "attackMotion"))
+SQUAD_SIZES = (2, 3)
+
+
+def expand_squad(raw, before, after):
+    """한 부대의 분할만 허용한다. 위치·권장치·배우가 섞여 바뀌면 기존 편성을 유지한다."""
+    units = after[OPPONENTS]
+    if (raw != before or len(before[OPPONENTS]) != 1 or len(units) not in SQUAD_SIZES
+            or before | {OPPONENTS: units} != after):
+        raise ValueError("부대 편성 변경 범위 충돌")
+    original = before[OPPONENTS][0]
+    if set(original) - FORMATION_FIELDS:
+        raise ValueError("특수 적은 부대로 분할할 수 없습니다.")
+    for unit in units:
+        if set(unit) - FORMATION_FIELDS or unit[ACTOR] != original[ACTOR]:
+            raise ValueError("부대 배우 또는 속성 변경")
+        stats = unit[STATS]
+        if set(stats) != set(NUMBERS) or any(type(v) is not int or v < 0 for v in stats.values()) or not stats[HEALTH]:
+            raise ValueError("부대 전투 수치 오류")
+    for language in LANGUAGES:
+        names = [unit[language] for unit in units]
+        if not all(isinstance(name, str) and name.strip() for name in names) or len(set(names)) != len(names):
+            raise ValueError("부대 내 이름 누락 또는 중복")
+    raw[OPPONENTS] = deepcopy(units)
+
+
 def update_values(raw, before, after):
     """호환 보정이 필요한 옛 실행본에서도 승인된 차이만 옮긴다."""
     def copy_number(source, target, dest, key):
@@ -37,6 +67,9 @@ def update_values(raw, before, after):
                 raise ValueError(f"수치 변경 충돌 {key}")
             dest[key] = target[key]
 
+    if len(before[OPPONENTS]) != len(after[OPPONENTS]):
+        expand_squad(raw, before, after)
+        return
     copy_number(before, after, raw, POWER)
     for point in ENCOUNTER_POINTS:
         if before.get(point) != after.get(point):
@@ -96,7 +129,14 @@ def sync_encounters(document, registered, proposals):
             continue
         if current != row[BEFORE]:
             raise ValueError(f"{scene} 기존 실행 수치 충돌")
-        update_values(bindings[ENCOUNTERS][entry], row[BEFORE], after)
+        raw = bindings[ENCOUNTERS][entry]
+        if len(current[OPPONENTS]) != len(after[OPPONENTS]):
+            # 구 실행본의 호환 수치까지 대조한 뒤 분할이 성공할 때만 새 편성을 채택한다.
+            squad = deepcopy(current)
+            expand_squad(squad, row[BEFORE], after)
+            bindings[ENCOUNTERS][entry] = squad
+        else:
+            update_values(raw, row[BEFORE], after)
         if encounter_for_step(bindings, step) != after:
             raise ValueError(f"{scene} 서버 적용값 불일치")
         changes.append((scene, key))

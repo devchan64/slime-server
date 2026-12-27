@@ -1562,7 +1562,7 @@
             {
               "op": "say",
               "picture": "road-encirclement",
-              "actor": "검문병1",
+              "actor": "검문병2",
               "text": "무릎 꿇어! 너희 둘은 뒤를 막아. 아무도 빠져나가지 못하게 해!"
             },
             {
@@ -1580,7 +1580,7 @@
             {
               "op": "say",
               "picture": "doyun-signal",
-              "actor": "검문병1",
+              "actor": "검문병2",
               "text": "거기 서! 수레 옆에 있는 놈들도 꼼짝 마. 한 놈이라도 움직이면 이놈부터 벤다."
             },
             {
@@ -1612,7 +1612,7 @@
             {
               "op": "say",
               "picture": "doyun-signal",
-              "actor": "검문병1",
+              "actor": "검문병2",
               "text": "야, 밧줄은?"
             },
             {
@@ -1654,7 +1654,7 @@
             },
             {
               "op": "say",
-              "actor": "검문병1",
+              "actor": "검문병2",
               "text": "잘됐군. 어디까지 갔는지 짚어 봐."
             },
             {
@@ -1901,7 +1901,7 @@
             {
               "op": "say",
               "picture": "shared-support",
-              "actor": "부상자1",
+              "actor": "부상자3",
               "text": "제가 자꾸 발을 헛디뎌서……."
             },
             {
@@ -1937,7 +1937,7 @@
             {
               "op": "say",
               "picture": "shared-support",
-              "actor": "부상자1",
+              "actor": "부상자3",
               "text": "그렇게 한 번만 더 해 주세요."
             },
             {
@@ -1970,7 +1970,7 @@
           "step-06": [
             {
               "op": "say",
-              "actor": "부상자1",
+              "actor": "부상자3",
               "text": "잠깐만요. 제 발부터 내려 볼게요."
             },
             {
@@ -2730,7 +2730,7 @@
             {
               "op": "say",
               "picture": "hand-shadow",
-              "actor": "붙잡힌 운송대원1",
+              "actor": "붙잡힌 운송대원4",
               "text": "네. 저도 저렇게 들킬 뻔했어요."
             },
             {
@@ -2742,7 +2742,7 @@
             {
               "op": "say",
               "picture": "hand-shadow",
-              "actor": "붙잡힌 운송대원1",
+              "actor": "붙잡힌 운송대원4",
               "text": "옆방에 갇혀 있어요. 저기 상자 옆에 망치 보이세요? 그거면 자물쇠를……."
             },
             {
@@ -2754,7 +2754,7 @@
             {
               "op": "say",
               "picture": "hand-shadow",
-              "actor": "붙잡힌 운송대원1",
+              "actor": "붙잡힌 운송대원4",
               "text": "쉿."
             },
             {
@@ -2810,7 +2810,7 @@
             },
             {
               "op": "say",
-              "actor": "세르크의 부하",
+              "actor": "세르크의 부하14",
               "text": "세르크 님! 지금 출발해야 막배를 탑니다!"
             },
             {
@@ -2883,7 +2883,7 @@
             },
             {
               "op": "say",
-              "actor": "붙잡힌 운송대원1",
+              "actor": "붙잡힌 운송대원4",
               "text": "그분이라면 저 방으로 데려갔어요."
             },
             {
@@ -7662,7 +7662,7 @@
             {
               "op": "say",
               "picture": "interview-permission",
-              "actor": "생존자1",
+              "actor": "생존자17",
               "text": "아뇨. 그건 싫어요."
             },
             {
@@ -7674,7 +7674,7 @@
             {
               "op": "say",
               "picture": "interview-covered-groove",
-              "actor": "생존자1",
+              "actor": "생존자17",
               "text": "제가 해 볼게요. 손으로."
             },
             {
@@ -7686,13 +7686,13 @@
             {
               "op": "say",
               "picture": "interview-listen",
-              "actor": "생존자1",
+              "actor": "생존자17",
               "text": "이만큼 기다리면 수레가 움직였어요. 다들 그 틈에 하던 말을 마쳤어요. 바퀴가 구르면 옆에 앉은 사람 말도 안 들렸거든요."
             },
             {
               "op": "say",
               "picture": "interview-listen",
-              "actor": "생존자1",
+              "actor": "생존자17",
               "text": "그 긴 소리가 끝나면 다른 사람이 고삐를 잡았어요. 그때마다 돌온재로 넘긴다고 했고요."
             },
             {
@@ -7709,7 +7709,7 @@
             },
             {
               "op": "say",
-              "actor": "생존자1",
+              "actor": "생존자17",
               "text": "아뇨. “돌온재로 넘겨.” 딱 그 말이었어요.",
               "picture": "interview-listen"
             },
@@ -8303,7 +8303,7 @@
             {
               "op": "say",
               "picture": "testimony-exit",
-              "actor": "증인1",
+              "actor": "증인6",
               "text": "저 문으로 나가실 거예요?"
             },
             {
@@ -8315,7 +8315,7 @@
             {
               "op": "say",
               "picture": "testimony-exit",
-              "actor": "증인1",
+              "actor": "증인6",
               "text": "여기서 나가는 사람을 보면, 누구를 만나고 왔는지 묻는 사람들이 있어요."
             },
             {
@@ -9302,7 +9302,7 @@
         },
         "encounters": {
           "story-return-pursuit": {
-            "recommendedPower": 153,
+            "recommendedPower": 140,
             "label": "추적조를 막아 출구를 확보한다",
             "mapId": "broken-quarry",
             "returnPosition": {
@@ -9315,13 +9315,23 @@
             },
             "opponents": [
               {
-                "ko": "후방 추적병",
-                "en": "Rear pursuer",
+                "ko": "추적조 선봉",
+                "en": "Pursuit vanguard",
                 "battleActor": "pursuer",
                 "combatStats": {
-                  "hp": 120,
-                  "attack": 18,
-                  "defense": 10
+                  "hp": 68,
+                  "attack": 15,
+                  "defense": 8
+                }
+              },
+              {
+                "ko": "추적조 후위",
+                "en": "Pursuit rearguard",
+                "battleActor": "pursuer",
+                "combatStats": {
+                  "hp": 56,
+                  "attack": 12,
+                  "defense": 7
                 }
               }
             ]
@@ -9850,7 +9860,7 @@
             },
             {
               "op": "say",
-              "actor": "보고자1",
+              "actor": "보고자18",
               "text": "예. 다음 지시가 올 때까지 자리를 지키겠답니다."
             },
             {
@@ -9865,7 +9875,7 @@
             },
             {
               "op": "say",
-              "actor": "보고자1",
+              "actor": "보고자18",
               "text": "그럼…… 기다리는 자들에겐 뭐라고 전할까요?"
             },
             {
@@ -11831,13 +11841,23 @@
             "battlefieldId": "broken-quarry-field-1",
             "opponents": [
               {
-                "ko": "수로 추격조",
-                "en": "Guard",
+                "ko": "수로 추격조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "pursuer",
                 "combatStats": {
-                  "hp": 56,
-                  "attack": 15,
+                  "hp": 34,
+                  "attack": 14,
                   "defense": 8
+                }
+              },
+              {
+                "ko": "수로 추격조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "pursuer",
+                "combatStats": {
+                  "hp": 29,
+                  "attack": 13,
+                  "defense": 7
                 }
               }
             ],
@@ -17966,13 +17986,23 @@
             "battlefieldId": "broken-quarry-field-4",
             "opponents": [
               {
-                "ko": "문 앞 호위조",
-                "en": "Guard",
+                "ko": "문 앞 호위조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "pursuer",
                 "combatStats": {
-                  "hp": 70,
-                  "attack": 18,
+                  "hp": 42,
+                  "attack": 17,
                   "defense": 8
+                }
+              },
+              {
+                "ko": "문 앞 호위조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "pursuer",
+                "combatStats": {
+                  "hp": 36,
+                  "attack": 16,
+                  "defense": 7
                 }
               }
             ],
@@ -17992,13 +18022,23 @@
             "battlefieldId": "broken-quarry-field-1",
             "opponents": [
               {
-                "ko": "경사로 호위조",
-                "en": "Guard",
+                "ko": "경사로 호위조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "pursuer",
                 "combatStats": {
-                  "hp": 70,
-                  "attack": 18,
+                  "hp": 42,
+                  "attack": 17,
                   "defense": 8
+                }
+              },
+              {
+                "ko": "경사로 호위조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "pursuer",
+                "combatStats": {
+                  "hp": 36,
+                  "attack": 16,
+                  "defense": 7
                 }
               }
             ],
@@ -26148,13 +26188,23 @@
             "battlefieldId": "old-orchard-field-6",
             "opponents": [
               {
-                "ko": "경비조",
-                "en": "Guard",
+                "ko": "경비조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "pursuer",
                 "combatStats": {
-                  "hp": 76,
-                  "attack": 17,
+                  "hp": 46,
+                  "attack": 16,
                   "defense": 8
+                }
+              },
+              {
+                "ko": "경비조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "pursuer",
+                "combatStats": {
+                  "hp": 40,
+                  "attack": 15,
+                  "defense": 7
                 }
               }
             ],
@@ -28025,13 +28075,23 @@
             "battlefieldId": "clover-bank-field-5",
             "opponents": [
               {
-                "ko": "경비조",
-                "en": "Guard",
+                "ko": "경비조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "pursuer",
                 "combatStats": {
-                  "hp": 77,
-                  "attack": 17,
+                  "hp": 46,
+                  "attack": 16,
                   "defense": 8
+                }
+              },
+              {
+                "ko": "경비조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "pursuer",
+                "combatStats": {
+                  "hp": 40,
+                  "attack": 15,
+                  "defense": 7
                 }
               }
             ],
@@ -28879,13 +28939,23 @@
             "battlefieldId": "clover-bank-field-7",
             "opponents": [
               {
-                "ko": "경비조",
-                "en": "Guard",
+                "ko": "경비조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "pursuer",
                 "combatStats": {
-                  "hp": 77,
-                  "attack": 17,
+                  "hp": 46,
+                  "attack": 16,
                   "defense": 8
+                }
+              },
+              {
+                "ko": "경비조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "pursuer",
+                "combatStats": {
+                  "hp": 40,
+                  "attack": 15,
+                  "defense": 7
                 }
               }
             ],
@@ -33573,13 +33643,23 @@
             "battlefieldId": "meadow-field-1",
             "opponents": [
               {
-                "ko": "경비조",
-                "en": "Guard",
+                "ko": "경비조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "pursuer",
                 "combatStats": {
-                  "hp": 78,
-                  "attack": 17,
+                  "hp": 47,
+                  "attack": 16,
                   "defense": 8
+                }
+              },
+              {
+                "ko": "경비조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "pursuer",
+                "combatStats": {
+                  "hp": 41,
+                  "attack": 15,
+                  "defense": 7
                 }
               }
             ],
@@ -33599,13 +33679,23 @@
             "battlefieldId": "meadow-field-2",
             "opponents": [
               {
-                "ko": "추적조",
-                "en": "Pursuer",
+                "ko": "추적조 선봉",
+                "en": "Pursuer Vanguard",
                 "battleActor": "pursuer",
                 "combatStats": {
-                  "hp": 78,
-                  "attack": 17,
+                  "hp": 47,
+                  "attack": 16,
                   "defense": 8
+                }
+              },
+              {
+                "ko": "추적조 후위",
+                "en": "Pursuer Rearguard",
+                "battleActor": "pursuer",
+                "combatStats": {
+                  "hp": 41,
+                  "attack": 15,
+                  "defense": 7
                 }
               }
             ],
@@ -33891,13 +33981,23 @@
             "battlefieldId": "meadow-field-1",
             "opponents": [
               {
-                "ko": "경비조",
-                "en": "Guard",
+                "ko": "경비조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "pursuer",
                 "combatStats": {
-                  "hp": 78,
-                  "attack": 17,
+                  "hp": 47,
+                  "attack": 16,
                   "defense": 8
+                }
+              },
+              {
+                "ko": "경비조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "pursuer",
+                "combatStats": {
+                  "hp": 41,
+                  "attack": 15,
+                  "defense": 7
                 }
               }
             ],
@@ -34792,13 +34892,23 @@
             "battlefieldId": "wind-hills-field-1",
             "opponents": [
               {
-                "ko": "감시조",
-                "en": "Lookout",
+                "ko": "감시조 선봉",
+                "en": "Lookout Vanguard",
                 "battleActor": "pursuer",
                 "combatStats": {
-                  "hp": 79,
-                  "attack": 17,
+                  "hp": 47,
+                  "attack": 16,
                   "defense": 8
+                }
+              },
+              {
+                "ko": "감시조 후위",
+                "en": "Lookout Rearguard",
+                "battleActor": "pursuer",
+                "combatStats": {
+                  "hp": 41,
+                  "attack": 15,
+                  "defense": 7
                 }
               }
             ],
@@ -35412,13 +35522,23 @@
             "battlefieldId": "wind-hills-field-3",
             "opponents": [
               {
-                "ko": "경비조",
-                "en": "Guard",
+                "ko": "경비조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "pursuer",
                 "combatStats": {
-                  "hp": 79,
-                  "attack": 17,
+                  "hp": 47,
+                  "attack": 16,
                   "defense": 8
+                }
+              },
+              {
+                "ko": "경비조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "pursuer",
+                "combatStats": {
+                  "hp": 41,
+                  "attack": 15,
+                  "defense": 7
                 }
               }
             ],
@@ -37989,13 +38109,23 @@
             "battlefieldId": "windrow-road-field-2",
             "opponents": [
               {
-                "ko": "호위조",
-                "en": "Escort",
+                "ko": "호위조 선봉",
+                "en": "Escort Vanguard",
                 "battleActor": "pursuer",
                 "combatStats": {
-                  "hp": 80,
-                  "attack": 18,
+                  "hp": 48,
+                  "attack": 17,
                   "defense": 9
+                }
+              },
+              {
+                "ko": "호위조 후위",
+                "en": "Escort Rearguard",
+                "battleActor": "pursuer",
+                "combatStats": {
+                  "hp": 42,
+                  "attack": 16,
+                  "defense": 8
                 }
               }
             ],
@@ -38015,13 +38145,23 @@
             "battlefieldId": "windrow-road-field-3",
             "opponents": [
               {
-                "ko": "경비조",
-                "en": "Guard",
+                "ko": "경비조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "pursuer",
                 "combatStats": {
-                  "hp": 80,
-                  "attack": 18,
+                  "hp": 48,
+                  "attack": 17,
                   "defense": 9
+                }
+              },
+              {
+                "ko": "경비조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "pursuer",
+                "combatStats": {
+                  "hp": 42,
+                  "attack": 16,
+                  "defense": 8
                 }
               }
             ],
@@ -38041,13 +38181,23 @@
             "battlefieldId": "windrow-road-field-4",
             "opponents": [
               {
-                "ko": "호위조",
-                "en": "Escort",
+                "ko": "호위조 선봉",
+                "en": "Escort Vanguard",
                 "battleActor": "pursuer",
                 "combatStats": {
-                  "hp": 80,
-                  "attack": 18,
+                  "hp": 48,
+                  "attack": 17,
                   "defense": 9
+                }
+              },
+              {
+                "ko": "호위조 후위",
+                "en": "Escort Rearguard",
+                "battleActor": "pursuer",
+                "combatStats": {
+                  "hp": 42,
+                  "attack": 16,
+                  "defense": 8
                 }
               }
             ],
@@ -43430,13 +43580,23 @@
             "battlefieldId": "mill-ridge-field-2",
             "opponents": [
               {
-                "ko": "경비조",
-                "en": "Guard",
+                "ko": "경비조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 81,
-                  "attack": 18,
+                  "hp": 49,
+                  "attack": 17,
                   "defense": 9
+                }
+              },
+              {
+                "ko": "경비조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "guard",
+                "combatStats": {
+                  "hp": 42,
+                  "attack": 16,
+                  "defense": 8
                 }
               }
             ],
@@ -44123,13 +44283,23 @@
             "battlefieldId": "mill-ridge-field-4",
             "opponents": [
               {
-                "ko": "경비조",
-                "en": "Guard",
+                "ko": "경비조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "pursuer",
                 "combatStats": {
-                  "hp": 81,
-                  "attack": 18,
+                  "hp": 49,
+                  "attack": 17,
                   "defense": 9
+                }
+              },
+              {
+                "ko": "경비조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "pursuer",
+                "combatStats": {
+                  "hp": 42,
+                  "attack": 16,
+                  "defense": 8
                 },
                 "telegraph": true,
                 "attackRange": [
@@ -44155,13 +44325,23 @@
             "battlefieldId": "mill-ridge-field-5",
             "opponents": [
               {
-                "ko": "경비조",
-                "en": "Guard",
+                "ko": "경비조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 81,
-                  "attack": 18,
+                  "hp": 49,
+                  "attack": 17,
                   "defense": 9
+                }
+              },
+              {
+                "ko": "경비조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "guard",
+                "combatStats": {
+                  "hp": 42,
+                  "attack": 16,
+                  "defense": 8
                 }
               }
             ],
@@ -44181,13 +44361,23 @@
             "battlefieldId": "mill-ridge-field-6",
             "opponents": [
               {
-                "ko": "경비조",
-                "en": "Guard",
+                "ko": "경비조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "pursuer",
                 "combatStats": {
-                  "hp": 81,
-                  "attack": 18,
+                  "hp": 49,
+                  "attack": 17,
                   "defense": 9
+                }
+              },
+              {
+                "ko": "경비조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "pursuer",
+                "combatStats": {
+                  "hp": 42,
+                  "attack": 16,
+                  "defense": 8
                 },
                 "telegraph": true,
                 "attackRange": [
@@ -45774,13 +45964,23 @@
             "battlefieldId": "mill-ridge-field-3",
             "opponents": [
               {
-                "ko": "감시조",
-                "en": "Lookout",
+                "ko": "감시조 선봉",
+                "en": "Lookout Vanguard",
                 "battleActor": "pursuer",
                 "combatStats": {
-                  "hp": 82,
-                  "attack": 18,
+                  "hp": 49,
+                  "attack": 17,
                   "defense": 9
+                }
+              },
+              {
+                "ko": "감시조 후위",
+                "en": "Lookout Rearguard",
+                "battleActor": "pursuer",
+                "combatStats": {
+                  "hp": 43,
+                  "attack": 16,
+                  "defense": 8
                 }
               }
             ],
@@ -46439,13 +46639,23 @@
             "battlefieldId": "mill-ridge-field-4",
             "opponents": [
               {
-                "ko": "호위조",
-                "en": "Escort",
+                "ko": "호위조 선봉",
+                "en": "Escort Vanguard",
                 "battleActor": "pursuer",
                 "combatStats": {
-                  "hp": 82,
-                  "attack": 18,
+                  "hp": 49,
+                  "attack": 17,
                   "defense": 9
+                }
+              },
+              {
+                "ko": "호위조 후위",
+                "en": "Escort Rearguard",
+                "battleActor": "pursuer",
+                "combatStats": {
+                  "hp": 43,
+                  "attack": 16,
+                  "defense": 8
                 }
               }
             ],
@@ -46754,13 +46964,23 @@
             "battlefieldId": "mill-ridge-field-4",
             "opponents": [
               {
-                "ko": "경비조",
-                "en": "Guard",
+                "ko": "경비조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 82,
-                  "attack": 18,
+                  "hp": 49,
+                  "attack": 17,
                   "defense": 9
+                }
+              },
+              {
+                "ko": "경비조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "guard",
+                "combatStats": {
+                  "hp": 43,
+                  "attack": 16,
+                  "defense": 8
                 }
               }
             ],
@@ -46780,13 +47000,23 @@
             "battlefieldId": "mill-ridge-field-5",
             "opponents": [
               {
-                "ko": "경비조",
-                "en": "Guard",
+                "ko": "경비조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 82,
-                  "attack": 18,
+                  "hp": 49,
+                  "attack": 17,
                   "defense": 9
+                }
+              },
+              {
+                "ko": "경비조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "guard",
+                "combatStats": {
+                  "hp": 43,
+                  "attack": 16,
+                  "defense": 8
                 }
               }
             ],
@@ -47067,9 +47297,9 @@
                 "en": "Dren",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 175,
-                  "attack": 20,
-                  "defense": 12
+                  "hp": 201,
+                  "attack": 22,
+                  "defense": 14
                 },
                 "telegraph": true
               }
@@ -52287,13 +52517,23 @@
             "battlefieldId": "salt-flat-field-2",
             "opponents": [
               {
-                "ko": "경비조",
-                "en": "Guard",
+                "ko": "경비조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "pursuer",
                 "combatStats": {
-                  "hp": 84,
-                  "attack": 18,
+                  "hp": 50,
+                  "attack": 17,
                   "defense": 9
+                }
+              },
+              {
+                "ko": "경비조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "pursuer",
+                "combatStats": {
+                  "hp": 44,
+                  "attack": 16,
+                  "defense": 8
                 }
               }
             ],
@@ -55138,13 +55378,23 @@
             "battlefieldId": "salt-flat-field-2",
             "opponents": [
               {
-                "ko": "경비조",
-                "en": "Guard",
+                "ko": "경비조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 85,
-                  "attack": 18,
+                  "hp": 51,
+                  "attack": 17,
                   "defense": 9
+                }
+              },
+              {
+                "ko": "경비조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "guard",
+                "combatStats": {
+                  "hp": 44,
+                  "attack": 16,
+                  "defense": 8
                 }
               }
             ],
@@ -55726,13 +55976,23 @@
             "battlefieldId": "salt-flat-field-5",
             "opponents": [
               {
-                "ko": "경비조",
-                "en": "Guard",
+                "ko": "경비조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "pursuer",
                 "combatStats": {
-                  "hp": 85,
-                  "attack": 18,
+                  "hp": 51,
+                  "attack": 17,
                   "defense": 9
+                }
+              },
+              {
+                "ko": "경비조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "pursuer",
+                "combatStats": {
+                  "hp": 44,
+                  "attack": 16,
+                  "defense": 8
                 }
               }
             ],
@@ -57414,13 +57674,23 @@
             "battlefieldId": "salt-flat-field-2",
             "opponents": [
               {
-                "ko": "경비조",
-                "en": "Guard",
+                "ko": "경비조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 85,
-                  "attack": 18,
+                  "hp": 51,
+                  "attack": 17,
                   "defense": 9
+                }
+              },
+              {
+                "ko": "경비조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "guard",
+                "combatStats": {
+                  "hp": 44,
+                  "attack": 16,
+                  "defense": 8
                 }
               }
             ],
@@ -57871,13 +58141,23 @@
             "battlefieldId": "salt-flat-field-2",
             "opponents": [
               {
-                "ko": "경비조",
-                "en": "Guard",
+                "ko": "경비조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 86,
-                  "attack": 19,
+                  "hp": 52,
+                  "attack": 18,
                   "defense": 9
+                }
+              },
+              {
+                "ko": "경비조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "guard",
+                "combatStats": {
+                  "hp": 45,
+                  "attack": 17,
+                  "defense": 8
                 }
               }
             ],
@@ -58244,13 +58524,23 @@
             "battlefieldId": "salt-flat-field-3",
             "opponents": [
               {
-                "ko": "경비조",
-                "en": "Guard",
+                "ko": "경비조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 86,
-                  "attack": 19,
+                  "hp": 52,
+                  "attack": 18,
                   "defense": 9
+                }
+              },
+              {
+                "ko": "경비조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "guard",
+                "combatStats": {
+                  "hp": 45,
+                  "attack": 17,
+                  "defense": 8
                 }
               }
             ],
@@ -58270,13 +58560,23 @@
             "battlefieldId": "salt-flat-field-5",
             "opponents": [
               {
-                "ko": "경비조",
-                "en": "Guard",
+                "ko": "경비조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 86,
-                  "attack": 19,
+                  "hp": 52,
+                  "attack": 18,
                   "defense": 9
+                }
+              },
+              {
+                "ko": "경비조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "guard",
+                "combatStats": {
+                  "hp": 45,
+                  "attack": 17,
+                  "defense": 8
                 }
               }
             ],
@@ -59969,13 +60269,23 @@
             "battlefieldId": "salt-flat-field-1",
             "opponents": [
               {
-                "ko": "호위조",
-                "en": "Escort",
+                "ko": "호위조 선봉",
+                "en": "Escort Vanguard",
                 "battleActor": "pursuer",
                 "combatStats": {
-                  "hp": 86,
-                  "attack": 19,
+                  "hp": 52,
+                  "attack": 18,
                   "defense": 9
+                }
+              },
+              {
+                "ko": "호위조 후위",
+                "en": "Escort Rearguard",
+                "battleActor": "pursuer",
+                "combatStats": {
+                  "hp": 45,
+                  "attack": 17,
+                  "defense": 8
                 }
               }
             ],
@@ -62498,13 +62808,23 @@
             "battlefieldId": "brine-bank-field-8",
             "opponents": [
               {
-                "ko": "경비조",
-                "en": "Guard",
+                "ko": "경비조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "pursuer",
                 "combatStats": {
-                  "hp": 87,
-                  "attack": 19,
+                  "hp": 52,
+                  "attack": 18,
                   "defense": 9
+                }
+              },
+              {
+                "ko": "경비조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "pursuer",
+                "combatStats": {
+                  "hp": 45,
+                  "attack": 17,
+                  "defense": 8
                 }
               }
             ],
@@ -64589,13 +64909,23 @@
             "battlefieldId": "brine-bank-field-2",
             "opponents": [
               {
-                "ko": "경비조",
-                "en": "Guard",
+                "ko": "경비조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "pursuer",
                 "combatStats": {
-                  "hp": 88,
-                  "attack": 19,
+                  "hp": 53,
+                  "attack": 18,
                   "defense": 9
+                }
+              },
+              {
+                "ko": "경비조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "pursuer",
+                "combatStats": {
+                  "hp": 46,
+                  "attack": 17,
+                  "defense": 8
                 }
               }
             ],
@@ -66149,13 +66479,23 @@
             "battlefieldId": "pebble-shore-field-8",
             "opponents": [
               {
-                "ko": "감시조",
-                "en": "Lookout",
+                "ko": "감시조 선봉",
+                "en": "Lookout Vanguard",
                 "battleActor": "pursuer",
                 "combatStats": {
-                  "hp": 88,
-                  "attack": 19,
+                  "hp": 53,
+                  "attack": 18,
                   "defense": 9
+                }
+              },
+              {
+                "ko": "감시조 후위",
+                "en": "Lookout Rearguard",
+                "battleActor": "pursuer",
+                "combatStats": {
+                  "hp": 46,
+                  "attack": 17,
+                  "defense": 8
                 }
               }
             ],
@@ -69068,13 +69408,23 @@
             "battlefieldId": "crystal-cut-field-2",
             "opponents": [
               {
-                "ko": "경비조",
-                "en": "Guard",
+                "ko": "경비조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 89,
-                  "attack": 19,
+                  "hp": 53,
+                  "attack": 18,
                   "defense": 9
+                }
+              },
+              {
+                "ko": "경비조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "guard",
+                "combatStats": {
+                  "hp": 46,
+                  "attack": 17,
+                  "defense": 8
                 }
               }
             ],
@@ -69697,13 +70047,23 @@
             "battlefieldId": "crystal-cut-field-1",
             "opponents": [
               {
-                "ko": "경비조",
-                "en": "Guard",
+                "ko": "경비조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 89,
-                  "attack": 19,
+                  "hp": 53,
+                  "attack": 18,
                   "defense": 9
+                }
+              },
+              {
+                "ko": "경비조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "guard",
+                "combatStats": {
+                  "hp": 46,
+                  "attack": 17,
+                  "defense": 8
                 }
               }
             ],
@@ -71530,13 +71890,23 @@
             "battlefieldId": "crystal-cut-field-1",
             "opponents": [
               {
-                "ko": "호위조",
-                "en": "Escort",
+                "ko": "호위조 선봉",
+                "en": "Escort Vanguard",
                 "battleActor": "pursuer",
                 "combatStats": {
-                  "hp": 90,
-                  "attack": 19,
+                  "hp": 54,
+                  "attack": 18,
                   "defense": 9
+                }
+              },
+              {
+                "ko": "호위조 후위",
+                "en": "Escort Rearguard",
+                "battleActor": "pursuer",
+                "combatStats": {
+                  "hp": 47,
+                  "attack": 17,
+                  "defense": 8
                 }
               }
             ],
@@ -71848,13 +72218,23 @@
             "battlefieldId": "crystal-cut-field-2",
             "opponents": [
               {
-                "ko": "경비조",
-                "en": "Guard",
+                "ko": "경비조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 90,
-                  "attack": 19,
+                  "hp": 54,
+                  "attack": 18,
                   "defense": 9
+                }
+              },
+              {
+                "ko": "경비조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "guard",
+                "combatStats": {
+                  "hp": 47,
+                  "attack": 17,
+                  "defense": 8
                 }
               }
             ],
@@ -72737,13 +73117,23 @@
             "battlefieldId": "crystal-cut-field-1",
             "opponents": [
               {
-                "ko": "경비조",
-                "en": "Guard",
+                "ko": "경비조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 90,
-                  "attack": 19,
+                  "hp": 54,
+                  "attack": 18,
                   "defense": 9
+                }
+              },
+              {
+                "ko": "경비조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "guard",
+                "combatStats": {
+                  "hp": 47,
+                  "attack": 17,
+                  "defense": 8
                 }
               }
             ],
@@ -73785,13 +74175,23 @@
             "battlefieldId": "broken-quarry-field-8",
             "opponents": [
               {
-                "ko": "경비조",
-                "en": "Guard",
+                "ko": "경비조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 90,
-                  "attack": 19,
+                  "hp": 54,
+                  "attack": 18,
                   "defense": 9
+                }
+              },
+              {
+                "ko": "경비조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "guard",
+                "combatStats": {
+                  "hp": 47,
+                  "attack": 17,
+                  "defense": 8
                 }
               }
             ],
@@ -73811,13 +74211,23 @@
             "battlefieldId": "broken-quarry-field-3",
             "opponents": [
               {
-                "ko": "경비조",
-                "en": "Guard",
+                "ko": "경비조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 90,
-                  "attack": 19,
+                  "hp": 54,
+                  "attack": 18,
                   "defense": 9
+                }
+              },
+              {
+                "ko": "경비조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "guard",
+                "combatStats": {
+                  "hp": 47,
+                  "attack": 17,
+                  "defense": 8
                 }
               }
             ],
@@ -74250,13 +74660,23 @@
             "battlefieldId": "broken-quarry-field-8",
             "opponents": [
               {
-                "ko": "경비조",
-                "en": "Guard",
+                "ko": "경비조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 91,
-                  "attack": 19,
+                  "hp": 55,
+                  "attack": 18,
                   "defense": 9
+                }
+              },
+              {
+                "ko": "경비조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "guard",
+                "combatStats": {
+                  "hp": 47,
+                  "attack": 17,
+                  "defense": 8
                 }
               }
             ],
@@ -74276,13 +74696,23 @@
             "battlefieldId": "broken-quarry-field-3",
             "opponents": [
               {
-                "ko": "경비조",
-                "en": "Guard",
+                "ko": "경비조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 91,
-                  "attack": 19,
+                  "hp": 55,
+                  "attack": 18,
                   "defense": 9
+                }
+              },
+              {
+                "ko": "경비조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "guard",
+                "combatStats": {
+                  "hp": 47,
+                  "attack": 17,
+                  "defense": 8
                 }
               }
             ],
@@ -74682,13 +75112,23 @@
             "battlefieldId": "broken-quarry-field-15",
             "opponents": [
               {
-                "ko": "경비조",
-                "en": "Guard",
+                "ko": "경비조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 91,
-                  "attack": 19,
+                  "hp": 55,
+                  "attack": 18,
                   "defense": 9
+                }
+              },
+              {
+                "ko": "경비조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "guard",
+                "combatStats": {
+                  "hp": 47,
+                  "attack": 17,
+                  "defense": 8
                 }
               }
             ],
@@ -74708,13 +75148,23 @@
             "battlefieldId": "broken-quarry-field-1",
             "opponents": [
               {
-                "ko": "경비조",
-                "en": "Guard",
+                "ko": "경비조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 91,
-                  "attack": 19,
+                  "hp": 55,
+                  "attack": 18,
                   "defense": 9
+                }
+              },
+              {
+                "ko": "경비조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "guard",
+                "combatStats": {
+                  "hp": 47,
+                  "attack": 17,
+                  "defense": 8
                 }
               }
             ],
@@ -75706,9 +76156,9 @@
                 "en": "Barden",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 207,
-                  "attack": 23,
-                  "defense": 12
+                  "hp": 217,
+                  "attack": 27,
+                  "defense": 13
                 },
                 "telegraph": true
               }
@@ -75743,9 +76193,9 @@
                 "en": "Barden",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 207,
-                  "attack": 23,
-                  "defense": 12
+                  "hp": 217,
+                  "attack": 27,
+                  "defense": 13
                 },
                 "telegraph": true
               }
@@ -77640,13 +78090,23 @@
             "battlefieldId": "crystal-cut-field-3",
             "opponents": [
               {
-                "ko": "경비조",
-                "en": "Guard",
+                "ko": "경비조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 92,
-                  "attack": 20,
+                  "hp": 55,
+                  "attack": 19,
                   "defense": 10
+                }
+              },
+              {
+                "ko": "경비조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "guard",
+                "combatStats": {
+                  "hp": 48,
+                  "attack": 18,
+                  "defense": 9
                 }
               }
             ],
@@ -79199,13 +79659,23 @@
             "battlefieldId": "dry-creek-field-1",
             "opponents": [
               {
-                "ko": "경비조",
-                "en": "Guard",
+                "ko": "경비조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "pursuer",
                 "combatStats": {
-                  "hp": 92,
-                  "attack": 20,
+                  "hp": 55,
+                  "attack": 19,
                   "defense": 10
+                }
+              },
+              {
+                "ko": "경비조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "pursuer",
+                "combatStats": {
+                  "hp": 48,
+                  "attack": 18,
+                  "defense": 9
                 }
               }
             ],
@@ -79631,13 +80101,23 @@
             "battlefieldId": "dry-creek-field-4",
             "opponents": [
               {
-                "ko": "경비조",
-                "en": "Guard",
+                "ko": "경비조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 92,
-                  "attack": 20,
+                  "hp": 55,
+                  "attack": 19,
                   "defense": 10
+                }
+              },
+              {
+                "ko": "경비조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "guard",
+                "combatStats": {
+                  "hp": 48,
+                  "attack": 18,
+                  "defense": 9
                 }
               }
             ],
@@ -79657,13 +80137,23 @@
             "battlefieldId": "dry-creek-field-1",
             "opponents": [
               {
-                "ko": "경비조",
-                "en": "Guard",
+                "ko": "경비조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "pursuer",
                 "combatStats": {
-                  "hp": 92,
-                  "attack": 20,
+                  "hp": 55,
+                  "attack": 19,
                   "defense": 10
+                }
+              },
+              {
+                "ko": "경비조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "pursuer",
+                "combatStats": {
+                  "hp": 48,
+                  "attack": 18,
+                  "defense": 9
                 }
               }
             ],
@@ -80058,13 +80548,23 @@
             "battlefieldId": "dry-creek-field-1",
             "opponents": [
               {
-                "ko": "경비조",
-                "en": "Guard",
+                "ko": "경비조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 92,
-                  "attack": 20,
+                  "hp": 55,
+                  "attack": 19,
                   "defense": 10
+                }
+              },
+              {
+                "ko": "경비조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "guard",
+                "combatStats": {
+                  "hp": 48,
+                  "attack": 18,
+                  "defense": 9
                 }
               }
             ],
@@ -80405,13 +80905,23 @@
             "battlefieldId": "dry-creek-field-1",
             "opponents": [
               {
-                "ko": "호위조",
-                "en": "Escort",
+                "ko": "호위조 선봉",
+                "en": "Escort Vanguard",
                 "battleActor": "pursuer",
                 "combatStats": {
-                  "hp": 92,
-                  "attack": 20,
+                  "hp": 55,
+                  "attack": 19,
                   "defense": 10
+                }
+              },
+              {
+                "ko": "호위조 후위",
+                "en": "Escort Rearguard",
+                "battleActor": "pursuer",
+                "combatStats": {
+                  "hp": 48,
+                  "attack": 18,
+                  "defense": 9
                 }
               }
             ],
@@ -80710,13 +81220,23 @@
             "battlefieldId": "dry-creek-field-3",
             "opponents": [
               {
-                "ko": "호위조",
-                "en": "Escort",
+                "ko": "호위조 선봉",
+                "en": "Escort Vanguard",
                 "battleActor": "pursuer",
                 "combatStats": {
-                  "hp": 92,
-                  "attack": 20,
+                  "hp": 55,
+                  "attack": 19,
                   "defense": 10
+                }
+              },
+              {
+                "ko": "호위조 후위",
+                "en": "Escort Rearguard",
+                "battleActor": "pursuer",
+                "combatStats": {
+                  "hp": 48,
+                  "attack": 18,
+                  "defense": 9
                 }
               }
             ],
@@ -84980,9 +85500,9 @@
                 "en": "Territory lord",
                 "battleActor": "beast",
                 "combatStats": {
-                  "hp": 243,
-                  "attack": 25,
-                  "defense": 12
+                  "hp": 255,
+                  "attack": 27,
+                  "defense": 13
                 },
                 "telegraph": true
               }
@@ -87891,14 +88411,40 @@
             "battlefieldId": "broken-quarry-field-8",
             "opponents": [
               {
-                "ko": "감시조",
-                "en": "Lookout",
+                "ko": "감시조 선봉",
+                "en": "Lookout Vanguard",
                 "battleActor": "pursuer",
                 "combatStats": {
-                  "hp": 95,
-                  "attack": 20,
+                  "hp": 41,
+                  "attack": 18,
                   "defense": 10
                 }
+              },
+              {
+                "ko": "감시조 측면",
+                "en": "Lookout Flanker",
+                "battleActor": "pursuer",
+                "combatStats": {
+                  "hp": 35,
+                  "attack": 17,
+                  "defense": 9
+                }
+              },
+              {
+                "ko": "감시조 후위",
+                "en": "Lookout Rearguard",
+                "battleActor": "pursuer",
+                "combatStats": {
+                  "hp": 34,
+                  "attack": 16,
+                  "defense": 9
+                },
+                "telegraph": true,
+                "attackRange": [
+                  1,
+                  4
+                ],
+                "attackMotion": "ranged"
               }
             ],
             "recommendedPower": 224
@@ -90615,13 +91161,23 @@
             "battlefieldId": "broken-quarry-field-15",
             "opponents": [
               {
-                "ko": "경비조",
-                "en": "Guard",
+                "ko": "경비조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "pursuer",
                 "combatStats": {
-                  "hp": 95,
-                  "attack": 20,
+                  "hp": 57,
+                  "attack": 19,
                   "defense": 10
+                }
+              },
+              {
+                "ko": "경비조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "pursuer",
+                "combatStats": {
+                  "hp": 49,
+                  "attack": 18,
+                  "defense": 9
                 }
               }
             ],
@@ -91251,14 +91807,40 @@
             "battlefieldId": "broken-quarry-field-8",
             "opponents": [
               {
-                "ko": "감시조",
-                "en": "Lookout",
+                "ko": "감시조 선봉",
+                "en": "Lookout Vanguard",
                 "battleActor": "pursuer",
                 "combatStats": {
-                  "hp": 96,
-                  "attack": 20,
+                  "hp": 41,
+                  "attack": 18,
                   "defense": 10
                 }
+              },
+              {
+                "ko": "감시조 측면",
+                "en": "Lookout Flanker",
+                "battleActor": "pursuer",
+                "combatStats": {
+                  "hp": 36,
+                  "attack": 17,
+                  "defense": 9
+                }
+              },
+              {
+                "ko": "감시조 후위",
+                "en": "Lookout Rearguard",
+                "battleActor": "pursuer",
+                "combatStats": {
+                  "hp": 35,
+                  "attack": 16,
+                  "defense": 9
+                },
+                "telegraph": true,
+                "attackRange": [
+                  1,
+                  4
+                ],
+                "attackMotion": "ranged"
               }
             ],
             "recommendedPower": 226
@@ -91566,13 +92148,23 @@
             "battlefieldId": "broken-quarry-field-2",
             "opponents": [
               {
-                "ko": "경비조",
-                "en": "Guard",
+                "ko": "경비조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "pursuer",
                 "combatStats": {
-                  "hp": 96,
-                  "attack": 20,
+                  "hp": 58,
+                  "attack": 19,
                   "defense": 10
+                }
+              },
+              {
+                "ko": "경비조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "pursuer",
+                "combatStats": {
+                  "hp": 50,
+                  "attack": 18,
+                  "defense": 9
                 }
               }
             ],
@@ -93601,14 +94193,40 @@
             "battlefieldId": "boar-ridge-field-3",
             "opponents": [
               {
-                "ko": "감시조",
-                "en": "Lookout",
+                "ko": "감시조 선봉",
+                "en": "Lookout Vanguard",
                 "battleActor": "pursuer",
                 "combatStats": {
-                  "hp": 96,
-                  "attack": 20,
+                  "hp": 41,
+                  "attack": 18,
                   "defense": 10
                 }
+              },
+              {
+                "ko": "감시조 측면",
+                "en": "Lookout Flanker",
+                "battleActor": "pursuer",
+                "combatStats": {
+                  "hp": 36,
+                  "attack": 17,
+                  "defense": 9
+                }
+              },
+              {
+                "ko": "감시조 후위",
+                "en": "Lookout Rearguard",
+                "battleActor": "pursuer",
+                "combatStats": {
+                  "hp": 35,
+                  "attack": 16,
+                  "defense": 9
+                },
+                "telegraph": true,
+                "attackRange": [
+                  1,
+                  4
+                ],
+                "attackMotion": "ranged"
               }
             ],
             "recommendedPower": 227
@@ -94576,14 +95194,40 @@
             "battlefieldId": "wind-hills-field-2",
             "opponents": [
               {
-                "ko": "감시조",
-                "en": "Lookout",
+                "ko": "감시조 선봉",
+                "en": "Lookout Vanguard",
                 "battleActor": "pursuer",
                 "combatStats": {
-                  "hp": 97,
-                  "attack": 20,
+                  "hp": 42,
+                  "attack": 18,
                   "defense": 10
                 }
+              },
+              {
+                "ko": "감시조 측면",
+                "en": "Lookout Flanker",
+                "battleActor": "pursuer",
+                "combatStats": {
+                  "hp": 36,
+                  "attack": 17,
+                  "defense": 9
+                }
+              },
+              {
+                "ko": "감시조 후위",
+                "en": "Lookout Rearguard",
+                "battleActor": "pursuer",
+                "combatStats": {
+                  "hp": 35,
+                  "attack": 16,
+                  "defense": 9
+                },
+                "telegraph": true,
+                "attackRange": [
+                  1,
+                  4
+                ],
+                "attackMotion": "ranged"
               }
             ],
             "recommendedPower": 228
@@ -95260,14 +95904,40 @@
             "battlefieldId": "wind-hills-field-1",
             "opponents": [
               {
-                "ko": "감시조",
-                "en": "Lookout",
+                "ko": "감시조 선봉",
+                "en": "Lookout Vanguard",
                 "battleActor": "pursuer",
                 "combatStats": {
-                  "hp": 97,
-                  "attack": 20,
+                  "hp": 42,
+                  "attack": 18,
                   "defense": 10
                 }
+              },
+              {
+                "ko": "감시조 측면",
+                "en": "Lookout Flanker",
+                "battleActor": "pursuer",
+                "combatStats": {
+                  "hp": 36,
+                  "attack": 17,
+                  "defense": 9
+                }
+              },
+              {
+                "ko": "감시조 후위",
+                "en": "Lookout Rearguard",
+                "battleActor": "pursuer",
+                "combatStats": {
+                  "hp": 35,
+                  "attack": 16,
+                  "defense": 9
+                },
+                "telegraph": true,
+                "attackRange": [
+                  1,
+                  4
+                ],
+                "attackMotion": "ranged"
               }
             ],
             "recommendedPower": 228
@@ -96136,13 +96806,23 @@
             "battlefieldId": "wind-hills-field-3",
             "opponents": [
               {
-                "ko": "경비조",
-                "en": "Guard",
+                "ko": "경비조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 97,
-                  "attack": 20,
+                  "hp": 58,
+                  "attack": 19,
                   "defense": 10
+                }
+              },
+              {
+                "ko": "경비조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "guard",
+                "combatStats": {
+                  "hp": 50,
+                  "attack": 18,
+                  "defense": 9
                 }
               }
             ],
@@ -96730,14 +97410,40 @@
             "battlefieldId": "wind-hills-field-1",
             "opponents": [
               {
-                "ko": "호위조",
-                "en": "Escort",
+                "ko": "호위조 선봉",
+                "en": "Escort Vanguard",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 97,
-                  "attack": 20,
+                  "hp": 42,
+                  "attack": 18,
                   "defense": 10
                 }
+              },
+              {
+                "ko": "호위조 측면",
+                "en": "Escort Flanker",
+                "battleActor": "guard",
+                "combatStats": {
+                  "hp": 36,
+                  "attack": 17,
+                  "defense": 9
+                }
+              },
+              {
+                "ko": "호위조 후위",
+                "en": "Escort Rearguard",
+                "battleActor": "guard",
+                "combatStats": {
+                  "hp": 35,
+                  "attack": 16,
+                  "defense": 9
+                },
+                "telegraph": true,
+                "attackRange": [
+                  1,
+                  4
+                ],
+                "attackMotion": "ranged"
               }
             ],
             "recommendedPower": 229
@@ -103202,13 +103908,23 @@
             "battlefieldId": "root-trail-field-4",
             "opponents": [
               {
-                "ko": "경비조",
-                "en": "Guard",
+                "ko": "경비조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 99,
-                  "attack": 21,
+                  "hp": 59,
+                  "attack": 20,
                   "defense": 10
+                }
+              },
+              {
+                "ko": "경비조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "guard",
+                "combatStats": {
+                  "hp": 51,
+                  "attack": 19,
+                  "defense": 9
                 }
               }
             ],
@@ -104310,13 +105026,23 @@
             "battlefieldId": "moss-clearing-field-5",
             "opponents": [
               {
-                "ko": "경비조",
-                "en": "Guard",
+                "ko": "경비조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 100,
-                  "attack": 21,
+                  "hp": 60,
+                  "attack": 20,
                   "defense": 10
+                }
+              },
+              {
+                "ko": "경비조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "guard",
+                "combatStats": {
+                  "hp": 52,
+                  "attack": 19,
+                  "defense": 9
                 }
               }
             ],
@@ -104669,13 +105395,23 @@
             "battlefieldId": "moss-clearing-field-6",
             "opponents": [
               {
-                "ko": "추적조",
-                "en": "Pursuer",
+                "ko": "추적조 선봉",
+                "en": "Pursuer Vanguard",
                 "battleActor": "pursuer",
                 "combatStats": {
-                  "hp": 100,
-                  "attack": 21,
+                  "hp": 60,
+                  "attack": 20,
                   "defense": 10
+                }
+              },
+              {
+                "ko": "추적조 후위",
+                "en": "Pursuer Rearguard",
+                "battleActor": "pursuer",
+                "combatStats": {
+                  "hp": 52,
+                  "attack": 19,
+                  "defense": 9
                 }
               }
             ],
@@ -106566,14 +107302,40 @@
             "battlefieldId": "lantern-wood-field-3",
             "opponents": [
               {
-                "ko": "감시조",
-                "en": "Lookout",
+                "ko": "감시조 선봉",
+                "en": "Lookout Vanguard",
                 "battleActor": "pursuer",
                 "combatStats": {
-                  "hp": 100,
-                  "attack": 21,
+                  "hp": 43,
+                  "attack": 19,
                   "defense": 10
                 }
+              },
+              {
+                "ko": "감시조 측면",
+                "en": "Lookout Flanker",
+                "battleActor": "pursuer",
+                "combatStats": {
+                  "hp": 37,
+                  "attack": 18,
+                  "defense": 9
+                }
+              },
+              {
+                "ko": "감시조 후위",
+                "en": "Lookout Rearguard",
+                "battleActor": "pursuer",
+                "combatStats": {
+                  "hp": 36,
+                  "attack": 17,
+                  "defense": 9
+                },
+                "telegraph": true,
+                "attackRange": [
+                  1,
+                  4
+                ],
+                "attackMotion": "ranged"
               }
             ],
             "recommendedPower": 235
@@ -107447,13 +108209,23 @@
             "battlefieldId": "lantern-wood-field-1",
             "opponents": [
               {
-                "ko": "경비조",
-                "en": "Guard",
+                "ko": "경비조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 101,
-                  "attack": 21,
+                  "hp": 61,
+                  "attack": 20,
                   "defense": 10
+                }
+              },
+              {
+                "ko": "경비조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "guard",
+                "combatStats": {
+                  "hp": 53,
+                  "attack": 19,
+                  "defense": 9
                 }
               }
             ],
@@ -108337,13 +109109,23 @@
             "battlefieldId": "lantern-wood-field-4",
             "opponents": [
               {
-                "ko": "경비조",
-                "en": "Guard",
+                "ko": "경비조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 101,
-                  "attack": 21,
+                  "hp": 61,
+                  "attack": 20,
                   "defense": 10
+                }
+              },
+              {
+                "ko": "경비조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "guard",
+                "combatStats": {
+                  "hp": 53,
+                  "attack": 19,
+                  "defense": 9
                 }
               }
             ],
@@ -108641,13 +109423,23 @@
             "battlefieldId": "lantern-wood-field-2",
             "opponents": [
               {
-                "ko": "경비조",
-                "en": "Guard",
+                "ko": "경비조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "pursuer",
                 "combatStats": {
-                  "hp": 101,
-                  "attack": 21,
+                  "hp": 61,
+                  "attack": 20,
                   "defense": 10
+                }
+              },
+              {
+                "ko": "경비조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "pursuer",
+                "combatStats": {
+                  "hp": 53,
+                  "attack": 19,
+                  "defense": 9
                 }
               }
             ],
@@ -109378,13 +110170,23 @@
             "battlefieldId": "lantern-wood-field-4",
             "opponents": [
               {
-                "ko": "경비조",
-                "en": "Guard",
+                "ko": "경비조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 101,
-                  "attack": 21,
+                  "hp": 61,
+                  "attack": 20,
                   "defense": 10
+                }
+              },
+              {
+                "ko": "경비조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "guard",
+                "combatStats": {
+                  "hp": 53,
+                  "attack": 19,
+                  "defense": 9
                 }
               }
             ],
@@ -110002,13 +110804,23 @@
             "battlefieldId": "silver-marsh-field-6",
             "opponents": [
               {
-                "ko": "경비조",
-                "en": "Guard",
+                "ko": "경비조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 101,
-                  "attack": 21,
+                  "hp": 61,
+                  "attack": 20,
                   "defense": 10
+                }
+              },
+              {
+                "ko": "경비조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "guard",
+                "combatStats": {
+                  "hp": 53,
+                  "attack": 19,
+                  "defense": 9
                 }
               }
             ],
@@ -110321,13 +111133,23 @@
             "battlefieldId": "silver-marsh-field-1",
             "opponents": [
               {
-                "ko": "경비조",
-                "en": "Guard",
+                "ko": "경비조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 102,
-                  "attack": 21,
+                  "hp": 61,
+                  "attack": 20,
                   "defense": 10
+                }
+              },
+              {
+                "ko": "경비조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "guard",
+                "combatStats": {
+                  "hp": 53,
+                  "attack": 19,
+                  "defense": 9
                 }
               }
             ],
@@ -110597,9 +111419,9 @@
                 "en": "Sabel",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 268,
+                  "hp": 281,
                   "attack": 27,
-                  "defense": 12
+                  "defense": 13
                 },
                 "telegraph": true
               }
@@ -112822,14 +113644,40 @@
             "battlefieldId": "wind-hills-field-3",
             "opponents": [
               {
-                "ko": "호위조",
-                "en": "Escort",
+                "ko": "호위조 선봉",
+                "en": "Escort Vanguard",
                 "battleActor": "pursuer",
                 "combatStats": {
-                  "hp": 102,
-                  "attack": 21,
+                  "hp": 44,
+                  "attack": 19,
                   "defense": 10
                 }
+              },
+              {
+                "ko": "호위조 측면",
+                "en": "Escort Flanker",
+                "battleActor": "pursuer",
+                "combatStats": {
+                  "hp": 38,
+                  "attack": 18,
+                  "defense": 9
+                }
+              },
+              {
+                "ko": "호위조 후위",
+                "en": "Escort Rearguard",
+                "battleActor": "pursuer",
+                "combatStats": {
+                  "hp": 37,
+                  "attack": 17,
+                  "defense": 9
+                },
+                "telegraph": true,
+                "attackRange": [
+                  1,
+                  4
+                ],
+                "attackMotion": "ranged"
               }
             ],
             "recommendedPower": 239
@@ -113951,14 +114799,40 @@
             "battlefieldId": "wind-hills-field-2",
             "opponents": [
               {
-                "ko": "호위조",
-                "en": "Escort",
+                "ko": "호위조 선봉",
+                "en": "Escort Vanguard",
                 "battleActor": "pursuer",
                 "combatStats": {
-                  "hp": 103,
-                  "attack": 21,
+                  "hp": 44,
+                  "attack": 19,
                   "defense": 10
                 }
+              },
+              {
+                "ko": "호위조 측면",
+                "en": "Escort Flanker",
+                "battleActor": "pursuer",
+                "combatStats": {
+                  "hp": 38,
+                  "attack": 18,
+                  "defense": 9
+                }
+              },
+              {
+                "ko": "호위조 후위",
+                "en": "Escort Rearguard",
+                "battleActor": "pursuer",
+                "combatStats": {
+                  "hp": 37,
+                  "attack": 17,
+                  "defense": 9
+                },
+                "telegraph": true,
+                "attackRange": [
+                  1,
+                  4
+                ],
+                "attackMotion": "ranged"
               }
             ],
             "recommendedPower": 240
@@ -115260,13 +116134,23 @@
             "battlefieldId": "boar-ridge-field-6",
             "opponents": [
               {
-                "ko": "추적조",
-                "en": "Pursuer",
+                "ko": "추적조 선봉",
+                "en": "Pursuer Vanguard",
                 "battleActor": "pursuer",
                 "combatStats": {
-                  "hp": 103,
-                  "attack": 21,
+                  "hp": 62,
+                  "attack": 20,
                   "defense": 10
+                }
+              },
+              {
+                "ko": "추적조 후위",
+                "en": "Pursuer Rearguard",
+                "battleActor": "pursuer",
+                "combatStats": {
+                  "hp": 54,
+                  "attack": 19,
+                  "defense": 9
                 }
               }
             ],
@@ -117337,13 +118221,23 @@
             "battlefieldId": "ash-edge-field-2",
             "opponents": [
               {
-                "ko": "경비조",
-                "en": "Guard",
+                "ko": "경비조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 104,
-                  "attack": 22,
+                  "hp": 62,
+                  "attack": 21,
                   "defense": 11
+                }
+              },
+              {
+                "ko": "경비조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "guard",
+                "combatStats": {
+                  "hp": 54,
+                  "attack": 20,
+                  "defense": 10
                 }
               }
             ],
@@ -117937,13 +118831,23 @@
             "battlefieldId": "ash-edge-field-4",
             "opponents": [
               {
-                "ko": "경비조",
-                "en": "Guard",
+                "ko": "경비조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "pursuer",
                 "combatStats": {
-                  "hp": 104,
-                  "attack": 22,
+                  "hp": 62,
+                  "attack": 21,
                   "defense": 11
+                }
+              },
+              {
+                "ko": "경비조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "pursuer",
+                "combatStats": {
+                  "hp": 54,
+                  "attack": 20,
+                  "defense": 10
                 }
               }
             ],
@@ -119258,13 +120162,23 @@
             "battlefieldId": "ash-edge-field-3",
             "opponents": [
               {
-                "ko": "경비조",
-                "en": "Guard",
+                "ko": "경비조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "pursuer",
                 "combatStats": {
-                  "hp": 105,
-                  "attack": 22,
+                  "hp": 63,
+                  "attack": 21,
                   "defense": 11
+                }
+              },
+              {
+                "ko": "경비조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "pursuer",
+                "combatStats": {
+                  "hp": 55,
+                  "attack": 20,
+                  "defense": 10
                 }
               }
             ],
@@ -120521,13 +121435,23 @@
             "battlefieldId": "cinder-path-field-3",
             "opponents": [
               {
-                "ko": "경비조",
-                "en": "Guard",
+                "ko": "경비조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 105,
-                  "attack": 22,
+                  "hp": 63,
+                  "attack": 21,
                   "defense": 11
+                }
+              },
+              {
+                "ko": "경비조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "guard",
+                "combatStats": {
+                  "hp": 55,
+                  "attack": 20,
+                  "defense": 10
                 }
               }
             ],
@@ -120917,13 +121841,23 @@
             "battlefieldId": "cinder-path-field-5",
             "opponents": [
               {
-                "ko": "경비조",
-                "en": "Guard",
+                "ko": "경비조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 105,
-                  "attack": 22,
+                  "hp": 63,
+                  "attack": 21,
                   "defense": 11
+                }
+              },
+              {
+                "ko": "경비조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "guard",
+                "combatStats": {
+                  "hp": 55,
+                  "attack": 20,
+                  "defense": 10
                 }
               }
             ],
@@ -122046,13 +122980,23 @@
             "battlefieldId": "cinder-path-field-1",
             "opponents": [
               {
-                "ko": "경비조",
-                "en": "Guard",
+                "ko": "경비조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 106,
-                  "attack": 22,
+                  "hp": 64,
+                  "attack": 21,
                   "defense": 11
+                }
+              },
+              {
+                "ko": "경비조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "guard",
+                "combatStats": {
+                  "hp": 55,
+                  "attack": 20,
+                  "defense": 10
                 }
               }
             ],
@@ -122713,13 +123657,23 @@
             "battlefieldId": "cinder-path-field-2",
             "opponents": [
               {
-                "ko": "경비조",
-                "en": "Guard",
+                "ko": "경비조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 106,
-                  "attack": 22,
+                  "hp": 64,
+                  "attack": 21,
                   "defense": 11
+                }
+              },
+              {
+                "ko": "경비조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "guard",
+                "combatStats": {
+                  "hp": 55,
+                  "attack": 20,
+                  "defense": 10
                 }
               }
             ],
@@ -123263,13 +124217,23 @@
             "battlefieldId": "cinder-path-field-5",
             "opponents": [
               {
-                "ko": "경비조",
-                "en": "Guard",
+                "ko": "경비조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "pursuer",
                 "combatStats": {
-                  "hp": 106,
-                  "attack": 22,
+                  "hp": 64,
+                  "attack": 21,
                   "defense": 11
+                }
+              },
+              {
+                "ko": "경비조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "pursuer",
+                "combatStats": {
+                  "hp": 55,
+                  "attack": 20,
+                  "defense": 10
                 }
               }
             ],
@@ -125876,13 +126840,23 @@
             "battlefieldId": "old-boundary-gate-field-6",
             "opponents": [
               {
-                "ko": "경비조",
-                "en": "Guard",
+                "ko": "경비조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "pursuer",
                 "combatStats": {
-                  "hp": 107,
-                  "attack": 22,
+                  "hp": 64,
+                  "attack": 21,
                   "defense": 11
+                }
+              },
+              {
+                "ko": "경비조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "pursuer",
+                "combatStats": {
+                  "hp": 56,
+                  "attack": 20,
+                  "defense": 10
                 }
               }
             ],
@@ -126216,13 +127190,23 @@
             "battlefieldId": "old-boundary-gate-field-1",
             "opponents": [
               {
-                "ko": "경비조",
-                "en": "Guard",
+                "ko": "경비조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 107,
-                  "attack": 22,
+                  "hp": 64,
+                  "attack": 21,
                   "defense": 11
+                }
+              },
+              {
+                "ko": "경비조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "guard",
+                "combatStats": {
+                  "hp": 56,
+                  "attack": 20,
+                  "defense": 10
                 }
               }
             ],
@@ -126903,14 +127887,40 @@
             "battlefieldId": "dawn-overlook-field-3",
             "opponents": [
               {
-                "ko": "감시조",
-                "en": "Lookout",
+                "ko": "감시조 선봉",
+                "en": "Lookout Vanguard",
                 "battleActor": "pursuer",
                 "combatStats": {
-                  "hp": 107,
-                  "attack": 22,
+                  "hp": 46,
+                  "attack": 20,
                   "defense": 11
                 }
+              },
+              {
+                "ko": "감시조 측면",
+                "en": "Lookout Flanker",
+                "battleActor": "pursuer",
+                "combatStats": {
+                  "hp": 40,
+                  "attack": 19,
+                  "defense": 10
+                }
+              },
+              {
+                "ko": "감시조 후위",
+                "en": "Lookout Rearguard",
+                "battleActor": "pursuer",
+                "combatStats": {
+                  "hp": 39,
+                  "attack": 18,
+                  "defense": 10
+                },
+                "telegraph": true,
+                "attackRange": [
+                  1,
+                  4
+                ],
+                "attackMotion": "ranged"
               }
             ],
             "recommendedPower": 249
@@ -126929,14 +127939,40 @@
             "battlefieldId": "dawn-overlook-field-4",
             "opponents": [
               {
-                "ko": "호위조",
-                "en": "Escort",
+                "ko": "호위조 선봉",
+                "en": "Escort Vanguard",
                 "battleActor": "pursuer",
                 "combatStats": {
-                  "hp": 107,
-                  "attack": 22,
+                  "hp": 46,
+                  "attack": 20,
                   "defense": 11
                 }
+              },
+              {
+                "ko": "호위조 측면",
+                "en": "Escort Flanker",
+                "battleActor": "pursuer",
+                "combatStats": {
+                  "hp": 40,
+                  "attack": 19,
+                  "defense": 10
+                }
+              },
+              {
+                "ko": "호위조 후위",
+                "en": "Escort Rearguard",
+                "battleActor": "pursuer",
+                "combatStats": {
+                  "hp": 39,
+                  "attack": 18,
+                  "defense": 10
+                },
+                "telegraph": true,
+                "attackRange": [
+                  1,
+                  4
+                ],
+                "attackMotion": "ranged"
               }
             ],
             "recommendedPower": 249
@@ -127235,13 +128271,23 @@
             "battlefieldId": "dawn-overlook-field-3",
             "opponents": [
               {
-                "ko": "의식 수호조",
-                "en": "Ritual guard",
+                "ko": "의식 수호조 선봉",
+                "en": "Ritual guard Vanguard",
                 "battleActor": "pursuer",
                 "combatStats": {
-                  "hp": 107,
-                  "attack": 22,
+                  "hp": 64,
+                  "attack": 21,
                   "defense": 11
+                }
+              },
+              {
+                "ko": "의식 수호조 후위",
+                "en": "Ritual guard Rearguard",
+                "battleActor": "pursuer",
+                "combatStats": {
+                  "hp": 56,
+                  "attack": 20,
+                  "defense": 10
                 },
                 "telegraph": true,
                 "attackRange": [
@@ -127805,14 +128851,40 @@
             "battlefieldId": "dawn-overlook-field-5",
             "opponents": [
               {
-                "ko": "호위조",
-                "en": "Escort",
+                "ko": "호위조 선봉",
+                "en": "Escort Vanguard",
                 "battleActor": "pursuer",
                 "combatStats": {
-                  "hp": 107,
-                  "attack": 22,
+                  "hp": 46,
+                  "attack": 20,
                   "defense": 11
                 }
+              },
+              {
+                "ko": "호위조 측면",
+                "en": "Escort Flanker",
+                "battleActor": "pursuer",
+                "combatStats": {
+                  "hp": 40,
+                  "attack": 19,
+                  "defense": 10
+                }
+              },
+              {
+                "ko": "호위조 후위",
+                "en": "Escort Rearguard",
+                "battleActor": "pursuer",
+                "combatStats": {
+                  "hp": 39,
+                  "attack": 18,
+                  "defense": 10
+                },
+                "telegraph": true,
+                "attackRange": [
+                  1,
+                  4
+                ],
+                "attackMotion": "ranged"
               }
             ],
             "recommendedPower": 269
@@ -127846,9 +128918,9 @@
                 "en": "Orsen",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 225,
-                  "attack": 25,
-                  "defense": 12
+                  "hp": 259,
+                  "attack": 29,
+                  "defense": 14
                 },
                 "telegraph": true
               }
@@ -128194,13 +129266,23 @@
             "battlefieldId": "dawn-overlook-field-2",
             "opponents": [
               {
-                "ko": "경비조",
-                "en": "Guard",
+                "ko": "경비조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 108,
-                  "attack": 22,
+                  "hp": 65,
+                  "attack": 21,
                   "defense": 11
+                }
+              },
+              {
+                "ko": "경비조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "guard",
+                "combatStats": {
+                  "hp": 56,
+                  "attack": 20,
+                  "defense": 10
                 }
               }
             ],
@@ -128512,13 +129594,23 @@
             "battlefieldId": "dawn-overlook-field-2",
             "opponents": [
               {
-                "ko": "경비조",
-                "en": "Guard",
+                "ko": "경비조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 108,
-                  "attack": 22,
+                  "hp": 65,
+                  "attack": 21,
                   "defense": 11
+                }
+              },
+              {
+                "ko": "경비조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "guard",
+                "combatStats": {
+                  "hp": 56,
+                  "attack": 20,
+                  "defense": 10
                 }
               }
             ],
@@ -128843,13 +129935,23 @@
             "battlefieldId": "dawn-overlook-field-3",
             "opponents": [
               {
-                "ko": "경비조",
-                "en": "Guard",
+                "ko": "경비조 선봉",
+                "en": "Guard Vanguard",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 108,
-                  "attack": 22,
+                  "hp": 65,
+                  "attack": 21,
                   "defense": 11
+                }
+              },
+              {
+                "ko": "경비조 후위",
+                "en": "Guard Rearguard",
+                "battleActor": "guard",
+                "combatStats": {
+                  "hp": 56,
+                  "attack": 20,
+                  "defense": 10
                 }
               }
             ],
@@ -129421,9 +130523,9 @@
                 "en": "Left link",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 105,
-                  "attack": 20,
-                  "defense": 11
+                  "hp": 121,
+                  "attack": 23,
+                  "defense": 13
                 },
                 "ward": true,
                 "telegraph": true,
@@ -129439,9 +130541,9 @@
                 "en": "Central link",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 105,
-                  "attack": 20,
-                  "defense": 11
+                  "hp": 121,
+                  "attack": 23,
+                  "defense": 13
                 },
                 "ward": true,
                 "telegraph": true,
@@ -129457,9 +130559,9 @@
                 "en": "Right link",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 105,
-                  "attack": 20,
-                  "defense": 11
+                  "hp": 121,
+                  "attack": 23,
+                  "defense": 13
                 },
                 "ward": true,
                 "telegraph": true,

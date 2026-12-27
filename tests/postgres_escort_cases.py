@@ -6,6 +6,7 @@ from unittest import TestCase
 from unittest.mock import patch
 
 from app import escort_ai
+from app.postgres_game_battle_view import action_log
 from app.domain import battle_priorities
 from app.postgres_game_combat import automatic_action, automatic_turn, player_auto_step
 from app.guard_links import release_broken_links
@@ -290,6 +291,19 @@ class EscortTests(TestCase):
         automatic_turn(self.battle, self.actor, [self.enemy])
         self.assertEqual(hit_target(self.battle, self.hero), (self.actor, 2))
         self.assertEqual(self.choice(), "GUARD")
+
+    def test_follow_before_contact_and_log_interception(self):
+        self.battle.update(id="escort")
+        self.actor["position"] = cell(4)
+        self.enemy["position"] = cell(5)
+        self.assertEqual(self.choice(), escort_ai.EscortStep(cell(3)))
+        self.actor["position"] = cell(1)
+        self.enemy["position"] = cell(2)
+        automatic_turn(self.battle, self.actor, [self.enemy])
+        self.assertEqual(action_log(self.battle)[-1]["escortEffect"], "protect")
+        automatic_turn(self.battle, self.enemy, [self.hero])
+        hit = action_log(self.battle)[-1]
+        self.assertEqual((hit["targetId"], hit["intendedTargetId"]), (self.actor["id"], self.hero["id"]))
 
     def test_guard_after_attack(self):
         self.enemy["range"] = [1, 1]

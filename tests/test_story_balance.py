@@ -13,13 +13,16 @@ class StoryBalanceTests(TestCase):
         expected = {
             (9, "step-09"): (63, [(16, 5, 2)]),
             (29, "guards"): (130, [(70, 13, 8), (60, 9, 6)]),
-            (147, "command"): (219, [(56, 16, 9), (175, 20, 12)]),
-            (234, "wide"): (236, [(56, 16, 9), (207, 23, 12)]),
-            (234, "side"): (236, [(56, 16, 9), (207, 23, 12)]),
-            (262, "guardian"): (242, [(243, 25, 12)]),
-            (341, "fight"): (258, [(268, 27, 12)]),
-            (399, "battle"): (269, [(56, 0, 6), (225, 25, 12)]),
-            (404, "last"): (250, [(105, 20, 11)] * 3),
+            (30, "step-02"): (140, [(68, 15, 8), (56, 12, 7)]),
+            (56, "gate"): (175, [(42, 17, 8), (36, 16, 7)]),
+            (399, "guard"): (269, [(46, 20, 11), (40, 19, 10), (39, 18, 10)]),
+            (147, "command"): (219, [(56, 16, 9), (201, 22, 14)]),
+            (234, "wide"): (236, [(56, 16, 9), (217, 27, 13)]),
+            (234, "side"): (236, [(56, 16, 9), (217, 27, 13)]),
+            (262, "guardian"): (242, [(255, 27, 13)]),
+            (341, "fight"): (258, [(281, 27, 13)]),
+            (399, "battle"): (269, [(56, 0, 6), (259, 29, 14)]),
+            (404, "last"): (250, [(121, 23, 13)] * 3),
         }
         for (number, key), values in expected.items():
             scene = f"CS-GARAM-SC{number:04d}"
@@ -43,3 +46,18 @@ class StoryBalanceTests(TestCase):
         self.assertEqual(raw, previous)
         with self.assertRaises(ValueError):
             update_values(raw, before, after)
+
+    def test_squad_split_preserves_other_fields_and_rejects_conflicts(self):
+        member = dict(ko="경비", en="Guard", battleActor="guard", combatStats=dict(hp=30, attack=9, defense=3))
+        before = dict(recommendedPower=140, opponents=[member])
+        after = dict(before, opponents=[member, dict(member, ko="후위", en="Rear")])
+        raw = deepcopy(before)
+        update_values(raw, before, after)
+        self.assertEqual(raw, after)
+        self.assertIsNot(raw["opponents"], after["opponents"])
+        for invalid in (dict(after, recommendedPower=150), dict(after, opponents=[member, member]),
+                        dict(after, opponents=[member, dict(after["opponents"][1], ward=True)])):
+            raw = deepcopy(before)
+            with self.assertRaises(ValueError):
+                update_values(raw, before, invalid)
+            self.assertEqual(raw, before)

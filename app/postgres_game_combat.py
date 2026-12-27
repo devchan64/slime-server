@@ -375,7 +375,7 @@ def strike(battle, source, target, guard=False, defense_multiplier=1):
 
 
 def record_action(battle, actor, action, target=None, *, motion="melee", damage=None,
-                  action_id=None, movement=None, ap_before=None):
+                  action_id=None, movement=None, ap_before=None, intended=None):
     """행동 종료 효과를 한 번 적용하고 회복 전 잔액을 기록한다. 중단된 이동도 실제로 지나간 칸의 비용만 남긴다."""
     unit = battle[UNITS][actor]
     if unit.get(SIDE) == ALLY_SIDE:
@@ -391,6 +391,8 @@ def record_action(battle, actor, action, target=None, *, motion="melee", damage=
         entry.update(apCost=ap_before - remaining, apAfter=remaining)
     if movement:
         entry.update(movement)
+    if damage is not None and intended is not None and target is not None and intended is not battle[UNITS][target]:
+        entry.update(intendedTargetId=intended[ID])
     if damage is not None:
         entry["damage"] = damage
         if target is not None:
@@ -596,7 +598,7 @@ def resolve_automatic_turn(battle, actor, targets, guard=False):
         return 0
     if isinstance(choice, tuple):
         key, skill, recipient = choice
-        hit = {}
+        hit = dict(intended=recipient)
         recipient = execute_skill(battle, actor, skill, recipient, key, hit=hit) or recipient
         record_action(battle, index, game_states.ACTION_SKILL, battle[UNITS].index(recipient), ap_before=ap_before,
                       motion="thrust" if key == GUILD_THRUST else "melee", action_id=key, **hit)
@@ -615,12 +617,13 @@ def resolve_automatic_turn(battle, actor, targets, guard=False):
         return 0
     if AP in actor:
         actor[AP] -= basic_attack_cost(battle)
-    target, multiplier = hit_target(battle, target)
+    intended = target
+    target, multiplier = hit_target(battle, intended)
     victim = battle["units"].index(target)
     before_hp = target[HP]
     damage = strike(battle, actor, target, target.get(GUARDING, False) or (guard and victim == 0), multiplier)
     story_duel.absorb(actor, before_hp - target[HP])
-    record_action(battle, index, game_states.ACTION_ATTACK, victim, damage=damage, ap_before=ap_before,
+    record_action(battle, index, game_states.ACTION_ATTACK, victim, damage=damage, ap_before=ap_before, intended=intended,
                   motion=actor.get(story_duel.MOTION, story_duel.MELEE))
     if actor["side"] == ALLY_SIDE:
         wear_support_weapon(battle, actor)
@@ -691,6 +694,7 @@ def turn(battle: dict, action: Action, data: dict) -> str | None:
     movement = None
     hit = {}
     target = battle[UNITS][plan.target_index] if plan.target_index is not None else None
+    hit.update(intended=target)
     if action.type == escort_ai.GUARD:
         hero[GUARDING] = True
     elif action.type == game_states.ACTION_SKILL:

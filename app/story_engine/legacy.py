@@ -11,7 +11,7 @@ LEGACY_INSPECTION_FIELD = "inspect"
 
 
 def compile_legacy_beats(current_scene_identifier, current_scene_beats):
-    # 관리도구가 같은 ID로 대본을 수정해도 예전 간선을 사용하지 않는다.
+    # 워크플로가 같은 ID로 대본을 수정해도 예전 간선을 사용하지 않는다.
     return compile_serialized_beats(current_scene_identifier, json.dumps(current_scene_beats, ensure_ascii=False))
 
 

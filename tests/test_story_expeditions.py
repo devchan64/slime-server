@@ -23,6 +23,11 @@ def at_scene(scene, graph):
 class ExpeditionTests(TestCase):
     def test_old_ending_reopens_only_after_accepted_input(self):
         script = deepcopy(release()[0]["scenes"][SECOND_END]["script"])
+        # 구판 종료 저장(e98d6cc)은 개명 전 발화까지 포함해 해시를 계산했다.
+        for step in script["steps"]:
+            if step["op"] == "say":
+                step["actor"] = step["actor"].replace("리네", "하린")
+                step["text"] = step["text"].replace("리네가", "하린이").replace("리네는", "하린은").replace("달래 씨", "정임 씨")
         script["steps"][-1]["nextScene"] = None
         graph = compile_story_scene(script)
         self.assertEqual(graph.digest, SECOND_DIGEST)

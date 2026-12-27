@@ -26,7 +26,7 @@ from slime_engine.escort import (
     interception_step, threat_count, threatened_allies,
 )
 from slime_engine.targeting import ATTACK_RANGE, in_attack_range, skill_range
-from app.domain.battle_footprint import BATTLEFIELD, ID, POSITION
+from app.domain.battle_footprint import BATTLEFIELD, ID, POSITION, UNITS
 from slime_engine.health import HP_SCALE
 from slime_engine.combat import Risk as Risk, damage_risk as damage_risk
 
@@ -158,6 +158,17 @@ def healing_choice(battle, actor, allies):
     return automatic_healing(battle, actor, [actor, *allies], actor[SKILL_ACTIONS])
 
 
+def follow_leader(battle, actor, leader, rally):
+    """방어 지휘가 닿지 않으면 지형 비용이 가장 낮은 경로로 한 칸씩 따라간다."""
+    if actor[AP] <= 0:
+        return None
+    interval = skill_range(actor[SKILL_ACTIONS][rally])
+    if gap(actor[POSITION], leader[POSITION]) <= interval[1]:
+        return None
+    plan = approach(battle, actor, [leader], [interval])
+    return EscortStep(plan[2]) if plan and plan[2] else None
+
+
 def escort_choice(battle, actor, allies, enemies, actions, raon):
     attack_ap = basic_attack_cost(battle)
     forecasts = [(unit, list(attack_options(unit, battle=battle))) for unit in enemies]
@@ -174,6 +185,14 @@ def escort_choice(battle, actor, allies, enemies, actions, raon):
         in_attack_range(actor, actor[POSITION], enemy) for enemy in enemies
     )
     candidates = threatened_allies(allies, threats=threats, health_ratio=health_ratio, priority=escort_priority)
+    leader = battle[UNITS][0]
+    if raon and RALLY in actions and leader in allies:
+        # 주인공이 먼저 전진한 경우 피격 전부터 지휘 사거리를 유지한다.
+        candidates.sort(key=lambda candidate: candidate.unit is not leader)
+        if not candidates or candidates[0].unit is leader:
+            step = follow_leader(battle, actor, leader, actions[RALLY])
+            if step:
+                return step
     for candidate in candidates:
         ally = candidate.unit
         wounded = candidate.health_ratio <= HALF_HEALTH
@@ -191,11 +210,12 @@ def escort_choice(battle, actor, allies, enemies, actions, raon):
                 contact = swap if swap and wounded and not threats(actor[POSITION]) else protect
             if contact:
                 return contact
-            if urgent and not protect and PROTECT in actions:
+            escort_leader = raon and ally is leader
+            if (urgent or escort_leader) and not protect and PROTECT in actions:
                 step = approach_ally(battle, actor, ally, actions[PROTECT], threats)
                 if step:
                     return step
-        if (raon and protect) or urgent or not healthy or not can_attack:
+        if (raon and (protect or ally is leader)) or urgent or not healthy or not can_attack:
             rally = available(RALLY, ally)
             if rally:
                 return rally

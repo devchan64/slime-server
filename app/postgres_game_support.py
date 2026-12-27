@@ -15,10 +15,10 @@ from app.domain.player_precision import read_attribute_hundredths
 from app.domain.health_precision import read_health_hundredths, write_health_hundredths
 
 
-def deploy(db, player, battle, now, fields):
+def deploy(db, player, battle, now, fields, *, story_power=0):
     from app.postgres_game_movement import fit_spawns
     deploy_party(db, player, battle, now, fields)
-    companions.restore_party(battle, creating=True)
+    companions.restore_party(battle, creating=True, story_power=story_power)
     fit_spawns(battle)
 
 

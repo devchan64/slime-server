@@ -1,5 +1,5 @@
 """가람편 발행본의 현재 단계와 서버가 승인한 사건만 저장한다."""
-from app import story_codes as codes
+from app import story_codes as codes, story_companions
 from app.story_playback import (
     release as release,
     current as current,
@@ -295,11 +295,10 @@ def view(data, fields=None, *, db=None):
             result[COMPARISON_RECORDS] = records
     elif op == codes.BATTLE:
         encounter = story_journey.encounter_for_step(bindings, step)
-        from app.story_companions import party_summary
-        result["companions"] = party_summary(scene)
+        result["companions"] = story_companions.party_summary(scene)
         result["action"] = "BATTLE"
-        if "recommendedPower" in encounter:
-            result["recommendedPower"] = encounter["recommendedPower"]
+        if story_companions.RECOMMENDED_POWER in encounter:
+            result[story_companions.RECOMMENDED_POWER] = encounter[story_companions.RECOMMENDED_POWER]
             if "body" in data.get("attributes", {}):
                 result["playerPower"] = story_combat_power(data)
         if encounter.get("label"):
@@ -433,7 +432,7 @@ def begin_battle(db, player, field, scene, state, encounter, now, fields):
     }
     from app.postgres_game_movement import initialize_movement
     initialize_movement(battle, catalog=battle_catalog)
-    deploy(db, player, battle, now, fields)
+    deploy(db, player, battle, now, fields, story_power=encounter.get(story_companions.RECOMMENDED_POWER, 0))
     initialize_damage_random(battle)
     db.execute(
         "INSERT INTO game.battles(id,channel,data) VALUES (%s,%s,%s)", (bid, player["channel"], Jsonb(battle))
