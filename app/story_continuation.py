@@ -1,5 +1,6 @@
 """이전 공개본의 진행 중 위치와 완료 위치를 확장된 장면에 연결한다."""
 
+from app import story_codes as codes
 from app.story_engine import StoryPlaybackState, advance_story_playback, start_story_playback
 
 EPISODE_END = "CS-GARAM-SC0033"
@@ -11,8 +12,8 @@ PREPARATION = "step-07"
 FORMATION = "step-08"
 ARRIVAL = "step-09"
 CONFIRM_FORMATION = "CONFIRM_FORMATION"
-ARRIVE = "arrive"
-INTERACT = "interact"
+ARRIVE = codes.ARRIVE
+INTERACT = codes.INTERACT
 PREPARATION_CHOICE = f"{EPISODE_END}/{PREPARATION}"
 COMPLETION_SEQUENCE = 11
 
@@ -20,10 +21,10 @@ SECOND_END = "CS-GARAM-SC0069"
 THIRD_START = "CS-GARAM-SC0070"
 SECOND_DIGEST = "2d4afe9b0929697bb91a935f4adf80634ef0b74b7a0b2cb20fc84062d165f2ff"
 SECOND_CHOICE = "next"
-APPROVED = "approved"
-CHOICE = "choice"
-SAY = "say"
-CONTINUE = "continue"
+APPROVED = codes.EVENT_APPROVED
+CHOICE = codes.EVENT_CHOICE
+SAY = codes.SAY
+CONTINUE = codes.EVENT_CONTINUE
 
 
 def restore_progress(saved, graph, snapshot):

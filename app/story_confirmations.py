@@ -1,12 +1,13 @@
 """스토리에서 확인한 단서만 저장하고 문구는 현재 발행본에서 읽는다."""
 
+from app import story_codes as codes
 from app.story_continuation import restore_progress
 
 CONFIRMED_RECORDS = "confirmedRecords"
 CONFIRM_IDS = "onConfirmRecords"
-CHOICE = "choice"
-BATTLE = "battle"
-COMPLETE = "complete"
+CHOICE = codes.CHOICE
+BATTLE = codes.BATTLE
+COMPLETE = codes.COMPLETE
 VICTORY = "victory"
 RETRY_RESULTS = ("defeat", "escape")
 INITIAL_SEASON = "initial"

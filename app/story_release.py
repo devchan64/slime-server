@@ -1,5 +1,6 @@
 """공개 실행본과 소비자 잠금을 읽는다. 에셋 원본 검사는 명시적으로 실행한다."""
 import argparse
+from app import story_codes as codes
 from functools import lru_cache
 import os
 import yaml
@@ -13,6 +14,7 @@ from app.map_asset_source import (MAP_ASSET_LOCK_PATH, open_verified_map_read_sn
                                   read_verified_map_source_document, validate_map_asset_sources)
 from app.story_engine import compile_story_scene
 
+PORTRAIT_VERSION = "v1"
 HOLD_PICTURE = "hold"
 SERVER_ROOT = Path(__file__).resolve().parents[1]
 STORY_PATH = "ledger/story/garam-main.json"
@@ -71,8 +73,8 @@ def load_release(path=RELEASE):
         if keys != set(pictures):
             raise ValueError(f"화면 삽화 연결 불일치 {current}")
         used.update(pic["asset"] for pic in pictures.values())
-        used.update(step["asset"] for step in graph.steps.values() if step["op"] == "show")
-        exits = {step["nextScene"] for step in graph.steps.values() if step["op"] == "complete"}
+        used.update(step["asset"] for step in graph.steps.values() if step["op"] == codes.SHOW)
+        exits = {step["nextScene"] for step in graph.steps.values() if step["op"] == codes.COMPLETE}
         if len(exits) != 1 or (current == last) != (None in exits):
             raise ValueError(f"공개 장면 경계 오류 {current}")
         current = exits.pop()
@@ -124,7 +126,7 @@ def portraits(root):
             if item["path"] not in allowed:
                 continue
             key = Path(item["path"]).stem
-            if key in records or item["version"] != "v1" or not re.fullmatch("[0-9a-f]{64}", item["sha256"]):
+            if key in records or item["version"] != PORTRAIT_VERSION or not re.fullmatch("[0-9a-f]{64}", item["sha256"]):
                 raise ValueError(f"초상화 등록 오류 {key}")
             records[key] = {"path": item["path"], "sha256": item["sha256"]}
     return records

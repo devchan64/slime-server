@@ -1,4 +1,5 @@
 """가람편 동행자는 계정이나 대여 계약 없이 해당 조우에만 참가한다."""
+from app import story_codes as codes
 from app import rule_codes
 from copy import deepcopy
 
@@ -10,7 +11,7 @@ from app.rule_errors import require
 ALLY = "ally"
 ACTIVE = "ACTIVE"
 PREFIX = "story:"
-BATTLE = "battle"
+BATTLE = codes.BATTLE
 FIXED_ONLY = "fixedOnly"
 REAR_GUARD = "fixedRearGuard"
 LEAVE_FIXED = "leaveFixedBehind"

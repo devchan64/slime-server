@@ -1,4 +1,5 @@
 """DSL v1을 검증하고 명시적 간선으로 연결한다. 외부 참조는 호출자가 제공한다."""
+from app import story_codes as codes
 from copy import deepcopy
 from dataclasses import dataclass
 from hashlib import sha256
@@ -9,22 +10,37 @@ from collections.abc import Mapping
 
 from app.config_documents import read_unique_yaml_document
 
-STORY_PRESENTATION_OPERATIONS = frozenset('show camera appear disappear face emote motion moveVisual sound music fade wait'.split())
+FIELD_DURATION_MS = "durationMs"
+FIELD_ZOOM = "zoom"
+FIELD_SKIPPABLE = "skippable"
+FIELD_NEXT_SCENE = "nextScene"
+REPEAT_ONCE = "once"
+STORY_PRESENTATION_OPERATIONS = frozenset({
+    codes.SHOW, codes.CAMERA, codes.APPEAR, codes.DISAPPEAR, codes.FACE, codes.EMOTE,
+    codes.MOTION, codes.MOVE_VISUAL, codes.SOUND, codes.MUSIC, codes.FADE, codes.WAIT,
+})
 STORY_REQUIRED_FIELDS = {
-    'say': 'actor text', 'choice': 'options', 'branch': 'cases fallback',
-    'arrive': 'region objective', 'transfer': 'transferId objective',
-    'inspect': 'targets finishLabel objective', 'interact': 'action label objective',
-    'handoff': 'handoffId label objective', 'moveActor': 'actor region objective',
-    'join': 'actor formationRef', 'leave': 'actor formationRef',
-    'battle': 'encounter objective victory defeat escape', 'record': 'recordRef',
-    'reward': 'rewardRef', 'complete': 'nextScene', 'parallel': 'children',
-    'show': 'asset durationMs', 'camera': 'focus durationMs', 'appear': 'actor anchor',
-    'disappear': 'actor', 'face': 'actor direction', 'emote': 'actor expression',
-    'motion': 'actor clip', 'moveVisual': 'actor path durationMs', 'sound': 'asset',
-    'music': 'action', 'fade': 'direction durationMs', 'wait': 'durationMs',
+    codes.SAY: 'actor text', codes.CHOICE: 'options', codes.BRANCH: 'cases fallback',
+    codes.ARRIVE: 'region objective', codes.TRANSFER: 'transferId objective',
+    codes.INSPECT: 'targets finishLabel objective', codes.INTERACT: 'action label objective',
+    codes.HANDOFF: 'handoffId label objective', codes.MOVE_ACTOR: 'actor region objective',
+    codes.JOIN: 'actor formationRef', codes.LEAVE: 'actor formationRef',
+    codes.BATTLE: 'encounter objective victory defeat escape', codes.RECORD: 'recordRef',
+    codes.REWARD: 'rewardRef', codes.COMPLETE: FIELD_NEXT_SCENE, codes.PARALLEL: 'children',
+    codes.SHOW: 'asset durationMs', codes.CAMERA: 'focus durationMs', codes.APPEAR: 'actor anchor',
+    codes.DISAPPEAR: 'actor', codes.FACE: 'actor direction', codes.EMOTE: 'actor expression',
+    codes.MOTION: 'actor clip', codes.MOVE_VISUAL: 'actor path durationMs', codes.SOUND: 'asset',
+    codes.MUSIC: 'action', codes.FADE: 'direction durationMs', codes.WAIT: FIELD_DURATION_MS,
 }
-STORY_OPTIONAL_FIELDS = {'motion': {'durationMs'}, 'say': {'portrait'}, 'emote': {'portrait'}, 'arrive': {'rewardRef', 'trigger'}, 'interact': {'formationRef', 'recordVisibility'},
-                         'camera': {'mode', 'zoom'}, 'music': {'asset'}}
+STORY_OPTIONAL_FIELDS = {
+    codes.MOTION: {FIELD_DURATION_MS},
+    codes.SAY: {'portrait'},
+    codes.EMOTE: {'portrait'},
+    codes.ARRIVE: {'rewardRef', 'trigger'},
+    codes.INTERACT: {'formationRef', 'recordVisibility'},
+    codes.CAMERA: {'mode', FIELD_ZOOM},
+    codes.MUSIC: {'asset'},
+}
 STORY_HEADER_FIELDS = set('dslVersion storyId revision sceneId entry steps'.split())
 STORY_HEADER_OPTIONS = set('title location question prop entryRegion entryLabel variant requires trigger priority interruption repeat'.split())
 STORY_COLLECTION_FIELDS = {'options', 'cases', 'targets', 'children', 'onConfirmRecords'}
@@ -55,16 +71,16 @@ def validate_story_condition(current_condition_expression, current_depth_level=0
         raise ValueError('조건식 형식 또는 중첩 한도를 확인하세요.')
     if set(current_condition_expression) == {'fact', 'op', 'value'}:
         require_story_text(current_condition_expression['fact'])
-        if (current_condition_expression['op'] not in ('eq', 'ne')
+        if (current_condition_expression['op'] not in (codes.CONDITION_EQ, codes.CONDITION_NE)
                 or type(current_condition_expression['value']) not in (str, int, float, bool)):
             raise ValueError('잘못된 사실 비교식입니다.')
         return
     if len(current_condition_expression) != 1:
         raise ValueError('조건 연산자는 하나만 지정하세요.')
     condition_operation_name, condition_child_list = next(iter(current_condition_expression.items()))
-    if condition_operation_name == 'not':
+    if condition_operation_name == codes.CONDITION_NOT:
         condition_child_list = [condition_child_list]
-    elif condition_operation_name not in ('all', 'any') or not isinstance(condition_child_list, list) or not condition_child_list:
+    elif condition_operation_name not in (codes.CONDITION_ALL, codes.CONDITION_ANY) or not isinstance(condition_child_list, list) or not condition_child_list:
         raise ValueError('잘못된 논리 조건입니다.')
     for current_child_expression in condition_child_list:
         validate_story_condition(current_child_expression, current_depth_level + 1)
@@ -79,13 +95,13 @@ def validate_story_step(current_step_data, *, parallel_child=False, check_refere
         raise ValueError(f'미지원 명령 {current_operation_name}')
     required_step_fields = {'op', 'id', *STORY_REQUIRED_FIELDS[current_operation_name].split()}
     allowed_step_fields = set(STORY_OPTIONAL_FIELDS.get(current_operation_name, ()))
-    if current_operation_name in STORY_PRESENTATION_OPERATIONS | {'say', 'parallel'}:
-        allowed_step_fields.add('skippable')
+    if current_operation_name in STORY_PRESENTATION_OPERATIONS | {codes.SAY, codes.PARALLEL}:
+        allowed_step_fields.add(FIELD_SKIPPABLE)
     if parallel_child:
-        if current_operation_name not in STORY_PRESENTATION_OPERATIONS | {'say'}:
+        if current_operation_name not in STORY_PRESENTATION_OPERATIONS | {codes.SAY}:
             raise ValueError('병렬 자식은 표시 명령만 허용합니다.')
     else:
-        if current_operation_name not in ('choice', 'branch', 'battle', 'complete'):
+        if current_operation_name not in (codes.CHOICE, codes.BRANCH, codes.BATTLE, codes.COMPLETE):
             required_step_fields.add('next')
         allowed_step_fields.update(('at', 'onConfirmRecords', 'findingsView', 'comparisonView'))
     missing_step_fields = required_step_fields - current_step_data.keys()
@@ -96,24 +112,24 @@ def validate_story_step(current_step_data, *, parallel_child=False, check_refere
         if current_field_name in STORY_COLLECTION_FIELDS:
             if not isinstance(current_field_value, list) or not current_field_value:
                 raise ValueError(f'{current_field_name}: 빈 목록 또는 잘못된 형식')
-        elif current_field_name == 'durationMs':
+        elif current_field_name == FIELD_DURATION_MS:
             if type(current_field_value) is not int or current_field_value <= 0:
                 raise ValueError('durationMs는 양의 정수입니다.')
-        elif current_field_name == 'zoom':
+        elif current_field_name == FIELD_ZOOM:
             if type(current_field_value) not in (int, float) or not isfinite(current_field_value) or current_field_value <= 0:
                 raise ValueError('zoom은 양수입니다.')
-        elif current_field_name == 'skippable':
+        elif current_field_name == FIELD_SKIPPABLE:
             if type(current_field_value) is not bool:
                 raise ValueError('skippable은 불리언입니다.')
-        elif current_field_name != 'nextScene' or current_field_value is not None:
+        elif current_field_name != FIELD_NEXT_SCENE or current_field_value is not None:
             require_story_text(current_field_value)
-    if current_operation_name == 'arrive' and current_step_data.get('trigger', 'enter') not in ('enter', 'exit'):
+    if current_operation_name == codes.ARRIVE and current_step_data.get('trigger', 'enter') not in ('enter', 'exit'):
         raise ValueError('영역 조건은 enter 또는 exit입니다.')
-    if current_operation_name == 'camera' and current_step_data.get('mode', 'pan') not in ('pan', 'follow'):
+    if current_operation_name == codes.CAMERA and current_step_data.get('mode', 'pan') not in ('pan', 'follow'):
         raise ValueError('카메라 모드 오류')
-    if current_operation_name == 'fade' and current_step_data['direction'] not in ('in', 'out'):
+    if current_operation_name == codes.FADE and current_step_data['direction'] not in ('in', 'out'):
         raise ValueError('페이드 방향 오류')
-    if current_operation_name == 'music' and (current_step_data['action'], 'asset' in current_step_data) not in (
+    if current_operation_name == codes.MUSIC and (current_step_data['action'], 'asset' in current_step_data) not in (
             ('play', True), ('stop', False)):
         raise ValueError('음악 명령과 자산을 확인하세요.')
     for current_list_name in ('targets', 'onConfirmRecords'):
@@ -124,7 +140,7 @@ def validate_story_step(current_step_data, *, parallel_child=False, check_refere
             raise ValueError(f'{current_list_name} 중복')
     if check_reference is not None:
         check_reference(current_step_data)
-    if current_operation_name == 'parallel':
+    if current_operation_name == codes.PARALLEL:
         occupied_output_slots = set()
         existing_child_identifiers = set()
         for current_child_step in current_step_data['children']:
@@ -133,19 +149,19 @@ def validate_story_step(current_step_data, *, parallel_child=False, check_refere
                 raise ValueError('병렬 자식 ID 중복')
             existing_child_identifiers.add(current_child_step['id'])
             child_operation_name = current_child_step['op']
-            if child_operation_name in ('camera', 'say', 'music', 'fade', 'show'):
+            if child_operation_name in (codes.CAMERA, codes.SAY, codes.MUSIC, codes.FADE, codes.SHOW):
                 current_output_slots = {child_operation_name}
             elif 'actor' in current_child_step:
                 current_actor_identifier = current_child_step['actor']
                 current_output_slots = {(current_actor_identifier, child_operation_name)}
-                if child_operation_name in ('appear', 'disappear'):
+                if child_operation_name in (codes.APPEAR, codes.DISAPPEAR):
                     current_output_slots = {(current_actor_identifier, name) for name in STORY_PRESENTATION_OPERATIONS}
             else:
                 continue
             if current_output_slots & occupied_output_slots:
                 raise ValueError('병렬 연출 제어 대상 충돌')
             occupied_output_slots.update(current_output_slots)
-    if current_operation_name == 'choice':
+    if current_operation_name == codes.CHOICE:
         current_option_ids = set()
         for current_choice_option in current_step_data['options']:
             if not isinstance(current_choice_option, dict) or set(current_choice_option) != {'id', 'label', 'next'}:
@@ -156,15 +172,15 @@ def validate_story_step(current_step_data, *, parallel_child=False, check_refere
         if len(current_option_ids) < 2 or len(current_option_ids) != len(current_step_data['options']):
             raise ValueError('서로 다른 선택지가 두 개 이상 필요합니다.')
         return {option['next'] for option in current_step_data['options']}
-    if current_operation_name == 'branch':
+    if current_operation_name == codes.BRANCH:
         for current_branch_case in current_step_data['cases']:
             if not isinstance(current_branch_case, dict) or set(current_branch_case) != {'when', 'next'}:
                 raise ValueError('조건 분기 형식 오류')
             validate_story_condition(current_branch_case['when'])
             require_story_text(current_branch_case['next'])
         return {current_step_data['fallback'], *(case['next'] for case in current_step_data['cases'])}
-    if current_operation_name == 'battle':
-        return {current_step_data[key] for key in ('victory', 'defeat', 'escape')}
+    if current_operation_name == codes.BATTLE:
+        return {current_step_data[key] for key in codes.BATTLE_OUTCOMES}
     return {current_step_data['next']} if 'next' in current_step_data else set()
 
 
@@ -190,7 +206,7 @@ def compile_story_scene(current_scene_document, *, check_reference=None):
     if (type(current_scene_header['dslVersion']) is not int or current_scene_header['dslVersion'] != 1
             or type(current_scene_header['revision']) is not int or current_scene_header['revision'] < 1
             or type(current_scene_header.get('priority', 0)) is not int
-            or current_scene_header.get('repeat', 'once') != 'once'
+            or current_scene_header.get('repeat', REPEAT_ONCE) != REPEAT_ONCE
             or current_scene_header.get('interruption', 'checkpoint') not in ('checkpoint', 'finishPresentation')
             or ('entryRegion' in current_scene_header) != ('entryLabel' in current_scene_header)
             or not isinstance(current_step_list, list) or not current_step_list):
@@ -229,11 +245,11 @@ def compile_story_scene(current_scene_document, *, check_reference=None):
         raise ValueError('진입 단계가 없습니다.')
     if collect_connected_steps([current_entry_identifier], forward_step_edges) != compiled_step_map.keys():
         raise ValueError('도달 불가능한 단계가 있습니다.')
-    terminal_step_ids = [key for key, step in compiled_step_map.items() if step['op'] == 'complete']
+    terminal_step_ids = [key for key, step in compiled_step_map.items() if step['op'] == codes.COMPLETE]
     if collect_connected_steps(terminal_step_ids, reverse_step_edges) != compiled_step_map.keys():
         raise ValueError('종료 경로가 없는 단계가 있습니다.')
     # 입력을 기다리지 않는 분기만으로 되돌아오는 경로는 재생 전에 차단한다.
-    immediate_step_ids = {key for key, step in compiled_step_map.items() if step['op'] == 'branch'}
+    immediate_step_ids = {key for key, step in compiled_step_map.items() if step['op'] == codes.BRANCH}
     while immediate_step_ids:
         remaining_step_ids = {key for key in immediate_step_ids if forward_step_edges[key] & immediate_step_ids}
         if remaining_step_ids == immediate_step_ids:

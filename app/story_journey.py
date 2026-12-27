@@ -1,4 +1,5 @@
 """가람편 최초 완료 지원. 캐릭터 상태와 함께 이야기 명령 트랜잭션에서 저장한다."""
+from app import story_codes as codes
 from dataclasses import asdict, dataclass
 
 from app.domain import field_points
@@ -7,7 +8,7 @@ from app.domain.player_precision import read_attribute_hundredths
 from app.domain.vitality import maximum_health
 from app.postgres_game_progression import grant_cp
 
-COMPLETE = "complete"
+COMPLETE = codes.COMPLETE
 HISTORY = "garamJourneyRewards"
 PREVIEW = "completionReward"
 REVIEW = "developerStoryCheckpoint"

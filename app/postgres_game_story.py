@@ -1,4 +1,5 @@
 """가람편 발행본의 현재 단계와 서버가 승인한 사건만 저장한다."""
+from app import story_codes as codes
 from app.story_playback import (
     release as release,
     current as current,
@@ -37,10 +38,10 @@ COMPARISON_ACTIONS = frozenset(("LINK_TESTIMONY", "VERIFY_WITNESS", "LINK_ORDERS
 RECORD_VISIBILITY = "recordVisibility"
 COMPARISON_RECORDS = "comparisonRecords"
 RECORDS = "records"
-INSPECT = "inspect"
+INSPECT = codes.INSPECT
 COLLECTED = "collected"
 INVALID_TARGET = rule_codes.INVALID_TARGET
-APPROVED = "approved"
+APPROVED = codes.EVENT_APPROVED
 EVIDENCE = "evidence"
 FINDINGS = "findings"
 FIXED_BATTLEFIELD = "battlefieldId"
@@ -59,25 +60,25 @@ def opening():
     graph = graphs["opening"]
     frames = []
     state = start_story_playback(graph, "opening", facts={"openingPending": True})
-    while graph.steps[state.step_id]["op"] == "show":
+    while graph.steps[state.step_id]["op"] == codes.SHOW:
         step = graph.steps[state.step_id]
         frames.append(
             {
                 "id": state.step_id,
-                "op": "show",
+                "op": codes.SHOW,
                 "url": image_url(step["asset"], doc),
                 "durationMs": step["durationMs"],
             }
         )
-        state = advance_story_playback(graph, state, request_id=state.current_request_id, event="shown")
+        state = advance_story_playback(graph, state, request_id=state.current_request_id, event=codes.EVENT_SHOWN)
     return {"hash": graph.digest, "frames": frames}
 
 
 def required_region(step, state, bindings, header):
     regions = bindings.get("regions", {})
-    if step["op"] == "arrive":
+    if step["op"] == codes.ARRIVE:
         return regions[step["region"]]
-    if step["op"] == "battle":
+    if step["op"] == codes.BATTLE:
         encounter = story_journey.encounter_for_step(bindings, step)
         return {"position": dict(encounter["encounterPosition"], mapId=encounter["mapId"])}
     if "at" in step:
@@ -106,7 +107,7 @@ def scene_picture(bindings, step_id, saved):
     return saved.get(HELD_PICTURE) if picture == HOLD_PICTURE else picture
 
 
-FIELD_OPS = {"motion", "moveVisual", "appear", "disappear", "face", "camera"}
+FIELD_OPS = {codes.MOTION, codes.MOVE_VISUAL, codes.APPEAR, codes.DISAPPEAR, codes.FACE, codes.CAMERA}
 
 
 def stage_commands(graph, state, choices):
@@ -143,7 +144,7 @@ def project_stage(graph, state, bindings, map_id, choices=None):
     cast = {name: dict(pose) for name, pose in stage["cast"].items()}
     # 등장 명령이 있는 배우는 등장 전까지 초기 배치에서 제외한다.
     for item in graph.steps.values():
-        if item["op"] == "appear":
+        if item["op"] == codes.APPEAR:
             cast.pop(item["actor"], None)
     result = dict(mapId=stage["mapId"], anchors=anchors, cast=cast)
     direction_map = None
@@ -170,7 +171,7 @@ def project_stage(graph, state, bindings, map_id, choices=None):
                           directions=[{k: command[k] for k in (
                               "op", "actor", "clip", "anchor", "direction", "path", "durationMs",
                               "focus", "mode", "zoom", "skippable") if k in command}])
-        if op == "moveVisual" and actor in cast:
+        if op == codes.MOVE_VISUAL and actor in cast:
             path = stage["paths"][command["path"]]
             if confirmed:
                 result["movement"] = dict(kind="dialogue", actor=actor, step=command["path"],
@@ -178,11 +179,11 @@ def project_stage(graph, state, bindings, map_id, choices=None):
             anchor = "end-" + key
             anchors[anchor] = path[-1]
             cast[actor]["anchor"] = anchor
-        elif op == "disappear":
+        elif op == codes.DISAPPEAR:
             cast.pop(actor, None)
-        elif op == "appear":
+        elif op == codes.APPEAR:
             cast[actor] = dict(anchor=command["anchor"], direction=command.get("direction", "right"))
-        elif op == "face" and actor in cast:
+        elif op == codes.FACE and actor in cast:
             cast[actor]["direction"] = command["direction"]
     return result
 
@@ -224,7 +225,7 @@ def collected_findings(saved, scene, graph):
 
 
 def view(data, fields=None, *, db=None):
-    if data.get("achievementSeasonId") != "initial":
+    if data.get("achievementSeasonId") != story_confirmations.INITIAL_SEASON:
         return None
     try:
         snapshot = release()
@@ -255,7 +256,7 @@ def view(data, fields=None, *, db=None):
         sections, narration = story_first_hunt.split_passages(narration, original)
         if escort:
             narration = story_first_hunt.project(data, escort, result, sections)
-    if step["op"] == "say":
+    if step["op"] == codes.SAY:
         result["speakerPortrait"] = portrait(result["actor"])
     turns = []
     for line in narration:
@@ -270,7 +271,7 @@ def view(data, fields=None, *, db=None):
     picture = doc["scenes"][scene].get("pictures", {}).get(picture_id)
     if not escort and picture and picture.get("asset"):
         result["illustration"] = {"url": image_url(picture["asset"], doc), "alt": picture["alt"]}
-    if step["op"] == "show":
+    if step["op"] == codes.SHOW:
         result["url"] = image_url(step["asset"], doc)
     op = step["op"]
     if op == story_journey.COMPLETE:
@@ -288,11 +289,11 @@ def view(data, fields=None, *, db=None):
         result[FINDINGS] = findings
         if len(findings) == len(step["targets"]):
             result["action"] = FINISH_INSPECTION
-    elif op == "interact":
+    elif op == codes.INTERACT:
         result["action"] = step["action"]
         if records := comparison_records(step, bindings):
             result[COMPARISON_RECORDS] = records
-    elif op == "battle":
+    elif op == codes.BATTLE:
         encounter = story_journey.encounter_for_step(bindings, step)
         from app.story_companions import party_summary
         result["companions"] = party_summary(scene)
@@ -305,10 +306,10 @@ def view(data, fields=None, *, db=None):
             result["label"] = encounter["label"]
     elif escort:
         result["action"] = story_first_hunt.COMMAND + escort["stop"]
-    elif op == "choice":
+    elif op == codes.CHOICE:
         pass
     else:
-        result["action"] = {"WAIT_INPUT": "CONTINUE", "WAIT_ANIMATION": "SHOWN"}.get(
+        result["action"] = {codes.WAIT_INPUT: codes.ACTION_CONTINUE, codes.WAIT_ANIMATION: codes.ACTION_SHOWN}.get(
             result["status"], "CONFIRM"
         )
     story_depot.project(result, data, scene, state.step_id, graph.steps)
@@ -445,10 +446,10 @@ def begin_battle(db, player, field, scene, state, encounter, now, fields):
 
 def act(db, player, field, body, now, fields=None):
     data = player["data"]
-    require(data.get("achievementSeasonId") == "initial", rule_codes.STORY_LOCKED, "가람편 캐릭터가 필요합니다.")
+    require(data.get("achievementSeasonId") == story_confirmations.INITIAL_SEASON, rule_codes.STORY_LOCKED, "가람편 캐릭터가 필요합니다.")
     projected = view(data)
     require(
-        projected.get("requestId") and projected["status"] != "COMPLETED",
+        projected.get("requestId") and projected["status"] != codes.COMPLETED,
         rule_codes.STORY_UNAVAILABLE,
         "실행 단계를 확인하세요.",
     )
@@ -476,9 +477,9 @@ def act(db, player, field, body, now, fields=None):
         return {}
     if (scene, state.step_id) in story_depot.ROUTES:
         require(data.get("lastMapId") == field["name"], STORY_POSITION, "창고 입구를 확인하세요.")
-    if step["op"] == "choice":
+    if step["op"] == codes.CHOICE:
         require(action in {o["id"] for o in step["options"]}, rule_codes.INVALID_CHOICE, "선택지를 확인하세요.")
-        advance(data, "choice", action)
+        advance(data, codes.EVENT_CHOICE, action)
     elif step["op"] == INSPECT:
         saved = data["garamPlayback"]
         findings = projected[FINDINGS]
@@ -493,11 +494,14 @@ def act(db, player, field, body, now, fields=None):
         return {"finding": finding}
     else:
         require(action == projected["action"], rule_codes.INVALID_ACTION, "현재 단계에 허용된 행동이 아닙니다.")
-        if step["op"] == "battle":
+        if step["op"] == codes.BATTLE:
             return begin_battle(
                 db, player, field, scene, state, story_journey.encounter_for_step(bindings, step), now, fields or {}
             )
-        event = {"WAIT_INPUT": "continue", "WAIT_ANIMATION": "shown"}.get(projected["status"], "approved")
+        event = {
+            codes.WAIT_INPUT: codes.EVENT_CONTINUE,
+            codes.WAIT_ANIMATION: codes.EVENT_SHOWN,
+        }.get(projected["status"], APPROVED)
         advance(data, event, now=now)
         story_first_hunt.begin(data, scene, state.step_id)
     return {}
@@ -511,7 +515,12 @@ def finish_story_battle(data, battle, outcome, now):
         "전투와 이야기 진행 상태가 다릅니다.",
     )
     encounter = bindings["encounters"][graph.steps[state.step_id]["encounter"]]
-    advance(data, "battle", {game_states.BATTLE_WIN: "victory", game_states.BATTLE_LOSS: "defeat", game_states.BATTLE_SURRENDER: "escape"}[outcome])
+    story_outcome = {
+        game_states.BATTLE_WIN: codes.OUTCOME_VICTORY,
+        game_states.BATTLE_LOSS: codes.OUTCOME_DEFEAT,
+        game_states.BATTLE_SURRENDER: codes.OUTCOME_ESCAPE,
+    }[outcome]
+    advance(data, codes.EVENT_BATTLE, story_outcome)
     pos = encounter["returnPosition"]
     data.update(
         mode=game_states.PLAYER_FIELD,

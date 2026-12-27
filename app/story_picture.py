@@ -12,6 +12,9 @@ from app.story_live import PICTURE_ALT, validate_alt
 from app.story_release import RELEASE, SERVER_ROOT, load_release, read_image, story_root, unique_object
 
 
+ADOPTED_VERSION = "main"
+ADOPTED_SUFFIX = f"-{ADOPTED_VERSION}"
+
 
 def one(rows, name):
     matches = list(rows)
@@ -22,17 +25,17 @@ def one(rows, name):
 
 def update(doc, target, palette, locks, catalog):
     """기존 공개 장면의 동일 관리 번호에만 채택본을 연결한다."""
-    if not target.endswith("-main"):
+    if not target.endswith(ADOPTED_SUFFIX):
         raise ValueError("채택본 ID는 -main으로 끝나야 합니다")
-    base = target.removesuffix("-main")
+    base = target.removesuffix(ADOPTED_SUFFIX)
     mid = "image.backend.story." + base
     entry = one((v for v in palette["data"]["images"].values()
                  if v["managementId"] == mid), "삽화")
-    if entry["version"] != "main":
+    if entry["version"] != ADOPTED_VERSION:
         raise ValueError("미채택 삽화입니다")
-    path, digest = locks["data"][mid + "@main"]
+    path, digest = locks["data"][f"{mid}@{ADOPTED_VERSION}"]
     row = one((v for v in catalog["registrations"]
-               if v["managementId"] == mid and v["version"] == "main"), "에셋")
+               if v["managementId"] == mid and v["version"] == ADOPTED_VERSION), "에셋")
     if (row["path"], row["sha256"]) != (path, digest) or Path(path).name != target + ".webp":
         raise ValueError("소비자 잠금과 에셋 등록 불일치")
     assets = doc["assets"]

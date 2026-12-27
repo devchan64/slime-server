@@ -1,5 +1,6 @@
 """창고 내부 이동은 가람편 체크포인트에 보존하고 공유 필드에는 입구만 표시한다."""
 import json
+from app import story_codes as codes
 from pathlib import Path
 
 from app.rule_errors import require
@@ -51,7 +52,7 @@ def stage_at(scene, step_id, steps):
         visited.add(cursor)
         step = steps[cursor]
         history.extend(STAGE["before"].get(cursor, []))
-        cue = None if step["op"] == "say" else {key: step[key] for key in CUE_FIELDS if key in step}
+        cue = None if step["op"] == codes.SAY else {key: step[key] for key in CUE_FIELDS if key in step}
         if cursor == step_id:
             return dict(camera=STAGE["camera"], anchors=STAGE["anchors"], paths=STAGE["paths"],
                         history=history, current=cue)
