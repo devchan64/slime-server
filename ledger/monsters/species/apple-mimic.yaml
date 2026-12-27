@@ -1,0 +1,14 @@
+managementId: config.monsters.species.apple-mimic
+data:
+  name: 사과미믹
+  englishName: Apple Mimic
+  hp: 16
+  defense: 1
+  body: 1
+  supportLevel: 0
+  attackPercent: 35
+  speed: 4
+  move: 1
+  range:
+  - 1
+  - 1

@@ -1,0 +1,7 @@
+managementId: config.monster-encounters.apple-mimic
+data:
+  speciesId: apple-mimic
+  sizeClass: small
+  enemyCount: 1
+  minEnemyCount: 1
+  maxEnemyCount: 1

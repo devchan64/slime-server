@@ -25,4 +25,5 @@ data:
       ember-hedgehog: entries/ember-hedgehog.yaml
       crystal-bat: entries/crystal-bat.yaml
       spore-snail: entries/spore-snail.yaml
+      apple-mimic: entries/apple-mimic.yaml
       straw-scarecrow: entries/straw-scarecrow.yaml

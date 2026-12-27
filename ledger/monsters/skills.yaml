@@ -102,3 +102,8 @@ data:
       feedingAnatomy: false
       skills:
         physical_activity: 1
+    apple-mimic:
+      spirit: 1
+      feedingAnatomy: false
+      skills:
+        physical_activity: 1

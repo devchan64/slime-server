@@ -43,7 +43,24 @@ data:
   aggroRange: 2
   placement:
     type: RANDOM
-    count: 3
+    count: 2
+    center:
+      column: 24
+      row: 24
+    radius: 5
+  respawnSeconds: 90
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 3
+- id: old-orchard-apple-mimic
+  kind: passive
+  encounterId: apple-mimic
+  disposition: PASSIVE
+  aggroRange: 2
+  placement:
+    type: RANDOM
+    count: 1
     center:
       column: 24
       row: 24

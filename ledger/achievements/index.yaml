@@ -43,6 +43,9 @@ data:
       general-hunt-spore-snail-10: general/general-hunt-spore-snail-10.yaml
       general-hunt-moss-turtle-100: general/general-hunt-moss-turtle-100.yaml
       general-hunt-spore-snail-100: general/general-hunt-spore-snail-100.yaml
+      general-hunt-apple-mimic: general/general-hunt-apple-mimic.yaml
+      general-hunt-apple-mimic-10: general/general-hunt-apple-mimic-10.yaml
+      general-hunt-apple-mimic-100: general/general-hunt-apple-mimic-100.yaml
       general-hunt-straw-scarecrow: general/general-hunt-straw-scarecrow.yaml
       general-hunt-straw-scarecrow-10: general/general-hunt-straw-scarecrow-10.yaml
       general-hunt-straw-scarecrow-100: general/general-hunt-straw-scarecrow-100.yaml
