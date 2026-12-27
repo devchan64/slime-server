@@ -1,5 +1,7 @@
 """스토리 DSL과 재생 API의 문자열 계약. 장면 명령과 재생 입력은 별도로 변경된다."""
 
+OPENING_SCENE = "opening"
+
 # 장면 명령
 SAY = "say"
 CHOICE = "choice"

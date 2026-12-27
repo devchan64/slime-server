@@ -1,5 +1,14 @@
 """이전 저장 상태 및 명령에서만 옛 식별자를 허용한다. 이름·대화·요청 ID는 보존한다."""
+from app.domain import achievement_codes
 import re
+
+LEGACY_BOOK_ACHIEVEMENT = "possess-two-hand-sword-book"
+ACHIEVEMENT_ID = "achievementId"
+BATTLE_SKILL_LOADOUT = "battleSkillLoadout"
+IDENTIFIER = "id"
+EVENT_ID = "eventId"
+SEASONAL_ACHIEVEMENTS = "seasonalAchievements"
+BOOK_POSSESSED = "book_possessed"
 
 LEGACY_SKILL_IDENTIFIERS = {'two_handed_swordsmanship': 'longsword_technique'}
 LEGACY_ACTION_IDENTIFIERS = {
@@ -14,7 +23,7 @@ LEGACY_ACHIEVEMENT_PATTERN = re.compile(r'(season-skill-use-[a-z][a-z0-9_]*-)two
 
 
 def canonical_achievement_identifier(current_identifier):
-    if current_identifier == 'possess-two-hand-sword-book':
+    if current_identifier == LEGACY_BOOK_ACHIEVEMENT:
         return 'possess-longsword-book'
     match = LEGACY_ACHIEVEMENT_PATTERN.fullmatch(current_identifier)
     if match:
@@ -31,7 +40,7 @@ IDENTIFIER_MAP_FIELDS = {
     'legacySkillbookReceipts': LEGACY_BOOK_IDENTIFIERS,
 }
 IDENTIFIER_VALUE_FIELDS = {
-    **dict.fromkeys(('skill', 'skillId', 'grantsSkill', 'skills', 'skillRewards', 'acquiredSkills', 'battleSkillLoadout'), LEGACY_SKILL_IDENTIFIERS),
+    **dict.fromkeys(('skill', 'skillId', 'grantsSkill', 'skills', 'skillRewards', 'acquiredSkills', BATTLE_SKILL_LOADOUT), LEGACY_SKILL_IDENTIFIERS),
     'actionId': LEGACY_ACTION_IDENTIFIERS,
     'category': LEGACY_WEAPON_CATEGORIES,
     'requiredEquipment': LEGACY_WEAPON_CATEGORIES,
@@ -46,7 +55,7 @@ IDENTIFIER_VALUE_FIELDS = {
 def project_longsword_identifiers(current_value, current_field='', *, previous_ids=False):
     """DB 이관 및 과거 응답 투영. 역방향은 옛 명령의 재시도 비교 전용이다."""
     if isinstance(current_value, str):
-        if current_field == 'achievementId':
+        if current_field == ACHIEVEMENT_ID:
             return canonical_achievement_identifier(current_value)
         current_aliases = IDENTIFIER_VALUE_FIELDS.get(current_field, {})
         if previous_ids:
@@ -55,7 +64,7 @@ def project_longsword_identifiers(current_value, current_field='', *, previous_i
     if isinstance(current_value, list):
         projected_items = [project_longsword_identifiers(item, current_field, previous_ids=previous_ids)
                            for item in current_value]
-        if current_field == 'battleSkillLoadout' and len(set(projected_items)) != len(set(current_value)):
+        if current_field == BATTLE_SKILL_LOADOUT and len(set(projected_items)) != len(set(current_value)):
             raise ValueError('롱소드 검술의 이전·현재 전투 슬롯이 중복되었습니다.')
         return projected_items
     if not isinstance(current_value, dict):
@@ -68,17 +77,17 @@ def project_longsword_identifiers(current_value, current_field='', *, previous_i
             projected_key = canonical_achievement_identifier(key)
         if projected_key in projected_record:
             raise ValueError(f'롱소드 식별자 이관 충돌: {projected_key}')
-        if key == 'id' and current_field in ('cpLedger', 'spLedger') and isinstance(value, str):
+        if key == IDENTIFIER and current_field in ('cpLedger', 'spLedger') and isinstance(value, str):
             prefix, separator, identifier = value.rpartition('achievement:')
             if separator:
                 value = prefix + separator + canonical_achievement_identifier(identifier)
-        elif key == 'id' and current_field in ('longsword_technique', 'weaponSkill'):
+        elif key == IDENTIFIER and current_field in ('longsword_technique', 'weaponSkill'):
             value = LEGACY_SKILL_IDENTIFIERS.get(value, value)
-        elif key == 'eventId' and current_value.get('event') in ('skill_use', 'book_possessed'):
-            aliases = LEGACY_SKILL_IDENTIFIERS if current_value['event'] == 'skill_use' else LEGACY_BOOK_IDENTIFIERS
+        elif key == EVENT_ID and current_value.get('event') in (achievement_codes.SKILL_USE, BOOK_POSSESSED):
+            aliases = LEGACY_SKILL_IDENTIFIERS if current_value['event'] == achievement_codes.SKILL_USE else LEGACY_BOOK_IDENTIFIERS
             value = aliases.get(value, value)
         elif key not in ('replay', 'legacyLongswordReplay', 'achievementHistory'):
-            nested_field = 'achievements' if current_field == 'seasonalAchievements' else projected_key
+            nested_field = 'achievements' if current_field == SEASONAL_ACHIEVEMENTS else projected_key
             value = project_longsword_identifiers(value, nested_field, previous_ids=previous_ids)
         projected_record[projected_key] = value
     return projected_record

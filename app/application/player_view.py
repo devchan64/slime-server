@@ -1,5 +1,7 @@
 """현재 트랜잭션 안에서 조회용 사본을 조립한다. 저장 원본은 갱신하지 않는다."""
 
+from app.domain import achievement_codes
+from app import story_codes
 from app import rule_codes
 from app.field_monster_view import project_field_monster
 from app.postgres_game_battle_view import restore_result
@@ -242,14 +244,14 @@ def snapshot(db, session, player):
         bag=summarize_bag_weight(bag(data), permits),
         storyPrologue=story_view(data, fields, db=db),
     )
-    if data.get("achievementSeasonId") == "initial":
+    if data.get("achievementSeasonId") == achievement_codes.INITIAL_SEASON:
         me["protagonistNames"] = (
             dict(ko=data["name"], en=data["name"])
             if data.get("openWorldOnly")
             else dict(ko="가람", en="Garam")
         )
         me["storyProloguePending"] = (
-            me["storyProloguePending"] and me["storyPrologue"].get("sceneId") == "opening"
+            me["storyProloguePending"] and me["storyPrologue"].get("sceneId") == story_codes.OPENING_SCENE
         )
     party, members = visible_party(db, player, world, data)
     me.update(partyId=data.get("partyId"), borrowedPartyLoanIds=data.get("borrowedPartyLoanIds", []))

@@ -1,4 +1,5 @@
 """성장 비용과 잔고 처리. 저장과 버전 증가는 명령 발행 시 한 번만 수행한다."""
+from app.domain import achievement_codes
 from app import rule_codes
 from app.domain import game_states
 from app.rule_errors import require
@@ -21,9 +22,9 @@ def validate_cp(data):
 
 def grant_cp(data, amount, scope):
     validate_cp(data)
-    if type(amount) is not int or amount <= 0 or scope not in ("GENERAL", "SEASONAL"):
+    if type(amount) is not int or amount <= 0 or scope not in (achievement_codes.GENERAL, achievement_codes.SEASONAL):
         raise ValueError("CP 지급량 또는 분류가 올바르지 않습니다.")
-    data["cpGeneral" if scope == "GENERAL" else "cpSeasonal"] += amount
+    data["cpGeneral" if scope == achievement_codes.GENERAL else "cpSeasonal"] += amount
     data["cp"] += amount
 
 

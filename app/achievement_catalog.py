@@ -1,8 +1,9 @@
 """업적 진행과 일일 지급에서 공유하는 업적 정의 검증."""
 
+from app.domain import achievement_codes
 from functools import lru_cache
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -60,20 +61,20 @@ class StrictModel(BaseModel):
 class Criterion(StrictModel):
     description: Annotated[str, Field(min_length=1)]
     englishDescription: Annotated[str, Field(min_length=1, pattern=r"\S")]
-    event: Literal["battle_win", "event_completed", "daily_login", "species_hunt", "skill_use"]
+    event: achievement_codes.AchievementEvent
     eventId: Annotated[str, Field(min_length=1, pattern=r"^[a-z][a-z0-9_-]*$")] | None = None
     target: Positive
 
     @model_validator(mode="after")
     def validate_event_completion_condition(self):
-        if (self.event in {"event_completed", "species_hunt", "skill_use"}) != (self.eventId is not None):
+        if (self.event in {achievement_codes.EVENT_COMPLETED, achievement_codes.SPECIES_HUNT, achievement_codes.SKILL_USE}) != (self.eventId is not None):
             raise ValueError("이벤트 완료·사냥·스킬 사용 조건에는 대상 ID가 필요합니다.")
-        if self.event in {"event_completed"} and self.target != 1:
+        if self.event in {achievement_codes.EVENT_COMPLETED} and self.target != 1:
             raise ValueError("일회 완료 이벤트의 업적 목표는 1이어야 합니다.")
-        if self.event == "skill_use":
+        if self.event == achievement_codes.SKILL_USE:
             if self.eventId not in skills() or self.target not in (1, 10, 100):
                 raise ValueError("스킬 사용 업적에는 등록 스킬과 1·10·100회 목표가 필요합니다.")
-        if self.event == "species_hunt":
+        if self.event == achievement_codes.SPECIES_HUNT:
             if self.target not in HUNT_SP_BY_TARGET:
                 raise ValueError("종별 처치 업적 목표는 1·10·100·1000·10000마리여야 합니다.")
             monster_definition(self.eventId)
@@ -81,8 +82,8 @@ class Criterion(StrictModel):
 
 
 class Achievement(StrictModel):
-    scope: Literal["GENERAL", "SEASONAL"]
-    repeat: Literal["ONCE", "DAILY"] = "ONCE"
+    scope: achievement_codes.AchievementScope
+    repeat: achievement_codes.RepeatPolicy = achievement_codes.ONCE
     name: Annotated[str, Field(min_length=1)]
     englishName: Annotated[str, Field(min_length=1, pattern=r"\S")]
     revision: Positive
@@ -97,11 +98,11 @@ class Achievement(StrictModel):
         current_skill_criteria = [
             current_criterion
             for current_criterion in self.checklist.values()
-            if current_criterion.event == "skill_use"
+            if current_criterion.event == achievement_codes.SKILL_USE
         ]
         if current_skill_criteria and (
-            self.scope != "SEASONAL"
-            or self.repeat != "ONCE"
+            self.scope != achievement_codes.SEASONAL
+            or self.repeat != achievement_codes.ONCE
             or len(self.checklist) != 1
             or self.cp != 1
             or self.sp != 1
@@ -111,11 +112,11 @@ class Achievement(StrictModel):
         current_hunt_criteria = [
             current_criterion
             for current_criterion in self.checklist.values()
-            if current_criterion.event == "species_hunt"
+            if current_criterion.event == achievement_codes.SPECIES_HUNT
         ]
         if current_hunt_criteria and (
-            self.scope not in ("GENERAL", "SEASONAL")
-            or self.repeat != "ONCE"
+            self.scope not in (achievement_codes.GENERAL, achievement_codes.SEASONAL)
+            or self.repeat != achievement_codes.ONCE
             or len(self.checklist) != 1
             or self.cp != 1
             or self.sp != HUNT_SP_BY_TARGET[current_hunt_criteria[0].target]
@@ -125,12 +126,12 @@ class Achievement(StrictModel):
         daily_login_criteria = [
             current_criterion
             for current_criterion in self.checklist.values()
-            if current_criterion.event == "daily_login"
+            if current_criterion.event == achievement_codes.DAILY_LOGIN
         ]
-        if self.repeat == "DAILY" or daily_login_criteria:
+        if self.repeat == achievement_codes.DAILY or daily_login_criteria:
             if (
-                self.repeat != "DAILY"
-                or self.scope != "SEASONAL"
+                self.repeat != achievement_codes.DAILY
+                or self.scope != achievement_codes.SEASONAL
                 or len(self.checklist) != 1
                 or len(daily_login_criteria) != 1
                 or daily_login_criteria[0].target != 1
@@ -138,13 +139,13 @@ class Achievement(StrictModel):
             ):
                 raise ValueError("일일 업적은 시즌 로그인 1회와 포인트 보상만 허용합니다.")
         if self.completionRecordOnly and (
-            self.scope != "GENERAL"
-            or self.repeat != "ONCE"
+            self.scope != achievement_codes.GENERAL
+            or self.repeat != achievement_codes.ONCE
             or self.cp != 0
             or self.sp != 0
             or self.skills
             or len(self.checklist) != 1
-            or next(iter(self.checklist.values())).event != "event_completed"
+            or next(iter(self.checklist.values())).event != achievement_codes.EVENT_COMPLETED
         ):
             raise ValueError("완료 기록 전용 업적은 직접 보상 없는 일회 일반 이벤트 완료여야 합니다.")
         if self.cp == 0 and self.sp == 0 and not self.skills and not self.completionRecordOnly:

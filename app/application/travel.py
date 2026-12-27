@@ -1,5 +1,6 @@
 """채널 이동·통행증 발급·스토리 전이를 같은 영수증 경계에서 처리한다."""
 
+from app.domain import achievement_codes
 from hashlib import sha256 as digest256
 from uuid import uuid4
 
@@ -153,7 +154,7 @@ def execute(token, maps, body, kind, guard=None):
             )
             dest = gate["target"]
             require(
-                data.get("achievementSeasonId") == "initial" and unlocked_destination(data, dest),
+                data.get("achievementSeasonId") == achievement_codes.INITIAL_SEASON and unlocked_destination(data, dest),
                 rule_codes.STORY_MAP_LOCKED,
                 "해당 시즌에서 이용할 수 없는 맵입니다.",
                 403,

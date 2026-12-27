@@ -1,5 +1,6 @@
 """계약 시점의 성장과 현재 체력으로 대여 동료의 참가 여부를 판정한다."""
 
+from app.domain import achievement_codes
 from functools import lru_cache
 
 import yaml
@@ -14,6 +15,7 @@ from app.domain import game_states
 from app.domain.health_precision import read_health_hundredths
 
 LOAN_TOLERANCE = "toleranceBasisPoints"
+SNAPSHOT_COMPARISON = "snapshot"
 NOVICE = "guild:novice"
 
 
@@ -26,7 +28,7 @@ def catalog():
 
     policy = read("party/eligibility.yaml")
     novice = read("party/guild-novice.yaml")
-    if novice["candidateId"] != NOVICE or novice["costP"] != 0 or policy["loanComparison"] != "snapshot":
+    if novice["candidateId"] != NOVICE or novice["costP"] != 0 or policy["loanComparison"] != SNAPSHOT_COMPARISON:
         raise ValueError("길드 대여 정책을 확인하세요.")
     guilds = {}
     for path in files:
@@ -45,7 +47,7 @@ def total_cp(data):
     adjustment = 0
     for transition in data.get("seasonTransitions", []):
         adjustment = (
-            0 if transition.get("resetPolicy") == "new_life" else adjustment + transition["adjustment"]
+            0 if transition.get("resetPolicy") == achievement_codes.NEW_LIFE else adjustment + transition["adjustment"]
         )
     total = adjustment + sum(
         e["amount"] for e in data.get("cpLedger", []) if e["scope"] in ("GENERAL", "SEASONAL")

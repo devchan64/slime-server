@@ -1,5 +1,6 @@
 """입문 의뢰의 정의와 정산 내역을 검증한다."""
 
+from app.domain import achievement_codes
 from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -37,7 +38,7 @@ class GuildTrainingDefinition(BaseModel):
         current_achievement_definition = ACHIEVEMENT_DEFINITION_CATALOG.achievements.get(self.achievementId)
         if (
             current_achievement_definition is None
-            or current_achievement_definition.scope != "GENERAL"
+            or current_achievement_definition.scope != achievement_codes.GENERAL
             or current_achievement_definition.cp != 0
             or current_achievement_definition.sp != 0
             or current_achievement_definition.skills != []
@@ -47,7 +48,7 @@ class GuildTrainingDefinition(BaseModel):
             raise ValueError("입문 수업은 포인트·직접 스킬 지급 없는 일반 완료 업적에 연결해야 합니다.")
         current_completion_criterion = next(iter(current_achievement_definition.checklist.values()))
         if (
-            current_completion_criterion.event != "event_completed"
+            current_completion_criterion.event != achievement_codes.EVENT_COMPLETED
             or current_completion_criterion.eventId != self.eventId
         ):
             raise ValueError("수업과 업적 완료 이벤트가 일치하지 않습니다.")

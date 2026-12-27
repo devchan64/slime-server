@@ -1,4 +1,5 @@
 """서버 검증 이벤트로 업적 체크리스트·포인트 원장·스킬 획득을 함께 갱신한다."""
+from app.domain import achievement_codes
 from app.achievement_catalog import (
     PATH as PATH,
     Identifier as Identifier,
@@ -33,14 +34,23 @@ from app.postgres_game_progression import grant_cp, validate_cp
 
 
 
+SKILLBOOK_CATEGORY = "skillbook"
+ENGLISH_TRANSLATION = "english"
+STORY_PROLOGUE = "storyPrologue"
+
+TARGETED_EVENTS = (achievement_codes.SPECIES_HUNT, achievement_codes.SKILL_USE)
+RECORDABLE_EVENTS = frozenset({achievement_codes.BATTLE_WIN, achievement_codes.EVENT_COMPLETED, *TARGETED_EVENTS})
+
+
 def resolve_player_achievement_catalog(current_player_data=None):
     current_player_record=current_player_data or {}
     current_legacy_progress=current_player_record.get('achievements',{})
     current_visible_definitions={current_achievement_identifier:current_achievement_definition
         for current_achievement_identifier,current_achievement_definition in CATALOG.achievements.items()
         if not current_achievement_identifier.startswith('general-hunt-') or current_achievement_identifier in current_legacy_progress}
-    current_visible_definitions.update(build_season_hunt_catalog(current_player_record.get('achievementSeasonId','initial')).achievements)
-    current_visible_definitions.update(build_skill_use_catalog(current_player_record.get('achievementSeasonId','initial')).achievements)
+    season_id = current_player_record.get("achievementSeasonId", achievement_codes.INITIAL_SEASON)
+    current_visible_definitions.update(build_season_hunt_catalog(season_id).achievements)
+    current_visible_definitions.update(build_skill_use_catalog(season_id).achievements)
     from app.postgres_game_daily import SEASON_LOGIN_ACHIEVEMENT_ID, season_login_active
     if not season_login_active(current_player_record):
         current_visible_definitions.pop(SEASON_LOGIN_ACHIEVEMENT_ID, None)
@@ -62,7 +72,7 @@ def definitions(current_player_data=None):
     return dict(version=CATALOG.version, achievements=entries)
 
 
-def initial_achievements(season_id='initial'):
+def initial_achievements(season_id=achievement_codes.INITIAL_SEASON):
     return dict(achievements={}, cpLedger=[], achievementSeasonId=season_id,
                 seasonalAchievements={}, seasonTransitions=[], victoryRewardMigration=1, speciesHuntMigration=3)
 
@@ -75,25 +85,25 @@ def migrate_season_state(data):
         return False
     if present:
         raise ValueError("시즌 업적 저장 필드가 일부만 존재합니다.")
-    data.update(achievementSeasonId="initial", seasonalAchievements={}, seasonTransitions=[])
+    data.update(achievementSeasonId=achievement_codes.INITIAL_SEASON, seasonalAchievements={}, seasonTransitions=[])
     for entry in data["cpLedger"]:
-        entry["scope"] = "GENERAL"
+        entry["scope"] = achievement_codes.GENERAL
         entry["seasonId"] = None
     return True
 
 
 def progress_store(data, scope):
-    if scope == "GENERAL":
+    if scope == achievement_codes.GENERAL:
         return data["achievements"]
     return data["seasonalAchievements"].setdefault(data["achievementSeasonId"], {})
 
 
 def achievement_points(data):
-    general = sum(e["amount"] for e in data["cpLedger"] if e["scope"] == "GENERAL")
-    seasonal = sum(e["amount"] for e in data["cpLedger"] if e["scope"] == "SEASONAL")
+    general = sum(e["amount"] for e in data["cpLedger"] if e["scope"] == achievement_codes.GENERAL)
+    seasonal = sum(e["amount"] for e in data["cpLedger"] if e["scope"] == achievement_codes.SEASONAL)
     current_legacy_adjustments = 0
     for current_transition_record in data['seasonTransitions']:
-        if current_transition_record.get('resetPolicy') == 'new_life':
+        if current_transition_record.get('resetPolicy') == achievement_codes.NEW_LIFE:
             current_legacy_adjustments = 0
         else:
             current_legacy_adjustments += current_transition_record['adjustment']
@@ -103,24 +113,29 @@ def achievement_points(data):
 
 def record_event(data, event, source_id, now, *, current_target_identifier=None, current_achievement_catalog=None, current_event_quantity=1):
     """호출자는 검증된 이벤트를 중복 배제하고 플레이어 잠금 내에서 저장한다."""
-    if event not in {"battle_win", "event_completed", "species_hunt", "skill_use"} or not isinstance(source_id, str) or not source_id:
+    if event not in RECORDABLE_EVENTS or not isinstance(source_id, str) or not source_id:
         raise ValueError("지원하지 않는 업적 이벤트 또는 누락된 출처 ID입니다.")
-    if event == 'species_hunt':
+    if event == achievement_codes.SPECIES_HUNT:
         monster_definition(current_target_identifier)
-    elif event == 'skill_use':
+    elif event == achievement_codes.SKILL_USE:
         if current_target_identifier not in skills():
             raise ValueError('등록되지 않은 스킬의 사용 업적입니다.')
     elif current_target_identifier is not None:
         raise ValueError('사냥·스킬 사용에만 별도 대상을 지정합니다.')
-    if type(current_event_quantity) is not int or current_event_quantity < 1 or (event not in ('species_hunt','skill_use') and current_event_quantity != 1):
+    has_target = event in TARGETED_EVENTS
+    if (
+        type(current_event_quantity) is not int
+        or current_event_quantity < 1
+        or (not has_target and current_event_quantity != 1)
+    ):
         raise ValueError('사냥·스킬 사용 수량은 양의 정수이며 다른 이벤트의 수량은 1이어야 합니다.')
-    current_matching_identifier = current_target_identifier if event in ('species_hunt','skill_use') else source_id
+    current_matching_identifier = current_target_identifier if has_target else source_id
     current_event_catalog = CATALOG if current_achievement_catalog is None else current_achievement_catalog
-    if event == 'species_hunt':
+    if event == achievement_codes.SPECIES_HUNT:
         current_event_catalog = build_season_hunt_catalog(data['achievementSeasonId'])
-    if event == 'skill_use':
+    if event == achievement_codes.SKILL_USE:
         current_event_catalog = build_skill_use_catalog(data['achievementSeasonId'])
-    if event == 'battle_win':
+    if event == achievement_codes.BATTLE_WIN:
         # 폐기된 이벤트는 과거 호출이 남아 있어도 진행·보상을 추가하지 않는다.
         return
     validate_cp(data)
@@ -129,7 +144,7 @@ def record_event(data, event, source_id, now, *, current_target_identifier=None,
                 (current_criterion_definition.eventId is None or current_criterion_definition.eventId == current_matching_identifier)
                 for current_criterion_definition in definition.checklist.values()):
             continue
-        wrong_scope = (achievement_id in data["achievements"] if definition.scope == "SEASONAL"
+        wrong_scope = (achievement_id in data["achievements"] if definition.scope == achievement_codes.SEASONAL
                        else any(achievement_id in items for items in data["seasonalAchievements"].values()))
         if wrong_scope:
             raise ValueError(f"기존 업적의 분류 변경에는 명시적 마이그레이션이 필요합니다: {achievement_id}")
@@ -147,7 +162,7 @@ def record_event(data, event, source_id, now, *, current_target_identifier=None,
                 if item["count"] == criterion.target:
                     item["completedAt"] = now
         if all(progress["checklist"][key]["completedAt"] is not None for key in definition.checklist):
-            season_id = data["achievementSeasonId"] if definition.scope == "SEASONAL" else None
+            season_id = data["achievementSeasonId"] if definition.scope == achievement_codes.SEASONAL else None
             entry_id = (f"achievement:{achievement_id}" if season_id is None
                         else f"season:{season_id}:achievement:{achievement_id}")
             if any(entry["id"] == entry_id for entry in data["cpLedger"]):
@@ -218,14 +233,14 @@ def build_season_hunt_catalog(current_season_identifier):
             legacy = SPECIES_HUNT_ACHIEVEMENTS.achievements.get(legacy_id)
             if legacy:
                 criterion = next(iter(legacy.checklist.values()))
-                if (criterion.event, criterion.eventId, criterion.target) != ('species_hunt', species, target):
+                if (criterion.event, criterion.eventId, criterion.target) != (achievement_codes.SPECIES_HUNT, species, target):
                     raise ValueError('종별 처치 업적 ID·대상 종·목표가 일치하지 않습니다.')
-                definition = legacy.model_dump() | dict(scope='SEASONAL')
+                definition = legacy.model_dump() | dict(scope=achievement_codes.SEASONAL)
             else:
                 key = 'hunt_once' if target == 1 else 'hunt_total'
-                definition = dict(scope='SEASONAL', revision=1, cp=1, sp=sp,
+                definition = dict(scope=achievement_codes.SEASONAL, revision=1, cp=1, sp=sp,
                     name=f'{monster["name"]} {target:,}마리 사냥', englishName=f'{monster["englishName"]}: {target:,} Hunts',
-                    checklist={key: dict(event='species_hunt', eventId=species, target=target,
+                    checklist={key: dict(event=achievement_codes.SPECIES_HUNT, eventId=species, target=target,
                         description=f'{monster["name"]} {target:,}마리 실제 처치',
                         englishDescription=f'Defeat {target:,} {monster["englishName"]} monsters.')})
             definitions[f'season-hunt-{current_season_identifier}-{species}-{target}'] = definition
@@ -255,10 +270,10 @@ def build_skill_use_catalog(current_season_identifier):
         for current_target_count in SKILL_USE_TARGET_COUNTS:
             current_achievement_identifier = f'season-skill-use-{current_season_identifier}-{current_skill_identifier}-{current_target_count}'
             current_achievement_definitions[current_achievement_identifier] = dict(
-                scope='SEASONAL', repeat='ONCE', revision=1, cp=SKILL_USE_POINT_REWARD, sp=SKILL_USE_POINT_REWARD,
+                scope=achievement_codes.SEASONAL, repeat=achievement_codes.ONCE, revision=1, cp=SKILL_USE_POINT_REWARD, sp=SKILL_USE_POINT_REWARD,
                 name=f'{current_skill_definition["name"]} 액션 {current_target_count}회 사용',
                 englishName=f'Use {current_skill_definition["english"]["name"]} actions {current_target_count} times',
-                checklist=dict(use_total=dict(event='skill_use', eventId=current_skill_identifier, target=current_target_count,
+                checklist=dict(use_total=dict(event=achievement_codes.SKILL_USE, eventId=current_skill_identifier, target=current_target_count,
                     description=f'{current_skill_definition["name"]} 액션을 {current_target_count}회 사용한다.',
                     englishDescription=f'Use {current_skill_definition["english"]["name"]} actions {current_target_count} times.')))
     return Catalog.model_validate(dict(version=1, achievements=current_achievement_definitions))
@@ -275,7 +290,7 @@ RETIRED_BOOK_CARD_IDS = {
 def project_retired_attachments(attachments):
     result = []
     for entry in attachments:
-        if entry.get('category') == 'skillbook':
+        if entry.get('category') == SKILLBOOK_CATEGORY:
             entry = dict(entry, category='skill_card', itemId=RETIRED_BOOK_CARD_IDS[entry['itemId']])
         result.append(entry)
     return result
@@ -292,7 +307,7 @@ def completed_book_records(data):
         skill = skills()[cards()[card_id]["grantsSkill"]]
         name = skill["name"] + ' 입문서 소지 (과거 기록)'
         english_name = 'Owned ' + skill["english"]["name"] + ' Primer (retired)'
-        result[identifier] = dict(name=name, revision=progress['revision'], scope='GENERAL', repeat='ONCE',
+        result[identifier] = dict(name=name, revision=progress['revision'], scope=achievement_codes.GENERAL, repeat=achievement_codes.ONCE,
             cp=0, sp=0, skills=list(progress.get('skillRewards', [])), translations=dict(ko=dict(name=name), en=dict(name=english_name)),
             checklist={key: dict(description=name, target=1, event='book_possessed', eventId=book_id,
                 translations=dict(ko=dict(description=name), en=dict(description=english_name)))
@@ -319,10 +334,10 @@ def settle_battle(data, pid, battle, now):
                        if unit["side"] == game_states.ENEMY_SIDE and not unit.get("storyOpponent") and not unit["hp"])
     for key, count in defeated.items():
         if key in profiles()[2]:
-            record_event(data, "species_hunt", battle["id"], now,
+            record_event(data, achievement_codes.SPECIES_HUNT, battle["id"], now,
                          current_target_identifier=key, current_event_quantity=count)
     for key, count in battle.get("skillUses", {}).get(pid, {}).items():
-        record_event(data, "skill_use", battle["id"], now,
+        record_event(data, achievement_codes.SKILL_USE, battle["id"], now,
                      current_target_identifier=key, current_event_quantity=count)
 
 
@@ -336,7 +351,7 @@ def skill_definitions() -> dict:
     """장착 전 안내는 현재 카탈로그를 사용한다. 진행 중인 전투는 저장한 동작 정의를 따로 읽는다."""
     result = {}
     for key, spec in skills().items():
-        values = {k: v for k, v in spec.items() if k != "english"}
+        values = {k: v for k, v in spec.items() if k != ENGLISH_TRANSLATION}
         ko = dict(name=spec["name"], description=spec["description"])
         actions = []
         for action_id, action in catalog()[ACTIONS].items():
@@ -362,7 +377,7 @@ def player_view(player):
         total = spec["sceneCount"]
         playback = data.get("garamPlayback", {})
         completed = set(playback.get("completedScenes", []))
-        previous = data.get("storyPrologue") or {}
+        previous = data.get(STORY_PROLOGUE) or {}
         if (previous.get("completionScope") == dict(playerId=player["id"], seasonId=season)
                 and previous.get("storyId") == spec["storyId"] and not previous.get("developerStoryReview")
                 and "developerRehearsalSource" not in previous):
@@ -376,5 +391,5 @@ def player_view(player):
                 cpLedger=data["cpLedger"], cp=data["cp"], cpGeneral=data["cpGeneral"],
                 cpSeasonal=data["cpSeasonal"], seasonId=season, seasonDisplay=display, storyProgress=progress,
                 points=achievement_points(data), seasonTransitions=data["seasonTransitions"],
-                history={s: {k: v for k,v in record.items() if k != "storyPrologue"}
+                history={s: {k: v for k,v in record.items() if k != STORY_PROLOGUE}
                          for s,record in data.get("achievementHistory", {}).items()})

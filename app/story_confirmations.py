@@ -1,6 +1,7 @@
 """스토리에서 확인한 단서만 저장하고 문구는 현재 발행본에서 읽는다."""
 
 from app import story_codes as codes
+from app.domain import achievement_codes
 from app.story_continuation import restore_progress
 
 CONFIRMED_RECORDS = "confirmedRecords"
@@ -10,7 +11,7 @@ BATTLE = codes.BATTLE
 COMPLETE = codes.COMPLETE
 VICTORY = "victory"
 RETRY_RESULTS = ("defeat", "escape")
-INITIAL_SEASON = "initial"
+INITIAL_SEASON = achievement_codes.INITIAL_SEASON
 
 
 def _legacy_path(scene, graph, choices, checkpoint):
