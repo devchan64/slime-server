@@ -10,7 +10,7 @@ data:
     positions:
     - column: 14
       row: 14
-    - column: 18
+    - column: 19
       row: 14
     - column: 14
       row: 18
@@ -26,7 +26,7 @@ data:
   aggroRange: 2
   placement:
     type: RANDOM
-    count: 3
+    count: 2
     center:
       column: 8
       row: 8
@@ -39,11 +39,11 @@ data:
 - id: root-trail-secondary
   kind: strong
   encounterId: strong
-  disposition: AGGRESSIVE
+  disposition: PASSIVE
   aggroRange: 2
   placement:
     type: RANDOM
-    count: 2
+    count: 1
     center:
       column: 23
       row: 24
@@ -62,8 +62,8 @@ data:
     type: RANDOM
     count: 1
     center:
-      column: 8
-      row: 8
+      column: 0
+      row: 4
     radius: 5
   respawnSeconds: 240
   movement:
@@ -79,7 +79,7 @@ data:
     type: RANDOM
     count: 1
     center:
-      column: 8
+      column: 6
       row: 22
     radius: 4
   respawnSeconds: 90

@@ -8,12 +8,14 @@ data:
   placement:
     type: FIXED
     positions:
-    - column: 14
+    - column: 12
       row: 14
     - column: 18
-      row: 14
+      row: 12
     - column: 14
-      row: 18
+      row: 20
+    - column: 31
+      row: 31
   respawnSeconds: 30
   movement:
     mode: ROAM
@@ -26,7 +28,7 @@ data:
   aggroRange: 2
   placement:
     type: RANDOM
-    count: 3
+    count: 2
     center:
       column: 4
       row: 8
@@ -39,14 +41,14 @@ data:
 - id: boar-ridge-secondary
   kind: aggro
   encounterId: aggro
-  disposition: AGGRESSIVE
+  disposition: PASSIVE
   aggroRange: 2
   placement:
     type: RANDOM
-    count: 2
+    count: 1
     center:
       column: 21
-      row: 24
+      row: 25
     radius: 5
   respawnSeconds: 90
   movement:

@@ -6,6 +6,7 @@ from app import channel_jobs
 from app.application.battle_turn import recover_defeated, respawn
 from app.db import worker_channel_transaction
 from app.field_movement import roam
+from app.postgres_game_world import refresh_spawn_version
 from app.domain import game_states
 
 
@@ -30,6 +31,7 @@ def tick_field(session, channel, field):
             if world.get("status") == game_states.CHANNEL_OPEN and world["version"] == job.version:
                 now = channel_jobs.database_time(db)
                 changed = recover_defeated(db, channel, now)
+                changed = refresh_spawn_version(world, field, now) or changed
                 changed = respawn(world, field, now) or changed
                 changed = roam(world, field, now) or changed
             if changed:

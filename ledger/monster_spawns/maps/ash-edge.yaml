@@ -27,7 +27,7 @@ data:
   placement:
     type: RANDOM
     count: 3
-    center: &id001
+    center:
       column: 8
       row: 8
     radius: 5
@@ -43,7 +43,7 @@ data:
   aggroRange: 2
   placement:
     type: RANDOM
-    count: 2
+    count: 1
     center:
       column: 23
       row: 24
@@ -61,7 +61,9 @@ data:
   placement:
     type: RANDOM
     count: 2
-    center: *id001
+    center:
+      column: 0
+      row: 4
     radius: 5
   respawnSeconds: 90
   movement:

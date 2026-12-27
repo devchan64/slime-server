@@ -9,11 +9,13 @@ data:
     type: FIXED
     positions:
     - column: 13
-      row: 14
+      row: 13
     - column: 17
-      row: 14
+      row: 15
     - column: 14
       row: 18
+    - column: 31
+      row: 31
   respawnSeconds: 30
   movement:
     mode: ROAM
@@ -26,9 +28,9 @@ data:
   aggroRange: 2
   placement:
     type: RANDOM
-    count: 3
+    count: 2
     center:
-      column: 8
+      column: 4
       row: 10
     radius: 5
   respawnSeconds: 90
@@ -63,7 +65,7 @@ data:
     count: 1
     center:
       column: 8
-      row: 10
+      row: 2
     radius: 5
   respawnSeconds: 240
   movement:

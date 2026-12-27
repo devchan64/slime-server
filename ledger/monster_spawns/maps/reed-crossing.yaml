@@ -11,9 +11,7 @@ data:
     - column: 14
       row: 14
     - column: 18
-      row: 14
-    - column: 14
-      row: 18
+      row: 12
   respawnSeconds: 30
   movement:
     mode: ROAM
@@ -26,10 +24,10 @@ data:
   aggroRange: 2
   placement:
     type: RANDOM
-    count: 3
+    count: 1
     center:
       column: 13
-      row: 7
+      row: 2
     radius: 5
   respawnSeconds: 90
   movement:
@@ -39,11 +37,11 @@ data:
 - id: reed-crossing-secondary
   kind: aggro
   encounterId: crab
-  disposition: AGGRESSIVE
+  disposition: PASSIVE
   aggroRange: 2
   placement:
     type: RANDOM
-    count: 2
+    count: 1
     center:
       column: 20
       row: 24

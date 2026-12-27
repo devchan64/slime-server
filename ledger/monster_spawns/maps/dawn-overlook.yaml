@@ -12,8 +12,6 @@ data:
       row: 11
     - column: 18
       row: 11
-    - column: 14
-      row: 15
   respawnSeconds: 30
   movement:
     mode: ROAM
@@ -26,9 +24,9 @@ data:
   aggroRange: 2
   placement:
     type: RANDOM
-    count: 3
+    count: 2
     center:
-      column: 7
+      column: 5
       row: 8
     radius: 5
   respawnSeconds: 90
@@ -46,9 +44,43 @@ data:
     count: 2
     center:
       column: 25
-      row: 11
+      row: 6
     radius: 5
   respawnSeconds: 90
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 3
+- id: dawn-overlook-strong
+  kind: strong
+  encounterId: strong
+  disposition: AGGRESSIVE
+  aggroRange: 2
+  placement:
+    type: RANDOM
+    center:
+      column: 15
+      row: 22
+    radius: 5
+    count: 3
+  respawnSeconds: 120
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 3
+- id: dawn-overlook-aggro
+  kind: aggro
+  encounterId: aggro
+  disposition: PASSIVE
+  aggroRange: 2
+  placement:
+    type: RANDOM
+    center:
+      column: 8
+      row: 17
+    radius: 5
+    count: 1
+  respawnSeconds: 120
   movement:
     mode: ROAM
     interval: 12

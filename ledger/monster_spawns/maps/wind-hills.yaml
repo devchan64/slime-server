@@ -28,7 +28,7 @@ data:
       column: 24
       row: 8
     radius: 4
-    count: 3
+    count: 2
   respawnSeconds: 90
   movement:
     mode: ROAM
@@ -45,7 +45,7 @@ data:
       column: 7
       row: 24
     radius: 4
-    count: 2
+    count: 3
   respawnSeconds: 90
   movement:
     mode: ROAM

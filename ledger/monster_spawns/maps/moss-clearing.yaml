@@ -22,12 +22,12 @@ data:
 - id: moss-clearing-wild
   kind: strong
   encounterId: strong
-  disposition: AGGRESSIVE
+  disposition: PASSIVE
   aggroRange: 2
   placement:
     type: RANDOM
-    count: 3
-    center: &id001
+    count: 1
+    center:
       column: 7
       row: 8
     radius: 5
@@ -39,11 +39,11 @@ data:
 - id: moss-clearing-secondary
   kind: passive
   encounterId: moth
-  disposition: PASSIVE
+  disposition: AGGRESSIVE
   aggroRange: 2
   placement:
     type: RANDOM
-    count: 2
+    count: 1
     center:
       column: 23
       row: 24
@@ -61,7 +61,9 @@ data:
   placement:
     type: RANDOM
     count: 2
-    center: *id001
+    center:
+      column: 0
+      row: 3
     radius: 5
   respawnSeconds: 90
   movement:

@@ -8,12 +8,10 @@ data:
   placement:
     type: FIXED
     positions:
-    - column: 14
+    - column: 13
       row: 14
-    - column: 18
+    - column: 19
       row: 14
-    - column: 14
-      row: 18
   respawnSeconds: 30
   movement:
     mode: ROAM
@@ -38,19 +36,36 @@ data:
     mode: ROAM
     interval: 12
     radius: 2
-- id: clover-bank-secondary
-  kind: passive
-  encounterId: passive
-  disposition: PASSIVE
+- id: clover-bank-boar
+  kind: aggro
+  encounterId: boar
+  disposition: AGGRESSIVE
   aggroRange: 2
   placement:
     type: RANDOM
-    count: 2
     center:
-      column: 24
-      row: 24
+      column: 15
+      row: 20
     radius: 5
-  respawnSeconds: 30
+    count: 3
+  respawnSeconds: 120
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 3
+- id: clover-bank-aggro
+  kind: aggro
+  encounterId: aggro
+  disposition: AGGRESSIVE
+  aggroRange: 2
+  placement:
+    type: RANDOM
+    center:
+      column: 14
+      row: 4
+    radius: 5
+    count: 2
+  respawnSeconds: 120
   movement:
     mode: ROAM
     interval: 12

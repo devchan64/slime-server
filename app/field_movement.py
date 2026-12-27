@@ -102,7 +102,7 @@ def roam(world: dict, field: dict, now: float) -> bool:
             start = monster[POSITION]
             destination = roam_destination(
                 start, movement, size, field[TERRAIN], field[SPAWN],
-                allowed=monster_spawn_cells(field), occupied=occupied, can_step=partial(can_step, field),
+                allowed=monster_spawn_cells(field, size), occupied=occupied, can_step=partial(can_step, field),
             )
             if destination is not None:
                 occupied.discard(point(start))

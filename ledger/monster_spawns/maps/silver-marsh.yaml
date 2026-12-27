@@ -10,10 +10,6 @@ data:
     positions:
     - column: 14
       row: 14
-    - column: 18
-      row: 14
-    - column: 14
-      row: 18
   respawnSeconds: 30
   movement:
     mode: ROAM
@@ -26,9 +22,9 @@ data:
   aggroRange: 2
   placement:
     type: RANDOM
-    count: 3
-    center: &id001
-      column: 8
+    count: 1
+    center:
+      column: 6
       row: 10
     radius: 5
   respawnSeconds: 90
@@ -63,7 +59,7 @@ data:
     count: 1
     center:
       column: 8
-      row: 10
+      row: 0
     radius: 5
   respawnSeconds: 240
   movement:
@@ -77,8 +73,10 @@ data:
   aggroRange: 2
   placement:
     type: RANDOM
-    count: 2
-    center: *id001
+    count: 1
+    center:
+      column: 8
+      row: 20
     radius: 5
   respawnSeconds: 90
   movement:

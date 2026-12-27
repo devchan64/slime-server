@@ -28,8 +28,8 @@ from slime_engine.geometry import point
 from app.domain.field_encounter import FIELD_SLOTS, aggressive_monster, can_engage
 from app.rule_errors import require
 from app.domain import game_states
-from app.domain.battle_footprint import SIZE
-from app.domain.field_terrain import TERRAIN, monster_spawn_cells
+from app.domain.battle_footprint import POSITION, SIZE
+from app.domain.field_terrain import TERRAIN, ROAD_BUFFER, monster_spawn_cells
 from slime_engine.field_spawn import spawn_candidates
 from app.domain.battle_stats import HP
 from app.domain.health_precision import HEALTH_POINT_FRACTION_SCALE, read_health_hundredths, write_health_hundredths
@@ -64,6 +64,8 @@ def aggro(db, player, field, world, now, fields=None):
     data = player[DATA]
     slots = field.get(FIELD_SLOTS)
     if not slots or not eligible(data, field):
+        return
+    if point(data[POSITION]) in field.get(ROAD_BUFFER, ()):
         return
     monster = aggressive_monster(data, slots, world)
     if monster is not None:
@@ -245,9 +247,11 @@ def respawn(world, field, now):
         group = slot["group"]
         placement = group["placement"]
         occupied = {point(other["position"]) for other in world["monsters"] if other is not m}
+        size = slot["encounter"][SIZE]
+        allowed = monster_spawn_cells(field, size)
         if placement["type"] == game_states.PLACEMENT_FIXED:
             pos = placement["positions"][slot["index"]].copy()
-            if point(pos) in occupied:
+            if point(pos) in occupied or point(pos) not in allowed:
                 continue
         else:
             occupied.update(
@@ -256,8 +260,7 @@ def respawn(world, field, now):
                 for p in s["group"]["placement"].get("positions", [])
             )
             occupied.update((point(m["position"]), point(m["movement"]["origin"])))
-            free = monster_spawn_cells(field) - occupied
-            size = slot["encounter"][SIZE]
+            free = allowed - occupied
             choices = spawn_candidates(free, placement, size, field[TERRAIN], field[SPAWN])
             if not choices:
                 continue

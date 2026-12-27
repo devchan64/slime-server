@@ -1,8 +1,14 @@
 """잠금 맵과 발행 대상 원장에서 기본 채널을 구성한다."""
 from app.domain import game_states
 from app.domain.battle_footprint import SIZE
-from app.domain.field_terrain import MOVEMENT_VERSION, field_terrain_for_movement, overlaps_safe_zone
+from app.domain.field_terrain import (
+    MOVEMENT_VERSION, SPAWN_CELLS, TERRAIN, field_terrain_for_movement,
+    large_spawn_cells, overlaps_safe_zone, road_buffer,
+)
 from app.domain.map_obstacles import OBJECTS, TEXTURE, field_blocked_edges, object_obstacles
+from app.domain.field_encounter import MONSTERS, STATE
+from app.domain.vitality import SPAWN
+from slime_engine.units import footprint_width
 import argparse
 from slime_engine.billboard import display_record
 from slime_engine.facing import DEFAULT_FACING
@@ -30,6 +36,12 @@ PLACEMENT_TYPE = "type"
 PLACEMENT_RANDOM = "RANDOM"
 POSITIONS = "positions"
 COUNT = "count"
+SPAWN_VERSION = "spawnVersion"
+SPAWN_GROUPS = "spawn_groups"
+SPAWN_ENCOUNTERS = "spawn_encounters"
+RESERVATIONS = "reservations"
+UNTIL = "until"
+FIELD_NAME = "name"
 
 
 def field_cells(terrain, tiles, gates, codes, properties, *, blocked_tiles=BLOCKED):
@@ -50,6 +62,7 @@ def create_monsters(name, groups, encounters, terrain, spawn, cells, sizes=None,
     if len(set(fixed)) != len(fixed):
         raise ValueError(f"고정 위치 중복 {name}")
     free = cells - set(fixed)
+    large_cells = large_spawn_cells(cells, terrain)
     monsters = []
     ids = set()
     for group in groups:
@@ -57,6 +70,7 @@ def create_monsters(name, groups, encounters, terrain, spawn, cells, sizes=None,
         kind = group["kind"]
         encounter = encounters[group.get("encounterId", kind)]
         size = encounter[SIZE]
+        allowed = large_cells if footprint_width(size) == 2 else cells
 
         def safe_overlap(cell):
             x, y = cell
@@ -65,14 +79,14 @@ def create_monsters(name, groups, encounters, terrain, spawn, cells, sizes=None,
         if placement[PLACEMENT_TYPE] == game_states.PLACEMENT_FIXED:
             positions = list(map(point, placement[POSITIONS]))
         elif placement[PLACEMENT_TYPE] == PLACEMENT_RANDOM and placement[COUNT] > 0:
-            choices = sorted(spawn_candidates(free, placement, size, terrain, spawn))
+            choices = sorted(spawn_candidates(free & allowed, placement, size, terrain, spawn))
             positions = random.sample(choices, placement[COUNT])
             free.difference_update(positions)
         else:
             raise ValueError(f"잘못된 배치 {name}")
         for i, cell in enumerate(positions):
             mid = f"{name}-{kind}" if group["id"] == kind and i == 0 else f"{name}-{group['id']}-{i}-{kind}"
-            if mid in ids or cell not in cells or safe_overlap(cell):
+            if mid in ids or cell not in allowed or safe_overlap(cell):
                 raise ValueError(f"배치 불가 {mid} {cell}")
             ids.add(mid)
             if sizes is not None:
@@ -87,6 +101,25 @@ def create_monsters(name, groups, encounters, terrain, spawn, cells, sizes=None,
                 monster["encounterId"] = group["encounterId"]
             monsters.append(monster)
     return monsters
+
+
+def refresh_spawn_version(world: dict, field: dict, now: float) -> bool:
+    """채널 잠금 안에서만 호출한다. 진행 중인 조우와 재출현 대기를 보존하고 다음 틱에 재시도한다."""
+    version = field.get(SPAWN_VERSION)
+    if version is None or world.get(SPAWN_VERSION, 0) >= version or world.get(RESERVATIONS):
+        return False
+    for monster in world[MONSTERS]:
+        if monster[STATE] == game_states.MONSTER_COOLDOWN and monster[UNTIL] <= now:
+            continue
+        if monster[STATE] != game_states.MONSTER_AVAILABLE:
+            return False
+    monsters = create_monsters(
+        field[FIELD_NAME], field[SPAWN_GROUPS], field[SPAWN_ENCOUNTERS],
+        field[TERRAIN], field[SPAWN], field[SPAWN_CELLS],
+    )
+    world[MONSTERS] = monsters
+    world[SPAWN_VERSION] = version
+    return True
 
 
 def field_visuals(terrain, tiles, properties):
@@ -165,7 +198,8 @@ def load_worlds(fields_out=None):
                 gates = asset("field_waypoints/" + fields[name])
                 connections = gates_for(terrain, gates)
                 cells = field_cells(terrain, tiles, gates, codes, properties, blocked_tiles=blocked_tiles)
-                spawn_cells = cells - {point(g) for g in connections}
+                protected = road_buffer(terrain, tiles[ROWS], codes)
+                spawn_cells = cells - {point(g) for g in connections} - protected
                 spawn = asset(f"map_spawns/{name}.yaml")
                 groups = ledger("monster_spawns/" + maps[name])
                 sizes, slots = {}, {}
@@ -175,6 +209,9 @@ def load_worlds(fields_out=None):
                     fields_out[name] = dict(name=name, terrain=terrain, tiles=tiles[ROWS], codes=codes, cells=cells,
                                             visuals=field_visuals(terrain, tiles, properties),
                                             connections=connections, spawn_cells=spawn_cells,
+                                            large_spawn_cells=large_spawn_cells(spawn_cells, terrain),
+                                            road_buffer=protected, spawnVersion=index["version"],
+                                            spawn_groups=groups, spawn_encounters=encounters,
                                             edges=edges, spawn=spawn, sizes=sizes, slots=slots,
                                             arenas=arenas[name], species=species, drops=drops, lock=snapshot[1],
                                             costVersion=costs.version,

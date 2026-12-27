@@ -28,8 +28,8 @@ data:
     type: RANDOM
     count: 3
     center:
-      column: 8
-      row: 8
+      column: 5
+      row: 11
     radius: 5
   respawnSeconds: 90
   movement:
@@ -62,8 +62,8 @@ data:
     type: RANDOM
     count: 1
     center:
-      column: 8
-      row: 8
+      column: 12
+      row: 4
     radius: 5
   respawnSeconds: 240
   movement:
