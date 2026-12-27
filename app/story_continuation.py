@@ -1,7 +1,12 @@
 """이전 공개본의 진행 중 위치와 완료 위치를 확장된 장면에 연결한다."""
 
 from app import story_codes as codes
+from app.story_speaker_revisions import SPEAKER_REVISIONS
 from app.story_engine import StoryPlaybackState, advance_story_playback, start_story_playback
+
+GRAPH_HASH = "graph_hash"
+SCENE_ID = "sceneId"
+EXECUTION_ID = "execution_id"
 
 EPISODE_END = "CS-GARAM-SC0033"
 NEXT_SCENE = "CS-GARAM-SC0034"
@@ -30,6 +35,12 @@ CONTINUE = codes.EVENT_CONTINUE
 def restore_progress(saved, graph, snapshot):
     """조회는 저장본을 유지한다. 위치와 행동 검사를 통과한 advance에서만 새 체크포인트를 쓴다."""
     checkpoint = saved["checkpoint"]
+    # 해당 장면의 익명화 이력에 등록된 구판 저장만 허용한다. 원래 위치 검사는 유지하고 조회 시 저장본은 수정하지 않는다.
+    scene = saved[SCENE_ID]
+    revisions = SPEAKER_REVISIONS.get(scene)
+    if (revisions and graph.digest == revisions[-1] and checkpoint[GRAPH_HASH] in revisions[:-1]
+            and checkpoint[EXECUTION_ID] == scene):
+        return StoryPlaybackState.restore_story_checkpoint(graph, dict(checkpoint, graph_hash=graph.digest))
     if (saved["sceneId"] == SECOND_END and checkpoint["graph_hash"] == SECOND_DIGEST
             and graph.digest != SECOND_DIGEST):
         return resume_second_episode(saved, graph)
