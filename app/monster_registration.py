@@ -6,6 +6,7 @@ import yaml
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from app.domain.spawn_count import COUNT, PLACEMENT, PLACEMENT_RANDOM, PLACEMENT_TYPE
 from app.config_documents import UniqueMappingYamlLoader, read_managed_yaml_document
 from app.content_release import approved_ledger, collect, fingerprint
 
@@ -20,6 +21,9 @@ SKILL_INDEX = "ledger/monsters/skills.yaml"
 DISSECTION_POLICY = "ledger/monsters/dissection.yaml"
 GUILD_PRICES = "ledger/economy/guild-material-prices.yaml"
 ACHIEVEMENTS = ("ledger/achievements/index.yaml", "ledger/achievements/species-hunts.yaml")
+SPAWN_INDEX = "ledger/monster_spawns/index.yaml"
+VERSION = "version"
+SPAWN_ID = "id"
 SPAWN_DIRECTORY = "ledger/monster_spawns/maps"
 INCLUDES = "includes"
 MONSTERS = "monsters"
@@ -52,6 +56,31 @@ def validate_additions(before, after, keys: tuple[str, ...], allowed: set[str]):
         raise ValueError("기존 항목 변경 또는 등록 범위 밖 추가")
 
 
+def validate_spawn_registration(original: list, proposed: list, species: str) -> bool:
+    """종 추가만 하면 False, 기존 무작위 심볼 하나를 새 종에 배분하면 True를 반환한다."""
+    if len(proposed) != len(original) + 1 or proposed[-1][ENCOUNTER_ID] != species:
+        raise ValueError("신규 종의 배치 하나만 추가할 수 있습니다.")
+    changed = [(old, new) for old, new in zip(original, proposed) if old != new]
+    if not changed:
+        return False
+    if len(changed) != 1:
+        raise ValueError("한 배치에서만 심볼을 나눌 수 있습니다.")
+    old, new = changed[0]
+    placement = old[PLACEMENT]
+    count = placement.get(COUNT)
+    if placement[PLACEMENT_TYPE] != PLACEMENT_RANDOM or type(count) is not int or count < 2:
+        raise ValueError("무작위 배치에 기존 심볼이 하나 이상 남아야 합니다.")
+    if type(new[PLACEMENT].get(COUNT)) is not int or new != old | {PLACEMENT: placement | {COUNT: count - 1}}:
+        raise ValueError("기존 배치는 심볼 한 개만 줄일 수 있습니다.")
+    added = proposed[-1]
+    if not added.get(SPAWN_ID) or any(row[SPAWN_ID] == added[SPAWN_ID] for row in original):
+        raise ValueError("새 배치 ID가 필요합니다.")
+    expected = old | {SPAWN_ID: added[SPAWN_ID], ENCOUNTER_ID: species, PLACEMENT: placement | {COUNT: 1}}
+    if type(added[PLACEMENT].get(COUNT)) is not int or added != expected:
+        raise ValueError("신규 심볼은 기존 배치와 같은 위치와 조건을 사용해야 합니다.")
+    return True
+
+
 def registration_paths(root: Path, species: str, field: str) -> set[str]:
     """경로는 종과 실제 드롭 재료에서 도출한다. 기존 종과 다른 맵은 변경 대상에서 제외한다."""
     def data(name):
@@ -77,7 +106,7 @@ def registration_paths(root: Path, species: str, field: str) -> set[str]:
     if data(encounter)[SPECIES_ID] != species or not any(row[ENCOUNTER_ID] == species for row in data(spawn)):
         raise ValueError("조우와 필드 연결을 확인하세요.")
     paths = {SPECIES_INDEX, ENCOUNTER_INDEX, DROP_INDEX, MATERIAL_INDEX, SKILL_INDEX,
-             DISSECTION_POLICY, GUILD_PRICES, *ACHIEVEMENTS, spawn, encounter, drop,
+             DISSECTION_POLICY, GUILD_PRICES, *ACHIEVEMENTS, SPAWN_INDEX, spawn, encounter, drop,
              included(SPECIES_INDEX, MONSTERS, species, SPECIES_DIRECTORY)}
     for item in data(drop)[MATERIALS]:
         paths.add(included(MATERIAL_INDEX, MATERIALS, item[MATERIAL_ID], ENTRY_DIRECTORY))
@@ -105,6 +134,7 @@ def prepare_registration(files: dict[str, bytes], candidate: Path, species: str,
         **{name: ((INCLUDES, HUNT_GROUP), hunt_ids) for name in ACHIEVEMENTS},
     }
     changes = {}
+    split_spawn = False
     for path in (candidate / LEDGER_DIRECTORY).rglob(DOCUMENT_PATTERN):
         name = path.relative_to(candidate).as_posix()
         if path.is_symlink() or not path.resolve().is_relative_to(candidate.resolve()):
@@ -120,13 +150,17 @@ def prepare_registration(files: dict[str, bytes], candidate: Path, species: str,
             if name in groups:
                 validate_additions(original, data, *groups[name])
             elif name == f"{SPAWN_DIRECTORY}/{field}.yaml":
-                if data[:-1] != original or data[-1][ENCOUNTER_ID] != species:
-                    raise ValueError("기존 배치 변경")
+                split_spawn = validate_spawn_registration(original, data, species)
+            elif name == SPAWN_INDEX:
+                if type(data.get(VERSION)) is not int or data != original | {VERSION: original[VERSION] + 1}:
+                    raise ValueError("배치 색인은 버전만 한 단계 올릴 수 있습니다.")
             else:
                 raise ValueError("기존 개별 문서 변경")
         if approved.setdefault(name, identifier) != identifier:
             raise ValueError(f"기존 관리 ID 변경 {name}")
         changes[name] = body
+    if split_spawn != (SPAWN_INDEX in changes):
+        raise ValueError("기존 배치를 나눌 때만 배치 버전을 한 단계 올려야 합니다.")
     changes[APPROVAL_PATH] = (json.dumps(approved, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode()
     with TemporaryDirectory() as directory:
         root = Path(directory)

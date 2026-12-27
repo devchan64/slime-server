@@ -41,3 +41,22 @@ class EditorPackageTests(TestCase):
             archive = publish({"sample.yaml": b"sample"}, root)
             with self.assertRaisesRegex(ValueError, "편집 발행본"):
                 registration_package(root, root, dict(baseline=archive.stem, published=None))
+
+
+class SpawnSplitTests(TestCase):
+    def test_only_one_random_symbol_can_change_species(self):
+        from app.monster_registration import validate_spawn_registration
+
+        old = dict(id="group", encounterId="rabbit", disposition="PASSIVE",
+                   placement=dict(type="RANDOM", count=3, radius=4))
+        smaller = dict(old, placement=dict(old["placement"], count=2))
+        added = dict(old, id="new", encounterId="scarecrow", placement=dict(old["placement"], count=1))
+        self.assertFalse(validate_spawn_registration([old], [old, added], "scarecrow"))
+        self.assertTrue(validate_spawn_registration([old], [smaller, added], "scarecrow"))
+        for bad in [dict(added, disposition="AGGRESSIVE"), dict(added, id="group"),
+                    dict(added, placement=dict(added["placement"], count=True)),
+                    dict(added, placement=dict(added["placement"], radius=7))]:
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                validate_spawn_registration([old], [smaller, bad], "scarecrow")
+        with self.assertRaises(ValueError):
+            validate_spawn_registration([old], [dict(smaller, id="moved"), added], "scarecrow")

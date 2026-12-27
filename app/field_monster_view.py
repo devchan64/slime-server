@@ -14,7 +14,8 @@ NAME = "name"
 ENGLISH_NAME = "englishName"
 # 개체별 시트가 없는 클라이언트에서도 기본 외형으로 표시한다.
 BEAST = "beast"
-MONSTER_BASE_APPEARANCE = {spore_snail.SPECIES: BEAST}
+STRAW_SCARECROW = "straw-scarecrow"
+MONSTER_BASE_APPEARANCE = {spore_snail.SPECIES: BEAST, STRAW_SCARECROW: BEAST}
 
 
 def monster_sprite_fields(species: str | None) -> dict:

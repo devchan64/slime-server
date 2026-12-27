@@ -1,6 +1,6 @@
 """잠금 맵과 발행 대상 원장에서 기본 채널을 구성한다."""
 from app.domain import game_states
-from app.domain.spawn_count import roll_spawn_count, spawn_bounds
+from app.domain.spawn_count import COUNT, PLACEMENT, PLACEMENT_RANDOM, PLACEMENT_TYPE, roll_spawn_count, spawn_bounds
 from app.domain.battle_footprint import SIZE
 from app.domain.field_terrain import (
     MOVEMENT_VERSION, SPAWN_CELLS, TERRAIN, field_terrain_for_movement,
@@ -37,11 +37,7 @@ PARTY_POLICY = "party/eligibility.yaml"
 MAXIMUM_PARTY_MEMBERS = "maximumPartyMembers"
 FIELD_TILE_CODES = "field_tiles/codes.yaml"
 TOWER_TEXTURE = "ward-tower-v1"
-PLACEMENT = "placement"
-PLACEMENT_TYPE = "type"
-PLACEMENT_RANDOM = "RANDOM"
 POSITIONS = "positions"
-COUNT = "count"
 SPAWN_VERSION = "spawnVersion"
 ENCOUNTER_VERSION = "encounterCatalogVersion"
 ENCOUNTER_INDEX = "monster_encounters/index.yaml"

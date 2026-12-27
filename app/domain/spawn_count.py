@@ -2,6 +2,10 @@
 
 from random import Random, randint
 
+PLACEMENT = "placement"
+PLACEMENT_TYPE = "type"
+PLACEMENT_RANDOM = "RANDOM"
+COUNT = "count"
 ENEMY_COUNT = "enemyCount"
 MIN_ENEMY_COUNT = "minEnemyCount"
 MAX_ENEMY_COUNT = "maxEnemyCount"
