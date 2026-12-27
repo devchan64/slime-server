@@ -467,6 +467,8 @@ docker compose -f compose.postgres.yaml -f compose.fields.yaml up --build -d
 
 #### 전투 이동과 지형 비용
 
+`GET /v1/game/equipment`의 목록과 장착 슬롯에는 제작 레벨과 성능 버전이 확인된 장비에만 `"itemLevel": 2, "performanceVersion": 1`처럼 두 필드가 함께 표시된다. 수령 시 장비에 저장하며, 이전 장비는 일치하는 수령 완료 계약에서 확인한다. 기록이 없는 시작 장비 등에는 레벨을 붙이지 않는다.
+
 `python -m app.game_ledger`와 발행 검사는 행동력 원장의 공격·방어 비용과 AP당 무게가 양의 정수인지 확인한다. 장비 무게는 중복 장비를 한 번만 합산한 뒤 내림한다. `scope`와 `rounding`을 지정하면 각각 `equipped_unique_instances`와 `floor_total_weight`만 허용한다. 이월 여부에는 불리언을 사용한다.
 
 행동력 원장의 `apPerAttributePoint`는 신체·영성 합계 1점당 AP 증가량이다. 소수점까지 합산해 계수를 곱한 뒤 내림하고 장비 감점을 뺀 뒤 `minimumEffectiveAp`를 하한으로 적용한다. 두 값은 0 이상의 정수이며 생략하면 각각 1과 0이다.

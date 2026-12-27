@@ -6,22 +6,49 @@ from app import rule_codes
 from app.application.sessions import lock_roster
 from app.channel_jobs import database_time
 from app.postgres_game_documents import permit_summary
-from app.postgres_game_inventory import bag, display, owned
+from app.postgres_game_inventory import CRAFT_RESULT, INSTANCE_ID, bag, catalog, display, owned
+from app.postgres_game_tactics import equipment_ap_summary
 from app.rule_errors import require
+from app.production_catalog import PRODUCTION_RESULT
+
+
+# 이전에 수령한 장비는 원래 제작 계약과 개체가 모두 일치할 때만 레벨을 보완한다.
+EQUIPMENT_SELECT = f"""
+    SELECT item.*, craft.quote->'{PRODUCTION_RESULT}' AS {CRAFT_RESULT}
+    FROM game.equipment_instances AS item
+    LEFT JOIN game.equipment_craft_contracts AS craft
+      ON craft.id = item.origin_contract_id AND craft.instance_id = item.id
+      AND craft.owner_player_id = item.owner_player_id AND craft.definition_id = item.definition_id
+      AND craft.claimed_at IS NOT NULL
+    WHERE item.owner_player_id=%s AND item.retired_at IS NULL
+"""
+EQUIPMENT_PAGE = EQUIPMENT_SELECT + " AND item.id>%s ORDER BY item.id LIMIT 51"
+EQUIPPED_ITEMS = EQUIPMENT_SELECT + " AND item.equipped_slot IS NOT NULL"
+SLOT = "slot"
+EQUIPPED_SLOT = "equippedSlot"
+
+
+def loadout_previews(data: dict, slots: dict, items: list[dict]) -> dict:
+    """현재 페이지의 후보를 전체 장착 목록에 하나씩 교체해 본다. 원본 슬롯은 유지한다."""
+    rules = catalog()
+    equip = {}
+    for item in items:
+        if item[EQUIPPED_SLOT] is None:
+            replaced = {**slots, item[SLOT]: item}
+            equip[item[INSTANCE_ID]] = equipment_ap_summary(data, replaced, rules)
+    unequip = {}
+    for slot in slots:
+        remaining = slots.copy()
+        del remaining[slot]
+        unequip[slot] = equipment_ap_summary(data, remaining, rules)
+    return dict(actionPoints=equipment_ap_summary(data, slots, rules),
+                equipActionPoints=equip, unequipActionPoints=unequip)
 
 
 def equipment(db, token, after, includeRefining):
     _, player, _ = lock_roster(db, token)
-    rows = db.execute(
-        """SELECT * FROM game.equipment_instances WHERE owner_player_id=%s
-        AND retired_at IS NULL AND id>%s ORDER BY id LIMIT 51""",
-        (player["id"], str(after) if after else ""),
-    ).fetchall()
-    slots = db.execute(
-        """SELECT * FROM game.equipment_instances WHERE owner_player_id=%s
-        AND retired_at IS NULL AND equipped_slot IS NOT NULL""",
-        (player["id"],),
-    )
+    rows = db.execute(EQUIPMENT_PAGE, (player["id"], str(after) if after else "")).fetchall()
+    slots = db.execute(EQUIPPED_ITEMS, (player["id"],))
     weight = db.execute(
         """SELECT coalesce(sum((definition_snapshot->>'weightG')::bigint),0) AS total
                           FROM game.equipment_instances WHERE owner_player_id=%s AND retired_at IS NULL""",
@@ -34,9 +61,12 @@ def equipment(db, token, after, includeRefining):
     summary = bag(player["data"], includeRefining)
     summary["knownWeightG"] += weight
     summary["unknownWeightQuantity"] += len(permits["records"])
+    items = [display(r) for r in rows[:50]]
+    equipped = {r["equipped_slot"]: display(r) for r in slots}
     return {
-        "items": [display(r) for r in rows[:50]],
-        "slots": {r["equipped_slot"]: display(r) for r in slots},
+        **loadout_previews(player["data"], equipped, items),
+        "items": items,
+        "slots": equipped,
         "nextCursor": rows[49]["id"] if len(rows) > 50 else None,
         "serverTime": now,
         "travelerPermitSummary": permits,

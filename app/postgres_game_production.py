@@ -1,5 +1,6 @@
 """도시 공방의 품질 계산, 부족 재료 견적, 배치 소비와 생산 이력."""
 from app.production_catalog import (
+    PRODUCTION_RESULT, PRODUCT_ID, USAGE,
     policies as policies,
     recipes as recipes,
 )
@@ -20,10 +21,7 @@ BATCH_ID = "batchId"
 BATCHES = "productionBatches"
 BATCH_SOURCE = "production_batch"
 SOURCE = "source"
-PRODUCTION_RESULT = "productionResult"
-PRODUCT_ID = "productId"
 MATERIAL = "material"
-USAGE = "usage"
 QUANTITY = "quantity"
 QUALITY = "quality"
 ALLOWED_MATERIALS = "allowedMaterialIds"

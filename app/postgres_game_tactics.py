@@ -44,6 +44,7 @@ from app.domain.player_precision import (
 )
 
 
+EFFECTIVE_MAX_AP = "effectiveMaxAp"
 LEGACY_WEIGHTS = "legacyWeights"
 AUTOMATIC_PATTERN_RULE_LIMIT = 10
 ALWAYS = "ALWAYS"
@@ -134,23 +135,39 @@ def _equipped_weight_grams(slots: dict, rules: dict) -> int:
     return sum(weights.values())
 
 
+def _spirit_hundredths(data: dict) -> int:
+    if SPIRIT_ATTRIBUTE not in data[ATTRIBUTES]:
+        return ATTRIBUTE_POINT_FRACTION_SCALE
+    return read_attribute_hundredths(data, SPIRIT_ATTRIBUTE)
+
+
+def equipment_ap_summary(data: dict, slots: dict, rules: dict) -> dict:
+    """전투와 장착 미리보기에서 동일한 중량 감점과 최소 AP를 적용한다."""
+    spirit = _spirit_hundredths(data)
+    skills = data.get(SKILLS, {})
+    ap_rules = rules[ACTION_POINTS]
+    weight = _equipped_weight_grams(slots, rules)
+    parameters = dict(
+        attribute_units=read_attribute_hundredths(data, BODY) + spirit,
+        base_ap=1 + skills.get(PHYSICAL_ACTIVITY, 0),
+        units_per_point=ATTRIBUTE_POINT_FRACTION_SCALE,
+        grams_per_ap=ap_rules[GRAMS_PER_AP],
+        gain_per_point=ap_rules.get(AP_PER_ATTRIBUTE_POINT, 1),
+    )
+    base = maximum_ap(weight_grams=0, **parameters)
+    minimum = ap_rules.get(MINIMUM_EFFECTIVE_AP, 0)
+    effective = maximum_ap(weight_grams=weight, minimum_ap=minimum, **parameters)
+    return dict(policyVersion=1, totalWeightG=weight, baseMaxAp=base,
+                penaltyAp=weight // ap_rules[GRAMS_PER_AP], effectiveMaxAp=effective,
+                minimumEffectiveAp=minimum)
+
+
 def capture_tactics(unit: dict, data: dict) -> None:
     """전투 시작 시점의 AP와 스킬을 유닛에 고정한다. 영성이 없는 기록은 1점으로 본다."""
     rules = catalog()
-    spirit = ATTRIBUTE_POINT_FRACTION_SCALE
-    if SPIRIT_ATTRIBUTE in data[ATTRIBUTES]:
-        spirit = read_attribute_hundredths(data, SPIRIT_ATTRIBUTE)
+    spirit = _spirit_hundredths(data)
     skills = data.get(SKILLS, {})
-    ap_rules = rules[ACTION_POINTS]
-    maximum = maximum_ap(
-        read_attribute_hundredths(data, BODY) + spirit,
-        base_ap=1 + skills.get(PHYSICAL_ACTIVITY, 0),
-        units_per_point=ATTRIBUTE_POINT_FRACTION_SCALE,
-        weight_grams=_equipped_weight_grams(unit[EQUIPMENT][SLOTS], rules),
-        grams_per_ap=ap_rules[GRAMS_PER_AP],
-        gain_per_point=ap_rules.get(AP_PER_ATTRIBUTE_POINT, 1),
-        minimum_ap=ap_rules.get(MINIMUM_EFFECTIVE_AP, 0),
-    )
+    maximum = equipment_ap_summary(data, unit[EQUIPMENT][SLOTS], rules)[EFFECTIVE_MAX_AP]
     loadout = data.get("battleSkillLoadout", [])
     actions = {
         key: deepcopy(action)

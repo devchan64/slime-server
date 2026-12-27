@@ -2,6 +2,7 @@
 from app.item_catalog import (
     catalog as catalog,
 )
+from app.production_catalog import crafted_equipment_level, equipment_level_fields
 from app.stock import debit as debit
 from app.combat_stats import DURABILITY, LOADOUT, SLOTS
 from app.domain.battle_stats import BODY, MAIN_HAND as MAIN_HAND, WEAR_LOSS, WEAR_POLICY, roll_weapon_wear
@@ -28,6 +29,7 @@ WEIGHT_GRAMS = "weightG"
 DEFINITION_ID = "definitionId"
 DEFINITION_VERSION = "definitionVersion"
 WORN_EVENT = "WORN"
+CRAFT_RESULT = "craft_result"
 ROW_ID = "id"
 ROW_VERSION = "state_version"
 ROW_DURABILITY = "current_durability"
@@ -184,8 +186,12 @@ def entry(row):
 
 def display(row):
     spec = row["definition_snapshot"]
+    level = equipment_level_fields(spec)
+    if not level:
+        level = crafted_equipment_level(row.get(CRAFT_RESULT), row["definition_id"])
     return dict(
         entry(row),
+        **level,
         name=spec["name"],
         slot=spec["slot"],
         equippedSlot=row["equipped_slot"],

@@ -18,6 +18,7 @@ from psycopg.types.json import Jsonb
 
 from app.postgres_game_inventory import change, debit, history, owned
 from app.rule_errors import require
+from app.production_catalog import PRODUCTION_RESULT, crafted_equipment_level
 
 from app.workshop_quotes import FACILITY as FACILITY, FORMAT_KEY as FORMAT_KEY
 ORDER = "order"
@@ -181,7 +182,8 @@ def claim(db, player, kind, cid, now, facility=FACILITY):
     require(now >= row["ready_at"], rule_codes.NOT_READY, "수령 가능한 계약이 아닙니다.")
     result = {"contractId": cid, "kind": kind}
     if kind == CRAFT:
-        spec = q["definition"]
+        level = crafted_equipment_level(q.get(PRODUCTION_RESULT), row["definition_id"])
+        spec = {**q["definition"], **level}
         iid = str(uuid4())
         item = db.execute(
             """INSERT INTO game.equipment_instances(id,owner_player_id,definition_id,definition_version,
@@ -225,7 +227,7 @@ def claim(db, player, kind, cid, now, facility=FACILITY):
             max_durability=q["after"],
         )
         result.update(instanceId=item["id"])
-    elif facility != FACILITY and "productionResult" in q:
+    elif facility != FACILITY and PRODUCTION_RESULT in q:
         from app.postgres_game_production import deliver
         deliver(data, cid, q)
         result.update(itemId=q["outputId"], quantity=q["quantity"], batchId=cid)
