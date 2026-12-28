@@ -11879,7 +11879,7 @@
               {
                 "ko": "출구 경비",
                 "en": "Guard",
-                "battleActor": "pursuer",
+                "battleActor": "guard",
                 "combatStats": {
                   "hp": 56,
                   "attack": 15,
@@ -12427,7 +12427,7 @@
               {
                 "ko": "감시대",
                 "en": "Guard",
-                "battleActor": "pursuer",
+                "battleActor": "guard",
                 "combatStats": {
                   "hp": 58,
                   "attack": 15,
@@ -12437,7 +12437,7 @@
               {
                 "ko": "경계조",
                 "en": "Guard",
-                "battleActor": "pursuer",
+                "battleActor": "guard",
                 "combatStats": {
                   "hp": 58,
                   "attack": 15,
@@ -13057,7 +13057,7 @@
               {
                 "ko": "감시자",
                 "en": "Guard",
-                "battleActor": "pursuer",
+                "battleActor": "guard",
                 "combatStats": {
                   "hp": 60,
                   "attack": 15,
@@ -13083,7 +13083,7 @@
               {
                 "ko": "감시자",
                 "en": "Guard",
-                "battleActor": "pursuer",
+                "battleActor": "guard",
                 "combatStats": {
                   "hp": 60,
                   "attack": 15,
@@ -15038,7 +15038,7 @@
               {
                 "ko": "경비",
                 "en": "Guard",
-                "battleActor": "pursuer",
+                "battleActor": "guard",
                 "combatStats": {
                   "hp": 64,
                   "attack": 16,
@@ -15694,7 +15694,7 @@
               {
                 "ko": "경비",
                 "en": "Guard",
-                "battleActor": "pursuer",
+                "battleActor": "guard",
                 "combatStats": {
                   "hp": 64,
                   "attack": 17,
@@ -15704,7 +15704,7 @@
               {
                 "ko": "감시자",
                 "en": "Guard",
-                "battleActor": "pursuer",
+                "battleActor": "guard",
                 "combatStats": {
                   "hp": 64,
                   "attack": 17,
@@ -16004,7 +16004,7 @@
               {
                 "ko": "감시대",
                 "en": "Guard",
-                "battleActor": "pursuer",
+                "battleActor": "guard",
                 "combatStats": {
                   "hp": 66,
                   "attack": 17,
@@ -16014,7 +16014,7 @@
               {
                 "ko": "경계조",
                 "en": "Guard",
-                "battleActor": "pursuer",
+                "battleActor": "guard",
                 "combatStats": {
                   "hp": 66,
                   "attack": 17,
@@ -16743,7 +16743,7 @@
               {
                 "ko": "경비",
                 "en": "Guard",
-                "battleActor": "pursuer",
+                "battleActor": "guard",
                 "combatStats": {
                   "hp": 66,
                   "attack": 17,
@@ -17682,7 +17682,7 @@
               {
                 "ko": "작업대 경비",
                 "en": "Guard",
-                "battleActor": "pursuer",
+                "battleActor": "guard",
                 "combatStats": {
                   "hp": 68,
                   "attack": 17,
@@ -17988,7 +17988,7 @@
               {
                 "ko": "문 앞 호위조 선봉",
                 "en": "Guard Vanguard",
-                "battleActor": "pursuer",
+                "battleActor": "guard",
                 "combatStats": {
                   "hp": 42,
                   "attack": 17,
@@ -17998,7 +17998,7 @@
               {
                 "ko": "문 앞 호위조 후위",
                 "en": "Guard Rearguard",
-                "battleActor": "pursuer",
+                "battleActor": "guard",
                 "combatStats": {
                   "hp": 36,
                   "attack": 16,
@@ -134092,7 +134092,7 @@
     },
     "cs-garam-ep02-art-013-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-013-main.webp",
-      "sha256": "cb10f4a3b5b7ac002adc9847a13ab7b028b97ff4cc76f6a94a560982228f705c"
+      "sha256": "acd59f86c594f094ddb372a98af5192359fc26129ef84fc3f37a5aa9dabff476"
     },
     "cs-garam-ep02-art-012-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-012-main.webp",
@@ -134184,7 +134184,7 @@
     },
     "cs-garam-ep02-art-039-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-039-main.webp",
-      "sha256": "1782f642713d70070a85e9d05fee5932a9431005d808c614dae488c156e10bcb"
+      "sha256": "53b2a1c2a06c6819bff2cf632a027a2e656b554236363e5b120e7619fd464fde"
     },
     "cs-garam-ep02-art-040-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-040-main.webp",
@@ -134224,7 +134224,7 @@
     },
     "cs-garam-ep02-art-049-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-049-main.webp",
-      "sha256": "3da78097cc4cd09cbbb6d536227aba5baad5030171bec9a863d2dc98ab0a1aef"
+      "sha256": "d0c9f3c7cbcf1d1f2abf19a50f7dcff575ab380eb69a1e46614c2a6fc99c1ac1"
     },
     "cs-garam-ep02-art-050-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-050-main.webp",
@@ -134232,7 +134232,7 @@
     },
     "cs-garam-ep02-art-051-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-051-main.webp",
-      "sha256": "feccc1d920e1befeff640739657e7a0006af7c8af401c1afaf43a3910fd3dcdf"
+      "sha256": "d59bf415e445ee81ad542332cbdd9db2bcbe1b8512d199c0075badb58e87dafb"
     },
     "cs-garam-ep02-art-052-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-052-main.webp",
@@ -134252,7 +134252,7 @@
     },
     "cs-garam-ep02-art-056-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-056-main.webp",
-      "sha256": "19e8af0a54f2b0705c69d4f130c500e901be4f842d09c4476455936075f3a18a"
+      "sha256": "c538cb0d917789c4d96cceb0880800802dd96d5ac78b1c80b0a6525d0b6597b3"
     },
     "cs-garam-ep02-art-057-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-057-main.webp",
@@ -134292,7 +134292,7 @@
     },
     "cs-garam-ep02-art-067-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-067-main.webp",
-      "sha256": "a1832517ccb7d1225c9cd1bbfc3ec0f4ed43847bb77941b64cb9481bd1ebaef7"
+      "sha256": "2c2978feeb1fecc495df13e8acfd94829610e1b51c86c0953b38cb2101ab0002"
     },
     "cs-garam-ep02-art-068-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-068-main.webp",
@@ -134300,7 +134300,7 @@
     },
     "cs-garam-ep02-art-070-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-070-main.webp",
-      "sha256": "e11c2659b63ae563ae26466d42877badbe07df13e570913c26f4405e3f0a4ba1"
+      "sha256": "0f4a6d339072ee376b738bab262427e88950f3a494cd1dee6e967a00d5ef29d8"
     },
     "cs-garam-ep02-art-071-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-071-main.webp",
@@ -134376,7 +134376,7 @@
     },
     "cs-garam-ep02-art-088-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-088-main.webp",
-      "sha256": "040cc078c2bbb52a4678427d34f1749ebf76ad9868739deab2a5aa792088b4a7"
+      "sha256": "b66f07425e4345a67cb0bdcdb18f64e903b52bac41777a438a2eef70d0b501c7"
     },
     "cs-garam-ep02-art-089-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-089-main.webp",
@@ -134392,7 +134392,7 @@
     },
     "cs-garam-ep02-art-092-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-092-main.webp",
-      "sha256": "a7413a11e2341c1223a5b12e91db4208a502438a771cc0de2abc351c9e3d209e"
+      "sha256": "9d3351ea5708202683b21571b41da2c8f434849b3a55eaa4e3ce27d6f80b0a92"
     },
     "cs-garam-ep02-art-093-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-093-main.webp",
@@ -134400,7 +134400,7 @@
     },
     "cs-garam-ep02-art-094-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-094-main.webp",
-      "sha256": "e320c2d7d6d4108f5e0061bab98edc33e22c9e44178174af8ca74e381e22c167"
+      "sha256": "0263a3927b93609a93bb5758fdb9e2bba2e0e5aa37c59655a4d4f5a7b4fcf55e"
     },
     "cs-garam-ep02-art-096-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-096-main.webp",
@@ -134420,7 +134420,7 @@
     },
     "cs-garam-ep02-art-101-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-101-main.webp",
-      "sha256": "483eff48e59b5e600c2cf16eb2f8d498a4a7254b730d04e22df064dd54b6d483"
+      "sha256": "e5b6ddafe4a1dbaa0b93a57de54f4261197b00328fd2a64baeffa1ab5b29600f"
     },
     "cs-garam-ep02-art-102-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-102-main.webp",
@@ -134452,15 +134452,15 @@
     },
     "cs-garam-ep02-art-108-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-108-main.webp",
-      "sha256": "7d41fb0a5cd05f5218d93351065dbe60c671fa15441dbbc2c892154d10e809a2"
+      "sha256": "c065796f5692c6d87e2db25f9eade16e5e7e3d8ecb2a33fa67be7311379f3844"
     },
     "cs-garam-ep02-art-110-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-110-main.webp",
-      "sha256": "4a79e03697b8da64f4107ec2000c64bce26606848507b39171006aeae447c7d5"
+      "sha256": "2ef178280433b12a479d8e64e5b00e0954f7d13f1e6e121992299303507f5848"
     },
     "cs-garam-ep02-art-111-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-111-main.webp",
-      "sha256": "521c05b623ee2fc4e24ae5e4cfa3de57c2282c18197338dd8a419a776b11c155"
+      "sha256": "0b92b42e3a88f34122673da3b23972d34330f99b9ce9c7ad357d38dc8de95665"
     },
     "cs-garam-ep02-art-112-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-112-main.webp",
@@ -134472,11 +134472,11 @@
     },
     "cs-garam-ep02-art-114-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-114-main.webp",
-      "sha256": "c09d40809fe8b99da622e6158a80f208ec47b0125ae5c37f47a2dbcd5b65ead0"
+      "sha256": "d85b71c5bbbddc82256044b9eca2af18fc94e21b86a3da53cf3b21dd9fe1ef86"
     },
     "cs-garam-ep02-art-115-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-115-main.webp",
-      "sha256": "c145a72a9c7656c3bed79d56cabbb4719363cd969f4326a9a7a8c92c6ad1d654"
+      "sha256": "a23b4c8fc123cce3f5675434456d0bf0a5799fbe49cb933affa67cba13d21934"
     },
     "cs-garam-ep02-art-116-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-116-main.webp",
@@ -134540,7 +134540,7 @@
     },
     "cs-garam-ep02-art-134-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-134-main.webp",
-      "sha256": "be6f5cee466587fb308f48e921e0dbc0ca50d2cc2783791541e2687d039ee3eb"
+      "sha256": "a35a314625c440b0a7482033a57a9030db7e1c29d6822662cc309bda82d51175"
     },
     "cs-garam-ep02-art-135-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-135-main.webp",
@@ -134556,7 +134556,7 @@
     },
     "cs-garam-ep02-art-140-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-140-main.webp",
-      "sha256": "6913762b1be3a3a989c49352ab9082f48d7486964c793c5afd84380bcd98e2eb"
+      "sha256": "f92af04b40e587d1ba6379f200897d86b4c5f8388541cb90a70fb343ef27467a"
     },
     "cs-garam-ep02-art-141-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-141-main.webp",
@@ -134688,7 +134688,7 @@
     },
     "cs-garam-ep02-art-178-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-178-main.webp",
-      "sha256": "b3c5be0c072c44427b4d4ec328a83fd261515ca0f6c29d5c5453b02681a363bf"
+      "sha256": "1087386235fc33de10f3ad499af4169de558e7753070d7e202e708ff7d853eec"
     },
     "cs-garam-ep02-art-179-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-179-main.webp",
@@ -134756,7 +134756,7 @@
     },
     "cs-garam-ep02-art-194-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-194-main.webp",
-      "sha256": "e85c58aa3996b4f3db48ef0a5a61276db3457faf85f00c022a194731e5613911"
+      "sha256": "cd4289f5c06c2c3b1ace97fb3ec8e6607b9e870bb56399655631aee6a8087cc2"
     },
     "cs-garam-ep02-art-195-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-195-main.webp",
@@ -134824,7 +134824,7 @@
     },
     "cs-garam-ep02-art-211-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-211-main.webp",
-      "sha256": "e5bf202d8ea202a23a7f05a6fa52880eff898f5f5c291f7eccf40a73c80ac4cf"
+      "sha256": "25f68850ada2794eb433288cde69c0cec59a2891743d9d3a4beed526c13a156e"
     },
     "cs-garam-ep02-art-212-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-212-main.webp",
@@ -134836,15 +134836,15 @@
     },
     "cs-garam-ep02-art-214-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-214-main.webp",
-      "sha256": "c4c003eb6bcbe2c4acd2bfd4c2c305cfb78148620edfa0775617bd9a773a62dd"
+      "sha256": "fe339be83a5f5cb9cbc7328351416b02371a1370a7be36b34a177bf1ed1bc85f"
     },
     "cs-garam-ep02-art-215-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-215-main.webp",
-      "sha256": "a89b84225a339ca727e324ed8c3bc3045289b73cfd78bc4fb8ee29ccac625480"
+      "sha256": "c3b5d8ece5af0369f44d3aa379125a90763472222226b532344f3626d507e0cb"
     },
     "cs-garam-ep02-art-217-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-217-main.webp",
-      "sha256": "a1f25e27f53931b1f0981d822825bf22d758f2a81ce0c74a34f3c5c8e2abec74"
+      "sha256": "a4144eed9e474dd83c52931e93978eece76c3060948e65f61510b43b36fd2c57"
     },
     "cs-garam-ep02-art-218-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-218-main.webp",
