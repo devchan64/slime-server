@@ -61,6 +61,8 @@ def grant_game_roles(db, api, worker):
             "SELECT, DELETE ON game.battle_preparation_deadlines",
         )),
         (worker, (
+            # 자동전투 이벤트에도 도착 보상 상태를 표시한다. 지급과 변경은 API가 담당한다.
+            "SELECT(player_id,story_id,scene_id,beat_index,amount_p,status,budget_id) ON game.story_reward_payments",
             "SELECT(id,expires_at), DELETE ON game.direct_messages",
             "SELECT(sender_id,request_id,expires_at), DELETE ON game.direct_message_requests",
             "SELECT(id,status,expires_at), UPDATE(status,attachments) ON game.system_parcels",
