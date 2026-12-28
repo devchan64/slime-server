@@ -1,0 +1,44 @@
+managementId: config.monster-spawns.maps.white-ledge
+data:
+- id: white-ledge-rabbit
+  kind: passive
+  encounterId: rabbit
+  disposition: PASSIVE
+  aggroRange: 2
+  placement:
+    type: FIXED
+    positions:
+    - column: 11
+      row: 14
+    - column: 20
+      row: 20
+    - column: 6
+      row: 18
+    - column: 27
+      row: 12
+    - column: 20
+      row: 4
+    - column: 29
+      row: 20
+  respawnSeconds: 90
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 2
+- id: white-ledge-fox
+  kind: aggro
+  encounterId: fox
+  disposition: AGGRESSIVE
+  aggroRange: 2
+  placement:
+    type: FIXED
+    positions:
+    - column: 12
+      row: 22
+    - column: 12
+      row: 6
+  respawnSeconds: 90
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 2

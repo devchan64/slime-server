@@ -1,0 +1,14 @@
+managementId: config.monsters.species.reed-weasel
+data:
+  name: 물빗족제비
+  englishName: Reed Weasel
+  hp: 18
+  defense: 1
+  body: 2
+  supportLevel: 0
+  attackPercent: 38
+  speed: 7
+  move: 3
+  range:
+  - 1
+  - 1

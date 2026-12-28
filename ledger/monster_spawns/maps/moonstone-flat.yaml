@@ -1,0 +1,42 @@
+managementId: config.monster-spawns.maps.moonstone-flat
+data:
+- id: moonstone-flat-stone-ear-vole
+  kind: passive
+  encounterId: stone-ear-vole
+  disposition: PASSIVE
+  aggroRange: 2
+  placement:
+    type: FIXED
+    positions:
+    - column: 16
+      row: 21
+    - column: 21
+      row: 12
+    - column: 12
+      row: 9
+    - column: 8
+      row: 20
+  respawnSeconds: 90
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 2
+- id: moonstone-flat-crawler
+  kind: passive
+  encounterId: crawler
+  disposition: PASSIVE
+  aggroRange: 2
+  placement:
+    type: FIXED
+    positions:
+    - column: 24
+      row: 20
+    - column: 15
+      row: 29
+    - column: 20
+      row: 4
+  respawnSeconds: 90
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 2

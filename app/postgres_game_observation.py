@@ -24,7 +24,8 @@ from slime_engine.field_encounter import (
     scouting_chance, scouting_range, within_field_range,
 )
 from app.domain.battle_footprint import POSITION
-from app.domain.spawn_count import ENEMY_COUNT, spawned_enemy_count
+from app.domain.spawn_count import ENEMY_COUNT
+from app.story_first_hunt import encounter_count
 from app.domain.field_encounter import FIELD_SLOTS, INSTANCE_ID, STATE, find_monster
 from app.domain.field_points import BALANCE
 from app.domain.player import DATA, VERSION
@@ -194,7 +195,7 @@ def combat_points(data):
     steps = sum(data["attributes"][key] - bases.get(key, 1) for key in risk["attributeIds"])
     learned = data.get("skillGrowthBaselines", {})
     return cumulative(steps) + sum(cumulative(data["skills"].get(k, 0) - learned.get(k, initial[k]))
-                                   for k in risk["skillIds"])
+                                   for k in risk["skillIds"] if k in data["skills"])
 
 
 def enemy_points(encounter):
@@ -270,7 +271,7 @@ def scout(db, player, world, fields, field, mid, now):
                   expiresAt=now + policy[VALID_SECONDS], fpCost=policy[FP_COST])
     if success:
         template = field[FIELD_SLOTS][mid][ENCOUNTER]
-        encounter = template | {ENEMY_COUNT: spawned_enemy_count(monster, template)}
+        encounter = template | {ENEMY_COUNT: encounter_count(data, field[MAP_NAME], monster, template)}
         band = count_band(encounter[ENEMY_COUNT], policy[COUNT_MINIMUMS])
         result[COUNT_BAND] = dict(minimumCount=band.minimum, maximumCount=band.maximum)
         result.update(riskGrade=grade(participants(db, player, world, fields, field, now), encounter),

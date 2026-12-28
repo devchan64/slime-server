@@ -15,15 +15,11 @@
     "intellect": 1,
     "spirit": 1
   },
-  "cp": 10,
+  "cp": 0,
   "sp": 0,
   "skills": {
     "physical_activity": 1,
-    "literacy": 1,
-    "speaking": 1,
-    "longsword_technique": 1
+    "literacy": 1
   },
-  "battleSkillLoadout": [
-    "longsword_technique"
-  ]
+  "battleSkillLoadout": []
 }

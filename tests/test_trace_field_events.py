@@ -1,0 +1,55 @@
+from itertools import product
+from types import SimpleNamespace
+from unittest import TestCase, skipUnless
+from unittest.mock import Mock, patch
+
+from app import trace_story as story
+from app.domain import story_regions
+from app.rule_errors import RuleError
+
+
+class TraceEvents(TestCase):
+    def test_water_gate_only_closes_for_current_character(self):
+        data = dict(characterStoryId="trace", traceProgress=dict(scene="52.01"))
+        node = dict(id="reed-knee", connections=[dict(target=k) for k in ("waterknot", "rope-bank", "white-ledge")])
+        visible = story_regions.visible_map(data, node)
+        self.assertEqual([g["target"] for g in visible["connections"]], ["rope-bank", "white-ledge"])
+        self.assertTrue(story_regions.closed_water_gate(data, "waterknot", "reed-knee"))
+        data["traceProgress"]["scene"] = "53.01"
+        self.assertEqual(len(story_regions.visible_map(data, node)["connections"]), 3)
+
+    @skipUnless(story.enabled(), "비공개 트레이스 실행본 필요")
+    def test_all_routes(self):
+        scenes = story.release()
+        options = [list(s["options"]) for s in scenes.values() if "options" in s]
+        covered, endings = set(), set()
+        for route in product(*options):
+            data = dict(characterStoryId="trace", skills={}, traceProgress={})
+            for _ in range(len(scenes)):
+                step = story.view(data)
+                key = step["sceneId"]
+                if step["status"] == "COMPLETED":
+                    endings.add(key)
+                    break
+                covered.add(key)
+                event = scenes[key]["fieldEvent"]
+                field = dict(name=event["mapId"])
+                data.update(lastMapId=field["name"], position=event.get("position", {}))
+                body = SimpleNamespace(stepRequestId=step["requestId"], action="CONTINUE")
+                if event.get("kind"):
+                    with self.assertRaises(RuleError):
+                        story.act(data, body, 0, field=field)
+                if event.get("kind") == "battle":
+                    battle = dict(id=key, storySceneId=key, storyRequest=body.stepRequestId)
+                    data.update(battleId=key)
+                    story.finish_encounter(data, battle, "WIN")
+                    step = story.view(data)
+                    body.stepRequestId = step["requestId"]
+                body.action = step["action"] or next(o["id"] for o in step["options"] if o["id"][6:] in route)
+                with patch.object(story, "grant_card"):
+                    story.act(data, body, 0, field=field, db=Mock(), player=dict(id="p"))
+            else:
+                self.fail("경로 순환")
+            self.assertEqual(data["traceProgress"].get("trapState"), "handover" if "07.01" in route else None)
+        self.assertEqual(covered, set(scenes))
+        self.assertEqual(endings, story.ENDPOINTS)

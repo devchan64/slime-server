@@ -26,7 +26,7 @@ from app.combat_stats import (
     DURABILITY, LONGSWORD_TECHNIQUE, PHYSICAL_ACTIVITY, SLOTS, player_stats as player_stats,
 )
 from app import hunt_drops, rule_codes
-from app.domain import battle_priorities, game_states, spore_snail
+from app.domain import battle_priorities, game_states, habitat_skills, spore_snail
 
 from app import escort_ai, story_companions as companions
 from app.postgres_game_battle_view import add_client_fields
@@ -38,7 +38,7 @@ import secrets
 from string import hexdigits
 from uuid import uuid4
 
-from app.battle_damage import DAMAGE_RANDOM, initialize_damage_random, roll_attack_damage
+from app.battle_damage import DAMAGE_RANDOM, initialize_damage_random, physical_damage, roll_attack_damage
 from app.map_asset_source import open_verified_map_read_snapshot, read_verified_map_source_document
 from app.postgres_game_inventory import catalog
 from app.postgres_game_monsters import equip_monster, decide
@@ -49,6 +49,7 @@ from app.postgres_game_tactics import (
 )
 from app.postgres_game_world import BATTLEFIELD_PATH, field_visuals
 from app.domain.spawn_count import spawned_enemy_count
+from app import story_first_hunt
 from slime_engine.field_spawn import in_safe_zone
 from app.domain.vitality import SPAWN
 from app.rule_errors import RuleError, require
@@ -61,6 +62,8 @@ from slime_engine.health import damage_loss
 from app.terrain_costs import BATTLE_COSTS
 from app.domain.health_precision import display_health_ceiling, read_health_hundredths, write_health_hundredths
 
+HIT_OUTCOME = "hit"
+MISS_OUTCOME = "miss"
 COMBAT_SKILL_POLICY = "combatSkillPolicy"
 UNARMED_ATTACK = "unarmedAttack"
 LEARNED_SKILLS = "learnedSkills"
@@ -88,6 +91,9 @@ ENGAGED_STATE = "ENGAGED"
 ENEMY_SIDE = game_states.ENEMY_SIDE
 ALLY_SIDE = game_states.ALLY_SIDE
 STORY_PREFIX = "story:"
+
+
+FIELD_NAME = "name"
 
 
 def valid_random(state):
@@ -154,7 +160,7 @@ def compatible_battle(db, player, world, battle, field=None, *, worker=False):
                 or battle["participants"] != [player["id"]] or battle["units"][0]["id"] != player["id"]
                 or type(battle["version"]) is not int or not 0 <= battle["version"] < player["head"]
                 or type(battle[TURN_ID]) is not int or battle[TURN_ID] < 1
-                or not battle["mapId"] or (field is not None and field["name"] != battle["mapId"])
+                or not battle["mapId"] or (field is not None and field[FIELD_NAME] != battle["mapId"])
                 or not valid_random(battle[DAMAGE_RANDOM]) or battle["equipmentWearPolicy"] != catalog()["wear"]):
             return None
         if not isinstance(battle["startedAt"], (int, float)) or battle.get(ACTOR_INDEX, 0) != 0:
@@ -203,7 +209,7 @@ def arena(field, identifier, *, fixed=False):
         if fixed:
             properties = read_verified_map_source_document(DISPLAY_PROPERTIES)["data"]
             visuals = field_visuals({}, raw, properties)
-            visuals.update(name=raw.get("name", identifier), sourceMapId=field["name"], selection=FIXED_SELECTION)
+            visuals.update(name=raw.get("name", identifier), sourceMapId=field[FIELD_NAME], selection=FIXED_SELECTION)
     try:
         terrain = surface(raw, table=field[BATTLE_COSTS]) if BATTLE_COSTS in field else surface(raw)
     except ElevationGridError as error:
@@ -235,7 +241,8 @@ def eligible(data, field):
     )
 
 
-def start(player, field, monster, now):
+def start(player, field, monster, now, *, party=False):
+    """파티 조우는 대장의 파티 ID가 임시 해제되므로 호출자가 명시해 개인 실습을 제외한다."""
     data = player["data"]
     require(eligible(data, field), rule_codes.INVALID_PARTICIPANT, "안전구간 밖의 1인 필드 캐릭터가 필요합니다.")
     slot = field["slots"][monster["id"]]
@@ -243,7 +250,14 @@ def start(player, field, monster, now):
     species = encounter["speciesId"]
     stats = field["species"][species]
     board = arena(field, secrets.choice(field["arenas"]))
-    positions = select_battle_positions(board, 1, spawned_enemy_count(monster, encounter))
+    enemy_hp = stats[HP]
+    if party:
+        count = spawned_enemy_count(monster, encounter)
+    else:
+        count = story_first_hunt.encounter_count(data, field[FIELD_NAME], monster, encounter)
+        if species == story_first_hunt.CRAWLER and story_first_hunt.practice_target(data, field[FIELD_NAME], species):
+            enemy_hp = min(enemy_hp, story_first_hunt.PRACTICE_CRAWLER_HP)
+    positions = select_battle_positions(board, 1, count)
     attack, defense = player_stats(data)
     units = [
         dict(
@@ -265,8 +279,8 @@ def start(player, field, monster, now):
                 position=pos,
                 appearance=species,
                 sizeClass=resolve_size(encounter.get(SIZE), species),
-                hp=stats["hp"],
-                maxHp=stats["hp"],
+                hp=enemy_hp,
+                maxHp=enemy_hp,
                 attack=power,
                 defense=stats["defense"],
                 range=stats[ATTACK_RANGE],
@@ -283,7 +297,7 @@ def start(player, field, monster, now):
         turnId=1,
         participants=[player["id"]],
         channel=player["channel"],
-        mapId=field["name"],
+        mapId=field[FIELD_NAME],
         monsterId=monster["id"],
         monsterInstanceId=monster["monsterInstanceId"],
         units=units,
@@ -335,6 +349,8 @@ def public_battle(battle, viewer=None, player_name=None):
                 "monsterVariantId",
                 spore_snail.PHASE,
                 spore_snail.POISON,
+                habitat_skills.HIDDEN,
+                habitat_skills.MUDDY,
                 RECOVERY_PENALTY,
                 "range",
                 "name",
@@ -376,7 +392,7 @@ def strike(battle, source, target, guard=False, defense_multiplier=1):
     if guard and target.get(GUARDING):
         guard = sword.guard_value(target)
     maximum = hit_damage(source[ATTACK_VALUE], target[DEFENSE_VALUE], guard, defense_multiplier=defense_multiplier)
-    damage = roll_attack_damage(battle, maximum)
+    damage = physical_damage(battle, source, target, maximum, roll_attack_damage)
     target["hp"] = max(0, target["hp"] - damage)
     story_duel.release_ward(battle, target)
     release_broken_links(battle)
@@ -425,7 +441,7 @@ def record_action(battle, actor, action, target=None, *, motion="melee", damage=
             targetIndex=target,
             motion=motion,
             hitTimes=[],
-            outcomes=["hit"],
+            outcomes=[MISS_OUTCOME if damage == 0 else HIT_OUTCOME],
         )
     battle["actionCount"] = sequence + 1
     battle["spectatorActions"] = battle.get("spectatorActions", [])[-49:] + [entry]
@@ -580,6 +596,12 @@ def record_automatic_move(battle, actor, index, destination):
 
 
 def automatic_turn(battle, actor, targets, guard=False):
+    skill = habitat_skills.begin_action(actor, targets)
+    if skill:
+        action_id, recipient = skill
+        units = battle[UNITS]
+        record_action(battle, units.index(actor), game_states.ACTION_SKILL, units.index(recipient), action_id=action_id)
+        return 0
     if spore_snail.consume_turn(actor, targets):
         record_action(battle, battle[UNITS].index(actor), escort_ai.END_TURN)
         return 0

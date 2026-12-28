@@ -8,6 +8,8 @@ data:
       stonewarm: cities/stonewarm.yaml
       grainstead: cities/grainstead.yaml
       saltford: cities/saltford.yaml
+      waterknot: cities/waterknot.yaml
+      potpass: cities/potpass.yaml
     facilities:
       iseulon-guild: facilities/iseulon-guild.yaml
       iseulon-bookshop: facilities/iseulon-bookshop.yaml
@@ -34,3 +36,5 @@ data:
       saltford-inn: facilities/saltford-inn.yaml
       saltford-workshop: facilities/saltford-workshop.yaml
       saltford-market: facilities/saltford-market.yaml
+      waterknot-market: facilities/waterknot-market.yaml
+      potpass-market: facilities/potpass-market.yaml

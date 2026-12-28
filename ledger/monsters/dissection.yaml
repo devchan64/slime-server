@@ -31,6 +31,8 @@ data:
     sand-scorpion: 2
     ember-hedgehog: 2
     crystal-bat: 3
+    stone-ear-vole: 1
+    reed-weasel: 2
   efficiencyBasisPointsByDifficulty:
     '0':
     - 10000

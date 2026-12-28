@@ -29,6 +29,10 @@ class FirstEscortTests(TestCase):
                     cpGeneral=data["cp"], cpSeasonal=0, skillGrowthBaselines=data["skills"].copy(),
                     garamPlayback=dict(sceneId=scene, checkpoint=state.save_story_checkpoint()),
                     citizenships=[dict(playerId="p", cityId="iseulon", source="initial", startsAt=0, expiresAt=9999)])
+        data.update(hp=6, equipmentLoadout=dict(version=1, slots={}))
+        # 지급 검이 없는 경우에도 검술 수업과 회복, 이후 호위 진행을 확인한다.
+        self.db = Mock()
+        self.db.execute.return_value.fetchone.return_value = None
         self.player = dict(id="p", data=data)
         self.move("meadow", 17, 9)
         self.submit("doyunWalk")
@@ -45,7 +49,7 @@ class FirstEscortTests(TestCase):
         self.assertEqual(projected["stepId"], step)
         body = previous or SimpleNamespace(requestId=str(uuid4()), action=projected["action"],
                                            stepRequestId=projected["requestId"])
-        act(None, self.player, dict(name=self.data["lastMapId"]), body, 20)
+        act(self.db, self.player, dict(name=self.data["lastMapId"]), body, 20)
         self.player = json.loads(json.dumps(self.player))
         return body
 
@@ -79,6 +83,7 @@ class FirstEscortTests(TestCase):
         self.submit("start")
         self.battle("reed-crawler", "physical_activity")
         self.submit("crawlerTrail")
+        self.assertEqual(self.data["hp"], 10)
         self.battle("slime", "longsword_technique")
         self.assertIn("더 사냥", view(self.data)["objective"])
         self.data["materials"] = {"protein-jelly": 1}

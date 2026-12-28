@@ -7,6 +7,12 @@ from app.field_monster_view import monster_sprite_fields, project_field_monster
 class MonsterSpriteTests(TestCase):
     def test_existing_field_slots_recover_species_and_size(self):
         species_sizes = {
+            "field-rabbit": "small",
+            "reed-crawler": "small",
+            "lantern-moth": "small",
+            "ash-fox": "medium",
+            "stone-ear-vole": "small",
+            "reed-weasel": "medium",
             "chestnut-knight": "small",
             "lotus-duck": "small",
             "amber-mole": "medium",
@@ -27,6 +33,7 @@ class MonsterSpriteTests(TestCase):
                 symbol = project_field_monster(slot, field)
                 self.assertEqual(symbol["sizeClass"], size)
                 self.assertEqual(symbol["monsterTypeId"], species)
+                self.assertEqual(symbol["nameTranslations"]["ko"], species)
                 self.assertEqual(monster_sprite_fields(species),
                                  dict(appearance="beast", monsterTypeId=species))
                 self.assertNotIn("monsterTypeId", slot)

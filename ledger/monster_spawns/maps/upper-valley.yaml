@@ -1,0 +1,59 @@
+managementId: config.monster-spawns.maps.upper-valley
+data:
+- id: upper-valley-rabbit
+  kind: passive
+  encounterId: rabbit
+  disposition: PASSIVE
+  aggroRange: 2
+  placement:
+    type: FIXED
+    positions:
+    - column: 12
+      row: 20
+    - column: 7
+      row: 15
+    - column: 10
+      row: 9
+    - column: 9
+      row: 26
+  respawnSeconds: 90
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 2
+- id: upper-valley-crawler
+  kind: passive
+  encounterId: crawler
+  disposition: PASSIVE
+  aggroRange: 2
+  placement:
+    type: FIXED
+    positions:
+    - column: 20
+      row: 12
+    - column: 21
+      row: 20
+  respawnSeconds: 90
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 2
+- id: upper-valley-fox
+  kind: aggro
+  encounterId: fox
+  disposition: AGGRESSIVE
+  aggroRange: 2
+  placement:
+    type: FIXED
+    positions:
+    - column: 16
+      row: 6
+    - column: 20
+      row: 28
+    - column: 29
+      row: 12
+  respawnSeconds: 90
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 2

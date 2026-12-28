@@ -1,0 +1,35 @@
+managementId: config.equipment.trace-starter
+data:
+  hunting-knife:
+    version: 1
+    name: 사냥용 단검
+    englishName: Hunting Knife
+    description: 야외 작업과 근접 대응을 위한 짧은 사냥칼.
+    slot: main_hand
+    category: dagger
+    weightG: 300
+    maxDurability: 30
+    referencePriceP: 0
+    statBonus: {attackFlat: 0, defenseFlat: 0}
+  capture-snare:
+    version: 1
+    name: 포획용 올가미
+    englishName: Capture Snare
+    description: 사냥감의 움직임을 제한할 때 쓰는 고리 달린 줄.
+    slot: tool
+    category: tool
+    weightG: 200
+    maxDurability: 30
+    referencePriceP: 0
+    statBonus: {attackFlat: 0, defenseFlat: 0}
+  folding-trap:
+    version: 1
+    name: 접이식 덫
+    englishName: Folding Trap
+    description: 사냥터까지 접어 나를 수 있는 포획 도구.
+    slot: tool
+    category: tool
+    weightG: 1000
+    maxDurability: 30
+    referencePriceP: 0
+    statBonus: {attackFlat: 0, defenseFlat: 0}

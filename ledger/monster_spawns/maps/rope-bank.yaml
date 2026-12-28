@@ -1,0 +1,44 @@
+managementId: config.monster-spawns.maps.rope-bank
+data:
+- id: rope-bank-crawler
+  kind: passive
+  encounterId: crawler
+  disposition: PASSIVE
+  aggroRange: 2
+  placement:
+    type: FIXED
+    positions:
+    - column: 12
+      row: 20
+    - column: 6
+      row: 16
+    - column: 9
+      row: 10
+    - column: 24
+      row: 8
+    - column: 9
+      row: 26
+  respawnSeconds: 90
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 2
+- id: rope-bank-moth
+  kind: passive
+  encounterId: moth
+  disposition: PASSIVE
+  aggroRange: 2
+  placement:
+    type: FIXED
+    positions:
+    - column: 17
+      row: 11
+    - column: 21
+      row: 20
+    - column: 16
+      row: 3
+  respawnSeconds: 90
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 2

@@ -1,5 +1,5 @@
 """가람편 발행본의 현재 단계와 서버가 승인한 사건만 저장한다."""
-from app import story_codes as codes, story_companions
+from app import story_codes as codes, story_companions, trace_story
 from app.story_playback import (
     release as release,
     current as current,
@@ -7,10 +7,13 @@ from app.story_playback import (
     scene_facts,
     start_scene,
 )
-from app.domain.vitality import maximum_health
+from app.domain.vitality import maximum_health, player_health
+from app.domain.battle_stats import BODY, HP
+from app.domain.player_precision import ATTRIBUTES, ATTRIBUTE_POINT_FRACTION_SCALE, read_attribute_hundredths
+from app.domain.health_precision import HEALTH_POINT_FRACTION_SCALE
 from app.domain.action_points import battle_action_costs
 from app import rule_codes, story_duel
-from app.domain import game_states
+from app.domain import game_states, story_regions
 
 from uuid import uuid4
 
@@ -34,6 +37,23 @@ from app.story_release import HOLD_PICTURE, SPEAKERS, portraits, story_root
 from slime_engine.spawn import select_battle_positions
 from app.domain.health_precision import display_health_ceiling, read_health_hundredths
 
+TOWER_DEPARTURE_SCENE = "CS-GARAM-SC0007"
+RECOMMENDED_BODY_BY_STEP = {("CS-GARAM-SC0037", "entrance"): 5}
+RECOMMENDED_BODY_BY_SCENE = {
+    "CS-GARAM-SC0011": 3,
+    "CS-GARAM-SC0020": 4,
+    "CS-GARAM-SC0022": 4,
+    "CS-GARAM-SC0029": 5,
+    "CS-GARAM-SC0030": 5,
+    "CS-GARAM-SC0035": 5,
+    "CS-GARAM-SC0036": 5,
+    "CS-GARAM-SC0039": 5,
+    "CS-GARAM-SC0041": 5,
+    "CS-GARAM-SC0045": 5,
+}
+CROSSING_SCENES = frozenset(("CS-GARAM-SC0017", "CS-GARAM-SC0018"))
+CROSSING_RECOMMENDED_HP = 15
+OBJECTIVE = "objective"
 COMPARISON_ACTIONS = frozenset(("LINK_TESTIMONY", "VERIFY_WITNESS", "LINK_ORDERS"))
 RECORD_VISIBILITY = "recordVisibility"
 COMPARISON_RECORDS = "comparisonRecords"
@@ -189,14 +209,38 @@ def project_stage(graph, state, bindings, map_id, choices=None):
     return result
 
 
+def growth_objective(data: dict, objective: str, recommended_body: int) -> str:
+    """준비가 부족한 항목만 안내한다. 전투 입장이나 재도전 조건은 바꾸지 않는다."""
+    if BODY not in data.get(ATTRIBUTES, {}):
+        return objective
+    if read_attribute_hundredths(data, BODY) < recommended_body * ATTRIBUTE_POINT_FRACTION_SCALE:
+        return f"{objective} 신체를 {recommended_body}레벨까지 키운 뒤 HP를 모두 회복하고 도전하세요."
+    if HP in data:
+        health = player_health(data)
+        if health.current_hundredths < health.maximum_hp * HEALTH_POINT_FRACTION_SCALE:
+            return f"{objective} 전투 전에 휴식해 HP를 모두 회복하세요."
+    return objective
+
+
+def crossing_objective(data: dict, objective: str) -> str:
+    """라온과 출발하기 전 실제 체력을 확인한다. 최대치가 낮으면 회복만으로 도달할 수 없다."""
+    if HP not in data or BODY not in data.get(ATTRIBUTES, {}):
+        return objective
+    health = player_health(data)
+    if health.current_hundredths >= CROSSING_RECOMMENDED_HP * HEALTH_POINT_FRACTION_SCALE:
+        return objective
+    if health.maximum_hp < CROSSING_RECOMMENDED_HP:
+        return f"{objective} 신체를 키운 뒤 HP를 {CROSSING_RECOMMENDED_HP} 이상으로 회복하세요."
+    return f"{objective} 전투 전에 휴식해 HP를 {CROSSING_RECOMMENDED_HP} 이상으로 회복하세요."
+
+
 def story_combat_power(data):
     from app.postgres_game_tactics import capture_tactics
-    from app.domain.player_precision import read_attribute_hundredths
 
     unit = {"equipment": data.get("equipmentLoadout") or {"slots": {}}}
     capture_tactics(unit, data)
     attack, defense = player_stats(data)
-    maximum = maximum_health(read_attribute_hundredths(data, "body"))
+    maximum = maximum_health(read_attribute_hundredths(data, BODY))
     return maximum + 2 * attack + 3 * defense + 2 * unit["maxAp"]
 
 
@@ -226,6 +270,8 @@ def collected_findings(saved, scene, graph):
 
 
 def view(data, fields=None, *, db=None):
+    if story_regions.current_story(data) == story_regions.TRACE:
+        return trace_story.view(data)
     if data.get("achievementSeasonId") != story_confirmations.INITIAL_SEASON:
         return None
     try:
@@ -279,13 +325,18 @@ def view(data, fields=None, *, db=None):
     if step["op"] == codes.SHOW:
         result["url"] = image_url(step["asset"], doc)
     op = step["op"]
+    # 보호 지점에서 출발할 때만 안내한다. 회복 후에는 원래 이동 목표만 남는다.
+    if scene == TOWER_DEPARTURE_SCENE and op == codes.ARRIVE and HP in data:
+        health = player_health(data)
+        if health.current_hundredths < health.maximum_hp * HEALTH_POINT_FRACTION_SCALE:
+            result[OBJECTIVE] = f'{result[OBJECTIVE]} 출발 전 결계탑 보호 지점에서 휴식해 HP를 모두 회복하세요.'
     if op == story_journey.COMPLETE:
         if reward := story_journey.pending(data, scene):
             result[story_journey.PREVIEW] = reward
         result["releaseEnd"] = not step.get("nextScene")
         previous = data.get("garamPlayback", {}).get("lastObjective")
         if previous and previous["sceneId"] == scene:
-            result["objective"] = previous["text"]
+            result[OBJECTIVE] = previous["text"]
     if step.get("findingsView") == COLLECTED:
         result[FINDINGS] = collected_findings(data["garamPlayback"], scene, graph)
     if op == INSPECT:
@@ -300,11 +351,16 @@ def view(data, fields=None, *, db=None):
             result[COMPARISON_RECORDS] = records
     elif op == codes.BATTLE:
         encounter = story_journey.encounter_for_step(bindings, step)
+        recommended_body = RECOMMENDED_BODY_BY_STEP.get((scene, state.step_id), RECOMMENDED_BODY_BY_SCENE.get(scene))
+        if recommended_body is not None:
+            result[OBJECTIVE] = growth_objective(data, result[OBJECTIVE], recommended_body)
+        elif scene in CROSSING_SCENES:
+            result[OBJECTIVE] = crossing_objective(data, result[OBJECTIVE])
         result["companions"] = story_companions.party_summary(scene)
         result["action"] = "BATTLE"
         if story_companions.RECOMMENDED_POWER in encounter:
             result[story_companions.RECOMMENDED_POWER] = encounter[story_companions.RECOMMENDED_POWER]
-            if "body" in data.get("attributes", {}):
+            if BODY in data.get(ATTRIBUTES, {}):
                 result["playerPower"] = story_combat_power(data)
         if encounter.get("label"):
             result["label"] = encounter["label"]
@@ -379,7 +435,7 @@ def begin_battle(db, player, field, scene, state, encounter, now, fields):
     )
     board = story_battlefield(field, encounter)
     enemies = encounter.get("opponents") or [
-        {"combatStats": encounter["monsterStats"], "battleActor": "slime"}
+        {"combatStats": encounter["monsterStats"], "battleActor": encounter.get(trace_story.ACTOR, "slime")}
     ]
     positions = select_battle_positions(board, 1, len(enemies))
     attack, defense = player_stats(data)
@@ -450,6 +506,10 @@ def begin_battle(db, player, field, scene, state, encounter, now, fields):
 
 def act(db, player, field, body, now, fields=None):
     data = player["data"]
+    if trace_story.owns_story(data):
+        return trace_story.act(data, body, now, db=db, player=player, field=field, fields=fields)
+    require(story_regions.current_story(data) != story_regions.TRACE,
+            rule_codes.STORY_LOCKED, "트레이스 지역에서 가람편을 진행할 수 없습니다.")
     require(data.get("achievementSeasonId") == story_confirmations.INITIAL_SEASON, rule_codes.STORY_LOCKED, "가람편 캐릭터가 필요합니다.")
     projected = view(data)
     require(
@@ -473,7 +533,8 @@ def act(db, player, field, body, now, fields=None):
             "목표 지점에 도착하세요.",
         )
     if projected.get(story_first_hunt.PROGRESS):
-        story_first_hunt.confirm(data, projected, body)
+        if story_first_hunt.confirm(data, projected, body):
+            story_first_hunt.equip_training_sword(db, player, body.requestId, now)
         return {}
     action = body.action
     if story_depot.MAZE in projected and "stage" not in projected[story_depot.MAZE]:
@@ -512,20 +573,24 @@ def act(db, player, field, body, now, fields=None):
 
 
 def finish_story_battle(data, battle, outcome, now):
-    scene, graph, state, bindings = current(data, release())
-    require(
-        scene == battle["storySceneId"] and state.current_request_id == battle["storyRequest"],
-        rule_codes.STORY_CHANGED,
-        "전투와 이야기 진행 상태가 다릅니다.",
-    )
-    encounter = bindings["encounters"][graph.steps[state.step_id]["encounter"]]
-    story_outcome = {
-        game_states.BATTLE_WIN: codes.OUTCOME_VICTORY,
-        game_states.BATTLE_LOSS: codes.OUTCOME_DEFEAT,
-        game_states.BATTLE_SURRENDER: codes.OUTCOME_ESCAPE,
-    }[outcome]
-    advance(data, codes.EVENT_BATTLE, story_outcome)
-    pos = encounter["returnPosition"]
+    if trace_story.owns_story(data):
+        scene = battle[trace_story.STORY_SCENE]
+        pos = trace_story.finish_encounter(data, battle, outcome)
+    else:
+        scene, graph, state, bindings = current(data, release())
+        require(
+            scene == battle["storySceneId"] and state.current_request_id == battle["storyRequest"],
+            rule_codes.STORY_CHANGED,
+            "전투와 이야기 진행 상태가 다릅니다.",
+        )
+        encounter = bindings["encounters"][graph.steps[state.step_id]["encounter"]]
+        story_outcome = {
+            game_states.BATTLE_WIN: codes.OUTCOME_VICTORY,
+            game_states.BATTLE_LOSS: codes.OUTCOME_DEFEAT,
+            game_states.BATTLE_SURRENDER: codes.OUTCOME_ESCAPE,
+        }[outcome]
+        advance(data, codes.EVENT_BATTLE, story_outcome)
+        pos = encounter["returnPosition"]
     data.update(
         mode=game_states.PLAYER_FIELD,
         battleId=None,

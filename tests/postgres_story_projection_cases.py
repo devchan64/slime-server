@@ -210,6 +210,9 @@ class StoryProjectionTests(TestCase):
                     continue
                 scenes.add(scene)
                 encounter = document["scenes"][scene]["bindings"]["encounters"][step["encounter"]]
+                if scene == "CS-GARAM-SC0341" and step["encounter"] == "fight":
+                    # 사벨의 단독 전투에 공용 경비병 시트가 다시 연결되지 않도록 확인한다.
+                    self.assertEqual([enemy["battleActor"] for enemy in encounter["opponents"]], ["sabel-enemy"])
                 db = Mock()
                 player = dict(id="hero", channel="sample", data=dict(hp=10, attributes=dict(body=10)))
                 with patch("app.postgres_game_story.arena", return_value=board):
@@ -256,7 +259,7 @@ class StoryProjectionTests(TestCase):
                                              ("beast" if sheet == "beast" else "human", "medium", sheet))
                     self.assertEqual(saved, before)
         self.assertEqual(len(scenes), 156)
-        self.assertEqual(sheets, {"guard", "pursuer", "captain", "serk", "beast"})
+        self.assertEqual(sheets, {"guard", "pursuer", "captain", "serk", "beast", "sabel-enemy"})
 
     def test_companion_actions_and_old_save(self):
         from app.postgres_game_combat import automatic_turn

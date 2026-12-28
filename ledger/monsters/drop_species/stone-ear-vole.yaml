@@ -1,0 +1,10 @@
+managementId: config.monsters.drops.stone-ear-vole
+data:
+  humanoid: false
+  coins: 0
+  materials:
+  - materialId: reed-fiber
+    chanceBasisPoints: 3000
+    fixedDropChance: true
+    minimum: 1
+    maximum: 1

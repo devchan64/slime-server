@@ -1,0 +1,6 @@
+managementId: config.facilities.potpass-market
+data:
+  version: 1
+  name: 광주리 시장
+  kind: market
+  cityId: potpass

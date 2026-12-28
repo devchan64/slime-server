@@ -1,6 +1,9 @@
 """전투별 비공개 상태로 피해를 재현한다. 미리보기와 AI는 난수를 소비하지 않는다."""
+from collections.abc import Callable
 from secrets import token_hex
-from slime_engine.simulation import damage_roll
+from slime_engine.simulation import damage_roll, movement_roll
+
+from app.domain import habitat_skills
 
 DAMAGE_RANDOM = "damageRandom"
 SEED = "seed"
@@ -19,3 +22,20 @@ def roll_attack_damage(current_battle_state, maximum_hit_damage):
     seed, counter = state[SEED], state[COUNTER]
     state[COUNTER] += 1
     return damage_roll(seed, counter, maximum_hit_damage)
+
+
+def physical_damage(battle: dict, source: dict, target: dict, maximum: int,
+                    roll_damage: Callable[[dict, int], int]) -> int:
+    """진흙은 시도 시, 엄폐는 명중 시 소모한다. 명중 추첨도 전투 저장 순번을 사용한다."""
+    if source.pop(habitat_skills.MUDDY, False):
+        state = battle.get(DAMAGE_RANDOM)
+        if state is not None:
+            roll, state[COUNTER] = movement_roll(
+                state[SEED], state[COUNTER], habitat_skills.MISS_DENOMINATOR,
+            )
+            if roll == 0:
+                return 0
+    damage = roll_damage(battle, maximum)
+    if damage and target.pop(habitat_skills.HIDDEN, False):
+        return (damage + habitat_skills.COVER_DIVISOR - 1) // habitat_skills.COVER_DIVISOR
+    return damage

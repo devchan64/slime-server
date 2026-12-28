@@ -1,0 +1,46 @@
+managementId: config.monster-spawns.maps.stone-slope
+data:
+- id: stone-slope-rabbit
+  kind: passive
+  encounterId: rabbit
+  disposition: PASSIVE
+  aggroRange: 2
+  placement:
+    type: FIXED
+    positions:
+    - column: 21
+      row: 16
+    - column: 16
+      row: 21
+    - column: 12
+      row: 12
+    - column: 20
+      row: 8
+    - column: 8
+      row: 20
+    - column: 29
+      row: 17
+  respawnSeconds: 90
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 2
+- id: stone-slope-fox
+  kind: aggro
+  encounterId: fox
+  disposition: AGGRESSIVE
+  aggroRange: 2
+  placement:
+    type: FIXED
+    positions:
+    - column: 15
+      row: 29
+    - column: 26
+      row: 11
+    - column: 7
+      row: 8
+  respawnSeconds: 90
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 2

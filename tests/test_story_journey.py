@@ -39,7 +39,7 @@ class JourneyTests(TestCase):
 
     def test_encounter_preview_and_combat_use_the_same_profile(self):
         doc, graphs = release()
-        for n, stats in [(22,(119,80,12,7)), (29,(130,70,13,8)), (30,(140,68,15,8))]:
+        for n, stats in [(22,(87,72,12,7)), (29,(103,52,12,8)), (30,(103,48,12,8))]:
             scene = f"CS-GARAM-SC00{n}"
             bindings = doc["scenes"][scene]["bindings"]
             step = next(s for s in graphs[scene].steps.values() if s["op"]=="battle")

@@ -33,6 +33,7 @@ def grant_game_roles(db, api, worker):
             "SELECT ON game.live_auto_connections, game.hunt_ledger",
             "SELECT ON game.story_characters, game.channel_directory, game.worker_release_status",
             "SELECT ON game.cognito_players, game.equipment_instances, game.account_rewards",
+            "INSERT(owner_id,season_id,player_id) ON game.story_characters",
             "UPDATE(selected,season_id) ON game.story_characters",
             "UPDATE(open_world_player_id) ON game.cognito_players",
             "INSERT, UPDATE(equipped_slot,reservation_id,state_version,current_durability,max_durability) ON game.equipment_instances",

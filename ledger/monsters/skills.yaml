@@ -157,3 +157,13 @@ data:
       feedingAnatomy: false
       skills:
         physical_activity: 1
+    stone-ear-vole:
+      spirit: 1
+      feedingAnatomy: false
+      skills:
+        physical_activity: 1
+    reed-weasel:
+      spirit: 1
+      feedingAnatomy: false
+      skills:
+        physical_activity: 2

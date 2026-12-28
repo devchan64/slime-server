@@ -1,0 +1,36 @@
+managementId: config.monster-spawns.maps.reed-knee
+data:
+- id: reed-knee-crawler
+  kind: passive
+  encounterId: crawler
+  disposition: PASSIVE
+  aggroRange: 2
+  placement:
+    type: FIXED
+    positions:
+    - column: 21
+      row: 15
+    - column: 24
+      row: 9
+    - column: 5
+      row: 12
+  respawnSeconds: 90
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 2
+- id: reed-knee-reed-weasel
+  kind: passive
+  encounterId: reed-weasel
+  disposition: PASSIVE
+  aggroRange: 2
+  placement:
+    type: FIXED
+    positions:
+    - column: 2
+      row: 20
+  respawnSeconds: 90
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 2

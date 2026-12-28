@@ -1,0 +1,14 @@
+managementId: config.monsters.species.stone-ear-vole
+data:
+  name: 돌귀밭쥐
+  englishName: Stone-Eared Vole
+  hp: 12
+  defense: 1
+  body: 1
+  supportLevel: 0
+  attackPercent: 28
+  speed: 6
+  move: 3
+  range:
+  - 1
+  - 1

@@ -1,10 +1,20 @@
 """첫 호위의 중간 정산과 자유 행동. SC0003의 도착 체크포인트 안에서만 진행한다."""
+from types import SimpleNamespace
 from enum import StrEnum
 import json
 from pathlib import Path
 
 from app import rule_codes
+from app.domain.vitality import player_health
+from app.domain.spawn_count import spawned_enemy_count
+from app.field_monster_view import SPECIES_ID
+from app.domain.battle_stats import MAIN_HAND, LONGSWORD_TECHNIQUE as CUT, PHYSICAL_ACTIVITY as ATTACK, SLOTS
+from app.combat_stats import LOADOUT, SKILLS
+from app.longsword_identifiers import BATTLE_SKILL_LOADOUT
+from app.postgres_game_progression import SKILL_BASELINES
+from app.postgres_game_inventory import STARTER_SOURCE, apply_healing, catalog, equip, refresh
 from app.domain import game_states
+from app.domain.monster_species import FIELD_RABBIT as RABBIT, REED_CRAWLER as CRAWLER
 from app.domain.rewards import COINS, apply_currency_reward
 from app.postgres_game_achievements import has_completed_species_hunt
 from app.rule_errors import require
@@ -16,6 +26,8 @@ PLAYBACK = "garamPlayback"
 PROGRESS = "firstEscort"
 RECEIPT = "escortPayment"
 FEE = 150
+PRACTICE_CRAWLER_HP = 12
+PARTY_ID = "partyId"
 COMMAND = "ESCORT_"
 MEADOW = "meadow"
 CITY = "iseulon"
@@ -26,16 +38,14 @@ LORE_CARD = "monster-lore-card"
 DISSECTION_CARD = "monster-dissection-card"
 MATERIALS = "materials"
 JELLY = "protein-jelly"
-RABBIT = "field-rabbit"
 RABBIT_FIBER = "rabbit-fiber"
 MATERIAL_ID = "materialId"
 NEW_HUNT = "newHunt"
 STOP = "stop"
-SKILLS = "skills"
-CRAWLER = "reed-crawler"
+SPEAKING = "speaking"
 SLIME = "slime"
-ATTACK = "physical_activity"
-CUT = "longsword_technique"
+SKILL_INDEX = "skillIndex"
+LOADOUT_LIMIT = "loadoutLimit"
 SCRIPT = Path(__file__).with_name("first-hunt-main.json")
 PASSAGES = json.loads(SCRIPT.read_text(encoding="utf-8"))
 TOWER_TURNS = 5
@@ -76,6 +86,22 @@ ORDER = list(Stop)
 HUNTS = {Stop.CRAWLER: CRAWLER, Stop.SLIME: SLIME}
 LEARNING = {Stop.TRAINING, Stop.STUDY, Stop.GROW}
 PRACTICE = LEARNING | {Stop.HUNT, *HUNTS}
+
+
+def practice_target(data: dict, map_id: str, species: str) -> bool:
+    """첫 호위의 지정 길목에서 해당 종을 처음 잡을 때까지만 개인 실습으로 판정한다."""
+    if map_id != MEADOW or data.get(PARTY_ID):
+        return False
+    progress = data.get(PLAYBACK, {}).get(PROGRESS) or {}
+    return HUNTS.get(progress.get(STOP)) == species and not has_completed_species_hunt(data, species)
+
+
+def encounter_count(data: dict, map_id: str, monster: dict, encounter: dict) -> int:
+    """정찰과 전투가 같은 수를 사용하며 공유 필드의 출현 수는 보존한다."""
+    count = spawned_enemy_count(monster, encounter)
+    if encounter[SPECIES_ID] == SLIME and practice_target(data, map_id, SLIME):
+        return 1
+    return count
 
 
 def begin(data, scene, step):
@@ -172,7 +198,7 @@ def instruction(data, stop):
         return "몬스터 해부를 1레벨로 키우면 다음 들토끼 사냥부터 섬유 회수 확률이 높아집니다.", "결계탑으로"
     return {
         Stop.START: ("첫 짐을 이슬온까지 호위한다.", "앞길 맡기"),
-        Stop.DELIVERY: ("이슬온 남문에서 첫 짐을 넘긴다.", f"짐 인계 · 호위비 {FEE} P 받기"),
+        Stop.DELIVERY: ("이슬온 남문에서 첫 짐을 넘긴다.", f"짐 인계 · 말하기 실습 · 호위비 {FEE} P 받기"),
         Stop.PAYMENT: (f"이슬온까지 호위 완료 · 중간 정산 +{FEE} P", "정산 확인"),
         Stop.JELLY: ("젤리 한 개는 수업에 남겨 둔다.", "길드로"),
         Stop.GUILD: ("길드에서 리네에게 해부를 배운다.", "리네 만나기"),
@@ -232,8 +258,36 @@ def should_visit(stop, data, progress):
     return True
 
 
-def confirm(data, projected, body):
-    """위치 확인 후 호출한다. 지급 영수증과 진행 위치는 travel.execute의 같은 저장 트랜잭션에 속한다."""
+def teach(data: dict, skill: str) -> bool:
+    """첫 수업은 SP를 쓰지 않는다. 기존 숙련도와 성장 기준은 보존한다."""
+    if skill in data[SKILLS]:
+        return False
+    data[SKILLS][skill] = 1
+    data.setdefault(SKILL_BASELINES, {})[skill] = 1
+    return True
+
+
+def equip_training_sword(db, player, request_id, now):
+    """호위 저장 트랜잭션에서 빈 손에만 지급품을 장착한다. 처분한 검은 재지급하지 않는다."""
+    if LOADOUT not in player["data"]:
+        refresh(db, player)
+    if MAIN_HAND in player["data"][LOADOUT][SLOTS]:
+        return
+    item = db.execute(
+        """SELECT id, state_version FROM game.equipment_instances
+           WHERE owner_player_id=%s AND origin_contract_id=%s AND retired_at IS NULL
+             AND reservation_id IS NULL AND equipped_slot IS NULL AND current_durability > 0
+           FOR UPDATE""",
+        (player["id"], STARTER_SOURCE + str(player["id"])),
+    ).fetchone()
+    if item:
+        command = SimpleNamespace(instanceId=item["id"], expectedInstanceVersion=item["state_version"],
+                                  slot=MAIN_HAND, requestId=request_id)
+        equip(db, player, command, now)
+
+
+def confirm(data, projected, body) -> bool:
+    """위치 확인 뒤 진행하고 새 검술 슬롯에 맞춰 지급품 장착이 필요한지 반환한다."""
     progress = data[PLAYBACK][PROGRESS]
     stop = Stop(progress[STOP])
     require(body.stepRequestId == projected["requestId"], rule_codes.STALE_STATE, "호위 진행을 다시 확인하세요.")
@@ -250,9 +304,21 @@ def confirm(data, projected, body):
         progress["boots"] = True
     elif stop == Stop.RABBIT:
         progress[NEW_HUNT] = not has_completed_species_hunt(data, RABBIT)
+    learned_sword = False
     for following in ORDER[ORDER.index(stop) + 1:]:
+        # 이미 사냥한 몬스터의 길목을 건너뛰어도 수업은 한 번 받는다.
+        if following == Stop.SLIME and teach(data, CUT):
+            health = player_health(data)
+            apply_healing(data, health, health.maximum_hp)
+            slots = data.setdefault(BATTLE_SKILL_LOADOUT, [])
+            if len(slots) < catalog()[SKILL_INDEX][LOADOUT_LIMIT]:
+                slots.append(CUT)
+                learned_sword = True
+        if following == Stop.PAYMENT:
+            teach(data, SPEAKING)
         if should_visit(following, data, progress):
             progress[STOP] = following
             break
     else:
         del data[PLAYBACK][PROGRESS]
+    return learned_sword

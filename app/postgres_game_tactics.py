@@ -31,7 +31,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from app.battle_damage import DAMAGE_RANDOM, roll_attack_damage
+from app.battle_damage import DAMAGE_RANDOM, physical_damage, roll_attack_damage
 from app.postgres_game_inventory import DEFINITION_ID, DEFINITION_VERSION, INSTANCE_ID, WEIGHT_GRAMS, catalog
 from app.domain.battle_footprint import ID, UNITS, size_rank
 from app.postgres_game_movement import ALLY, BATTLEFIELD, POSITION, occupied
@@ -493,7 +493,10 @@ def execute_skill(battle, actor, action, target, action_id, *, hit=None, seconda
 def deal_skill_hit(battle, actor, action, intended, action_id, hit):
     target, multiplier = hit_target(battle, intended)
     maximum = skill_damage(actor, action, target, multiplier, intended=intended)
-    damage = roll_attack_damage(battle, maximum)
+    if action[EFFECT] == MAGIC_DAMAGE:
+        damage = roll_attack_damage(battle, maximum)
+    else:
+        damage = physical_damage(battle, actor, target, maximum, roll_attack_damage)
     if hit is not None:
         hit["damage"] = damage
     loss = damage_loss(exact_hp(target), damage)
@@ -503,7 +506,7 @@ def deal_skill_hit(battle, actor, action, intended, action_id, hit):
         heal(actor, scale_amount(loss, action[DRAIN]))
     if action_id == HARASSING_CUT and loss and target["hp"] and "maxAp" in target:
         target[RECOVERY_PENALTY] = 2
-    if action_id == PUSH_KICK and (target is intended or target["hp"]):
+    if action_id == PUSH_KICK and damage and (target is intended or target["hp"]):
         destination = push_destination(battle, actor, target, intended)
         if destination != target[POSITION]:
             cancel_displaced(battle, target)

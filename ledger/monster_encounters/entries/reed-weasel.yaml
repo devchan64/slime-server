@@ -1,0 +1,7 @@
+managementId: config.monster-encounters.reed-weasel
+data:
+  speciesId: reed-weasel
+  sizeClass: medium
+  enemyCount: 1
+  minEnemyCount: 1
+  maxEnemyCount: 1

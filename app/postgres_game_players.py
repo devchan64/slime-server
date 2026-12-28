@@ -1,6 +1,12 @@
 """기존 플레이어를 자체 운영 세션에 연결한다. 기존 월드의 실행 상태는 변경하지 않는다."""
 
 from typing import Literal
+from uuid import uuid4
+from types import SimpleNamespace
+from fastapi import Request
+from app.domain import story_regions
+from app.channel_jobs import database_time
+from app import trace_story
 
 from fastapi import APIRouter, Depends, Header
 from pydantic import BaseModel, ConfigDict, Field
@@ -69,11 +75,11 @@ class Selection(BaseModel):
     generation: int = Field(gt=0)
     seasonId: str
     mode: Literal["SEASON"]
-    nickname: None = None
+    nickname: str | None = Field(default=None, min_length=1, max_length=20)
 
 
 @router.post("/v2/players/me/story-characters")
-def select(body: Selection, token=Depends(access_token)):
+def select(body: Selection, request: Request, token=Depends(access_token)):
     with connect() as db:
         session, current, rows = lock_roster(db, token)
         require(
@@ -87,11 +93,30 @@ def select(body: Selection, token=Depends(access_token)):
             for r in rows
             if not r["data"].get("openWorldOnly") and r["data"]["achievementSeasonId"] == body.seasonId
         ]
+        if not matches and body.seasonId == story_regions.TRACE:
+            from app.application.world_entry import create
+
+            require(body.nickname and body.nickname.strip() and body.nickname.isprintable(),
+                    rule_codes.PLAYER_REQUIRED, "트레이스편 별명을 입력하세요.")
+            require(not current["active"] and not current["data"].get("battleId")
+                    and not current["data"].get("partyId") and not current["data"].get("openWorldOnly")
+                    and story_regions.REGION_REVIEW not in current["data"],
+                    rule_codes.PLAYER_BUSY, "접속과 파티, 지역 검수를 끝낸 뒤 생성하세요.")
+            pid = str(uuid4())
+            creation = SimpleNamespace(nickname=body.nickname.strip(), expectedVersion=0)
+            target = create(db, pid, creation, request.app.state.fields, database_time(db), trace=True)
+            db.execute("""INSERT INTO game.story_characters(owner_id,season_id,player_id)
+                          VALUES (%s,%s,%s)""", (session["user_id"], story_regions.TRACE, pid))
+            target["season_id"] = story_regions.TRACE
+            matches.append(target)
+        else:
+            require(body.nickname is None, rule_codes.INVALID_STATE, "기존 캐릭터를 선택하세요.")
         require(len(matches) == 1, rule_codes.PLAYER_REQUIRED, "선택 가능한 기존 시즌 플레이어가 없습니다.")
         target = matches[0]
         if target != current:
             require(
-                not current["data"].get("battleId") and not target["data"].get("battleId"),
+                not current["data"].get("battleId") and not target["data"].get("battleId")
+                and story_regions.REGION_REVIEW not in current["data"],
                 rule_codes.PLAYER_BUSY,
                 "전투를 마친 뒤 캐릭터를 변경하세요.",
             )

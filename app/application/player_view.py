@@ -1,8 +1,9 @@
 """현재 트랜잭션 안에서 조회용 사본을 조립한다. 저장 원본은 갱신하지 않는다."""
 
 from app.domain import achievement_codes
-from app import story_codes
+from app import story_codes, trace_story
 from app import rule_codes
+from app.domain import story_regions
 from app.field_monster_view import project_field_monster
 from app.postgres_game_battle_view import restore_result
 from app.postgres_game_combat import (
@@ -14,7 +15,7 @@ from app.postgres_game_combat import (
 )
 from app.postgres_game_documents import citizenship_summary, permit_summary
 from app.postgres_game_inventory import bag, catalog, summarize_bag_weight
-from app.postgres_game_points import FP_MAX
+from app.domain import field_points
 from app.postgres_game_progression import SKILL_BASELINES, growth_quotes
 from app.postgres_game_observation import exploration_options, scouting_options
 from app.combat_stats import SKILLS
@@ -191,12 +192,13 @@ def snapshot(db, session, player):
     map_id = row["map_definition_id"]
     fields = runtime_fields()
     field = fields.get(map_id, {})
-    view = dict(field.get("view", {}))
+    view = story_regions.visible_map(data, field.get("view", {}))
     if view:
         labels = field["worldV2"]["nameTranslations"]
         view.update(name=labels["ko"], nameTranslations=labels)
-    if "fp" in data:
-        me["fpMax"] = FP_MAX
+    me["regionReviewActive"] = story_regions.REGION_REVIEW in data
+    if field_points.BALANCE in data:
+        me.update(field_points.recovery_view(data, now))
     if HP in data and BODY in data.get(ATTRIBUTES, {}):
         health = player_health(data)
         me.update(maxHp=health.maximum_hp, healthDepleted=health.depleted, healthFull=health.full)
@@ -244,7 +246,10 @@ def snapshot(db, session, player):
         bag=summarize_bag_weight(bag(data), permits),
         storyPrologue=story_view(data, fields, db=db),
     )
-    if data.get("achievementSeasonId") == achievement_codes.INITIAL_SEASON:
+    me["traceAvailable"] = trace_story.enabled() and trace_story.TOWN in fields
+    if story_regions.current_story(data) == story_regions.TRACE:
+        me.update( storyProloguePending=False, protagonistNames=dict(ko="트레이스", en="Trace"))
+    elif data.get("achievementSeasonId") == achievement_codes.INITIAL_SEASON:
         me["protagonistNames"] = (
             dict(ko=data["name"], en=data["name"])
             if data.get("openWorldOnly")

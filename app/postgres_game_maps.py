@@ -1,4 +1,5 @@
 """잠금 에셋으로 필드·도시의 이동 가능 위치와 양방향 연결을 구성한다."""
+from app.domain import story_regions
 from app import rule_codes
 from app.domain.field_terrain import EDGES, HEIGHT_MOVEMENT, TERRAIN
 from app.domain.map_obstacles import OBJECTS, object_obstacles
@@ -69,6 +70,10 @@ def unlocked_destination(data, destination):
     """기존 이동 범위는 유지하고 두 개의 문을 마친 캐릭터에게 후속 원정지를 연다."""
     from app.story_continuation import SECOND_END
 
+    if not story_regions.belongs_to_story(data, destination):
+        return False
+    if story_regions.current_story(data) == story_regions.TRACE:
+        return destination in story_regions.TRACE_MAPS
     if destination in EARLY_MAPS:
         return True
     progress = data.get(STORY_PROGRESS)

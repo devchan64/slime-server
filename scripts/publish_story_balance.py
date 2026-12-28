@@ -14,6 +14,7 @@ from app.story_journey import encounter_for_step
 from app.story_release import RELEASE, load_release, unique_object
 
 POWER = "recommendedPower"
+MONSTER_STATS = "monsterStats"
 OPPONENTS = "opponents"
 STATS = "combatStats"
 NUMBERS = ("hp", "attack", "defense")
@@ -67,6 +68,12 @@ def update_values(raw, before, after):
                 raise ValueError(f"수치 변경 충돌 {key}")
             dest[key] = target[key]
 
+    # 야생 몬스터 조우는 편성·능력치 변경 없이 권장 전투력만 발행한다.
+    if MONSTER_STATS in before and OPPONENTS not in before:
+        if raw != before or before | {POWER: after[POWER]} != after:
+            raise ValueError("몬스터 조우는 권장 전투력만 변경할 수 있습니다.")
+        copy_number(before, after, raw, POWER)
+        return
     if len(before[OPPONENTS]) != len(after[OPPONENTS]):
         expand_squad(raw, before, after)
         return
@@ -130,13 +137,14 @@ def sync_encounters(document, registered, proposals):
         if current != row[BEFORE]:
             raise ValueError(f"{scene} 기존 실행 수치 충돌")
         raw = bindings[ENCOUNTERS][entry]
-        if len(current[OPPONENTS]) != len(after[OPPONENTS]):
-            # 구 실행본의 호환 수치까지 대조한 뒤 분할이 성공할 때만 새 편성을 채택한다.
-            squad = deepcopy(current)
-            expand_squad(squad, row[BEFORE], after)
-            bindings[ENCOUNTERS][entry] = squad
-        else:
-            update_values(raw, row[BEFORE], after)
+        # 편성·권장치·첫 적 수치를 바꿀 때는 기존 호환 보정이 풀려도 유지할 수치를 함께 옮긴다.
+        split = OPPONENTS in current and len(current[OPPONENTS]) != len(after[OPPONENTS])
+        replaces_adjustment = current != raw and (
+            current[POWER] != after[POWER] or current[OPPONENTS][0][STATS] != after[OPPONENTS][0][STATS]
+        )
+        candidate = deepcopy(current if split or replaces_adjustment else raw)
+        update_values(candidate, row[BEFORE], after)
+        bindings[ENCOUNTERS][entry] = candidate
         if encounter_for_step(bindings, step) != after:
             raise ValueError(f"{scene} 서버 적용값 불일치")
         changes.append((scene, key))

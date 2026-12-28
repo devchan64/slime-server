@@ -61,7 +61,7 @@ def begin(players, ids, field, monster, now):
     party_id = leader["data"]["partyId"]
     for row in players.values():
         row["data"].update(mode=game_states.PLAYER_FIELD,partyId=None)
-    battle = start(leader,field,monster,now)
+    battle = start(leader, field, monster, now, party=True)
     battle["dissectionLevel"] = max(players[k]["data"].get("skills", {}).get("monster_dissection", 0) for k in ids)
     enemies = battle["units"][1:]
     try:

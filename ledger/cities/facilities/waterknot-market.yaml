@@ -1,0 +1,6 @@
+managementId: config.facilities.waterknot-market
+data:
+  version: 1
+  name: 장터
+  kind: market
+  cityId: waterknot

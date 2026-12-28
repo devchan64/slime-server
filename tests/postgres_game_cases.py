@@ -434,6 +434,7 @@ class GameTests(TestCase):
             self.assertIsNone(db.execute("SELECT 1 FROM game.channels WHERE id='aaa'").fetchone())
 
     def test_zz_entry_to_world(self):
+        from app.domain.story_regions import TRACE_MAPS
         from psycopg.types.json import Jsonb
         from app.postgres_game_field import can_step
         from app.postgres_game_world import load_worlds, initialize
@@ -456,7 +457,7 @@ class GameTests(TestCase):
         for version in (1, 2):
             catalog = self.client.get(f"/v{version}/maps/world").json()
             self.assertEqual(catalog["version"],version+1)
-            self.assertEqual({item["id"] for item in catalog["maps"]},set(fields))
+            self.assertEqual({item["id"] for item in catalog["maps"]}, set(fields) - TRACE_MAPS)
         self.assertEqual(self.client.get("/v2/players/me/hunts").json()["entries"],[])
         self.assertEqual(state()["me"]["nickname"],"초행자")
         self.assertEqual(state()["me"]["mode"],"LOBBY")
@@ -464,9 +465,10 @@ class GameTests(TestCase):
                          expectedVersion=0,nickname="다시")).status_code,409)
         cmd("/v1/world/enter",1)
         me=state()["me"]
-        self.assertEqual((me["hp"],me["fp"],me["cp"],me["mode"]),(10,200,10,"FIELD"))
+        self.assertEqual((me["hp"],me["fp"],me["cp"],me["mode"]),(10,200,0,"FIELD"))
         self.assertEqual(me["costumeAppearance"]["costumeId"], "default")
-        self.assertEqual(me["battleSkillLoadout"],["longsword_technique"])
+        self.assertEqual(me["battleSkillLoadout"],[])
+        self.assertEqual(me["skills"],dict(physical_activity=1, literacy=1))
         pos=me["position"]
         field=fields["meadow"]
         step=next(dict(column=x,row=y) for x,y in sorted(field["cells"])
@@ -481,16 +483,28 @@ class GameTests(TestCase):
         self.assertTrue(any(c["mapDefinitionId"]=="meadow" for c in self.client.get("/v1/channels").json()))
         with connect() as db:
             row=db.execute("SELECT data FROM game.players WHERE id=%s",(self.player,)).fetchone()["data"]
+            self.assertNotIn("main_hand", row["equipmentLoadout"]["slots"])
+            from app.story_first_hunt import equip_training_sword, teach, CUT
+            from app.rule_errors import RuleError
+            player = dict(id=self.player, data=row)
+            with self.assertRaisesRegex(RuleError, "롱소드 검술"):
+                equip_training_sword(db, player, uuid4(), 1)
+            teach(row, CUT)
+            equip_training_sword(db, player, uuid4(), 1)
+            equip_training_sword(db, player, uuid4(), 1)
             self.assertEqual(row["equipmentLoadout"]["slots"]["main_hand"]["definitionId"],"training-longsword")
+            # 아래 성장·슬롯 명령은 첫 수업과 보상을 받은 상태에서 검사한다.
+            row.update(cp=1, cpGeneral=1)
+            db.execute("UPDATE game.players SET data=%s WHERE id=%s", (Jsonb(row), self.player))
             self.assertEqual(row["citizenships"][0]["playerId"],self.player)
             self.assertEqual(db.execute("SELECT count(*) AS n FROM game.equipment_history WHERE owner_player_id=%s",
-                                        (self.player,)).fetchone()["n"],1)
+                                        (self.player,)).fetchone()["n"],2)
 
         cmd("/v1/game/rest/start",5)
         resting = state()["me"]["fieldRest"]
         self.assertTrue(resting["active"])
         cmd("/v2/players/me/attributes",6,attribute="body")
-        self.assertEqual(state()["me"]["cp"],9)
+        self.assertEqual(state()["me"]["cp"],0)
         self.assertEqual(state()["me"]["attributes"]["body"],2)
         url="/v2/players/me/skills"
         body=dict(requestId=str(uuid4()),expectedVersion=7,skill="literacy")
@@ -2683,6 +2697,212 @@ class GameTests(TestCase):
         self.assertEqual(player["skillGrowthBaselines"]["monster_dissection"], 0)
         self.assertEqual(player["skillGrowthBaselines"]["monster_lore"], 0)
         self.assertEqual(player["storyPrologue"]["stepId"], "rabbit")
+
+    def test_trace_story_creation_and_cards(self):
+        from app import trace_story
+        from app.postgres_game_world import initialize, load_worlds
+        maps = {}
+        worlds = load_worlds(maps)
+        self.client.app.state.fields = maps
+        self.enterContext(patch("app.runtime_fields.runtime_fields", return_value=maps))
+        with connect() as db:
+            initialize(db, worlds)
+        if not trace_story.enabled():
+            self.enterContext(patch.object(trace_story, "release", return_value={
+                "01.01": dict(title="A", chapter="A", lines=[dict(text="A")], next="01.11"),
+                "01.11": dict(title="B", chapter="A", lines=[dict(text="B")], next="02.07"),
+                "02.07": dict(title="C", chapter="B", lines=[dict(text="C")], next="02.08"),
+                "02.08": dict(title="D", chapter="B", lines=[dict(text="D")]),
+            }))
+
+        def post(path, **body):
+            response = self.client.post(path, json=body)
+            self.assertEqual(response.status_code, 200, response.text[:500])
+            return response.json()
+
+        def select(season, **extra):
+            path = "/v2/players/me/story-characters"
+            roster = self.client.get(path).json()
+            return post(path, fromPlayerId=roster["playerId"], generation=roster["generation"],
+                        seasonId=season, mode="SEASON", **extra)["user_id"]
+
+        def command(path, version, **body):
+            return post(path, requestId=str(uuid4()), expectedVersion=version, **body)["state"]["me"]
+
+        command("/v2/players/me", 0, nickname="first")
+        pid = select("trace", nickname="second")
+        self.assertNotEqual(pid, self.player)
+        me = command("/v1/world/enter", 0)
+        self.assertEqual(me["skills"], {"physical_activity": 1})
+        self.assertEqual(me["lastMapId"], "waterknot")
+        self.assertEqual(len(self.client.get("/v1/game/equipment").json()["items"]), 3)
+        path = "/v1/game/story/prologue"
+        cards = "/v1/accounts/me/skill-cards"
+        def place(position):
+            from psycopg.types.json import Jsonb
+            with connect() as db:
+                db.execute("UPDATE game.players SET data=jsonb_set(data,'{position}',%s) WHERE id=%s",
+                           (Jsonb(position), pid))
+            return self.client.get("/v1/game/state").json()["me"]
+
+        for _ in range(21):
+            step = me["storyPrologue"]
+            key = step["sceneId"]
+            invalid = dict(action="CONTINUE", stepRequestId="future", expectedVersion=me["version"], requestId=str(uuid4()))
+            if key == "01.01":
+                self.assertEqual(self.client.post(path, json=invalid).status_code, 409)
+            if step.get("traceTravel"):
+                invalid.update(stepRequestId=step["requestId"])
+                self.assertEqual(self.client.post(path, json=invalid).status_code, 409)
+                target = step["region"]["position"].copy()
+                dest = target.pop("mapId")
+                if dest != me["lastMapId"]:
+                    gate = next(g for g in maps[me["lastMapId"]]["connections"] if g["target"] == dest)
+                    place(dict(column=gate["column"], row=gate["row"]))
+                    me = command("/v1/maps/transitions", me["version"], connectionId=gate["id"])
+                me = place(target)
+                step = me["storyPrologue"]
+                self.assertFalse(step["traceTravel"])
+            me = command(path, me["version"], action=step["action"], stepRequestId=step["requestId"])
+            if key not in ("01.11", "02.07"):
+                continue
+            skill = "monster_lore" if key == "01.11" else "scouting"
+            self.assertNotIn(skill, me["skills"])
+            self.login()
+            stored = self.client.get(cards).json()["cards"]
+            self.assertEqual(len(stored), 1)
+            self.assertEqual(stored[0]["literacyRequired"], 0)
+            url = cards + "/" + stored[0]["cardId"] + "/use"
+            me = command(url, me["version"])
+            self.assertEqual(me["skills"][skill], 1)
+            self.assertEqual(self.client.get(cards).json()["cards"], [])
+            if key == "02.07":
+                break
+        self.assertEqual(me["skills"], {"physical_activity": 1, "monster_lore": 1, "scouting": 1})
+        self.assertEqual(select("initial"), self.player)
+        self.assertEqual(select("trace"), pid)
+        self.assertEqual(self.client.get("/v1/game/state").json()["me"]["storyPrologue"]["sceneId"], "02.08")
+
+        if "fieldEvent" in trace_story.release()["01.01"]:
+            self.assertEqual(len(me["storyPrologue"]["traceSamples"]), 1)
+            with connect() as db:
+                db.execute("""UPDATE game.players SET channel='white-ledge',
+                    data=data || '{"lastMapId":"white-ledge","traceProgress":{"scene":"04.07"},
+                    "position":{"column":18,"row":15}}'::jsonb WHERE id=%s""", (pid,))
+            me = self.client.get("/v1/game/state").json()["me"]
+            step = me["storyPrologue"]
+            self.assertEqual(step["action"], "traceEvent:battle")
+            result = post(path, requestId=str(uuid4()), expectedVersion=me["version"],
+                          action=step["action"], stepRequestId=step["requestId"])
+            battle = result["state"]["battle"]
+            self.assertEqual(battle["units"][1]["monsterTypeId"], "ash-fox")
+            post("/v1/game/battle/commands", requestId=str(uuid4()), expectedVersion=0,
+                 action=dict(type="SURRENDER", battleId=battle["id"], turnId=1))
+            retry = self.client.get("/v1/game/state").json()["me"]["storyPrologue"]
+            self.assertEqual(retry["action"], "traceEvent:battle")
+
+            me = self.client.get("/v1/game/state").json()["me"]
+            result = post(path, requestId=str(uuid4()), expectedVersion=me["version"],
+                          action=retry["action"], stepRequestId=retry["requestId"])
+            battle = result["state"]["battle"]
+            for _ in range(32):
+                post("/v1/game/battle/commands", requestId=str(uuid4()), expectedVersion=battle["version"],
+                     action=dict(type="AUTO_TURN", battleId=battle["id"], turnId=battle["turnId"]))
+                state = self.client.get("/v1/game/state").json()
+                if state["me"]["mode"] == "FIELD":
+                    break
+                battle = state["battle"]
+            self.assertEqual(state["me"]["storyPrologue"]["action"], "CONTINUE")
+
+            with connect() as db:
+                db.execute("""UPDATE game.players SET channel='moonstone-flat',
+                    data=data || '{"lastMapId":"moonstone-flat","traceProgress":{"scene":"07.05"},
+                    "position":{"column":14,"row":15}}'::jsonb WHERE id=%s""", (pid,))
+            me = self.client.get("/v1/game/state").json()["me"]
+            for action in ("setup", "capture", "handover"):
+                step = me["storyPrologue"]
+                self.assertEqual(step["action"], "traceEvent:" + action)
+                me = command(path, me["version"], action=step["action"], stepRequestId=step["requestId"])
+            self.assertEqual(me["storyPrologue"]["sceneId"], "07.08")
+
+    def test_trace_first_entry_equipment(self):
+        from app.postgres_game_world import initialize, load_worlds
+        from psycopg.types.json import Jsonb
+
+        maps = {}
+        worlds = load_worlds(maps)
+        self.client.app.state.fields = maps
+        self.enterContext(patch("app.runtime_fields.runtime_fields", return_value=maps))
+        data = dict(mode="FIELD", name="visitor", achievementSeasonId="initial", version=0, coins=0,
+                    position=dict(column=16, row=17), attributes=dict(body=10, intellect=1, spirit=1),
+                    hp=55, fp=20, fpUpdatedAt=0, fpLoginDate=None, characterStoryId="garam",
+                    storyRegionReview=dict(characterStoryId="trace"), skills=dict(physical_activity=1))
+        with connect() as db:
+            initialize(db, worlds)
+            db.execute("INSERT INTO game.players(id,channel,data) VALUES (%s,%s,%s)",
+                       (self.player, "moonstone-flat", Jsonb(data)))
+
+        def enter(version):
+            body = dict(requestId=str(uuid4()), expectedVersion=version)
+            response = self.client.post("/v1/world/enter", json=body)
+            self.assertEqual(response.status_code, 200, response.text[:300])
+            self.assertEqual(self.client.post("/v1/world/enter", json=body).status_code, 200)
+            return self.client.get("/v1/game/equipment").json()["items"]
+
+        self.assertEqual(enter(0), [])
+        with connect() as db:
+            db.execute("""UPDATE game.players SET data=(data-'storyRegionReview')
+                       || '{"characterStoryId":"trace"}'::jsonb WHERE id=%s""", (self.player,))
+        items = enter(1)
+        self.assertCountEqual([item["name"] for item in items], ["사냥용 단검", "포획용 올가미", "접이식 덫"])
+        self.assertTrue(all(item["equippedSlot"] is None for item in items))
+        self.assertEqual(enter(2), items)
+        with connect() as db:
+            row = db.execute("SELECT data FROM game.players WHERE id=%s", (self.player,)).fetchone()
+            self.assertEqual(row["data"]["skills"], {"physical_activity": 1})
+            self.assertEqual(db.execute("SELECT count(*) AS n FROM game.equipment_history WHERE owner_player_id=%s",
+                                        (self.player,)).fetchone()["n"], 3)
+
+    def test_story_boundary_is_bidirectional_even_with_known_gate_ids(self):
+        from app.map_asset_source import MAP_ASSET_ROOT_DIRECTORY
+        from app.postgres_game_world import initialize, load_worlds
+        from app.story_continuation import SECOND_END
+        from psycopg.types.json import Jsonb
+
+        if not MAP_ASSET_ROOT_DIRECTORY.is_dir():
+            self.skipTest("공개 맵 에셋 필요")
+        maps = {}
+        worlds = load_worlds(maps)
+        self.client.app.state.fields = maps
+        self.enterContext(patch("app.runtime_fields.runtime_fields", return_value=maps))
+        with connect() as db:
+            initialize(db, worlds)
+        for story, origin, target, allowed in [
+            ("garam", "lantern-wood", "moonstone-flat", False),
+            ("trace", "moonstone-flat", "lantern-wood", False),
+            ("trace", "moonstone-flat", "rope-bank", True),
+        ]:
+            with self.subTest(story=story, origin=origin, target=target):
+                gate = next(g for g in maps[origin]["connections"] if g["target"] == target)
+                data = dict(mode="FIELD", name="visitor", achievementSeasonId="initial", version=0, coins=12,
+                            position=dict(column=gate["column"], row=gate["row"]), attributes=dict(body=10),
+                            hp=55, fp=20, fpUpdatedAt=0, fpLoginDate=None, characterStoryId=story,
+                            garamPlayback=dict(completedScenes=[SECOND_END]))
+                with connect() as db:
+                    db.execute("""INSERT INTO game.players(id,channel,data) VALUES (%s,%s,%s)
+                                  ON CONFLICT(id) DO UPDATE SET channel=excluded.channel,data=excluded.data""",
+                               (self.player, origin, Jsonb(data)))
+                channels = self.client.get("/v1/channels").json()
+                self.assertEqual(target in {c["mapDefinitionId"] for c in channels}, allowed)
+                state = self.client.get("/v1/game/state").json()
+                self.assertEqual(target in {g["target"] for g in state["map"]["connections"]}, allowed)
+                cmd = dict(requestId=str(uuid4()), expectedVersion=0, connectionId=gate["id"])
+                response = self.client.post("/v1/maps/transitions", json=cmd)
+                self.assertEqual(response.status_code, 200 if allowed else 403, response.text[:200])
+                if not allowed:
+                    self.assertEqual(response.json()["code"], "STORY_MAP_LOCKED")
+                self.assertEqual(self.client.get("/v1/game/state").json()["channel"]["id"],
+                                 target if allowed else origin)
 
     def test_travel_and_story(self):
         from app.map_asset_source import MAP_ASSET_ROOT_DIRECTORY

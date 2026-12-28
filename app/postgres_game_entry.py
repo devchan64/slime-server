@@ -6,6 +6,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from app.domain import story_regions
 from app import rule_codes, world_commands
 from app.application.sessions import lock_session, selected_roster
 from app.application.world_entry import ENTER_WORLD as ENTER_WORLD
@@ -62,8 +63,9 @@ def new_player(body: Create, request: Request, token=Depends(access_token)):
 @router.get("/v1/channels")
 def listing(token=Depends(access_token)):
     with connect() as db:
-        lock_session(db, token)
-        return channels(db, database_time(db))
+        _, player, _ = selected_roster(db, lock_session(db, token))
+        return [entry for entry in channels(db, database_time(db))
+                if story_regions.belongs_to_story(player["data"], entry["mapDefinitionId"])]
 
 
 @router.post("/v1/channels/joins")
@@ -126,9 +128,12 @@ def pattern(token=Depends(access_token)):
 
 def world_catalog(token, fields, version):
     with connect() as db:
-        lock_session(db, token)
+        _, player, _ = selected_roster(db, lock_session(db, token))
     require(fields, rule_codes.WORLD_UNAVAILABLE, "맵을 초기화하세요.", 503)
-    return dict(version=version + 1, maps=[field[f"worldV{version}"] for field in fields.values()])
+    data = player["data"]
+    nodes = [story_regions.visible_map(data, field[f"worldV{version}"])
+             for key, field in fields.items() if story_regions.belongs_to_story(data, key)]
+    return dict(version=version + 1, maps=nodes)
 
 
 @router.get("/v1/maps/world")

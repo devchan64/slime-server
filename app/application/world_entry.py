@@ -1,6 +1,10 @@
 """캐릭터 생성·월드 전이와 접속 회복을 플레이어 잠금 아래 처리한다."""
 
-from app.domain.battle_stats import MAIN_HAND
+from app.domain.battle_stats import MAIN_HAND, LONGSWORD_TECHNIQUE
+from app.domain.story_regions import belongs_to_story
+from app.domain import story_regions
+from app.domain.battle_stats import PHYSICAL_ACTIVITY
+from app import trace_story
 import calendar
 import json
 from datetime import datetime
@@ -13,13 +17,14 @@ from psycopg.types.json import Jsonb
 
 from app import rule_codes, world_commands
 from app.application.player_events import publish
+from app.application.story_equipment import grant_trace_starter
 from app.application.receipts import RESULT, previous_command
 from app.application.sessions import lock_session, selected_roster
 from app.application.travel import admitted
 from app.channel_jobs import database_time
 from app.content_release import collect
 from app.db import connect
-from app.postgres_game_inventory import catalog, history, refresh
+from app.postgres_game_inventory import STARTER_SOURCE, catalog, history, refresh
 from app.postgres_game_maps import safe_start_position
 from app.postgres_game_population import check_seat
 from app.postgres_game_progression import allocate, grow_skill
@@ -60,8 +65,13 @@ def daily_points(data, now):
     grant_login_points(data, day, now)
 
 
-def create(db, pid, body, fields, now):
+def create(db, pid, body, fields, now, *, trace=False):
     profile = initial()
+    if trace:
+        town = trace_story.TOWN
+        require(trace_story.enabled() and town in fields, rule_codes.STORY_UNAVAILABLE, "트레이스 대본과 시작 도시를 확인하세요.")
+        profile = dict(profile, startMapId=town, startPosition=safe_start_position(fields[town]),
+                       citizenshipCityId=town, skills={PHYSICAL_ACTIVITY: 1}, battleSkillLoadout=[], equipment={})
     name = profile["startMapId"]
     pos = profile["startPosition"]
     field = fields.get(name)
@@ -88,9 +98,9 @@ def create(db, pid, body, fields, now):
         attributeGrowthBaselines=attrs,
         attributePrecisionPolicyVersion=ATTRIBUTE_PRECISION_POLICY_VERSION,
         attributeFractionHundredths=dict.fromkeys(attrs, 0),
-        skills=profile["skills"],
-        skillGrowthBaselines=profile["skills"],
-        battleSkillLoadout=profile["battleSkillLoadout"],
+        skills=profile["skills"].copy(),
+        skillGrowthBaselines=profile["skills"].copy(),
+        battleSkillLoadout=profile["battleSkillLoadout"].copy(),
         cp=profile["cp"],
         cpGeneral=profile["cp"],
         cpSeasonal=0,
@@ -104,7 +114,7 @@ def create(db, pid, body, fields, now):
         achievements={},
         seasonalAchievements={},
         seasonTransitions=[],
-        storyProloguePending=True,
+        storyProloguePending=not trace,
         position=pos,
         lastPosition=pos,
         lastMapId=name,
@@ -124,6 +134,9 @@ def create(db, pid, body, fields, now):
             )
         ],
     )
+    if trace:
+        data[story_regions.STORY_ID] = story_regions.TRACE
+        data["achievementSeasonId"] = story_regions.TRACE
     from app.application.costumes import policy
 
     costumes = policy()[1]
@@ -145,7 +158,7 @@ def create(db, pid, body, fields, now):
     require(player, rule_codes.PLAYER_EXISTS, "이 계정에는 이미 플레이어가 있습니다.")
     for slot, key in profile["equipment"].items():
         spec = catalog()["craft"][key]
-        source = ("starter-longsword:" if slot == MAIN_HAND else f"starter-{slot}:") + pid
+        source = (STARTER_SOURCE if slot == MAIN_HAND else f"starter-{slot}:") + pid
         item = db.execute(
             """INSERT INTO game.equipment_instances(id,owner_player_id,definition_id,
             definition_version,definition_snapshot,current_durability,max_durability,created_at,
@@ -160,7 +173,7 @@ def create(db, pid, body, fields, now):
                 spec["maxDurability"],
                 now,
                 source,
-                slot,
+                None if slot == MAIN_HAND and LONGSWORD_TECHNIQUE not in data["skills"] else slot,
             ),
         ).fetchone()
         history(db, item, "ACQUIRED", source, now)
@@ -258,6 +271,7 @@ def transition(db, player, kind, body, fields, now):
         "열린 채널을 선택하세요.",
     )
     name = by_id[destination]["map_definition_id"]
+    require(belongs_to_story(data, name), rule_codes.STORY_MAP_LOCKED, "현재 스토리의 채널을 선택하세요.", 403)
     require(
         name in fields and name == by_id[player["channel"]]["map_definition_id"],
         rule_codes.INVALID_CONNECTION,
@@ -285,6 +299,7 @@ def transition(db, player, kind, body, fields, now):
         )
     if kind == ENTER_WORLD:
         recover_tower_position(data, fields[name])
+        grant_trace_starter(db, player, now)
     daily_points(data, now)
 
 

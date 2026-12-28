@@ -2,7 +2,7 @@
 from app.domain import game_states
 from copy import deepcopy
 
-from app.domain import spore_snail
+from app.domain import habitat_skills, monster_species, spore_snail
 from app.domain.battle_footprint import APPEARANCE, ID, SIZE
 
 FIELD_SLOTS = "slots"
@@ -17,6 +17,12 @@ BEAST = "beast"
 STRAW_SCARECROW = "straw-scarecrow"
 APPLE_MIMIC = "apple-mimic"
 MONSTER_BASE_APPEARANCE = {
+    monster_species.FIELD_RABBIT: BEAST,
+    monster_species.REED_CRAWLER: BEAST,
+    monster_species.LANTERN_MOTH: BEAST,
+    monster_species.ASH_FOX: BEAST,
+    habitat_skills.ROCK_MOUSE: BEAST,
+    habitat_skills.MARSH_WEASEL: BEAST,
     spore_snail.SPECIES: BEAST,
     STRAW_SCARECROW: BEAST,
     APPLE_MIMIC: BEAST,

@@ -1,0 +1,42 @@
+managementId: config.monster-spawns.maps.basket-road
+data:
+- id: basket-road-moth
+  kind: passive
+  encounterId: moth
+  disposition: PASSIVE
+  aggroRange: 2
+  placement:
+    type: FIXED
+    positions:
+    - column: 14
+      row: 21
+    - column: 14
+      row: 11
+    - column: 22
+      row: 20
+    - column: 23
+      row: 12
+  respawnSeconds: 90
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 2
+- id: basket-road-crawler
+  kind: passive
+  encounterId: crawler
+  disposition: PASSIVE
+  aggroRange: 2
+  placement:
+    type: FIXED
+    positions:
+    - column: 10
+      row: 26
+    - column: 4
+      row: 3
+    - column: 5
+      row: 29
+  respawnSeconds: 90
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 2

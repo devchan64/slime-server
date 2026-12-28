@@ -1,6 +1,6 @@
 managementId: config.monster-spawns.index
 data:
-  version: 20
+  version: 21
   includes:
     maps:
       meadow: maps/meadow.yaml
@@ -28,6 +28,14 @@ data:
       brine-bank: maps/brine-bank.yaml
       salt-flat: maps/salt-flat.yaml
       old-boundary-gate: maps/old-boundary-gate.yaml
+      moonstone-flat: maps/moonstone-flat.yaml
+      rope-bank: maps/rope-bank.yaml
+      reed-knee: maps/reed-knee.yaml
+      white-ledge: maps/white-ledge.yaml
+      upper-valley: maps/upper-valley.yaml
+      stone-slope: maps/stone-slope.yaml
+      first-hearth: maps/first-hearth.yaml
+      basket-road: maps/basket-road.yaml
   deferredMaps:
   - windrow-road
   - mill-ridge

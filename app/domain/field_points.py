@@ -99,3 +99,16 @@ def grant_login_points(data: dict, day: str, now: float) -> None:
     if data[LOGIN_DATE] != day:
         data[LOGIN_DATE] = day
         credit_points(data, DAILY_POINTS, now)
+
+
+def recovery_view(data, now):
+    """조회는 사본에서 분 단위 회복을 계산한다. 실제 잔액 정산은 기존 명령에 맡긴다."""
+    view = dict(fp=data[BALANCE], fpMax=FP_MAX, fpNextChargeAt=None)
+    if UPDATED_AT not in data or LOGIN_DATE not in data:
+        return view
+    projected = data.copy()
+    recover(projected, now)
+    view[BALANCE] = projected[BALANCE]
+    if projected[BALANCE] < FP_MAX:
+        view["fpNextChargeAt"] = projected[UPDATED_AT] + SECONDS_PER_MINUTE
+    return view

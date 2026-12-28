@@ -11,6 +11,7 @@ from psycopg.types.json import Jsonb
 from app.content_editor import catalog, flush, snapshot
 from app.content_release import catalog_hash, fingerprint
 from app.db import connect
+from app.map_asset_source import MAP_ASSET_LOCK_PATH
 from app.monster_registration import APPROVAL_PATH, LEDGER_DIRECTORY, prepare_registration
 
 REVISION = "revision"
@@ -48,6 +49,11 @@ def registration_package(folder: Path, candidate: Path, request: dict):
 
 def register_monster(db, request: dict, files: dict, changes: dict) -> int:
     """카탈로그와 모든 문서 영수증을 한 번에 반영한다. 발행 실패 시 같은 요청으로 재시도한다."""
+    return register_documents(db, request, files, changes)
+
+
+def register_documents(db, request: dict, files: dict, changes: dict) -> int:
+    """검증된 변경 묶음을 등록한다. 배포 색인과 맵 잠금은 영수증과 ZIP에만 포함한다."""
     revision = request[REVISION]
     target = files | changes
     identifiers = json.loads(target[APPROVAL_PATH])
@@ -74,7 +80,7 @@ def register_monster(db, request: dict, files: dict, changes: dict) -> int:
         if snapshot(db, entries, files) != files:
             raise ValueError("미발행 편집이 있습니다.")
         for _, _, name, _, digest in receipts:
-            if name == APPROVAL_PATH:
+            if name in (APPROVAL_PATH, MAP_ASSET_LOCK_PATH.name):
                 continue
             path = name.removeprefix(LEDGER_PREFIX)
             if name not in files and path in entries:

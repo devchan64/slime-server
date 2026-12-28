@@ -6,9 +6,9 @@ from app.item_catalog import (
 )
 from app.production_catalog import crafted_equipment_level, equipment_level_fields
 from app.stock import debit as debit
-from app.combat_stats import DURABILITY, LOADOUT, SLOTS
-from app.domain.battle_stats import BODY, MAIN_HAND as MAIN_HAND, WEAR_LOSS, WEAR_POLICY, roll_weapon_wear
+from app.combat_stats import DURABILITY, LOADOUT, SLOTS, SKILLS, LONGSWORD_TECHNIQUE
 from app.domain.player import DATA
+from app.domain.battle_stats import BODY, MAIN_HAND as MAIN_HAND, WEAR_LOSS, WEAR_POLICY, roll_weapon_wear
 from app.domain.vitality import PENDING, SOLO_RECOVERY_AT, player_health, reached_recovery_threshold
 from app import rule_codes
 
@@ -260,6 +260,10 @@ def change(db, row, kind, source, now, **updates):
     return changed
 
 
+STARTER_SOURCE = "starter-longsword:"
+ORIGIN_CONTRACT = "origin_contract_id"
+
+
 def refresh(db, player):
     rows = db.execute(
         """SELECT * FROM game.equipment_instances WHERE owner_player_id=%s
@@ -274,6 +278,9 @@ def equip(db, player, body, now):
     pid = player["id"]
     target = owned(db, pid, body.instanceId) if body.instanceId else None
     if target:
+        if target[ORIGIN_CONTRACT] == STARTER_SOURCE + str(pid):
+            require(LONGSWORD_TECHNIQUE in player[DATA][SKILLS], rule_codes.INVALID_EQUIPMENT,
+                    "첫 호위에서 롱소드 검술을 배우면 연습용 롱소드를 장착할 수 있습니다.")
         require(
             target["state_version"] == body.expectedInstanceVersion
             and not target["reservation_id"]

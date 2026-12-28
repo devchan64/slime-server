@@ -1,0 +1,44 @@
+managementId: config.monster-spawns.maps.first-hearth
+data:
+- id: first-hearth-rabbit
+  kind: passive
+  encounterId: rabbit
+  disposition: PASSIVE
+  aggroRange: 2
+  placement:
+    type: FIXED
+    positions:
+    - column: 18
+      row: 11
+    - column: 12
+      row: 20
+    - column: 5
+      row: 1
+    - column: 29
+      row: 30
+    - column: 21
+      row: 20
+    - column: 10
+      row: 12
+  respawnSeconds: 90
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 2
+- id: first-hearth-fox
+  kind: aggro
+  encounterId: fox
+  disposition: AGGRESSIVE
+  aggroRange: 2
+  placement:
+    type: FIXED
+    positions:
+    - column: 16
+      row: 4
+    - column: 26
+      row: 12
+  respawnSeconds: 90
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 2

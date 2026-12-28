@@ -10,6 +10,10 @@ from app.content_release import collect
 from app.domain.action_points import ACTION_POINTS
 
 
+TRACE_STARTER = "traceStarterEquipment"
+TRACE_STARTER_PATH = "equipment/trace-starter.yaml"
+
+
 @lru_cache(maxsize=1)
 def catalog():
     files = collect()
@@ -30,8 +34,9 @@ def catalog():
     items = entries("equipment", "index.yaml", "items")
     for key in read("equipment/index.yaml")["closedSupplyItemIds"]:
         items.pop(key, None)
+    starter = read(TRACE_STARTER_PATH)
     actions = current_actions(yaml.safe_load(files["ledger/skills/actions.yaml"])["data"]["actions"])
-    tools = {key for key, item in items.items() if item[ITEM_SLOT] == TOOL}
+    tools = {key for key, item in (items | starter).items() if item[ITEM_SLOT] == TOOL}
     for action_id, action in actions.items():
         if REQUIRED_TOOL in action and action[REQUIRED_TOOL] not in tools:
             raise ValueError(f"등록된 도구가 필요한 동작입니다: {action_id}")
@@ -47,6 +52,7 @@ def catalog():
         "refinedMaterials": refined,
         "consumables": goods,
         "craft": items,
+        TRACE_STARTER: starter,
         "collections": collections,
         "refining": read("refining/policy.yaml"),
         "citySizes": read("refining/cities.yaml"),

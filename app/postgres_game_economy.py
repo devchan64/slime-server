@@ -2,7 +2,7 @@
 from app.domain import item_codes
 from app.domain import facility_codes
 from app.domain.rewards import COINS, apply_currency_reward, pay_cost
-from app import rule_codes
+from app import rule_codes, trace_story
 import calendar
 from datetime import datetime, timedelta
 from functools import lru_cache
@@ -264,9 +264,10 @@ def card_command(db, player, body, key, facility, now):
         require(skill not in data["skills"], rule_codes.SKILL_ALREADY_LEARNED, "이미 습득한 스킬입니다.")
         require(data["skills"].get("literacy", 0) >= spec["literacyRequired"],
                 rule_codes.SKILL_CARD_LITERACY_REQUIRED, "문해 레벨이 부족합니다.")
+        level = trace_story.card_level(data, key, owned[key])
         del owned[key]
-        data["skills"][skill] = 0
-        data.setdefault("skillGrowthBaselines", {})[skill] = 0
-        result = dict(cardId=key, skillId=skill, level=0)
+        data["skills"][skill] = level
+        data.setdefault("skillGrowthBaselines", {})[skill] = level
+        result = dict(cardId=key, skillId=skill, level=level)
     receipts[rid] = dict(requestId=rid, command=command, result=result, completedAt=now)
     return receipts[rid]
