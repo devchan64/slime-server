@@ -3,6 +3,7 @@ import unittest
 from app import story_grain as g
 from app.postgres_game_world import load_worlds
 from app.rule_errors import RuleError
+from app.story_release import load_release
 
 
 class GrainTransportTest(unittest.TestCase):
@@ -16,6 +17,27 @@ class GrainTransportTest(unittest.TestCase):
 
     def act(self, step, now, scene=g.RECEIPT):
         return g.confirm_transport(self.data, scene, step, self.fields, now)
+
+    def test_rescue_handoff_and_interview_require_city_entry(self):
+        # 곡창들에서 인계를 끝내면 도시 입장 절차를 지나지 않고 면담까지 진행된다.
+        scenes = load_release()[0]["scenes"]
+        approach = self.fields[g.DESTINATION]
+        town = self.fields[g.TOWN]
+        gate = next(entry for entry in approach[g.CONNECTIONS] if entry[g.TARGET] == g.TOWN)
+        start = g.point(g.waypoint_arrival(approach[g.VIEW], gate, town[g.VIEW]))
+        for scene, actions in (
+            ("CS-GARAM-SC0121", ("route", "handoff")),
+            ("CS-GARAM-SC0122", ("compare", "record")),
+            ("CS-GARAM-SC0123", ("goods", "check")),
+        ):
+            bindings = scenes[scene]["bindings"]
+            position = bindings["regions"]["entry"]["position"]
+            self.assertEqual(position["mapId"], "grainstead")
+            for action in actions:
+                self.assertEqual(bindings["positions"][action], position)
+            end = g.point(position)
+            self.assertGreater(len(g.path(town, start, end)), 1)
+            start = end
 
     def test_arrival_and_reconnect(self):
         self.act(g.NOTE, 10, g.HANDOVER)

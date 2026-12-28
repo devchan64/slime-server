@@ -38758,23 +38758,23 @@
         "regions": {
           "entry": {
             "position": {
-              "mapId": "granary-flats",
-              "column": 15,
-              "row": 13
+              "mapId": "grainstead",
+              "column": 12,
+              "row": 16
             },
             "label": "이동 · 곡온벌 인수점과 분리된 대기실"
           }
         },
         "positions": {
           "route": {
-            "mapId": "granary-flats",
-            "column": 17,
-            "row": 13
+            "mapId": "grainstead",
+            "column": 12,
+            "row": 16
           },
           "handoff": {
-            "mapId": "granary-flats",
-            "column": 17,
-            "row": 13
+            "mapId": "grainstead",
+            "column": 12,
+            "row": 16
           }
         }
       },
@@ -39334,9 +39334,9 @@
         "regions": {
           "entry": {
             "position": {
-              "mapId": "granary-flats",
-              "column": 17,
-              "row": 13
+              "mapId": "grainstead",
+              "column": 10,
+              "row": 16
             },
             "label": "이동 · 곡온벌의 별도 기록 면담실"
           }
@@ -39346,14 +39346,14 @@
         },
         "positions": {
           "compare": {
-            "mapId": "granary-flats",
-            "column": 17,
-            "row": 13
+            "mapId": "grainstead",
+            "column": 10,
+            "row": 16
           },
           "record": {
-            "mapId": "granary-flats",
-            "column": 17,
-            "row": 13
+            "mapId": "grainstead",
+            "column": 10,
+            "row": 16
           }
         }
       },
