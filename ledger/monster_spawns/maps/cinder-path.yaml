@@ -24,7 +24,7 @@ data:
   aggroRange: 2
   placement:
     type: RANDOM
-    count: 1
+    count: 2
     center:
       column: 4
       row: 10
@@ -79,23 +79,6 @@ data:
     - column: 14
       row: 18
   respawnSeconds: 30
-  movement:
-    mode: ROAM
-    interval: 12
-    radius: 3
-- id: cinder-path-coal-panda
-  kind: aggro
-  encounterId: coal-panda
-  disposition: AGGRESSIVE
-  aggroRange: 2
-  placement:
-    type: RANDOM
-    count: 1
-    center:
-      column: 4
-      row: 10
-    radius: 5
-  respawnSeconds: 90
   movement:
     mode: ROAM
     interval: 12

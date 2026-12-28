@@ -28,7 +28,7 @@ data:
   aggroRange: 2
   placement:
     type: RANDOM
-    count: 2
+    count: 3
     center:
       column: 8
       row: 8
@@ -49,23 +49,6 @@ data:
     center:
       column: 24
       row: 24
-    radius: 5
-  respawnSeconds: 90
-  movement:
-    mode: ROAM
-    interval: 12
-    radius: 3
-- id: broken-quarry-amber-mole
-  kind: aggro
-  encounterId: amber-mole
-  disposition: PASSIVE
-  aggroRange: 2
-  placement:
-    type: RANDOM
-    count: 1
-    center:
-      column: 8
-      row: 8
     radius: 5
   respawnSeconds: 90
   movement:

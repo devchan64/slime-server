@@ -41,7 +41,7 @@ data:
   aggroRange: 2
   placement:
     type: RANDOM
-    count: 1
+    count: 2
     center:
       column: 23
       row: 24
@@ -85,20 +85,3 @@ data:
     mode: ROAM
     interval: 12
     radius: 2
-- id: root-trail-chestnut-knight
-  kind: strong
-  encounterId: chestnut-knight
-  disposition: PASSIVE
-  aggroRange: 2
-  placement:
-    type: RANDOM
-    count: 1
-    center:
-      column: 23
-      row: 24
-    radius: 5
-  respawnSeconds: 90
-  movement:
-    mode: STATIONARY
-    interval: 12
-    radius: 3
