@@ -1,0 +1,14 @@
+managementId: config.monsters.species.turnip-sprout
+data:
+  name: 흙점순무
+  englishName: Speckled Turnip
+  hp: 10
+  defense: 1
+  body: 1
+  supportLevel: 0
+  attackPercent: 30
+  speed: 3
+  move: 1
+  range:
+  - 1
+  - 1

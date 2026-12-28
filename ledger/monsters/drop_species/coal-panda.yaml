@@ -1,0 +1,9 @@
+managementId: config.monsters.drops.coal-panda
+data:
+  humanoid: false
+  coins: 0
+  materials:
+  - materialId: ember-ash
+    chanceBasisPoints: 3500
+    minimum: 1
+    maximum: 1

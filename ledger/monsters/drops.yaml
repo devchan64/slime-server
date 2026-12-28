@@ -20,4 +20,14 @@ data:
       crystal-bat: drop_species/crystal-bat.yaml
       spore-snail: drop_species/spore-snail.yaml
       apple-mimic: drop_species/apple-mimic.yaml
+      turnip-sprout: drop_species/turnip-sprout.yaml
+      jade-beetle: drop_species/jade-beetle.yaml
+      cloud-ram: drop_species/cloud-ram.yaml
+      crescent-owl: drop_species/crescent-owl.yaml
+      cactus-golem: drop_species/cactus-golem.yaml
+      salt-penguin: drop_species/salt-penguin.yaml
+      coal-panda: drop_species/coal-panda.yaml
+      amber-mole: drop_species/amber-mole.yaml
+      lotus-duck: drop_species/lotus-duck.yaml
+      chestnut-knight: drop_species/chestnut-knight.yaml
       straw-scarecrow: drop_species/straw-scarecrow.yaml

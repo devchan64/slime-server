@@ -28,7 +28,7 @@ data:
       column: 24
       row: 8
     radius: 4
-    count: 2
+    count: 1
   respawnSeconds: 90
   movement:
     mode: ROAM
@@ -50,4 +50,21 @@ data:
   movement:
     mode: ROAM
     interval: 12
+    radius: 3
+- id: wind-hills-cloud-ram
+  kind: aggro
+  encounterId: cloud-ram
+  disposition: AGGRESSIVE
+  aggroRange: 2
+  placement:
+    type: RANDOM
+    center:
+      column: 24
+      row: 8
+    radius: 4
+    count: 1
+  respawnSeconds: 90
+  movement:
+    mode: ROAM
+    interval: 8
     radius: 3

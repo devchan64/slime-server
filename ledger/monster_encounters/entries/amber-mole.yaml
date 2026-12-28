@@ -1,0 +1,7 @@
+managementId: config.monster-encounters.amber-mole
+data:
+  speciesId: amber-mole
+  sizeClass: medium
+  enemyCount: 1
+  minEnemyCount: 1
+  maxEnemyCount: 1

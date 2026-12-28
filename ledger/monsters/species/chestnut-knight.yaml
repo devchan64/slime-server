@@ -1,0 +1,14 @@
+managementId: config.monsters.species.chestnut-knight
+data:
+  name: 새싹밤톨
+  englishName: Sprout Chestnut
+  hp: 17
+  defense: 3
+  body: 1
+  supportLevel: 0
+  attackPercent: 35
+  speed: 4
+  move: 1
+  range:
+  - 1
+  - 1

@@ -107,3 +107,53 @@ data:
       feedingAnatomy: false
       skills:
         physical_activity: 1
+    chestnut-knight:
+      spirit: 1
+      feedingAnatomy: false
+      skills:
+        physical_activity: 1
+    lotus-duck:
+      spirit: 1
+      feedingAnatomy: false
+      skills:
+        physical_activity: 1
+    amber-mole:
+      spirit: 1
+      feedingAnatomy: false
+      skills:
+        physical_activity: 2
+    coal-panda:
+      spirit: 1
+      feedingAnatomy: false
+      skills:
+        physical_activity: 2
+    salt-penguin:
+      spirit: 1
+      feedingAnatomy: false
+      skills:
+        physical_activity: 1
+    cactus-golem:
+      spirit: 1
+      feedingAnatomy: false
+      skills:
+        physical_activity: 2
+    crescent-owl:
+      spirit: 1
+      feedingAnatomy: false
+      skills:
+        physical_activity: 1
+    cloud-ram:
+      spirit: 1
+      feedingAnatomy: false
+      skills:
+        physical_activity: 2
+    jade-beetle:
+      spirit: 1
+      feedingAnatomy: false
+      skills:
+        physical_activity: 1
+    turnip-sprout:
+      spirit: 1
+      feedingAnatomy: false
+      skills:
+        physical_activity: 1

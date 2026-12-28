@@ -26,7 +26,7 @@ data:
   aggroRange: 2
   placement:
     type: RANDOM
-    count: 3
+    count: 2
     center:
       column: 8
       row: 8
@@ -47,6 +47,23 @@ data:
     center:
       column: 23
       row: 24
+    radius: 5
+  respawnSeconds: 90
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 3
+- id: lantern-wood-crescent-owl
+  kind: passive
+  encounterId: crescent-owl
+  disposition: PASSIVE
+  aggroRange: 2
+  placement:
+    type: RANDOM
+    count: 1
+    center:
+      column: 8
+      row: 8
     radius: 5
   respawnSeconds: 90
   movement:

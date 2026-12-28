@@ -1,0 +1,14 @@
+managementId: config.monsters.species.jade-beetle
+data:
+  name: 두갈래뿔풍뎅이
+  englishName: Forkhorn Beetle
+  hp: 15
+  defense: 3
+  body: 1
+  supportLevel: 0
+  attackPercent: 30
+  speed: 4
+  move: 1
+  range:
+  - 1
+  - 1

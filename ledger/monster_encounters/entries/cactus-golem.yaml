@@ -1,0 +1,7 @@
+managementId: config.monster-encounters.cactus-golem
+data:
+  speciesId: cactus-golem
+  sizeClass: medium
+  enemyCount: 1
+  minEnemyCount: 1
+  maxEnemyCount: 1

@@ -1,0 +1,14 @@
+managementId: config.monsters.species.crescent-owl
+data:
+  name: 달이마부엉이
+  englishName: Moonbrow Owl
+  hp: 14
+  defense: 2
+  body: 1
+  supportLevel: 0
+  attackPercent: 40
+  speed: 7
+  move: 2
+  range:
+  - 1
+  - 1

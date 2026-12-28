@@ -1,0 +1,14 @@
+managementId: config.monsters.species.amber-mole
+data:
+  name: 호박빛뿔두더지
+  englishName: Amberhorn Mole
+  hp: 18
+  defense: 3
+  body: 2
+  supportLevel: 0
+  attackPercent: 35
+  speed: 4
+  move: 2
+  range:
+  - 1
+  - 1

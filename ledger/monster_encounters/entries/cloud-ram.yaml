@@ -1,0 +1,7 @@
+managementId: config.monster-encounters.cloud-ram
+data:
+  speciesId: cloud-ram
+  sizeClass: medium
+  enemyCount: 1
+  minEnemyCount: 1
+  maxEnemyCount: 1

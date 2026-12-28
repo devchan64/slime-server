@@ -1,0 +1,14 @@
+managementId: config.monsters.species.cactus-golem
+data:
+  name: 꽃머리바위
+  englishName: Flowercrown Rock
+  hp: 28
+  defense: 5
+  body: 2
+  supportLevel: 0
+  attackPercent: 45
+  speed: 3
+  move: 1
+  range:
+  - 1
+  - 1

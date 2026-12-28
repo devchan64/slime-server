@@ -1,0 +1,14 @@
+managementId: config.monsters.species.cloud-ram
+data:
+  name: 구름털양
+  englishName: Cloudfleece Ram
+  hp: 23
+  defense: 3
+  body: 2
+  supportLevel: 0
+  attackPercent: 50
+  speed: 6
+  move: 2
+  range:
+  - 1
+  - 1

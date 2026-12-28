@@ -1,0 +1,9 @@
+managementId: config.monsters.drops.chestnut-knight
+data:
+  humanoid: false
+  coins: 0
+  materials:
+  - materialId: timber
+    chanceBasisPoints: 3500
+    minimum: 1
+    maximum: 1

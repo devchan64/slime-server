@@ -1,0 +1,7 @@
+managementId: config.monster-encounters.jade-beetle
+data:
+  speciesId: jade-beetle
+  sizeClass: small
+  enemyCount: 1
+  minEnemyCount: 1
+  maxEnemyCount: 1

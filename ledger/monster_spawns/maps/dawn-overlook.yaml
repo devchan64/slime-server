@@ -22,7 +22,7 @@ data:
   aggroRange: 2
   placement:
     type: RANDOM
-    count: 2
+    count: 1
     center:
       column: 5
       row: 8
@@ -94,6 +94,23 @@ data:
     - column: 18
       row: 11
   respawnSeconds: 30
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 3
+- id: dawn-overlook-cactus-golem
+  kind: aggro
+  encounterId: cactus-golem
+  disposition: AGGRESSIVE
+  aggroRange: 2
+  placement:
+    type: RANDOM
+    count: 1
+    center:
+      column: 5
+      row: 8
+    radius: 5
+  respawnSeconds: 90
   movement:
     mode: ROAM
     interval: 12

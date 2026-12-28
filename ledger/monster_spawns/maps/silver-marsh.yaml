@@ -39,7 +39,7 @@ data:
   aggroRange: 2
   placement:
     type: RANDOM
-    count: 2
+    count: 1
     center:
       column: 21
       row: 24
@@ -77,6 +77,23 @@ data:
     center:
       column: 8
       row: 20
+    radius: 5
+  respawnSeconds: 90
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 3
+- id: silver-marsh-lotus-duck
+  kind: aggro
+  encounterId: lotus-duck
+  disposition: AGGRESSIVE
+  aggroRange: 2
+  placement:
+    type: RANDOM
+    count: 1
+    center:
+      column: 21
+      row: 24
     radius: 5
   respawnSeconds: 90
   movement:

@@ -1,0 +1,7 @@
+managementId: config.monster-encounters.turnip-sprout
+data:
+  speciesId: turnip-sprout
+  sizeClass: small
+  enemyCount: 1
+  minEnemyCount: 1
+  maxEnemyCount: 1

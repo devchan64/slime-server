@@ -16,7 +16,21 @@ ENGLISH_NAME = "englishName"
 BEAST = "beast"
 STRAW_SCARECROW = "straw-scarecrow"
 APPLE_MIMIC = "apple-mimic"
-MONSTER_BASE_APPEARANCE = {spore_snail.SPECIES: BEAST, STRAW_SCARECROW: BEAST, APPLE_MIMIC: BEAST}
+MONSTER_BASE_APPEARANCE = {
+    spore_snail.SPECIES: BEAST,
+    STRAW_SCARECROW: BEAST,
+    APPLE_MIMIC: BEAST,
+    "chestnut-knight": BEAST,
+    "lotus-duck": BEAST,
+    "amber-mole": BEAST,
+    "coal-panda": BEAST,
+    "salt-penguin": BEAST,
+    "cactus-golem": BEAST,
+    "crescent-owl": BEAST,
+    "cloud-ram": BEAST,
+    "jade-beetle": BEAST,
+    "turnip-sprout": BEAST,
+}
 
 
 def monster_sprite_fields(species: str | None) -> dict:

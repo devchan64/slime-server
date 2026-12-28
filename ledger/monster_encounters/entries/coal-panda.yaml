@@ -1,0 +1,7 @@
+managementId: config.monster-encounters.coal-panda
+data:
+  speciesId: coal-panda
+  sizeClass: medium
+  enemyCount: 1
+  minEnemyCount: 1
+  maxEnemyCount: 1

@@ -1,0 +1,16 @@
+managementId: config.achievements.general-hunt-lotus-duck-10
+data:
+  scope: GENERAL
+  repeat: ONCE
+  name: 연잎갓오리 10마리 사냥
+  englishName: 'Lilypad Duck: 10 Hunts'
+  revision: 1
+  cp: 1
+  sp: 1
+  checklist:
+    hunt_total:
+      description: 연잎갓오리 10마리 실제 처치
+      englishDescription: Defeat 10 Lilypad Duck monsters.
+      event: species_hunt
+      eventId: lotus-duck
+      target: 10

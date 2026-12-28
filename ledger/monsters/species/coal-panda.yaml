@@ -1,0 +1,14 @@
+managementId: config.monsters.species.coal-panda
+data:
+  name: 숯발판다
+  englishName: Charcoal Paw Panda
+  hp: 24
+  defense: 2
+  body: 2
+  supportLevel: 0
+  attackPercent: 60
+  speed: 8
+  move: 3
+  range:
+  - 1
+  - 1

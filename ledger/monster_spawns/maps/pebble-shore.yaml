@@ -24,7 +24,7 @@ data:
   aggroRange: 2
   placement:
     type: RANDOM
-    count: 2
+    count: 1
     center:
       column: 24
       row: 21
@@ -63,6 +63,23 @@ data:
       column: 8
       row: 8
     radius: 5
+  respawnSeconds: 90
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 3
+- id: pebble-shore-salt-penguin
+  kind: aggro
+  encounterId: salt-penguin
+  disposition: AGGRESSIVE
+  aggroRange: 2
+  placement:
+    type: RANDOM
+    count: 1
+    center:
+      column: 24
+      row: 21
+    radius: 4
   respawnSeconds: 90
   movement:
     mode: ROAM

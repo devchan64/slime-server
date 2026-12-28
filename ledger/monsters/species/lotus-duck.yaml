@@ -1,0 +1,14 @@
+managementId: config.monsters.species.lotus-duck
+data:
+  name: 연잎갓오리
+  englishName: Lilypad Duck
+  hp: 15
+  defense: 2
+  body: 1
+  supportLevel: 0
+  attackPercent: 35
+  speed: 6
+  move: 2
+  range:
+  - 1
+  - 1

@@ -46,6 +46,36 @@ data:
       general-hunt-apple-mimic: general/general-hunt-apple-mimic.yaml
       general-hunt-apple-mimic-10: general/general-hunt-apple-mimic-10.yaml
       general-hunt-apple-mimic-100: general/general-hunt-apple-mimic-100.yaml
+      general-hunt-turnip-sprout: general/general-hunt-turnip-sprout.yaml
+      general-hunt-turnip-sprout-10: general/general-hunt-turnip-sprout-10.yaml
+      general-hunt-turnip-sprout-100: general/general-hunt-turnip-sprout-100.yaml
+      general-hunt-jade-beetle: general/general-hunt-jade-beetle.yaml
+      general-hunt-jade-beetle-10: general/general-hunt-jade-beetle-10.yaml
+      general-hunt-jade-beetle-100: general/general-hunt-jade-beetle-100.yaml
+      general-hunt-cloud-ram: general/general-hunt-cloud-ram.yaml
+      general-hunt-cloud-ram-10: general/general-hunt-cloud-ram-10.yaml
+      general-hunt-cloud-ram-100: general/general-hunt-cloud-ram-100.yaml
+      general-hunt-crescent-owl: general/general-hunt-crescent-owl.yaml
+      general-hunt-crescent-owl-10: general/general-hunt-crescent-owl-10.yaml
+      general-hunt-crescent-owl-100: general/general-hunt-crescent-owl-100.yaml
+      general-hunt-cactus-golem: general/general-hunt-cactus-golem.yaml
+      general-hunt-cactus-golem-10: general/general-hunt-cactus-golem-10.yaml
+      general-hunt-cactus-golem-100: general/general-hunt-cactus-golem-100.yaml
+      general-hunt-salt-penguin: general/general-hunt-salt-penguin.yaml
+      general-hunt-salt-penguin-10: general/general-hunt-salt-penguin-10.yaml
+      general-hunt-salt-penguin-100: general/general-hunt-salt-penguin-100.yaml
+      general-hunt-coal-panda: general/general-hunt-coal-panda.yaml
+      general-hunt-coal-panda-10: general/general-hunt-coal-panda-10.yaml
+      general-hunt-coal-panda-100: general/general-hunt-coal-panda-100.yaml
+      general-hunt-amber-mole: general/general-hunt-amber-mole.yaml
+      general-hunt-amber-mole-10: general/general-hunt-amber-mole-10.yaml
+      general-hunt-amber-mole-100: general/general-hunt-amber-mole-100.yaml
+      general-hunt-lotus-duck: general/general-hunt-lotus-duck.yaml
+      general-hunt-lotus-duck-10: general/general-hunt-lotus-duck-10.yaml
+      general-hunt-lotus-duck-100: general/general-hunt-lotus-duck-100.yaml
+      general-hunt-chestnut-knight: general/general-hunt-chestnut-knight.yaml
+      general-hunt-chestnut-knight-10: general/general-hunt-chestnut-knight-10.yaml
+      general-hunt-chestnut-knight-100: general/general-hunt-chestnut-knight-100.yaml
       general-hunt-straw-scarecrow: general/general-hunt-straw-scarecrow.yaml
       general-hunt-straw-scarecrow-10: general/general-hunt-straw-scarecrow-10.yaml
       general-hunt-straw-scarecrow-100: general/general-hunt-straw-scarecrow-100.yaml

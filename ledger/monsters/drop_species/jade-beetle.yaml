@@ -1,0 +1,9 @@
+managementId: config.monsters.drops.jade-beetle
+data:
+  humanoid: false
+  coins: 0
+  materials:
+  - materialId: reed-fiber
+    chanceBasisPoints: 3500
+    minimum: 1
+    maximum: 1

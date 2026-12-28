@@ -1,0 +1,9 @@
+managementId: config.monsters.drops.lotus-duck
+data:
+  humanoid: false
+  coins: 0
+  materials:
+  - materialId: clean-water
+    chanceBasisPoints: 3500
+    minimum: 1
+    maximum: 1

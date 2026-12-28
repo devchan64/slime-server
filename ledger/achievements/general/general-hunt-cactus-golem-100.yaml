@@ -1,0 +1,16 @@
+managementId: config.achievements.general-hunt-cactus-golem-100
+data:
+  scope: GENERAL
+  repeat: ONCE
+  name: 꽃머리바위 100마리 사냥
+  englishName: 'Flowercrown Rock: 100 Hunts'
+  revision: 1
+  cp: 1
+  sp: 1
+  checklist:
+    hunt_total:
+      description: 꽃머리바위 100마리 실제 처치
+      englishDescription: Defeat 100 Flowercrown Rock monsters.
+      event: species_hunt
+      eventId: cactus-golem
+      target: 100

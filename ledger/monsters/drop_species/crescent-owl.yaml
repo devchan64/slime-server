@@ -1,0 +1,9 @@
+managementId: config.monsters.drops.crescent-owl
+data:
+  humanoid: false
+  coins: 0
+  materials:
+  - materialId: moth-dust
+    chanceBasisPoints: 3500
+    minimum: 1
+    maximum: 1

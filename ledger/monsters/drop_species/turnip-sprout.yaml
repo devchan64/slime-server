@@ -1,0 +1,9 @@
+managementId: config.monsters.drops.turnip-sprout
+data:
+  humanoid: false
+  coins: 0
+  materials:
+  - materialId: herb
+    chanceBasisPoints: 3500
+    minimum: 1
+    maximum: 1

@@ -1,0 +1,9 @@
+managementId: config.monsters.drops.amber-mole
+data:
+  humanoid: false
+  coins: 0
+  materials:
+  - materialId: crystal-grit
+    chanceBasisPoints: 3500
+    minimum: 1
+    maximum: 1
