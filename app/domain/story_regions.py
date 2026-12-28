@@ -9,6 +9,7 @@ REGION_REVIEW = "storyRegionReview"
 OPEN_WORLD = "openWorldOnly"
 GUARD_CENTERS = "guardCenters"
 CITY_ID = "cityId"
+NODE_ID = "id"
 TRACE_PROGRESS = "traceProgress"
 TRACE_SCENE = "scene"
 HIGH_WATER = "52."
@@ -52,10 +53,16 @@ def closed_water_gate(data, origin, destination):
 
 def visible_map(data, node):
     """캐시된 지도 원본을 유지하고 같은 스토리의 통로와 경비센터만 노출한다."""
+    def visible_destination(destination):
+        return belongs_to_story(data, destination) and not closed_water_gate(
+            data, node.get(NODE_ID), destination
+        )
+
     view = dict(node)
     if CONNECTIONS in node:
-        view[CONNECTIONS] = [gate for gate in node[CONNECTIONS] if belongs_to_story(data, gate[TARGET])
-                             and not closed_water_gate(data, node.get("id"), gate[TARGET])]
+        view[CONNECTIONS] = [gate for gate in node[CONNECTIONS] if visible_destination(gate[TARGET])]
     if GUARD_CENTERS in node:
-        view[GUARD_CENTERS] = [guard for guard in node[GUARD_CENTERS] if belongs_to_story(data, guard[CITY_ID])]
+        view[GUARD_CENTERS] = [
+            guard for guard in node[GUARD_CENTERS] if visible_destination(guard[CITY_ID])
+        ]
     return view

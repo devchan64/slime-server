@@ -12,11 +12,14 @@ class TraceEvents(TestCase):
     def test_water_gate_only_closes_for_current_character(self):
         data = dict(characterStoryId="trace", traceProgress=dict(scene="52.01"))
         node = dict(id="reed-knee", connections=[dict(target=k) for k in ("waterknot", "rope-bank", "white-ledge")])
+        node["guardCenters"] = [dict(cityId="waterknot", connectionId="south")]
         visible = story_regions.visible_map(data, node)
+        self.assertEqual(visible["guardCenters"], [])
+        self.assertEqual(len(node["guardCenters"]), 1)
         self.assertEqual([g["target"] for g in visible["connections"]], ["rope-bank", "white-ledge"])
         self.assertTrue(story_regions.closed_water_gate(data, "waterknot", "reed-knee"))
         data["traceProgress"]["scene"] = "53.01"
-        self.assertEqual(len(story_regions.visible_map(data, node)["connections"]), 3)
+        self.assertEqual(story_regions.visible_map(data, node), node)
 
     @skipUnless(story.enabled(), "비공개 트레이스 실행본 필요")
     def test_guard_bypass_requires_arrival_and_never_awards_victory(self):
