@@ -7,16 +7,22 @@ from .compiler import compile_story_scene
 from .player import FINISH_INSPECTION, StoryPlaybackState, advance_story_playback
 
 
+# storyId 필드가 없던 구형 가람 저장본의 컴파일 결과를 보존한다.
+LEGACY_STORY_ID = "CS-GARAM"
+STORY_ID_FIELD = "storyId"
 LEGACY_INSPECTION_FIELD = "inspect"
 
 
-def compile_legacy_beats(current_scene_identifier, current_scene_beats):
+def compile_legacy_beats(current_scene_identifier, current_scene_beats, *, story_id=LEGACY_STORY_ID):
+    if not isinstance(story_id, str) or not story_id.strip():
+        raise ValueError("스토리 ID가 올바르지 않습니다.")
     # 워크플로가 같은 ID로 대본을 수정해도 예전 간선을 사용하지 않는다.
-    return compile_serialized_beats(current_scene_identifier, json.dumps(current_scene_beats, ensure_ascii=False))
+    return compile_serialized_beats(current_scene_identifier, json.dumps(current_scene_beats, ensure_ascii=False),
+                                    story_id=story_id)
 
 
 @lru_cache(maxsize=512)
-def compile_serialized_beats(current_scene_identifier, serialized_scene_beats):
+def compile_serialized_beats(current_scene_identifier, serialized_scene_beats, *, story_id=LEGACY_STORY_ID):
     current_scene_beats = json.loads(serialized_scene_beats)
     compiled_scene_steps = []
     saved_cursor_map = {}
@@ -71,14 +77,17 @@ def compile_serialized_beats(current_scene_identifier, serialized_scene_beats):
                                      objective=current_scene_beat['gate'], next=next_step_id)
         append_legacy_step(dict(id=current_step_id, **current_step_data), current_beat_index)
     compiled_scene_steps.append(dict(id='end', op=codes.COMPLETE, nextScene=None))
-    compiled_story_scene = compile_story_scene(dict(dslVersion=1, revision=1, storyId='CS-GARAM',
+    compiled_story_scene = compile_story_scene(dict(dslVersion=1, revision=1, storyId=story_id,
                                                     sceneId=current_scene_identifier, entry='0', steps=compiled_scene_steps))
     return compiled_story_scene, saved_cursor_map
 
 
 def advance_legacy_cursor(current_scene_progress, current_scene_beats, requested_story_action, *, battle_won=False):
     current_scene_identifier = current_scene_progress['sceneId']
-    compiled_story_scene, saved_cursor_map = compile_legacy_beats(current_scene_identifier, current_scene_beats)
+    compiled_story_scene, saved_cursor_map = compile_legacy_beats(
+        current_scene_identifier, current_scene_beats,
+        story_id=current_scene_progress.get(STORY_ID_FIELD, LEGACY_STORY_ID),
+    )
     current_step_id = str(current_scene_progress['beatIndex'])
     if current_scene_progress.get('activeChoice'):
         response_step_id = 'depart' if current_scene_progress.get('awaitingDeparture') else str(current_scene_progress['responseIndex'])
