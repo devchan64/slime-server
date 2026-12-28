@@ -141,6 +141,9 @@ class StoryBalanceTests(TestCase):
         recovered = view(data)
         self.assertEqual(recovered["objective"], graph.steps["step-09"]["objective"])
         self.assertEqual(injured["region"], recovered["region"])
+        # 완전히 회복한 뒤에도 휴식을 끌 수 있도록 장면 옵션은 유지한다.
+        self.assertTrue(injured["restBeforeTravel"])
+        self.assertTrue(recovered["restBeforeTravel"])
 
     def test_published_encounters(self):
         document, graphs = load_release()

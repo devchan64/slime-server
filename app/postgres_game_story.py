@@ -340,6 +340,7 @@ def view(data, fields=None, *, db=None):
     op = step["op"]
     # 보호 지점에서 출발할 때만 안내한다. 회복 후에는 원래 이동 목표만 남는다.
     if scene == TOWER_DEPARTURE_SCENE and op == codes.ARRIVE and HP in data:
+        result.update(restBeforeTravel=True)
         health = player_health(data)
         if health.current_hundredths < health.maximum_hp * HEALTH_POINT_FRACTION_SCALE:
             result[OBJECTIVE] = f'{result[OBJECTIVE]} 출발 전 결계탑 보호 지점에서 휴식해 HP를 모두 회복하세요.'
