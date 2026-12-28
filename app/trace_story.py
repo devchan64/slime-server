@@ -41,6 +41,8 @@ NAME = "name"
 KIND = "kind"
 LABEL = "label"
 BATTLE = "battle"
+BYPASS_LABEL = "bypassLabel"
+BYPASS_BATTLE = CHOICE_PREFIX + "bypassBattle"
 GATHER = "gather"
 SAMPLE = "sample"
 SETUP = "setup"
@@ -169,6 +171,8 @@ def objective(data, key, scene):
         result.update(region=dict(label=label, position=dict(mapId=event[MAP_ID], **(point or dict(column=15, row=15)))))
     if kind:
         result.update(action=EVENT_ACTION + kind, requestId=CHOICE_PREFIX + key + ":" + kind)
+    if kind == BATTLE and BYPASS_LABEL in event:
+        result.update(options=[dict(id=BYPASS_BATTLE, label=event[BYPASS_LABEL])])
     return result
 
 
@@ -279,7 +283,9 @@ def act(data, body, now, *, db=None, player=None, field=None, fields=None):
     event = pending_event(progress, key, scene)
     require(not current.get(TRAVEL) and (not event or field and field[NAME] == event[MAP_ID]),
             rule_codes.INVALID_STATE, "먼저 표시된 이야기 장소로 이동하세요.")
-    if event.get(KIND):
+    # 선택 전투의 우회는 같은 장소에서만 허용하며 승리나 분기 이력을 만들지 않는다.
+    bypass = event.get(KIND) == BATTLE and BYPASS_LABEL in event and body.action == BYPASS_BATTLE
+    if event.get(KIND) and not bypass:
         require(body.action == current[ACTION], rule_codes.INVALID_ACTION, "장면의 현장 행동이 필요합니다.")
         if event[KIND] == BATTLE:
             return begin_encounter(db, player, field, fields, current, event, now)
@@ -299,7 +305,7 @@ def act(data, body, now, *, db=None, player=None, field=None, fields=None):
                 expected = current["traceJourney"]["captures"] - FIRST_COUNT
             require(body.action == answer_id(expected), rule_codes.STORY_ANSWER_MISMATCH, "현장 기록과 맞지 않습니다. 다시 살펴보세요.")
         else:
-            require(body.action == current[ACTION], rule_codes.INVALID_STATE, "현재 장면을 확인하세요.")
+            require(bypass or body.action == current[ACTION], rule_codes.INVALID_STATE, "현재 장면을 확인하세요.")
         target = scene.get(NEXT)
         if ROUTES in scene:
             target = next((dest for origin, dest in scene[ROUTES].items() if origin in choices), None)

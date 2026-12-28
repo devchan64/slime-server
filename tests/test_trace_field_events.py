@@ -19,6 +19,29 @@ class TraceEvents(TestCase):
         self.assertEqual(len(story_regions.visible_map(data, node)["connections"]), 3)
 
     @skipUnless(story.enabled(), "비공개 트레이스 실행본 필요")
+    def test_guard_bypass_requires_arrival_and_never_awards_victory(self):
+        data = dict(characterStoryId="trace", traceProgress=dict(scene="20.05"), lastMapId="waterknot")
+        step = story.view(data)
+        body = SimpleNamespace(stepRequestId=step["requestId"], action="trace:bypassBattle")
+        field = dict(name="moonstone-flat")
+        with self.assertRaises(RuleError):
+            story.act(data, body, 0, field=field)
+        data.update(lastMapId=field["name"], position=dict(column=15,row=15))
+        step = story.view(data)
+        self.assertEqual(step["options"][0]["id"], body.action)
+        self.assertEqual(step["action"], "traceEvent:battle")
+        story.act(data, body, 0, field=field)
+        self.assertEqual(story.view(data)["sceneId"], "20.06")
+        self.assertNotIn("victory", data["traceProgress"])
+        with self.assertRaises(RuleError):
+            story.act(data, body, 0, field=field)
+        data["traceProgress"]["scene"] = "04.07"
+        data.update(lastMapId="white-ledge", position=dict(column=18,row=15))
+        body.stepRequestId = story.view(data)["requestId"]
+        with self.assertRaises(RuleError):
+            story.act(data, body, 0, field=dict(name="white-ledge"))
+
+    @skipUnless(story.enabled(), "비공개 트레이스 실행본 필요")
     def test_all_routes(self):
         scenes = story.release()
         options = [list(s["options"]) for s in scenes.values() if "options" in s]
