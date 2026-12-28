@@ -17,6 +17,20 @@ class SpeakerRevisionTests(TestCase):
         self.assertEqual(report["s02"]["actor"], repairer)
         self.assertIn("지도에 짐을 잃어버린 자리를 짚어 주던 수선공", report["s01"]["text"])
 
+    def test_food_clerk_arrives_ahead_of_the_party(self):
+        _, graphs = release()
+        for scene, steps in (
+            ("CS-GARAM-SC0152", ("s04", "s05", "s10", "s12", "s14", "s17")),
+            ("CS-GARAM-SC0160", ("s02", "s13", "s15", "s18", "s20", "s22")),
+        ):
+            for step in steps:
+                self.assertEqual(graphs[scene].steps[step]["actor"], "귀환대 식량 담당58", (scene, step))
+        departure = graphs["CS-GARAM-SC0153"].steps
+        self.assertIn("먼저 길을 나섰다", departure["s01"]["text"])
+        self.assertEqual(departure["s03"]["actor"], "담당59")
+        self.assertIn("곡온벌에서 먼저 출발했던", graphs["CS-GARAM-SC0160"].steps["s03"]["text"])
+        self.assertEqual(graphs["CS-GARAM-SC0162"].steps["s03"]["actor"], "귀환대 인수 담당218")
+
     def test_contact_greets_the_returning_party_with_the_same_speaker_key(self):
         _, graphs = release()
         contact = graphs["CS-GARAM-SC0177"].steps["s20"]["actor"]
