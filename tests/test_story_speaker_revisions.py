@@ -9,6 +9,21 @@ from app.story_speaker_revisions import SPEAKER_REVISIONS
 
 
 class SpeakerRevisionTests(TestCase):
+    def test_repairer_returns_to_report_the_missing_delivery(self):
+        _, graphs = release()
+        repairer = graphs["CS-GARAM-SC0079"].steps["s02"]["actor"]
+        self.assertEqual(repairer, "수선공23")
+        report = graphs["CS-GARAM-SC0089"].steps
+        self.assertEqual(report["s02"]["actor"], repairer)
+        self.assertIn("지도에 짐을 잃어버린 자리를 짚어 주던 수선공", report["s01"]["text"])
+
+    def test_contact_greets_the_returning_party_with_the_same_speaker_key(self):
+        _, graphs = release()
+        contact = graphs["CS-GARAM-SC0177"].steps["s20"]["actor"]
+        self.assertEqual(contact, "연락담당73")
+        for step in ("s01", "s09", "s12", "s18"):
+            self.assertEqual(graphs["CS-GARAM-SC0185"].steps[step]["actor"], contact, step)
+
     def test_checkpoint_guard_keeps_identity_in_the_warehouse(self):
         doc, graphs = release()
         guard = graphs["CS-GARAM-SC0005"].steps["step-01"]["actor"]
