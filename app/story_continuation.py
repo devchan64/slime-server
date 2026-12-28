@@ -35,7 +35,7 @@ CONTINUE = codes.EVENT_CONTINUE
 def restore_progress(saved, graph, snapshot):
     """조회는 저장본을 유지한다. 위치와 행동 검사를 통과한 advance에서만 새 체크포인트를 쓴다."""
     checkpoint = saved["checkpoint"]
-    # 해당 장면의 익명화 이력에 등록된 구판 저장만 허용한다. 원래 위치 검사는 유지하고 조회 시 저장본은 수정하지 않는다.
+    # 해당 장면의 화자 변경 이력에 등록된 구판 저장만 허용한다. 원래 위치 검사는 유지하고 조회 시 저장본은 수정하지 않는다.
     scene = saved[SCENE_ID]
     revisions = SPEAKER_REVISIONS.get(scene)
     if (revisions and graph.digest == revisions[-1] and checkpoint[GRAPH_HASH] in revisions[:-1]

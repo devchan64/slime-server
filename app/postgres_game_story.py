@@ -96,6 +96,7 @@ def portrait(actor):
             return f"/v1/game/story/illustrations/{key}?sha256={record['sha256']}"
 
 
+SPEAKER_ROLES = "speakerRoles"
 HELD_PICTURE = "heldPicture"
 ILLUSTRATIONS = "illustrations"
 SCREENS = "screens"
@@ -257,6 +258,10 @@ def view(data, fields=None, *, db=None):
         if escort:
             narration = story_first_hunt.project(data, escort, result, sections)
     if step["op"] == codes.SAY:
+        # 이름이 밝혀지기 전에는 해당 발화의 역할명만 보여 준다. 편집판에서 화자가 바뀌면 이전 배역을 적용하지 않는다.
+        roles = bindings.get(SPEAKER_ROLES, {}).get(state.step_id, {})
+        actor = result["actor"]
+        result["actor"] = roles.get(actor, actor)
         result["speakerPortrait"] = portrait(result["actor"])
     turns = []
     for line in narration:
