@@ -1,6 +1,6 @@
 managementId: config.monster-spawns.index
 data:
-  version: 19
+  version: 20
   includes:
     maps:
       meadow: maps/meadow.yaml

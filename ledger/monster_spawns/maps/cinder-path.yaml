@@ -68,9 +68,9 @@ data:
     mode: ROAM
     interval: 12
     radius: 3
-- id: cinder-path-ember-hedgehog-fixed
+- id: cinder-path-coal-panda-fixed
   kind: passive
-  encounterId: ember-hedgehog
+  encounterId: coal-panda
   disposition: PASSIVE
   aggroRange: 2
   placement:

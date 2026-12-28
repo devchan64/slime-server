@@ -38,7 +38,7 @@ data:
     radius: 3
 - id: lantern-wood-secondary
   kind: aggro
-  encounterId: crawler
+  encounterId: crescent-owl
   disposition: AGGRESSIVE
   aggroRange: 2
   placement:
