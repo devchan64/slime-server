@@ -3,6 +3,7 @@ from operator import itemgetter
 from typing import NamedTuple
 
 from app import story_duel
+from app.domain import swordplay as sword
 from app.battle_commands import Action
 from slime_engine.geometry import grid_distance, within_range
 from slime_engine.targeting import (
@@ -40,6 +41,7 @@ from app.map_asset_source import open_verified_map_read_snapshot, read_verified_
 from app.postgres_game_inventory import catalog
 from app.postgres_game_monsters import equip_monster, decide
 from app.postgres_game_tactics import (
+    open_cells, parried, automatic_watch_cell, interrupt_step,
     ALWAYS, AUTOMATIC_PATTERN, CONDITION, GUILD_THRUST, HP_PERCENT as HP_PERCENT, SELF_HP, SKILL_ACTIONS, execute_skill, guild_spear,
     health_threshold, hit_target, meets_skill_requirements, recover_ap, release_broken_links, skill_choice,
 )
@@ -57,6 +59,7 @@ from slime_engine.health import damage_loss
 from app.terrain_costs import BATTLE_COSTS
 from app.domain.health_precision import display_health_ceiling, read_health_hundredths, write_health_hundredths
 
+COMBAT_SKILL_POLICY = "combatSkillPolicy"
 UNARMED_ATTACK = "unarmedAttack"
 LEARNED_SKILLS = "learnedSkills"
 BASE_STATS = "baseStats"
@@ -366,6 +369,10 @@ def in_range(unit, pos, target):
 
 
 def strike(battle, source, target, guard=False, defense_multiplier=1):
+    if sword.armed(source) and parried(battle, source, target):
+        return 0
+    if guard and target.get(GUARDING):
+        guard = sword.guard_value(target)
     maximum = hit_damage(source[ATTACK_VALUE], target[DEFENSE_VALUE], guard, defense_multiplier=defense_multiplier)
     damage = roll_attack_damage(battle, maximum)
     target["hp"] = max(0, target["hp"] - damage)
@@ -375,10 +382,10 @@ def strike(battle, source, target, guard=False, defense_multiplier=1):
 
 
 def record_action(battle, actor, action, target=None, *, motion="melee", damage=None,
-                  action_id=None, movement=None, ap_before=None, intended=None):
+                  action_id=None, movement=None, ap_before=None, intended=None, followup=False):
     """행동 종료 효과를 한 번 적용하고 회복 전 잔액을 기록한다. 중단된 이동도 실제로 지나간 칸의 비용만 남긴다."""
     unit = battle[UNITS][actor]
-    if unit.get(SIDE) == ALLY_SIDE:
+    if not followup and unit.get(SIDE) == ALLY_SIDE:
         enemies = [enemy for enemy in battle[UNITS] if enemy.get(SIDE) == ENEMY_SIDE]
         if spore_snail.finish_action(unit, enemies):
             release_broken_links(battle)
@@ -414,6 +421,8 @@ def record_action(battle, actor, action, target=None, *, motion="melee", damage=
         )
     battle["actionCount"] = sequence + 1
     battle["spectatorActions"] = battle.get("spectatorActions", [])[-49:] + [entry]
+    for source, victim, key, hit in battle.pop(sword.EXTRA_HITS, []):
+        record_action(battle, source, game_states.ACTION_SKILL, victim, action_id=key, followup=True, **hit)
 
 
 def wear_support_weapon(battle: dict, unit: dict) -> None:
@@ -461,6 +470,13 @@ def automatic_action(battle, actor, target):
     reachable = in_range(actor, actor[POSITION], target)
     basic_enabled = actor.get(BASIC_ATTACK_AVAILABLE, True)
     if not pattern:
+        if actor.get(sword.POLICY) and sword.armed(actor):
+            for key in (sword.DISENGAGE, sword.CUT, sword.THRUST):
+                choice = skill_choice(battle, actor, dict(actionId=key))
+                if choice:
+                    return choice
+            if sword.CUT in actor[SKILL_ACTIONS] and not reachable and ap > 0:
+                return APPROACH_ACTION
         if not basic_enabled or not can_accumulate_ap(actor, battle, attack_cost):
             return escort_ai.END_TURN
         if reachable:
@@ -526,10 +542,20 @@ def player_auto_step(battle):
     if isinstance(choice, escort_ai.EscortStep):
         return dict(type=MOVE_ACTION, position=choice.position)
     if choice in (companions.GUARD_ONLY, escort_ai.GUARD):
+        if hero.get(sword.POLICY):
+            key = sword.preferred_guard(hero)
+            if key and hero[AP] >= hero[SKILL_ACTIONS][key][AP_COST]:
+                return dict(type=game_states.ACTION_SKILL, actionId=key, targetId=hero[ID])
+            return dict(type=escort_ai.END_TURN)
         return dict(type=escort_ai.GUARD if hero[AP] >= guard_cost(battle) else escort_ai.END_TURN)
     if isinstance(choice, tuple):
         key, _, recipient = choice
-        return dict(type="SKILL", actionId=key, targetId=recipient["id"])
+        command = dict(type=game_states.ACTION_SKILL, actionId=key, targetId=recipient[ID])
+        if key == sword.POINT:
+            command[POSITION] = automatic_watch_cell(battle, hero)
+        if key == sword.DOUBLE:
+            command[POSITION] = sword.second_targets(battle, hero, recipient)[0][POSITION]
+        return command
     if choice == game_states.ACTION_ATTACK:
         return dict(type=game_states.ACTION_ATTACK, targetId=target["id"])
     if choice == APPROACH_ACTION:
@@ -541,7 +567,7 @@ def player_auto_step(battle):
 
 def record_automatic_move(battle, actor, index, destination):
     ap_before = actor.get(AP)
-    movement = move(battle, actor, destination)
+    movement = move(battle, actor, destination, after_step=interrupt_step)
     release_broken_links(battle)
     record_action(battle, index, MOVE_ACTION, movement=movement, ap_before=ap_before)
 
@@ -569,13 +595,24 @@ def automatic_turn(battle, actor, targets, guard=False):
     return damage
 
 
+def should_guard_after_attack(actor: dict, targets: list[dict]) -> bool:
+    """인접한 검사 또는 체력이 절반 이하인 적이 공격을 마친 뒤 남은 AP로 방어한다."""
+    if actor.get(COMBAT_SKILL_POLICY) != 1 or not actor.get(sword.POLICY) or actor.get(sword.STOPPED):
+        return False
+    if not sword.preferred_guard(actor) or actor.get(AP, 0) <= 0:
+        return False
+    if not sword.armed(actor) and health_ratio(actor) > escort_ai.HALF_HEALTH:
+        return False
+    return any(grid_distance(actor[POSITION], target[POSITION]) == 1 for target in targets)
+
+
 def resolve_automatic_turn(battle, actor, targets, guard=False):
     living = [target for target in targets if target["hp"]]
     if not living:
         return 0
     index = battle[UNITS].index(actor)
     ap_before = actor.get(AP)
-    if actor.get("combatSkillPolicy") == 1:
+    if actor.get(COMBAT_SKILL_POLICY) == 1:
         choice, target = decide(battle, actor, living)
         if choice == MOVE_ACTION:
             record_automatic_move(battle, actor, index, target)
@@ -586,7 +623,17 @@ def resolve_automatic_turn(battle, actor, targets, guard=False):
     if isinstance(choice, escort_ai.EscortStep):
         record_automatic_move(battle, actor, index, choice.position)
         return 0
+    if choice == game_states.ACTION_END_TURN and should_guard_after_attack(actor, living):
+        choice = escort_ai.GUARD
     if choice in (companions.GUARD_ONLY, escort_ai.GUARD):
+        if actor.get(sword.POLICY):
+            key = sword.preferred_guard(actor)
+            if not key or actor[AP] < actor[SKILL_ACTIONS][key][AP_COST]:
+                record_action(battle, index, escort_ai.END_TURN)
+                return 0
+            execute_skill(battle, actor, actor[SKILL_ACTIONS][key], actor, key)
+            record_action(battle, index, game_states.ACTION_SKILL, action_id=key, ap_before=ap_before)
+            return 0
         cost = guard_cost(battle)
         if AP in actor and actor[AP] < cost:
             record_action(battle, index, escort_ai.END_TURN)
@@ -600,9 +647,10 @@ def resolve_automatic_turn(battle, actor, targets, guard=False):
         key, skill, recipient = choice
         hit = dict(intended=recipient)
         recipient = execute_skill(battle, actor, skill, recipient, key, hit=hit) or recipient
-        record_action(battle, index, game_states.ACTION_SKILL, battle[UNITS].index(recipient), ap_before=ap_before,
+        victim = None if key in sword.FINISHERS else battle[UNITS].index(recipient)
+        record_action(battle, index, game_states.ACTION_SKILL, victim, ap_before=ap_before,
                       motion="thrust" if key == GUILD_THRUST else "melee", action_id=key, **hit)
-        if skill[SKILL_ID] == LONGSWORD_TECHNIQUE:
+        if skill[SKILL_ID] == LONGSWORD_TECHNIQUE and key not in sword.GUARDS:
             wear_support_weapon(battle, actor)
         return 0
     if choice == game_states.ACTION_END_TURN:
@@ -644,6 +692,8 @@ class ActionPlan(NamedTuple):
     fixed_cost: int = 0
     target_index: int | None = None
     path: list[dict] | None = None
+    secondary_index: int | None = None
+    cell: dict | None = None
 
 
 def prepare_action(battle: dict, action: Action) -> ActionPlan:
@@ -660,6 +710,7 @@ def prepare_action(battle: dict, action: Action) -> ActionPlan:
         require(target and in_range(hero, hero[POSITION], target), rule_codes.OUT_OF_RANGE, "공격 대상을 확인하세요.")
         return ActionPlan(fixed_cost=cost, target_index=units.index(target))
     if action.type == escort_ai.GUARD:
+        require(not hero.get(sword.POLICY), rule_codes.INVALID_ACTION, "사용 가능한 방어 스킬을 선택하세요.")
         cost = guard_cost(projected)
         require(AP not in hero or hero[AP] >= cost, rule_codes.INSUFFICIENT_AP, "행동력이 부족합니다.")
         return ActionPlan(fixed_cost=cost)
@@ -667,10 +718,23 @@ def prepare_action(battle: dict, action: Action) -> ActionPlan:
         skill = hero.get(SKILL_ACTIONS, {}).get(action.actionId)
         require(skill and AP in hero, rule_codes.SKILL_UNAVAILABLE, "장착 스킬을 확인하세요.")
         require(hero[AP] >= skill[AP_COST], rule_codes.INSUFFICIENT_AP, "행동력이 부족합니다.")
-        rule = dict(actionId=action.actionId, targetId=action.targetId, condition=ALWAYS)
+        if action.actionId == sword.POINT:
+            cell = action.position and action.position.model_dump()
+            require(meets_skill_requirements(hero, action.actionId, skill) and cell in open_cells(projected, hero),
+                    rule_codes.SKILL_UNAVAILABLE, "검끝을 겨눌 빈 인접 칸을 선택하세요.")
+            return ActionPlan(cell=cell)
+        target_id = hero[ID] if action.actionId in sword.GUARDS and action.targetId is None else action.targetId
+        rule = dict(actionId=action.actionId, targetId=target_id, condition=ALWAYS)
         choice = skill_choice(projected, hero, rule)
         require(choice, rule_codes.SKILL_UNAVAILABLE, "장착 스킬, 행동력, 장비와 대상을 확인하세요.")
-        return ActionPlan(target_index=units.index(choice[2]))
+        secondary_index = None
+        if action.actionId == sword.DOUBLE:
+            cell = action.position and action.position.model_dump()
+            options = sword.second_targets(projected, hero, choice[2])
+            second = next((u for u in options if u[POSITION] == cell), None)
+            require(second, rule_codes.SKILL_UNAVAILABLE, "직각 방향의 두 번째 적을 선택하세요.")
+            secondary_index = units.index(second)
+        return ActionPlan(target_index=units.index(choice[2]), secondary_index=secondary_index)
     if action.type == MOVE_ACTION:
         require(AP not in hero or hero[AP] > 0, rule_codes.INSUFFICIENT_AP, "행동력이 부족합니다.")
         dest = action.position and action.position.model_dump()
@@ -699,20 +763,23 @@ def turn(battle: dict, action: Action, data: dict) -> str | None:
         hero[GUARDING] = True
     elif action.type == game_states.ACTION_SKILL:
         skill = hero[SKILL_ACTIONS][action.actionId]
-        target = execute_skill(battle, hero, skill, target, action.actionId, hit=hit) or target
+        secondary = battle[UNITS][plan.secondary_index] if plan.secondary_index is not None else None
+        target = execute_skill(battle, hero, skill, target, action.actionId, hit=hit,
+                               secondary=secondary, cell=plan.cell) or target
     elif action.type == game_states.ACTION_ATTACK:
         target, multiplier = hit_target(battle, target)
         hit["damage"] = strike(battle, hero, target, target.get(GUARDING, False), multiplier)
     elif plan.path:
-        movement = follow_path(battle, hero, plan.path)
+        movement = follow_path(battle, hero, plan.path, after_step=interrupt_step)
         release_broken_links(battle)
     if AP in hero:
         hero[AP] -= plan.fixed_cost
-    if target is not None:
+    if target is not None or (action.type == game_states.ACTION_SKILL and action.actionId == sword.POINT):
         used = battle.setdefault(SKILL_USES, {}).setdefault(hero[ID], {})
         key = skill[SKILL_ID] if action.type == game_states.ACTION_SKILL else PHYSICAL_ACTIVITY
         used[key] = used.get(key, 0) + 1
-    victim = battle[UNITS].index(target) if target is not None else None
+    closes_turn = action.type == game_states.ACTION_SKILL and action.actionId in sword.FINISHERS
+    victim = battle[UNITS].index(target) if target is not None and not closes_turn else None
     hp_before_effects = hero[HP]
     record_action(battle, battle.get(ACTOR_INDEX, 0), action.type, victim, movement=movement,
                   ap_before=ap_before if action.type != escort_ai.END_TURN else None,
@@ -721,7 +788,8 @@ def turn(battle: dict, action: Action, data: dict) -> str | None:
         current = read_health_hundredths(data)
         loss = damage_loss(current, hp_before_effects - hero[HP])
         write_health_hundredths(data, current - loss, max(1, data[HP] + 1))
-    if (hero[HP] and not getattr(action, "endTurn", True) and action.type in (MOVE_ACTION, game_states.ACTION_ATTACK, game_states.ACTION_SKILL)
+    if (hero[HP] and not closes_turn
+            and not getattr(action, "endTurn", True) and action.type in (MOVE_ACTION, game_states.ACTION_ATTACK, game_states.ACTION_SKILL)
             and hero.get(AP, 0) > 0 and any(u["hp"] for u in enemies)):
         battle[CONTINUING_TURN] = True
         write_health_hundredths(data, exact_hp(hero), hero["maxHp"])
@@ -748,10 +816,10 @@ def turn(battle: dict, action: Action, data: dict) -> str | None:
     for enemy in enemies:
         if enemy["hp"] and hero["hp"]:
             recover_ap(enemy, battle)
-            while hero["hp"]:
+            while hero["hp"] and enemy[HP]:
                 before = enemy.get(AP, 0)
                 damage += automatic_turn(battle, enemy, allies, action.type == escort_ai.GUARD)
-                if enemy.get("combatSkillPolicy") != 1 or not 0 < enemy[AP] < before:
+                if enemy.get(GUARDING) or enemy.get(COMBAT_SKILL_POLICY) != 1 or not 0 < enemy[AP] < before:
                     break
     if HP_OFFSET in hero:
         write_health_hundredths(data, exact_hp(hero), hero["maxHp"])
@@ -761,6 +829,8 @@ def turn(battle: dict, action: Action, data: dict) -> str | None:
         write_health_hundredths(data, health, max(1, data["hp"] + 1))
     recover_ap(hero, battle)
     battle[TURN_ID] += 1
+    if hero[HP] and not any(u[HP] for u in enemies):
+        return game_states.BATTLE_WIN
     return None if hero["hp"] else game_states.BATTLE_LOSS
 
 
@@ -777,13 +847,15 @@ def party_turn_end(battle, enemies):
         if not enemy["hp"]:
             continue
         recover_ap(enemy, battle)
-        while any(u["hp"] for u in allies):
+        while enemy[HP] and any(u["hp"] for u in allies):
             before = enemy.get(AP, 0)
             automatic_turn(battle, enemy, allies)
-            if enemy.get("combatSkillPolicy") != 1 or not 0 < enemy[AP] < before:
+            if enemy.get(GUARDING) or enemy.get(COMBAT_SKILL_POLICY) != 1 or not 0 < enemy[AP] < before:
                 break
     if not any(u["hp"] for u in allies):
         return game_states.BATTLE_LOSS
+    if not any(u[HP] for u in enemies):
+        return game_states.BATTLE_WIN
     battle.update(actorIndex=0, roundStarted=False)
     clear_previous_guard(battle)
     for unit in allies:

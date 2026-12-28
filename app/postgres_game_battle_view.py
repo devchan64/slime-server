@@ -1,8 +1,10 @@
 """저장 전투를 변경하지 않고 참가자의 전장과 행동 선택지를 구성한다."""
 from app.domain.field_terrain import MOVEMENT_VERSION
-from app.domain.battle_stats import ATTACK_VALUE, BASIC_ATTACK_AVAILABLE, DEFENSE_VALUE, GUARDING, hit_damage
+from app.domain.battle_stats import ATTACK_VALUE, BASIC_ATTACK_AVAILABLE, DEFENSE_VALUE, hit_damage
 from app.domain.battle_stats import HEALING, effective_healing, healing_power
-from app.domain import game_states
+from app.domain import game_states, swordplay as sword
+from app.domain.battle_stats import POWER
+from app.postgres_game_tactics import open_cells, can_use_skill
 from app.domain.battle_skills import DEFENSE_RATE, NAME, SKILL_ID, PROTECT, RALLY, SWAP, defense_rate
 from app import rule_codes
 from app.domain.action_points import (
@@ -215,7 +217,7 @@ def basic_options(battle, actor, origin):
         if target[SIDE] != ENEMY or target[HP] <= 0 or point(target[POSITION]) not in coordinates:
             continue
         actual, multiplier = hit_target(battle, target)
-        maximum = hit_damage(actor[ATTACK_VALUE], actual[DEFENSE_VALUE], actual.get(GUARDING, False),
+        maximum = hit_damage(actor[ATTACK_VALUE], actual[DEFENSE_VALUE], sword.guard_value(actual),
                              defense_multiplier=multiplier)
         bounds = damage_bounds(maximum, DAMAGE_RANDOM in battle)
         option = dict(targetId=target[ID], apCost=basic_attack_cost(battle),
@@ -230,12 +232,16 @@ def skill_options(battle: dict, actor: dict) -> list[dict]:
     """지원 동작의 피해는 0이다. 회복은 기존 위력과 최대 HP를 반영한 실제 증가량을 함께 제공한다."""
     result = []
     for key, skill in actor.get(SKILL_ACTIONS, {}).items():
+        if key in (*sword.GUARDS, sword.POINT):
+            continue
         targets = []
         for unit in battle[UNITS]:
             if not skill_choice(battle, actor, dict(actionId=key, targetId=unit[ID], condition=ALWAYS)):
                 continue
             option = dict(targetId=unit[ID], damage=0)
-            if skill[EFFECT] in DAMAGE_EFFECTS:
+            if key == sword.DOUBLE:
+                option.update(secondTargetIds=[u[ID] for u in sword.second_targets(battle, actor, unit)])
+            if skill[EFFECT] in DAMAGE_EFFECTS or key == sword.PARRY:
                 actual, multiplier = hit_target(battle, unit)
                 maximum = skill_damage(actor, skill, actual, multiplier, intended=unit)
                 bounds = damage_bounds(maximum, DAMAGE_RANDOM in battle)
@@ -261,6 +267,15 @@ def player_tactics(battle, actor, viewer, options, *, arrivals=None):
     attack_cost = basic_attack_cost(battle)
     if AP in actor:
         tactics.update(guardApCost=guard_cost(battle), basicAttackApCost=attack_cost)
+    if actor.get(sword.POLICY):
+        tactics.update(skillDefense=True)
+        key = sword.preferred_guard(actor)
+        if key:
+            guard = actor[SKILL_ACTIONS][key]
+            tactics.update(guardActionId=key, guardApCost=guard[AP_COST], guardReduction=guard[POWER])
+        watch = actor[SKILL_ACTIONS].get(sword.POINT)
+        if enabled and watch and can_use_skill(actor, sword.POINT, watch, actor[AP]):
+            tactics.update(pointActionId=sword.POINT, pointCells=open_cells(battle, actor), pointApCost=watch[AP_COST])
     if not enabled:
         return tactics
     cells, attacks = basic_options(battle, actor, actor["position"])
@@ -330,7 +345,7 @@ def add_client_fields(view, battle, viewer, player_name, *, arrivals=None):
         name = player_name if raw["id"] == viewer else None
         unit.update(name=raw.get("name") or name or ("아군" if ally else raw.get("appearance") or "적"),
                     owner=raw.get("owner", raw["id"] if ally else None),
-                    guard=bool(raw.get("guard")), maxHp=raw.get("maxHp", max(1, raw["hp"])))
+                    guard=bool(sword.guard_value(raw)), maxHp=raw.get("maxHp", max(1, raw["hp"])))
         if not ally:
             unit.update(enemy_name_fields(raw))
             if not raw.get(STORY_OPPONENT):

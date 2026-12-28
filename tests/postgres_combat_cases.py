@@ -51,7 +51,7 @@ class CombatTests(TestCase):
         m = dict(id="m",state="COOLDOWN",until=10,soloRespawn=True,position=origin,movement=dict(origin=origin))
         world = dict(monsters=[m,dict(position=dict(column=2,row=0))])
         group = dict(placement=dict(type="RANDOM",center=origin,radius=3),disposition="PASSIVE",movement={})
-        field = dict(cells={(i,0) for i in range(4)},slots={"m":dict(group=group,encounter=dict(sizeClass="small"))},
+        field = dict(cells={(i,0) for i in range(4)},slots={"m":dict(group=group,encounter=dict(sizeClass="small",enemyCount=1))},
                      spawn=dict(startPoint=dict(column=0,row=0),safeRadius=0),terrain=dict(columns=4,rows=1))
         self.assertTrue(respawn(world,field,10))
         self.assertEqual(m["position"],dict(column=3,row=0))
@@ -190,8 +190,17 @@ class LoanTacticsTests(TestCase):
 
     def sword_field(self):
         from app.postgres_game_tactics import capture_tactics
+        # 개편 전 진행 중이던 전투는 v2 동작 사본으로 끝까지 실행한다.
+        from app.content_release import collect
+        import yaml
+        previous = yaml.safe_load(collect()["ledger/skills/actions.yaml"])["data"]["actions"]
         self.data["skills"]["longsword_technique"]=8
         capture_tactics(self.actor,self.data)
+        self.actor["battleSkillActions"].update({
+            key: value for key, value in previous.items() if value["skillId"] == "longsword_technique"
+        })
+        self.actor.pop("skillDefenseVersion", None)
+        self.actor.pop("swordAttack", None)
         self.battle["battlefield"]=dict(columns=8,rows=3,blocked=[],elevations=[[0]*8 for _ in range(3)])
         return self.battle["battlefield"]
 
@@ -293,7 +302,8 @@ class LoanTacticsTests(TestCase):
         self.battle["units"].append(other)
         for key in ("longsword_sweep","fire_burst"):
             before=self.enemy["hp"]
-            execute_skill(self.battle,self.actor,catalog()["actions"][key],self.enemy,key)
+            action = self.actor["battleSkillActions"].get(key) or catalog()["actions"][key]
+            execute_skill(self.battle,self.actor,action,self.enemy,key)
             self.assertLess(self.enemy["hp"],before)
             self.assertEqual(other["hp"],100)
         self.assertEqual(self.actor["ap"],0)

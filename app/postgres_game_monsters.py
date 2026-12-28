@@ -1,10 +1,11 @@
 """공개 몬스터 원장을 전투 시작에 고정하고 난수 소모 없이 다음 행동을 선택한다."""
-from app.domain import battle_priorities, spore_snail
+from app.domain import swordplay as sword, battle_priorities, spore_snail
 from app.domain.action_points import AP, AP_COST, basic_attack_cost, can_accumulate_ap
 from app.domain.game_states import ACTION_ATTACK, ACTION_END_TURN, ACTION_MOVE
 from app.combat_stats import PHYSICAL_ACTIVITY, SLOTS
-from app.domain.battle_stats import BASIC_ATTACK_AVAILABLE, DRAIN, EQUIPMENT, MAIN_HAND
-from app.domain.battle_stats import ATTACK_VALUE, DEFENSE_VALUE, GUARDING, hit_damage
+from app.battle_damage import DAMAGE_RANDOM
+from app.domain.battle_stats import HP, BASIC_ATTACK_AVAILABLE, DRAIN, EQUIPMENT, MAIN_HAND
+from app.domain.battle_stats import ATTACK_VALUE, DEFENSE_VALUE, hit_damage
 from app.domain.battle_stats import ATTACK_PERCENT, HEALING, exact_hp, monster_attack
 from app.monster_profiles import (
     profiles as profiles,
@@ -17,7 +18,7 @@ from app.postgres_game_movement import attack_approach
 from app.postgres_game_inventory import catalog
 from app.postgres_game_tactics import (
     DAMAGE_EFFECTS, EFFECT, FEEDING_ANATOMY, SKILL_ACTIONS, automatic_healing, can_use_skill,
-    capture_tactics, hit_target, skill_damage,
+    capture_tactics, hit_target, skill_damage, legal_sword_target, multi_attack_value,
 )
 from slime_engine.geometry import grid_distance, within_range
 from slime_engine.targeting import ATTACK_RANGE, AttackOption, preferred_attack, skill_range
@@ -55,6 +56,7 @@ def equip_monster(unit, species, variant=None):
         spec = catalog()["craft"][weapon]
         unit[EQUIPMENT][SLOTS][MAIN_HAND] = dict(definitionId=weapon, category=spec["category"],
             currentDurability=spec["maxDurability"], maxDurability=spec["maxDurability"])
+        unit[sword.SWORD_ATTACK] = attack(physical) + spec["statBonus"]["attackFlat"]
         unit.update(unarmedAttack=attack(physical), basicAttackAvailable=False,
                     attack=attack(max(physical,skills["longsword_technique"]))+spec["statBonus"]["attackFlat"])
 
@@ -66,12 +68,12 @@ def attack_choice(battle: dict, actor: dict, target: dict, attacks: dict[str, di
     options = []
     attack_cost = basic_attack_cost(battle)
     if actor[BASIC_ATTACK_AVAILABLE] and actor[AP] >= attack_cost and within_range(steps, *actor[ATTACK_RANGE]):
-        damage = hit_damage(actor[ATTACK_VALUE], recipient[DEFENSE_VALUE], recipient.get(GUARDING, False),
+        damage = hit_damage(actor[ATTACK_VALUE], recipient[DEFENSE_VALUE], sword.guard_value(recipient),
                             defense_multiplier=factor)
         options.append(AttackOption(damage, attack_cost, PHYSICAL_ACTIVITY, ACTION_ATTACK))
 
     for key, skill in attacks.items():
-        if not within_range(steps, *skill_range(skill)):
+        if not within_range(steps, *skill_range(skill)) or not legal_sword_target(battle, actor, key, target):
             continue
         damage = skill_damage(actor, skill, recipient, factor, intended=target)
         cost = skill[AP_COST]
@@ -83,8 +85,21 @@ def attack_choice(battle: dict, actor: dict, target: dict, attacks: dict[str, di
                 continue
         options.append(AttackOption(damage, cost, key, (key, skill, target)))
 
+    guard = sword.preferred_guard(actor)
+    skills = actor.get(SKILL_ACTIONS, {})
+    if guard and steps == 1 and sword.DOUBLE in skills and sword.second_targets(battle, actor, target):
+        # 직각으로 포위된 검사는 단일 공격으로 확실히 처치할 수 없으면 방어 비용을 남긴다.
+        options = [option for option in options if option.ap_cost + skills[guard][AP_COST] <= actor[AP]
+                   or (1 if DAMAGE_RANDOM in battle else option.damage) >= recipient[HP]
+                   or option.action_id == sword.DOUBLE]
     if not options:
         return None
+    if any(option.action_id == sword.DOUBLE for option in options):
+        def value(option):
+            score = multi_attack_value(battle, actor, target, option.action_id, option.damage, option.ap_cost)
+            return score, -option.ap_cost
+
+        return max(options, key=value)
     return preferred_attack(options, exact_hp(recipient), order=battle_priorities.monster_attack)
 
 
@@ -100,6 +115,10 @@ def decide(battle: dict, actor: dict, targets: list[dict]) -> tuple:
         if skill[EFFECT] == HEALING:
             healing_skills[key] = skill
         elif skill[EFFECT] in DAMAGE_EFFECTS:
+            if key in (sword.DISENGAGE, sword.DOUBLE, sword.THRUST) and not any(
+                legal_sword_target(battle, actor, key, target) for target in targets
+            ):
+                continue
             attacks[key] = skill
             attack_ranges.append((skill_range(skill), skill[AP_COST]))
 

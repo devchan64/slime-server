@@ -1,0 +1,201 @@
+"""신규 전투의 검술 개방, 미리보기와 실제 공방을 같은 공개 전장으로 검증한다."""
+from copy import deepcopy
+from unittest import TestCase
+from uuid import uuid4
+
+from app.battle_commands import Action
+from app.domain.swordplay import guard_value
+from app.postgres_game_battle_view import skill_options, player_tactics
+from app.postgres_game_combat import prepare_action, turn, automatic_turn
+from app.postgres_game_movement import follow_path
+from app.postgres_game_tactics import capture_tactics, execute_skill, recover_ap, interrupt_step
+from app.rule_errors import RuleError
+
+
+def cell(x, y=1):
+    return dict(column=x, row=y)
+
+
+class SwordplayTests(TestCase):
+    def setUp(self):
+        self.sword = dict(category='longsword', currentDurability=20, weightG=0)
+        self.hero = dict(id='hero', side='ally', hp=100, maxHp=100, defense=0, attack=20,
+                         position=cell(1), range=[1, 1], equipment=dict(slots=dict(main_hand=self.sword)))
+        self.enemy = dict(id='foe', side='enemy', hp=100, maxHp=100, defense=0, attack=20,
+                          position=cell(2), range=[1, 1], equipment=dict(slots={}))
+        self.battle = dict(id=str(uuid4()), turnId=1, status='ACTIVE', participants=['hero'],
+                           units=[self.hero, self.enemy], battlefield=dict(columns=5, rows=3, blocked=[],
+                           elevations=[[0]*5 for _ in range(3)]))
+        self.learn(16, 1)
+
+    def learn(self, level, physical):
+        capture_tactics(self.hero, dict(attributes=dict(body=5, spirit=5),
+                        skills=dict(physical_activity=physical, longsword_technique=level),
+                        battleSkillLoadout=['longsword_technique']))
+        self.actions = self.hero['battleSkillActions']
+
+    def command(self, key, target=None, position=None):
+        return Action(type='SKILL', actionId=key, targetId=target, turnId=1,
+                      battleId=self.battle['id'], position=position, endTurn=False)
+
+    def options(self):
+        return {action['actionId']: action['targets'] for action in skill_options(self.battle, self.hero)}
+
+    def test_levels_and_guard_caps(self):
+        for level, expected in [(1,1), (2,2), (3,3), (5,3), (6,4), (9,5), (12,6), (16,7)]:
+            self.learn(level, 0)
+            self.assertEqual(len(self.actions), expected)
+        self.assertEqual([a['powerBasisPoints'] for a in self.actions.values()],
+                         [12650,5700,9040,8250,8025,9880,9000])
+        self.assertEqual(self.hero['swordAttack'],20)
+        self.learn(40,40)
+        self.assertEqual(self.actions['physical_guard']['powerBasisPoints'],4500)
+        self.assertEqual(self.actions['longsword_guard']['powerBasisPoints'],6500)
+
+    def test_guard_permission_and_expiry(self):
+        self.learn(1,0)
+        before = deepcopy(self.battle)
+        for action in (Action(type='GUARD', turnId=1, battleId=self.battle['id']),
+                       self.command('physical_guard'),self.command('longsword_guard')):
+            with self.assertRaises(RuleError):
+                turn(self.battle, action, dict(hp=100))
+        self.assertEqual(self.battle,before)
+        self.learn(2,1)
+        def tactics():
+            return player_tactics(self.battle,self.hero,'hero',[],arrivals=[])
+        self.assertEqual(tactics()['guardActionId'],'longsword_guard')
+        with self.assertRaises(RuleError):
+            prepare_action(self.battle,self.command('physical_guard'))
+        self.sword['currentDurability']=0
+        self.assertEqual(tactics()['guardActionId'],'physical_guard')
+        turn(self.battle,self.command('physical_guard'),dict(hp=100))
+        self.assertEqual(self.hero['hp'],86)
+        self.assertEqual(self.battle['turnId'],2)
+        self.assertFalse(guard_value(self.hero))
+
+    def test_sword_guard_and_disengage(self):
+        self.learn(2,1)
+        turn(self.battle,self.command('longsword_guard'),dict(hp=100))
+        self.assertEqual(self.hero['hp'],90)
+        self.learn(12,1)
+        self.assertFalse(self.options()['longsword_disengage'])
+        self.enemy.update(guard=True,defense=2)
+        damage=self.options()['longsword_disengage'][0]['damage']
+        self.assertEqual(damage,17)
+        execute_skill(self.battle,self.hero,self.actions['longsword_disengage'],self.enemy,'longsword_disengage')
+        self.assertTrue(self.enemy['guard'])
+        self.assertEqual(self.enemy['hp'],100-damage)
+
+    def test_thrust_needs_clear_line(self):
+        self.enemy['position']=cell(3)
+        self.assertTrue(self.options()['longsword_thrust'])
+        self.battle['battlefield']['blocked']=[cell(2)]
+        self.assertFalse(self.options()['longsword_thrust'])
+        self.battle['battlefield']['blocked']=[]
+        self.enemy['position']=cell(2,2)
+        self.assertFalse(self.options()['longsword_thrust'])
+
+    def test_double_cut_costs_once_and_rejects_opposite(self):
+        other=dict(self.enemy,id='other',position=cell(0))
+        self.battle['units'].append(other)
+        self.assertFalse(self.options()['longsword_turn_cut'])
+        other['position']=cell(1,0)
+        self.assertEqual(self.options()['longsword_turn_cut'][0]['secondTargetIds'],['other'])
+        before=self.hero['ap']
+        turn(self.battle,self.command('longsword_turn_cut','foe',cell(1,0)),dict(hp=100))
+        self.assertEqual(self.hero['ap'],before-5)
+        self.assertEqual([self.enemy['hp'],other['hp']],[84,84])
+        self.assertEqual(len(self.battle['spectatorActions']),2)
+
+    def test_parry_finishes_turn_and_counters_once(self):
+        self.enemy['equipment']['slots']['main_hand']=dict(self.sword)
+        self.enemy['hp']=1
+        self.assertEqual(turn(self.battle,self.command('longsword_parry','foe'),dict(hp=100)),'WIN')
+        self.assertEqual(self.hero['hp'],100)
+        self.assertEqual(self.enemy['hp'],0)
+        self.assertNotIn('parryTargetId',self.hero)
+
+    def test_watch_cell_interrupts_voluntary_movement(self):
+        self.enemy.update(position=cell(3),ap=5,maxAp=5)
+        with self.assertRaises(RuleError):
+            prepare_action(self.battle,self.command('longsword_point',position=cell(3)))
+        plan=prepare_action(self.battle,self.command('longsword_point',position=cell(2)))
+        execute_skill(self.battle,self.hero,self.actions['longsword_point'],None,'longsword_point',cell=plan.cell)
+        move=follow_path(self.battle,self.enemy,[cell(2),cell(2,0)], after_step=interrupt_step)
+        self.assertTrue(move['movementStopped'])
+        self.assertEqual(self.enemy['position'],cell(2))
+        self.assertEqual(self.enemy['hp'],82)
+        self.assertNotIn('watchCell',self.hero)
+        self.enemy.update(combatSkillPolicy=1, basicAttackAvailable=True, battleSkillActions={})
+        automatic_turn(self.battle,self.enemy,[self.hero])
+        self.assertEqual(self.hero['hp'],80)
+        recover_ap(self.enemy,self.battle)
+        self.assertNotIn('movementLocked',self.enemy)
+
+    def test_wrong_target_spends_parry_without_preventing_damage(self):
+        self.enemy['equipment']['slots']['main_hand']=dict(self.sword)
+        friend=dict(self.hero,id='friend',position=cell(3))
+        self.battle['units'].append(friend)
+        execute_skill(self.battle,self.hero,self.actions['longsword_parry'],self.enemy,'longsword_parry')
+        automatic_turn(self.battle,self.enemy,[friend])
+        self.assertNotIn('parryTargetId',self.hero)
+        self.assertEqual(friend['hp'],80)
+        self.assertEqual(self.enemy['hp'],100)
+
+    def test_failed_double_keeps_both_targets_and_ap(self):
+        other=dict(self.enemy,id='other',position=cell(1,0))
+        self.battle['units'].append(other)
+        before=deepcopy(self.battle)
+        with self.assertRaises(RuleError):
+            turn(self.battle,self.command('longsword_turn_cut','foe',cell(2)),dict(hp=100))
+        self.assertEqual(self.battle,before)
+
+    def test_occupied_line_and_broken_sword(self):
+        self.enemy['position']=cell(3)
+        self.battle['units'].append(dict(self.hero,id='friend',position=cell(2)))
+        self.assertFalse(self.options()['longsword_thrust'])
+        self.sword['currentDurability']=0
+        self.assertFalse(self.hero['basicAttackAvailable'])
+        self.assertFalse(any(self.options().values()))
+
+    def test_parry_rests_one_turn_and_preserves_old_snapshots(self):
+        self.enemy['equipment']['slots']['main_hand'] = dict(self.sword)
+        parry = self.actions['longsword_parry']
+        execute_skill(self.battle, self.hero, parry, self.enemy, 'longsword_parry')
+        recover_ap(self.hero, self.battle)
+        self.assertFalse(self.options()['longsword_parry'])
+        self.assertTrue(self.options()['longsword_cut'])
+        before = deepcopy(self.battle)
+        with self.assertRaises(RuleError):
+            prepare_action(self.battle, self.command('longsword_parry', 'foe'))
+        self.assertEqual(self.battle, before)
+        recover_ap(self.hero, self.battle)
+        self.assertTrue(self.options()['longsword_parry'])
+        parry.pop('restAfterParry')
+        execute_skill(self.battle, self.hero, parry, self.enemy, 'longsword_parry')
+        recover_ap(self.hero, self.battle)
+        self.assertTrue(self.options()['longsword_parry'])
+
+    def test_pair_selection_and_automatic_second_target(self):
+        from app.postgres_game_monsters import attack_choice
+        self.hero['ap'] = 6
+        weak = dict(self.enemy, id='armored', position=cell(1, 0), defense=50)
+        exposed = dict(self.enemy, id='exposed', position=cell(1, 2), hp=12)
+        self.battle['units'].extend([weak, exposed])
+        attacks = {key: self.actions[key] for key in ('longsword_cut', 'longsword_turn_cut')}
+        before = deepcopy(self.battle)
+        chosen = attack_choice(self.battle, self.hero, self.enemy, attacks)
+        self.assertEqual(self.battle, before)
+        self.assertEqual(chosen.action_id, 'longsword_turn_cut')
+        execute_skill(self.battle, self.hero, attacks[chosen.action_id], self.enemy, chosen.action_id)
+        self.assertEqual(exposed['hp'], 0)
+        self.assertEqual(weak['hp'], 100)
+
+    def test_pair_keeps_guard_when_no_kill_is_possible(self):
+        from app.postgres_game_monsters import attack_choice
+        self.hero['ap'] = 3
+        self.battle['units'].append(dict(self.enemy, id='second', position=cell(1, 0)))
+        attacks = {'longsword_cut': self.actions['longsword_cut']}
+        self.assertIsNone(attack_choice(self.battle, self.hero, self.enemy, attacks))
+        self.enemy['hp'] = 1
+        self.assertEqual(attack_choice(self.battle, self.hero, self.enemy, attacks).action_id, 'longsword_cut')

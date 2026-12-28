@@ -2,16 +2,15 @@
 
 from slime_engine.costs import scale_amount
 
-from app.domain.battle_stats import BODY, LONGSWORD as LONGSWORD, MAIN_HAND, support_percent
+from app.domain.battle_stats import (
+    BODY, LONGSWORD as LONGSWORD, MAIN_HAND, support_percent,
+    CATEGORY as CATEGORY, DURABILITY as DURABILITY, SLOTS as SLOTS,
+    PHYSICAL_ACTIVITY as PHYSICAL_ACTIVITY, LONGSWORD_TECHNIQUE as LONGSWORD_TECHNIQUE,
+)
 from app.domain.player_precision import ATTRIBUTE_POINT_FRACTION_SCALE, read_attribute_hundredths
 
 LOADOUT = "equipmentLoadout"
-SLOTS = "slots"
-DURABILITY = "currentDurability"
 SKILLS = "skills"
-PHYSICAL_ACTIVITY = "physical_activity"
-CATEGORY = "category"
-LONGSWORD_TECHNIQUE = "longsword_technique"
 ATTACK_BONUS = "attackFlat"
 DEFENSE_BONUS = "defenseFlat"
 

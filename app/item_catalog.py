@@ -4,6 +4,7 @@ from functools import lru_cache
 
 import yaml
 
+from app.domain.swordplay import current_actions
 from app.content_release import collect
 from app.domain.action_points import ACTION_POINTS
 
@@ -55,5 +56,5 @@ def catalog():
         ACTION_POINTS: read("equipment/action-points.yaml"),
         "firstAid": yaml.safe_load(files["ledger/skills/first-aid.yaml"])["data"],
         "skillIndex": yaml.safe_load(files["ledger/skills/index.yaml"])["data"],
-        "actions": yaml.safe_load(files["ledger/skills/actions.yaml"])["data"]["actions"],
+        "actions": current_actions(yaml.safe_load(files["ledger/skills/actions.yaml"])["data"]["actions"]),
     }

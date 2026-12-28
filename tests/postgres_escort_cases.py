@@ -82,6 +82,8 @@ class EscortTests(TestCase):
         self.assertEqual(self.battle, before)
 
     def test_guard_price_changes_swap_and_automatic_defense(self):
+        # 기존 저장 전투는 공통 방어 가격을 유지한다.
+        self.actor.pop("skillDefenseVersion")
         self.battle.update(guardApCost=2)
         self.hero.update(hp=8, hpOffset=50)
         self.actor.update(ap=4)
@@ -108,7 +110,7 @@ class EscortTests(TestCase):
         self.assertEqual(self.actor["ap"], 1)
         automatic_turn(self.battle, self.actor, [self.enemy])
         self.assertTrue(self.actor["guard"])
-        self.assertEqual(self.battle["spectatorActions"][-1]["action"], "GUARD")
+        self.assertEqual(self.battle["spectatorActions"][-1]["actionId"], "physical_guard")
 
     def test_prevent_risky_swap_and_double_protection(self):
         self.hero["hp"] = 5
@@ -333,7 +335,8 @@ class EscortTests(TestCase):
         self.battle.update(participants=["leader"], hp=10)
         turn(self.battle, SimpleNamespace(turnId=4, type="END_TURN"), dict(hp=10))
         actions = [a["action"] for a in self.battle["spectatorActions"] if a["actorIndex"] == 2]
-        self.assertEqual(actions, ["MOVE", "SKILL", "GUARD"])
+        self.assertEqual(actions, ["MOVE", "SKILL", "SKILL"])
+        self.assertEqual(self.actor["activeGuardId"], "physical_guard")
         self.assertEqual(self.actor["ap"], 0)
         self.assertEqual(self.hero["hp"], 5)
 

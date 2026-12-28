@@ -27,6 +27,7 @@ from slime_engine.facing import DEFAULT_FACING
 from slime_engine.geometry import point
 from app.domain.field_encounter import FIELD_SLOTS, aggressive_monster, can_engage
 from app.rule_errors import require
+from app.domain import swordplay as sword
 from app.domain import game_states
 from app.domain.spawn_count import roll_spawn_count
 from app.domain.battle_footprint import POSITION, SIZE
@@ -180,6 +181,7 @@ def perform(db, player, field, world, battle, action, now):
         outcome = turn(battle, action, data)
         if action.type == game_states.ACTION_ATTACK or (
             action.type == game_states.ACTION_SKILL
+            and action.actionId not in sword.GUARDS
             and hero["battleSkillActions"][action.actionId]["skillId"] == LONGSWORD_TECHNIQUE
         ):
             if wear_weapon(db, player, battle, now):

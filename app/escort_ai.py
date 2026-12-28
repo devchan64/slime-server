@@ -1,5 +1,5 @@
 """전투에 저장된 사거리·스킬·지형만으로 호위자의 다음 한 행동을 예측한다."""
-from app.domain import battle_priorities
+from app.domain import battle_priorities, swordplay as sword
 from app.domain.battle_priorities import escort_priority as escort_priority
 from app.domain.game_states import ACTION_ATTACK as ATTACK, ACTION_MOVE as MOVE, ACTION_END_TURN as END_TURN
 from app.domain.action_points import AP, AP_COST, MAX_AP, ATTACK_COST, GUARD_COST, basic_attack_cost, guard_cost, next_turn_ap
@@ -78,7 +78,7 @@ def damage_cap(enemy, options, victim, multiplier, *, intended=None):
         if skill:
             damage = skill_damage(enemy, skill, victim, multiplier, intended=intended)
         else:
-            damage = hit_damage(enemy[ATTACK_VALUE], victim[DEFENSE_VALUE], victim.get(GUARDING, False),
+            damage = hit_damage(enemy[ATTACK_VALUE], victim[DEFENSE_VALUE], sword.guard_value(victim),
                                 defense_multiplier=multiplier)
         maximum = max(maximum, damage)
     return maximum
@@ -296,7 +296,7 @@ def legacy_defender(battle, actor, allies, enemies):
 
 def continue_support_turn(actor, last):
     """기본 대여 동료도 접근 후 호위를 재평가하고 호위 직후에는 방어 기회를 얻는다."""
-    if last["action"] == GUARD:
+    if last["action"] == GUARD or last.get("actionId") in sword.FINISHERS:
         return False
     if actor.get("automaticPattern") or actor.get("storyCompanion"):
         return True

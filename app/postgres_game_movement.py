@@ -1,5 +1,6 @@
 """전투 지형과 비용을 고정하고 경로 미리보기와 실제 AP 정산을 분리한다."""
 from app import rule_codes
+from app.domain import swordplay as sword
 from functools import lru_cache
 from operator import itemgetter
 from app.domain.battle_footprint import BATTLEFIELD as BATTLEFIELD
@@ -63,6 +64,10 @@ def occupied(battle, actor):
 
 def routes(battle, actor, *, limit=None, conservative=False):
     """한 번의 이동은 기본 비용 합으로, 장기 접근은 현재 잔액과 이후 턴의 한도로 검사한다."""
+    if actor.get(sword.STOPPED):
+        # 요격을 당해도 현재 칸에서 가능한 공격은 선택할 수 있다.
+        yield 0, actor[POSITION], ()
+        return
     uses_ap = MOVEMENT_RANDOM in battle
     long_route = uses_ap and limit is None and AP in actor
     yield from battle_routes(
@@ -120,11 +125,11 @@ def validated_path(battle: dict, actor: dict, dest: dict | None) -> list[dict]:
     return path
 
 
-def move(battle, actor, dest):
-    return follow_path(battle, actor, validated_path(battle, actor, dest))
+def move(battle, actor, dest, *, after_step=None):
+    return follow_path(battle, actor, validated_path(battle, actor, dest), after_step=after_step)
 
 
-def follow_path(battle: dict, actor: dict, path: list[dict]) -> dict | None:
+def follow_path(battle: dict, actor: dict, path: list[dict], *, after_step=None) -> dict | None:
     """같은 배치에서 검증한 경로를 한 번만 실행한다. 중간에 AP가 부족하면 도착한 칸까지만 반영한다."""
     dest = path[-1]
     board = battle[BATTLEFIELD]
@@ -141,6 +146,8 @@ def follow_path(battle: dict, actor: dict, path: list[dict]) -> dict | None:
             charges.append(dict(position=cell, cost=charge.cost, balanceAfter=charge.balance_after))
         traversed.append(cell.copy())
         actor[POSITION] = cell
+        if after_step and after_step(battle, actor):
+            break
         if actor.get(PROTECTING_ID) or actor.get(PROTECTED_BY_ID):
             from app.guard_links import release_broken_links
             release_broken_links(battle)

@@ -1149,7 +1149,7 @@ class GameTests(TestCase):
                            (supporter,supporter,loan))
             channel=db.execute("SELECT channel FROM game.players WHERE id=%s",(self.player,)).fetchone()["channel"]
             db.execute("UPDATE game.players SET data=data||%s WHERE id=%s",
-                       (Jsonb(dict(position=dict(column=1,row=0))),self.player))
+                       (Jsonb(dict(position=dict(column=1,row=0), attributes=dict(body=1,intellect=1,spirit=1))),self.player))
             monster=dict(id="m",monsterInstanceId=str(uuid4()),state="AVAILABLE",position=dict(column=2,row=0))
             db.execute("UPDATE game.channels SET data=data||%s WHERE id=%s",(Jsonb(dict(monsters=[monster])),channel))
         self.client.app.state.fields[channel]=dict(name=channel,spawn=dict(startPoint=cells[0],safeRadius=0),
@@ -1404,12 +1404,34 @@ class GameTests(TestCase):
         self.assertEqual(self.client.post("/v1/game/battle/automatic-pattern",json=clear).status_code,200)
         self.assertIsNone(state()["me"]["automaticPattern"])
 
+    def test_skill_guard_retry_and_rejection(self):
+        _, bid = self.open_borrowed_combat(mage=True)
+        path = "/v1/game/battle/commands"
+        state = lambda: self.client.get("/v1/game/state").json()["battle"]
+        original = state()
+        self.assertEqual(original["tactics"]["guardReduction"], 3050)
+        for invalid in (dict(type="GUARD"), dict(type="SKILL", actionId="longsword_guard")):
+            rejected = self.client.post(path, json=dict(requestId=str(uuid4()), expectedVersion=0,
+                action=dict(invalid, battleId=bid, turnId=1)))
+            self.assertEqual(rejected.status_code, 409, rejected.text)
+        self.assertEqual(state(), original)
+        body = dict(requestId=str(uuid4()), expectedVersion=0,
+                    action=dict(type="SKILL", actionId="physical_guard", battleId=bid, turnId=1, endTurn=False))
+        # 동료가 적을 한 번에 처치하면 다음 턴을 관찰할 수 없다.
+        with patch("app.postgres_game_combat.roll_attack_damage", return_value=1):
+            accepted = self.client.post(path, json=body)
+            self.assertEqual(accepted.status_code, 200, accepted.text)
+            self.assertEqual(self.client.post(path, json=body).json(), accepted.json())
+        current = state()
+        self.assertEqual((current["turnId"], current["version"]), (2, 1))
+        self.assertEqual(current["log"][0]["apCost"], 1)
+
     def test_manual_spell_and_ap(self):
         _,bid=self.open_borrowed_combat(mage=True)
         path="/v1/game/battle/commands"
         state=lambda: self.client.get("/v1/game/state").json()
         self.assertEqual(state()["me"]["battleSkillLoadout"],["fire_magic"])
-        self.assertEqual(set(state()["battle"]["battleSkillActions"]),{"fire_bolt"})
+        self.assertEqual(set(state()["battle"]["battleSkillActions"]),{"fire_bolt","physical_guard"})
         change=dict(requestId=str(uuid4()),expectedVersion=2,skillIds=[])
         self.assertEqual(self.client.post("/v1/game/battle/loadout",json=change).status_code,409)
         action=dict(type="SKILL",actionId="fire_bolt",battleId=bid,turnId=1,targetId="enemy-0",endTurn=False)
@@ -1579,8 +1601,8 @@ class GameTests(TestCase):
         group = dict(placement=dict(type="FIXED", positions=[target]), disposition="PASSIVE",
                      movement=dict(mode="STATIONARY", interval=5, radius=1), respawnSeconds=30)
         field = dict(name=name, spawn=dict(startPoint=dict(column=0, row=0), safeRadius=1),
-                     sizes={"beast":"small"}, cells={(0,1)}, arenas=["sample"],
-                     slots={"beast":dict(encounter=dict(speciesId="sample", enemyCount=1), group=group, index=0)},
+                     sizes={"beast":"small"}, cells={(0,1),(4,2)}, arenas=["sample"],
+                     slots={"beast":dict(encounter=dict(speciesId="sample", sizeClass="small", enemyCount=1), group=group, index=0)},
                      species={"sample":dict(body=1, supportLevel=0, attackPercent=100, hp=1, defense=1, range=[1,1])},
                      drops={"sample":dict(coins=3, materials=[dict(materialId="timber", chanceBasisPoints=10000,
                                                                  minimum=6, maximum=6)])})
@@ -1737,7 +1759,7 @@ class GameTests(TestCase):
         with patch("app.postgres_game_combat.arena", return_value=board):
             new = self.client.post(url, json=dict(reserve, requestId=str(uuid4()),expectedVersion=2)).json()
         loss = self.client.post(path,json=dict(requestId=str(uuid4()),expectedVersion=0,
-            action=dict(type="GUARD", battleId=new["battleId"], turnId=1))).json()
+            action=dict(type="END_TURN", battleId=new["battleId"], turnId=1))).json()
         self.assertEqual(loss["result"], "LOSE")
         lost = self.client.get("/v1/game/state").json()["me"]
         self.assertEqual(lost["position"],dict(column=0,row=1))
@@ -1894,7 +1916,8 @@ class GameTests(TestCase):
             other = create_account(db,**creds)
             row = db.execute("SELECT channel,data FROM game.players WHERE id=%s",(self.player,)).fetchone()
             channel = row["channel"]
-            data = dict(row["data"],partyId=key,position=cells[1],hp=10)
+            data = dict(row["data"],partyId=key,position=cells[1],hp=10,
+                        attributes=dict(body=1,intellect=1,spirit=1),skills=dict(physical_activity=1))
             db.execute("UPDATE game.players SET data=%s WHERE id=%s",(Jsonb(data),self.player))
             db.execute("INSERT INTO game.players(id,channel,data) VALUES (%s,%s,%s)",
                        (other,channel,Jsonb(dict(data,name="peer",position=cells[3]))))
@@ -1962,7 +1985,8 @@ class GameTests(TestCase):
             return self.coop_request(client,"battle/commands",action=dict(type=kind,turnId=turn,battleId=bid))
         for client in (self.client,peer):
             issue(client,"READY",1)
-        issue(self.client,"GUARD",1)
+        self.coop_request(self.client,"battle/commands",action=dict(
+            type="SKILL",actionId="physical_guard",turnId=1,battleId=bid))
         with patch("app.postgres_game_combat.roll_attack_damage",return_value=2):
             issue(peer,"END_TURN",2)
         state=peer.get("/v1/game/state").json()

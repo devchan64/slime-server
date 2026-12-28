@@ -10,6 +10,11 @@ from slime_engine.health import HP_SCALE, battle_health, effective_recovery, exa
 WEAR_POLICY = "equipmentWearPolicy"
 WEAR_CHANCE = "chanceBasisPoints"
 WEAR_LOSS = "loss"
+SLOTS = "slots"
+DURABILITY = "currentDurability"
+PHYSICAL_ACTIVITY = "physical_activity"
+CATEGORY = "category"
+LONGSWORD_TECHNIQUE = "longsword_technique"
 MAIN_HAND = "main_hand"
 EQUIPMENT = "equipment"
 REQUIRED_EQUIPMENT = "requiredEquipment"
@@ -47,13 +52,14 @@ def roll_weapon_wear(policy: dict, draw: Callable[[int], int]) -> bool:
 
 
 def hit_damage(
-    attack: int, defense: int, guarding: bool, *,
+    attack: int, defense: int, guarding: bool | int, *,
     defense_multiplier: int = 1, defense_basis_points: int = BASIS_POINTS,
     attack_units_per_point: int = 1, attack_basis_points: int = BASIS_POINTS,
 ) -> int:
     """필드 전투의 최소 피해와 방어 태세를 적용한 추첨 전 상한을 반환한다."""
     return resolve_hit_damage(
-        attack, defense, guarding, minimum_damage=MINIMUM_DAMAGE, guard_divisor=GUARD_DIVISOR,
+        attack, defense, guarding is True, minimum_damage=MINIMUM_DAMAGE, guard_divisor=GUARD_DIVISOR,
+        guard_reduction_basis_points=guarding if type(guarding) is int else None,
         defense_multiplier=defense_multiplier, defense_basis_points=defense_basis_points,
         attack_units_per_point=attack_units_per_point, attack_basis_points=attack_basis_points,
     )

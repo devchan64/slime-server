@@ -1,19 +1,22 @@
 """플레이어와 대여 동료의 전투 시작 AP와 장착 스킬을 고정한다."""
-from app.domain import game_states
-from copy import deepcopy
+from app.domain import game_states, swordplay as sword
+from app.longsword_identifiers import BATTLE_SKILL_LOADOUT
+from slime_engine.battle_actions import clear_line, reacts_to_attack, reacts_to_entry
+from slime_engine.battlefield import permits_battle_step
 
-from app.combat_stats import CATEGORY, DURABILITY, PHYSICAL_ACTIVITY, SKILLS, SLOTS
+from app.combat_stats import CATEGORY, DURABILITY, PHYSICAL_ACTIVITY, SKILLS, SLOTS, player_stats, LOADOUT, LONGSWORD_TECHNIQUE
 from app.domain import battle_priorities
 from app.domain.battle_skills import (
     ACTIONS, BATTLE_SKILL_EFFECTS, CONFIRMED_SKILL, DAMAGE_EFFECTS, DEFENSE_RATE as DEFENSE_RATE, EFFECT, MAGIC_DAMAGE, defense_rate,
     PHYSICAL_DAMAGE, PHYSICAL_DRAIN as PHYSICAL_DRAIN, REQUIRED_LEVEL, REQUIRES_FEEDING_ANATOMY, SKILL_ID, STATUS,
 )
 from app.domain.battle_stats import (
-    BODY, EQUIPMENT, MAIN_HAND, REQUIRED_EQUIPMENT,
-    ATTACK_VALUE, DEFENSE_VALUE, GUARDING, SPIRIT, hit_damage,
+    BODY, EQUIPMENT, MAIN_HAND, REQUIRED_EQUIPMENT, BASIC_ATTACK_AVAILABLE, LONGSWORD,
+    ATTACK_VALUE, DEFENSE_VALUE, SPIRIT, hit_damage,
     DRAIN, HEALING, HP, POWER, effective_healing, health_ratio, exact_hp as exact_hp, heal as heal, healing_power,
 )
 from slime_engine.health import damage_loss
+from slime_engine.combat import damage_risk
 from slime_engine.spawn import SIDE
 from slime_engine.costs import BASIS_POINTS, maximum_ap, scale_amount
 from app import story_duel
@@ -27,7 +30,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from app.battle_damage import roll_attack_damage
+from app.battle_damage import DAMAGE_RANDOM, roll_attack_damage
 from app.postgres_game_inventory import DEFINITION_ID, DEFINITION_VERSION, INSTANCE_ID, WEIGHT_GRAMS, catalog
 from app.domain.battle_footprint import ID, UNITS, size_rank
 from app.postgres_game_movement import ALLY, BATTLEFIELD, POSITION, occupied
@@ -45,6 +48,9 @@ from app.domain.player_precision import (
 )
 
 
+KNOCKOUT_VALUE = 5
+GUARD_VALUE = 3
+SPLIT_DAMAGE_COST = 4
 HARASSING_CUT = "longsword_harassing_cut"
 PUSH_KICK = "longsword_push_kick"
 EFFECTIVE_MAX_AP = "effectiveMaxAp"
@@ -99,7 +105,7 @@ class AutomaticBattlePattern(BaseModel):
         return self
 
 
-SKILL_ACTIONS = "battleSkillActions"
+SKILL_ACTIONS = sword.ACTIONS_FIELD
 FEEDING_ANATOMY = "feedingAnatomy"
 ADJACENT_POWER = "adjacentPowerBasisPoints"
 SPEARMANSHIP = "spearmanship"
@@ -171,18 +177,27 @@ def capture_tactics(unit: dict, data: dict) -> None:
     spirit = _spirit_hundredths(data)
     skills = data.get(SKILLS, {})
     maximum = equipment_ap_summary(data, unit[EQUIPMENT][SLOTS], rules)[EFFECTIVE_MAX_AP]
-    loadout = data.get("battleSkillLoadout", [])
+    loadout = data.get(BATTLE_SKILL_LOADOUT, [])
+    # 신체활동은 기본 공격과 마찬가지로 슬롯을 점유하지 않는다.
     actions = {
-        key: deepcopy(action)
+        key: sword.trained(action, skills[action[SKILL_ID]])
         for key, action in rules[ACTIONS].items()
         if action[STATUS] == CONFIRMED_SKILL
-        and action[SKILL_ID] in loadout
+        and (key == sword.BODY_GUARD or action[SKILL_ID] in loadout)
         and skills.get(action[SKILL_ID], 0) >= action[REQUIRED_LEVEL]
-        and action[EFFECT] in BATTLE_SKILL_EFFECTS
+        and (action[EFFECT] in BATTLE_SKILL_EFFECTS or key in sword.FINISHERS)
         and (not action[REQUIRES_FEEDING_ANATOMY] or data.get(FEEDING_ANATOMY) is True)
     }
     if FEEDING_ANATOMY in data:
         unit[FEEDING_ANATOMY] = data[FEEDING_ANATOMY]
+    unit[sword.POLICY] = 1
+    weapon = unit[EQUIPMENT][SLOTS].get(MAIN_HAND)
+    if weapon and weapon.get(CATEGORY) == LONGSWORD:
+        unit[BASIC_ATTACK_AVAILABLE] = False
+    if sword.armed(unit) and ATTRIBUTES in data:
+        # 검술 성장분은 동작 위력에만 더한다.
+        base_skills = {**skills, LONGSWORD_TECHNIQUE: 0}
+        unit[sword.SWORD_ATTACK] = player_stats({**data, SKILLS: base_skills, LOADOUT: unit[EQUIPMENT]})[0]
     unit.update(ap=maximum, maxAp=maximum, spiritHundredths=spirit, battleSkillActions=actions)
 
 
@@ -215,6 +230,8 @@ def automatic_healing(
 
 def can_use_skill(actor: dict, key: str, action: dict, budget: int) -> bool:
     """사거리 판정 전에 실행 또는 예측 시점의 AP와 저장된 사용 조건을 검사한다."""
+    if key == sword.PARRY and actor.get(sword.PARRY_RECOVERY):
+        return False
     return budget >= action[AP_COST] and meets_skill_requirements(actor, key, action)
 
 
@@ -233,11 +250,52 @@ def meets_skill_requirements(actor: dict, key: str, action: dict) -> bool:
     return bool(weapon and weapon.get(CATEGORY) == required and weapon.get(DURABILITY, 0) > 0)
 
 
+def open_cells(battle, actor):
+    board = battle[BATTLEFIELD]
+    blocked = occupied(battle, actor)
+    return [cell for cell in sword.neighboring_cells(actor)
+            if point(cell) not in blocked and permits_battle_step(board, actor[POSITION], cell)]
+
+
+def automatic_watch_cell(battle, actor):
+    enemies = [unit for unit in battle[UNITS] if unit[HP] and unit[SIDE] != actor[SIDE]]
+    if not enemies:
+        return None
+    return min(open_cells(battle, actor), default=None,
+               key=lambda cell: min(grid_distance(cell, unit[POSITION]) for unit in enemies))
+
+
+def legal_sword_target(battle, actor, key, target):
+    if key == sword.THRUST:
+        return clear_line(
+            actor[POSITION], target[POSITION], skill_range(actor[SKILL_ACTIONS][key])[1],
+            occupied=occupied(battle, actor),
+            permits_step=lambda start, end: permits_battle_step(battle[BATTLEFIELD], start, end),
+        )
+    if key == sword.DOUBLE:
+        return grid_distance(actor[POSITION], target[POSITION]) == 1 and bool(sword.second_targets(battle, actor, target))
+    if key == sword.DISENGAGE:
+        return bool(sword.guard_value(target))
+    if key == sword.PARRY:
+        return sword.armed(target)
+    return True
+
+
 def skill_choice(battle, actor, rule):
     key = rule.get(ACTION_ID)
     action = actor.get(SKILL_ACTIONS, {}).get(key)
     if not action or not can_use_skill(actor, key, action, actor[AP]):
         return None
+    if key in sword.GUARDS:
+        if sword.preferred_guard(actor) == key and rule.get(TARGET_ID, actor[ID]) == actor[ID]:
+            return key, action, actor
+        return None
+    if key == sword.POINT:
+        # 자동 패턴은 가까운 상대가 진입할 수 있는 방향을 택한다.
+        if TARGET_ID in rule:
+            return None
+        cell = automatic_watch_cell(battle, actor)
+        return (key, action, actor) if cell else None
     effect = action[EFFECT]
     healing = effect == HEALING
     friendly = healing or effect in (PROTECT, RALLY, SWAP)
@@ -251,6 +309,8 @@ def skill_choice(battle, actor, rule):
             continue
         steps = grid_distance(actor[POSITION], target[POSITION])
         if not within_range(steps, *skill_range(action)):
+            continue
+        if not legal_sword_target(battle, actor, key, target):
             continue
         if effect in (PROTECT, SWAP) and not adjacent(battle, actor, target):
             continue
@@ -291,6 +351,7 @@ def push_destination(battle, actor, target, intended):
 
 def recover_ap(unit, battle=None):
     """최대 행동력이 있는 유닛에만 다음 턴 페널티를 한 번 적용한다."""
+    sword.expire(unit)
     if MAX_AP not in unit:
         return
     unit[AP] = next_turn_ap(unit, battle)
@@ -306,21 +367,91 @@ def skill_damage(actor: dict, action: dict, target: dict, multiplier: int, *, in
     if action[EFFECT] == MAGIC_DAMAGE:
         power = 1000 + 2 * actor[SPIRIT]
     else:
-        power = actor[ATTACK_VALUE] * ATTRIBUTE_POINT_FRACTION_SCALE
+        attack = actor[ATTACK_VALUE]
+        if action.get(SKILL_ID) == LONGSWORD_TECHNIQUE:
+            attack = actor.get(sword.SWORD_ATTACK, attack)
+        power = attack * ATTRIBUTE_POINT_FRACTION_SCALE
+    bypass = action.get(sword.BYPASS_GUARD, False) and (intended is None or intended is target)
     return hit_damage(
-        power, target[DEFENSE_VALUE], target.get(GUARDING, False),
+        power, target[DEFENSE_VALUE], False if bypass else sword.guard_value(target),
         attack_units_per_point=ATTRIBUTE_POINT_FRACTION_SCALE, attack_basis_points=scale,
         defense_multiplier=multiplier, defense_basis_points=defense_rate(action),
     )
 
 
-def execute_skill(battle, actor, action, target, action_id, *, hit=None):
+def attack_value(battle: dict, recipient: dict, maximum: int) -> Fraction:
+    """균등 피해에서 남은 HP까지만 세고 처치 확률에 상대 행동 한 번의 가치를 더한다."""
+    hp = recipient[HP]
+    randomized = DAMAGE_RANDOM in battle
+    risk = damage_risk([maximum], hp, randomized)
+    if not randomized:
+        effective = min(maximum, hp)
+    elif maximum <= hp:
+        effective = risk.expected
+    else:
+        effective = hp - Fraction(hp * (hp - 1), 2 * maximum)
+    return effective + risk.knockout * KNOCKOUT_VALUE
+
+
+def best_secondary(battle: dict, actor: dict, first: dict) -> tuple[dict, Fraction]:
+    """직각 후보가 있는 자동 공격에서 실제 피격자별 방어와 잔여 HP를 비교한다."""
+    skill = actor[SKILL_ACTIONS][sword.DOUBLE]
+
+    def evaluate(unit):
+        recipient, factor = hit_target(battle, unit)
+        maximum = skill_damage(actor, skill, recipient, factor, intended=unit)
+        return unit, attack_value(battle, recipient, maximum)
+
+    candidates = sword.second_targets(battle, actor, first)
+    return max(map(evaluate, candidates), key=lambda pair: pair[1])
+
+
+def multi_attack_value(battle: dict, actor: dict, target: dict, key: str, maximum: int, cost: int) -> Fraction:
+    """복수 공격이 가능한 상황에서 후속 베기와 방어를 남길 수 있는지 비교한다."""
+    recipient, factor = hit_target(battle, target)
+    score = attack_value(battle, recipient, maximum)
+    primary = score
+    if key == sword.DOUBLE:
+        secondary, extra = best_secondary(battle, actor, target)
+        score += extra
+        other, multiplier = hit_target(battle, secondary)
+        second_maximum = skill_damage(actor, actor[SKILL_ACTIONS][key], other, multiplier, intended=secondary)
+        # 둘 모두 확실히 살아남으면 다음 턴에도 두 번 공격받을 수 있다.
+        if maximum < recipient[HP] and second_maximum < other[HP]:
+            score -= SPLIT_DAMAGE_COST
+    remaining = actor[AP] - cost
+    skills = actor[SKILL_ACTIONS]
+    guard = sword.preferred_guard(actor)
+    reserve = skills[guard][AP_COST] if guard else 0
+    cut = skills.get(sword.CUT)
+    if remaining < reserve:
+        score -= GUARD_VALUE
+    elif cut and remaining >= reserve + cut[AP_COST]:
+        follow_up = skill_damage(actor, cut, recipient, factor, intended=target)
+        score += min(attack_value(battle, recipient, follow_up), max(0, recipient[HP] - primary))
+    return score
+
+
+def execute_skill(battle, actor, action, target, action_id, *, hit=None, secondary=None, cell=None):
     actor[AP] -= action[AP_COST]
+    if action_id in sword.GUARDS:
+        sword.activate_guard(actor, action_id)
+        return
+    if action_id == sword.PARRY:
+        actor[sword.PARRY_TARGET] = target[ID]
+        if action.get(sword.REST_AFTER_PARRY):
+            actor[sword.PARRY_RECOVERY] = 2
+        return
+    if action_id == sword.POINT:
+        actor[sword.WATCH_CELL] = cell or automatic_watch_cell(battle, actor)
+        return
     if action[EFFECT] == PROTECT:
         actor[PROTECTING_ID] = target[ID]
         target[PROTECTED_BY_ID] = actor[ID]
         return
     if action[EFFECT] == SWAP:
+        cancel_displaced(battle, actor)
+        cancel_displaced(battle, target)
         actor["position"], target["position"] = target["position"], actor["position"]
         battle["swapTurn"] = battle["turnId"]
         release_broken_links(battle)
@@ -331,7 +462,21 @@ def execute_skill(battle, actor, action, target, action_id, *, hit=None):
     if action[EFFECT] == HEALING:
         heal(target, healing_power(actor, action))
         return
-    intended = target
+    if action.get(SKILL_ID) == LONGSWORD_TECHNIQUE and parried(battle, actor, target):
+        if hit is not None:
+            hit.update(damage=0)
+        return target
+    if action_id == sword.DOUBLE:
+        secondary = secondary or best_secondary(battle, actor, target)[0]
+    actual = deal_skill_hit(battle, actor, action, target, action_id, hit)
+    if action_id == sword.DOUBLE and secondary and secondary[HP]:
+        extra = {}
+        victim = deal_skill_hit(battle, actor, action, secondary, action_id, extra)
+        queue_hit(battle, actor, victim, action_id, extra)
+    return actual
+
+
+def deal_skill_hit(battle, actor, action, intended, action_id, hit):
     target, multiplier = hit_target(battle, intended)
     maximum = skill_damage(actor, action, target, multiplier, intended=intended)
     damage = roll_attack_damage(battle, maximum)
@@ -345,6 +490,56 @@ def execute_skill(battle, actor, action, target, action_id, *, hit=None):
     if action_id == HARASSING_CUT and loss and target["hp"] and "maxAp" in target:
         target[RECOVERY_PENALTY] = 2
     if action_id == PUSH_KICK and (target is intended or target["hp"]):
-        target["position"] = push_destination(battle, actor, target, intended)
+        destination = push_destination(battle, actor, target, intended)
+        if destination != target[POSITION]:
+            cancel_displaced(battle, target)
+            target[POSITION] = destination
     release_broken_links(battle)
     return target
+
+
+def queue_hit(battle, source, target, key, hit):
+    """동일 명령의 후속 타격을 원 행동 다음에 기록한다. AP나 행동 종료 효과는 중복 적용하지 않는다."""
+    units = battle[UNITS]
+    battle.setdefault(sword.EXTRA_HITS, []).append((units.index(source), units.index(target), key, hit))
+
+
+def release_parries(battle, actor):
+    for defender in battle[UNITS]:
+        if defender.get(sword.PARRY_TARGET) == actor[ID]:
+            defender.pop(sword.PARRY_TARGET)
+
+
+def cancel_displaced(battle, actor):
+    actor.pop(sword.PARRY_TARGET, None)
+    actor.pop(sword.WATCH_CELL, None)
+    release_parries(battle, actor)
+
+
+def react(battle, defender, attacker, key):
+    hit = {}
+    victim = deal_skill_hit(battle, defender, defender[SKILL_ACTIONS][key], attacker, key, hit)
+    queue_hit(battle, defender, victim, key, hit)
+
+
+def parried(battle, actor, target):
+    reserved = reacts_to_attack(target.get(sword.PARRY_TARGET), actor[ID], target[POSITION], actor[POSITION])
+    release_parries(battle, actor)
+    if reserved and sword.armed(target):
+        react(battle, target, actor, sword.PARRY)
+        return True
+    return False
+
+
+def interrupt_step(battle, actor):
+    """자발적인 한 걸음이 끝난 직후에만 검사한다. 진입 비용은 이미 낸 상태다."""
+    release_parries(battle, actor)
+    for defender in battle[UNITS]:
+        if (defender[HP] and reacts_to_entry(defender.get(sword.WATCH_CELL), actor[POSITION],
+                                             hostile=defender[SIDE] != actor[SIDE])
+                and sword.armed(defender)):
+            defender.pop(sword.WATCH_CELL)
+            react(battle, defender, actor, sword.POINT)
+            actor[sword.STOPPED] = True
+            return True
+    return False
