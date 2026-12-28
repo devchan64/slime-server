@@ -40,6 +40,11 @@ def read_worker_configuration_status(current_database_connection):
     return current_database_connection.execute("""WITH current_clock AS MATERIALIZED (
         SELECT EXTRACT(EPOCH FROM clock_timestamp())::double precision AS observed_at
     ) SELECT count(*) FILTER (WHERE config_sha256=%s AND loader_schema_version=%s) AS matching,
-        count(*) FILTER (WHERE config_sha256<>%s OR loader_schema_version<>%s) AS mismatched
+        count(*) FILTER (WHERE config_sha256<>%s OR loader_schema_version<>%s) AS mismatched,
+        count(*) FILTER (WHERE config_sha256<>%s) AS content_mismatches,
+        count(*) FILTER (WHERE loader_schema_version<>%s) AS schema_mismatches
       FROM game.worker_release_status,current_clock WHERE starts_with(worker_id,'community:') AND seen<=observed_at AND seen>observed_at-%s""",
-        (CONFIG_CONTENT_FINGERPRINT,CONFIG_LOADER_SCHEMA_VERSION,CONFIG_CONTENT_FINGERPRINT,CONFIG_LOADER_SCHEMA_VERSION,WORKER_HEARTBEAT_MAX_AGE_SECONDS)).fetchone()
+        (CONFIG_CONTENT_FINGERPRINT, CONFIG_LOADER_SCHEMA_VERSION,
+         CONFIG_CONTENT_FINGERPRINT, CONFIG_LOADER_SCHEMA_VERSION,
+         CONFIG_CONTENT_FINGERPRINT, CONFIG_LOADER_SCHEMA_VERSION,
+         WORKER_HEARTBEAT_MAX_AGE_SECONDS)).fetchone()
