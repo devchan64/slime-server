@@ -29,6 +29,10 @@ SOURCE = "source"
 SOURCE_ID = "sourceId"
 REQUEST = "requestId"
 CHOICE_PREFIX = "trace:"
+REPLAY = CHOICE_PREFIX + "replay"
+HISTORY = "traceCompletedRuns"
+REPLAY_ACTION = "traceReplayAction"
+ENDING_REACHED = "endingReached"
 ENDPOINTS = {"56.12", "57.12", "58.12"}
 
 
@@ -99,7 +103,9 @@ def journey(progress):
 
 
 def achievement_progress(data):
-    record = journey(data.get(PROGRESS, {}))
+    # 새 회차를 시작해도 달성한 완결 업적은 유지한다.
+    history = data.get(HISTORY)
+    record = journey(history[-1] if history else data.get(PROGRESS, {}))
     count, total = record["completed"], record["total"]
     return dict(number=STORY_NUMBER, storyId=story_regions.TRACE, completed=count, total=total,
                 percent=count * 100 // max(1, total), endingReached=record["endingReached"])
@@ -217,6 +223,27 @@ def owns_story(data):
     return runtime.owns_story(data, story_regions.TRACE)
 
 
+def replay_offer(data, record):
+    """검수 세션에는 재시작을 노출하지 않는다. 물매듭 도착 후에만 요청을 발급한다."""
+    if (not record[ENDING_REACHED] or REVIEW in data or story_regions.REGION_REVIEW in data
+            or story_regions.current_story(data) != story_regions.TRACE):
+        return {}
+    if data.get(LAST_MAP) != TOWN:
+        return dict(traceReplayTravel=True)
+    return dict(traceReplayAction=REPLAY, requestId=f"{REPLAY}:{len(data.get(HISTORY, []))}")
+
+
+def start_next_run(data, current, body, field):
+    """완결 명령과 분리하여 현재 회차의 유효한 재시작 요청만 한 번 처리한다."""
+    require(current and current.get(REPLAY_ACTION) == REPLAY and field and field[NAME] == TOWN
+            and current[REQUEST] == body.stepRequestId,
+            rule_codes.STALE_STATE, "완결 후 물매듭에서 다시 시작할 수 있습니다.")
+    finished = data[PROGRESS]
+    data.setdefault(HISTORY, []).append(finished)
+    data[PROGRESS] = {SCENE: START}
+    return dict(sceneId=finished[ENDING], nextSceneId=START)
+
+
 def view(data):
     if not owns_story(data):
         return None
@@ -230,7 +257,7 @@ def view(data):
         return dict(status=story_codes.COMPLETED, title=STORY_TITLE, sceneId=last,
                     stepId=story_codes.COMPLETED, traceLines=ending.get(LINES, []),
                     traceChapter=ending.get(CHAPTER), traceJourney=record, traceReview=review,
-                    traceSamples=list(progress.get(SAMPLES, {}).values()), traceTrap=STAGE_TEXT.get(progress.get(TRAP_STATE)))
+                    traceSamples=list(progress.get(SAMPLES, {}).values()), traceTrap=STAGE_TEXT.get(progress.get(TRAP_STATE))) | replay_offer(data, record)
     scene = release().get(key)
     if not scene:
         return dict(status="CHECKPOINT_MISMATCH", sceneId=key, stepId=key, traceLines=[])
@@ -247,7 +274,7 @@ def grant_card(data, scene, now):
     """해당 장면의 실습 카드만 문해 없이 사용할 수 있다. 기존 카드나 상위 숙련은 유지한다."""
     from app.postgres_game_economy import cards
     key = CARD_REWARDS.get(scene)
-    if key is None:
+    if key is None or data.get(HISTORY) or key in data.get(CARDS, {}):
         return
     spec = cards()[key]
     if spec[GRANT] in data[SKILLS]:
@@ -259,6 +286,8 @@ def grant_card(data, scene, now):
 
 def act(data, body, now, *, db=None, player=None, field=None, fields=None):
     current = view(data)
+    if body.action == REPLAY:
+        return start_next_run(data, current, body, field)
     runtime.validate_request(current, body)
     progress = data.setdefault(PROGRESS, {})
     key = current["sceneId"]

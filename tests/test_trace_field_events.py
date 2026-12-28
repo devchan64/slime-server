@@ -96,3 +96,33 @@ class TraceEvents(TestCase):
             self.assertNotIn("requestId", story.view(data))
         self.assertEqual(covered, set(scenes))
         self.assertEqual(endings, story.ENDPOINTS)
+
+    @skipUnless(story.enabled(), "비공개 트레이스 실행본 필요")
+    def test_replay_preserves_assets_and_requires_completed_run_in_town(self):
+        finished = dict(scene=None, ending=story.route(())[-1], choices=[], samples={"a": "b"}, finishedAt=7)
+        assets = dict(hp=4, fp=321, skills={"skill": 1}, skillCards={}, equipment=["trap"])
+        data = dict(characterStoryId="trace", traceProgress=finished, lastMapId="upper-valley", **assets)
+        self.assertTrue(story.view(data)["traceReplayTravel"])
+        town = dict(name="waterknot")
+        data["lastMapId"] = town["name"]
+        offer = story.view(data)
+        body = SimpleNamespace(action=offer["traceReplayAction"], stepRequestId=offer["requestId"])
+        for extra in ({story.REVIEW: {}}, {"lastMapId": "upper-valley"}, {"traceProgress": {}}):
+            with self.assertRaises(RuleError):
+                story.act(data | extra, body, 8, field=town)
+        with self.assertRaises(RuleError):
+            story.act(data, body, 8, field=dict(name="upper-valley"))
+        story.act(data, body, 8, field=town)
+        self.assertEqual(data["traceProgress"], {"scene": "01.01"})
+        self.assertEqual(data["traceCompletedRuns"], [finished])
+        self.assertEqual(story.view(data)["traceJourney"]["completed"], 0)
+        self.assertEqual(story.achievement_progress(data)["percent"], 100)
+        for scene in story.CARD_REWARDS:
+            story.grant_card(data, scene, 9)
+        self.assertEqual(data["skillCards"], {})
+        self.assertEqual({key: data[key] for key in assets}, assets)
+        with self.assertRaises(RuleError):
+            story.act(data, body, 9, field=town)
+        data["traceProgress"] = finished.copy()
+        with self.assertRaises(RuleError):
+            story.act(data, body, 10, field=town)
