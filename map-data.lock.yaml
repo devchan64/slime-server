@@ -52,7 +52,7 @@ files:
 - path: assets/maps/field_tiles/lantern-wood.yaml
   sha256: b94fd472592c5a5a1386da4f2536b55bb6d2b09063744f942b0028862ee9515d
 - path: assets/maps/field_tiles/meadow.yaml
-  sha256: 7be850bb723c6a12732eb3affa253365cbeda34259237ac0f61b1b5974f7581c
+  sha256: 4ad2b026c860777706a93f2f00b94ff23a0e60331f1007ae906a606082828593
 - path: assets/maps/field_tiles/mill-ridge.yaml
   sha256: 5c05e47fa7910335267421e16ac729fd3ec310d3c4bf7310626df4173fb2f9d0
 - path: assets/maps/field_tiles/mist-lake.yaml
