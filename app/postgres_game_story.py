@@ -1,5 +1,5 @@
 """캐릭터 스토리 실행기 등록과 공통 전투 처리. 기존 조회·명령 호출 규약을 유지한다."""
-from app import arrival_payment, story_codes as codes, story_companions, trace_story, saenyeok_story
+from app import field_story, story_fields, arrival_payment, story_codes as codes, story_companions, trace_story, saenyeok_story
 from app.story_engine.runtime import (BATTLE_ACTOR, BATTLE_SCENE, STORY_POSITION, Context, Program,
                                       StoryEngine, Venue, require_region, validate_request)
 from app.story_playback import (
@@ -645,8 +645,12 @@ ENGINE = StoryEngine((
     Program(story_regions.GARAM, Venue.FIELD, _project_graph, _execute_graph, _settle_graph),
     Program(story_regions.TRACE, Venue.FIELD, lambda ctx: trace_story.view(ctx.data),
             _execute_field_book, trace_story.finish_encounter),
-    Program(story_regions.SAENYEOK, Venue.LOBBY, lambda ctx: saenyeok_story.view(ctx.data),
-            lambda ctx, body: saenyeok_story.act(ctx.data, body), session_allowed=saenyeok_story.session_allowed),
+    *(Program(name, Venue.FIELD, lambda ctx: field_story.view(ctx.data),
+              lambda ctx, body: field_story.act(ctx.db,ctx.player,ctx.field,body,ctx.now,ctx.fields),
+              field_story.finish) for name in story_fields.packs()),
+    *(() if story_regions.SAENYEOK in story_fields.packs() else (
+        Program(story_regions.SAENYEOK, Venue.LOBBY, lambda ctx: saenyeok_story.view(ctx.data),
+            lambda ctx, body: saenyeok_story.act(ctx.data, body), session_allowed=saenyeok_story.session_allowed),)),
 ))
 
 

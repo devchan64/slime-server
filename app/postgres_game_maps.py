@@ -72,6 +72,9 @@ def unlocked_destination(data, destination):
 
     if not story_regions.belongs_to_story(data, destination):
         return False
+    from app.story_fields import owner
+    if owner(destination):
+        return True
     if story_regions.current_story(data) == story_regions.TRACE:
         return destination in story_regions.TRACE_MAPS
     if destination in EARLY_MAPS:

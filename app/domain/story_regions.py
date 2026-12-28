@@ -20,7 +20,8 @@ TRACE_MAPS = frozenset({
 
 
 def map_story(map_id):
-    return TRACE if map_id in TRACE_MAPS else GARAM
+    from app.story_fields import owner
+    return owner(map_id) or (TRACE if map_id in TRACE_MAPS else GARAM)
 
 
 def current_story(data):
@@ -34,6 +35,10 @@ def current_story(data):
 
 def belongs_to_story(data, map_id):
     story = current_story(data)
+    from app.story_fields import owner
+    dedicated = owner(map_id)
+    if dedicated:
+        return story == dedicated
     return story is None or story == map_story(map_id)
 
 

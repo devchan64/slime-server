@@ -4,7 +4,7 @@ from app.domain.battle_stats import MAIN_HAND, LONGSWORD_TECHNIQUE
 from app.domain.story_regions import belongs_to_story
 from app.domain import story_regions
 from app.domain.battle_stats import PHYSICAL_ACTIVITY
-from app import trace_story
+from app import trace_story, field_story, story_fields, saenyeok_story
 import calendar
 import json
 from datetime import datetime
@@ -73,8 +73,12 @@ def create(db, pid, body, fields, now, *, trace=False, saenyeok=False):
         profile = dict(profile, startMapId=town, startPosition=safe_start_position(fields[town]),
                        citizenshipCityId=town, skills={PHYSICAL_ACTIVITY: 1}, battleSkillLoadout=[], equipment={})
     elif saenyeok:
-        # 대본 발행 전에는 대기실에만 저장하며 가람의 시작 장비와 스킬을 지급하지 않는다.
-        profile = dict(profile, skills={}, battleSkillLoadout=[], equipment={})
+        start = story_fields.packs().get(story_regions.SAENYEOK)
+        require(start and saenyeok_story.release(), rule_codes.STORY_UNAVAILABLE, "새녘의 필드와 대본을 확인하세요.")
+        origin = start[story_fields.PLACES][0]
+        profile = dict(profile, startMapId=origin[field_story.MAP],
+                       startPosition=dict(column=origin[field_story.COLUMN],row=origin[field_story.ROW]),
+                       skills={PHYSICAL_ACTIVITY: 1}, battleSkillLoadout=[], equipment={})
     name = profile["startMapId"]
     pos = profile["startPosition"]
     field = fields.get(name)
@@ -208,8 +212,16 @@ def transition(db, player, kind, body, fields, now):
         "전투나 기존 접속을 확인하세요.",
     )
     require(body.expectedVersion == data["version"], rule_codes.STALE_STATE, "플레이어 버전을 확인하세요.")
-    require(data.get(story_regions.STORY_ID) != story_regions.SAENYEOK,
-            rule_codes.STORY_UNAVAILABLE, "새녘편은 캐릭터 선택 화면에서 전용 지도로 진행하세요.")
+    if kind == ENTER_WORLD and field_story.key(data) and data["mode"] == game_states.PLAYER_LOBBY:
+        # 이전 장면판 캐릭터도 첫 입장 시에만 전용 채널로 옮긴다. 기존 기록은 유지한다.
+        origin = story_fields.packs()[field_story.key(data)][story_fields.PLACES][0]
+        destination = origin[field_story.MAP]
+        require(destination in fields, rule_codes.WORLD_UNAVAILABLE, "시작 필드를 확인하세요.")
+        check_seat(db, destination, now)
+        player["channel"] = destination
+        data.update(position=dict(column=origin[field_story.COLUMN],row=origin[field_story.ROW]),initialSpawnPending=True)
+        data["skills"].setdefault(PHYSICAL_ACTIVITY,1)
+        data["skillGrowthBaselines"].setdefault(PHYSICAL_ACTIVITY,1)
     if kind == world_commands.SUBSTITUTE_HUNT:
         from app.postgres_game_hunting import hunt
 
@@ -319,7 +331,11 @@ def execute(token, fields, body, kind):
         player = None
         pid = session["user_id"]
         if kind != world_commands.PLAYER:
-            _, player, _ = selected_roster(db, session)
+            _, player, roster = selected_roster(db, session)
+            if saenyeok_story.owns_story(player["data"]):
+                garam = next((row for row in roster if row["id"] == session["user_id"]), None)
+                require(field_story.key(player["data"]) and saenyeok_story.session_allowed(player["data"], session, garam),
+                        rule_codes.STORY_LOCKED, "가람편 완료 기록과 전용 필드를 확인하세요.")
             pid = player["id"]
         if kind == world_commands.SUBSTITUTE_HUNT:
             digest = sha256(

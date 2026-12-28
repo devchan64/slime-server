@@ -256,7 +256,12 @@ def snapshot(db, session, player):
         garam = player if owner == player["id"] else db.execute(
             "SELECT id,data FROM game.players WHERE id=%s", (owner,)
         ).fetchone()
-        if lobby := ENGINE.resolve(data, Venue.LOBBY):
+        from app import field_story, saenyeok_story
+        if field_story.key(data) and saenyeok_story.owns_story(data):
+            me["saenyeokAvailable"] = saenyeok_story.session_allowed(data,session,garam)
+            if not me["saenyeokAvailable"]:
+                me["storyPrologue"] = None
+        elif lobby := ENGINE.resolve(data, Venue.LOBBY):
             me["saenyeokAvailable"] = ENGINE.allowed(lobby, data, session, garam)
             if me["saenyeokAvailable"]:
                 me["saenyeokStory"] = ENGINE.project(Context(player, db), Venue.LOBBY, session=session, owner=garam)

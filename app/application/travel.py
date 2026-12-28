@@ -6,7 +6,7 @@ from hashlib import sha256 as digest256
 from uuid import uuid4
 
 from app import postgres_game_story as story
-from app import rule_codes, world_commands
+from app import rule_codes, world_commands, field_story, saenyeok_story
 from app.story_engine.runtime import Context, Venue
 from app.application.player_view import snapshot
 from app.application.receipts import RESULT, previous_command
@@ -146,13 +146,15 @@ def execute(token, maps, body, kind, guard=None):
         require(
             data.get("version") == body.expectedVersion, rule_codes.STALE_STATE, "플레이어 버전을 확인하세요."
         )
-        if kind == world_commands.STORY and story.ENGINE.resolve(data, Venue.LOBBY):
+        if kind == world_commands.STORY and saenyeok_story.owns_story(data):
             garam = next((row for row in roster if row["id"] == session["user_id"]), None)
-            require(not player["active"] and data["mode"] == game_states.PLAYER_LOBBY
-                    and not data.get("partyId") and not data.get("battleId"),
-                    rule_codes.PLAYER_BUSY, "진행 중인 접속을 확인하세요.")
-            result = story.ENGINE.execute(Context(player, db), body, Venue.LOBBY, session=session, owner=garam)
-            return save_story_or_travel(db, session, player, kind, result, rid, digest, database_time(db))
+            require(saenyeok_story.session_allowed(data,session,garam),rule_codes.STORY_LOCKED,"가람편 완료 기록을 확인하세요.",403)
+            if story.ENGINE.resolve(data, Venue.LOBBY):
+                require(not player["active"] and data["mode"] == game_states.PLAYER_LOBBY
+                        and not data.get("partyId") and not data.get("battleId"),
+                        rule_codes.PLAYER_BUSY, "진행 중인 접속을 확인하세요.")
+                result = story.ENGINE.execute(Context(player,db),body,Venue.LOBBY,session=session,owner=garam)
+                return save_story_or_travel(db,session,player,kind,result,rid,digest,database_time(db))
         field = source(db, player, maps)
         channels = {player["channel"]: field["name"]}
         if kind == world_commands.TRANSITION:
@@ -166,7 +168,8 @@ def execute(token, maps, body, kind, guard=None):
             dest = gate["target"]
             require(
                 (data.get("achievementSeasonId") == achievement_codes.INITIAL_SEASON
-                 or data.get(story_regions.STORY_ID) == story_regions.TRACE) and unlocked_destination(data, dest)
+                 or data.get(story_regions.STORY_ID) == story_regions.TRACE
+                 or field_story.key(data)) and unlocked_destination(data, dest)
                 and not story_regions.closed_water_gate(data, field["name"], dest),
                 rule_codes.STORY_MAP_LOCKED,
                 "해당 시즌에서 이용할 수 없는 맵입니다.",

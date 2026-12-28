@@ -272,6 +272,8 @@ def load_worlds(fields_out=None):
                 field[BATTLE_COSTS] = costs
                 field["view"].update(field.pop("visuals"), movementCosts=movement_costs)
             attach_world_catalog(fields_out, asset)
+        from app.story_fields import extend
+        extend(worlds, fields_out, properties, movement_costs)
     return worlds
 
 

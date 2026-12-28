@@ -1,0 +1,75 @@
+"""발행 원고나 특정 캐릭터에 의존하지 않는 필드 이야기 계약."""
+from copy import deepcopy
+from types import SimpleNamespace
+from unittest import TestCase
+from unittest.mock import patch
+
+from app import field_story, story_fields
+from app.domain import game_states, story_regions
+from app.rule_errors import RuleError
+
+
+class FieldStoryTest(TestCase):
+    def setUp(self):
+        self.pack = dict(fields={"sample": dict(names={"ko": "표본"})},
+                         places=[dict(mapId="sample", column=2, row=1)],
+                         battleStats={"sample-animal": dict(hp=5, attack=2, defense=0)})
+        self.book = dict(revision="test", initial=[], items={}, skills={}, decisions=[],
+                         atlas=dict(start=0, places=[dict(name="표본")]),
+                         routes=[dict(choices=[], scenes=["first"])],
+                         scenes=dict(first=dict(title="장면",chapter="장",lines=[dict(text="동행")],
+                                                enemy="상대",species="sample-animal",party=["동료"])))
+        self.data = dict(characterStoryId="sample-story",lastMapId="sample",position=dict(column=1,row=1))
+        self.field = dict(name="sample",species={"sample-animal":{}})
+        self.enterContext(patch.object(story_fields,"packs",return_value={"sample-story":self.pack}))
+        self.enterContext(patch.object(field_story,"release",return_value=self.book))
+
+    def action(self, name):
+        step = field_story.view(self.data)
+        body = SimpleNamespace(action=name,stepRequestId=step["requestId"])
+        return field_story.act(None,dict(data=self.data),self.field,body,0,{})
+
+    def test_no_teleport_or_cross_story_access(self):
+        self.assertTrue(story_regions.belongs_to_story(self.data,"sample"))
+        self.assertFalse(story_regions.belongs_to_story(dict(openWorldOnly=True),"sample"))
+        self.assertFalse(story_regions.belongs_to_story({},"sample"))
+        step = field_story.view(self.data)
+        self.assertTrue(step["traceTravel"])
+        self.assertEqual(step["options"],[])
+        with self.assertRaises(RuleError):
+            self.action("join")
+        self.assertNotIn(field_story.PROGRESS,self.data)
+
+    def test_battle_waits_for_matching_settlement_and_retries_after_loss(self):
+        self.data["position"]["column"] = 2
+        self.action("join")
+        before = deepcopy(self.data)
+        with self.assertRaises(RuleError):
+            self.action("tactic:0")
+        with patch("app.postgres_game_story.begin_battle", return_value={"battleId":"b"}) as begin:
+            self.assertEqual(self.action("battle"),{"battleId":"b"})
+            self.assertEqual(begin.call_args.args[5]["battleActor"],"sample-animal")
+        self.assertEqual(before,self.data)
+        battle = dict(id="b",storySceneId="first",storyRequest=field_story.view(self.data)["requestId"])
+        self.data["battleId"]="b"
+        field_story.finish(self.data,battle,game_states.BATTLE_LOSS)
+        self.assertEqual(field_story.view(self.data)["stage"],"battle")
+        with self.assertRaises(RuleError):
+            field_story.finish(self.data,battle,game_states.BATTLE_WIN)
+        battle["storyRequest"]=field_story.view(self.data)["requestId"]
+        field_story.finish(self.data,battle,game_states.BATTLE_WIN)
+        step=field_story.view(self.data)
+        self.assertEqual(step["stage"],"read")
+        self.assertEqual(step["traceJourney"]["captures"],1)
+        with self.assertRaises(RuleError):
+            field_story.finish(self.data,battle,game_states.BATTLE_WIN)
+        self.action(step["options"][0]["id"])
+        self.assertEqual(field_story.view(self.data)["status"],"COMPLETED")
+
+    def test_revision_mismatch_keeps_saved_state(self):
+        self.data["position"]["column"]=2
+        self.action("join")
+        saved=deepcopy(self.data)
+        self.book["revision"]="other"
+        self.assertEqual(field_story.view(self.data)["status"],"CHECKPOINT_MISMATCH")
+        self.assertEqual(self.data,saved)
