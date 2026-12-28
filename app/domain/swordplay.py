@@ -59,7 +59,7 @@ TECHNIQUES = {
     SWORD_GUARD: definition('롱소드 방어', 2, 1, 5000, reach=0, effect=DEFEND),
     THRUST: definition('지르기', 3, 3, 8000, reach=2),
     PARRY: definition('흘리기', 6, 3, 7500, effect=REACTION),
-    DOUBLE: definition('돌려베기', 9, 5, 7500),
+    DOUBLE: definition('돌려베기', 9, 4, 7500),
     DISENGAGE: definition('칼 빼어 베기', 12, 4, 9500),
     POINT: definition('검끝 겨누기', 16, 4, 9000, effect=REACTION),
 }

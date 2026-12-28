@@ -101,11 +101,30 @@ class SwordplayTests(TestCase):
         self.assertFalse(self.options()['longsword_turn_cut'])
         other['position']=cell(1,0)
         self.assertEqual(self.options()['longsword_turn_cut'][0]['secondTargetIds'],['other'])
-        before=self.hero['ap']
+        self.hero['ap'] = 5
         turn(self.battle,self.command('longsword_turn_cut','foe',cell(1,0)),dict(hp=100))
-        self.assertEqual(self.hero['ap'],before-5)
+        self.assertEqual(self.hero['ap'], 1)
         self.assertEqual([self.enemy['hp'],other['hp']],[84,84])
         self.assertEqual(len(self.battle['spectatorActions']),2)
+
+    def test_double_cut_budget_uses_snapshot_cost(self):
+        self.learn(9, 1)
+        self.battle['units'].append(dict(self.enemy, id='other', position=cell(1, 0)))
+        command = self.command('longsword_turn_cut', 'foe', cell(1, 0))
+        self.hero['ap'] = 3
+        before = deepcopy(self.battle)
+        with self.assertRaises(RuleError):
+            turn(self.battle, command, dict(hp=100))
+        self.assertEqual(self.battle, before)
+        self.hero['ap'] = 4
+        option = next(entry for entry in skill_options(self.battle, self.hero)
+                      if entry['actionId'] == 'longsword_turn_cut')
+        self.assertEqual(option['apCost'], 4)
+        self.assertEqual(prepare_action(self.battle, command).secondary_index, 2)
+        # 기존 전투는 개시 시 저장한 비용을 유지한다.
+        self.actions['longsword_turn_cut']['apCost'] = 5
+        with self.assertRaises(RuleError):
+            prepare_action(self.battle, command)
 
     def test_parry_finishes_turn_and_counters_once(self):
         self.enemy['equipment']['slots']['main_hand']=dict(self.sword)
