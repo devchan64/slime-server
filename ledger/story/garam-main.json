@@ -8399,7 +8399,7 @@
       "pictures": {
         "testimony-arrival": {
           "kind": "scene",
-          "alt": "주인공이 닫힌 문 옆에서 로엔과 은발의 증인이 앉은 탁자를 바라본다.",
+          "alt": "주인공이 닫힌 문 옆에서 로엔과 갈색 머리를 묶은 증인이 앉은 탁자를 바라본다.",
           "asset": "cs-garam-ep01-art-131-main"
         },
         "testimony-pledge": {
@@ -8414,7 +8414,7 @@
         },
         "testimony-exit": {
           "kind": "scene",
-          "alt": "은발의 증인이 닫힌 출입문 쪽을 불안하게 바라본다.",
+          "alt": "갈색 머리를 묶은 증인이 닫힌 출입문 쪽을 불안하게 바라본다.",
           "asset": "cs-garam-ep01-art-134-main"
         },
         "testimony-chair": {
@@ -9058,7 +9058,7 @@
         "joined-orders": {
           "kind": "scene",
           "alt": "미레가 두 종이의 끝과 시작을 맞대고 옆에서 손이 재를 막는다.",
-          "asset": "cs-garam-ep01-art-064-v1"
+          "asset": "cs-garam-ep01-art-064-main"
         },
         "player-brushes-ash-from-closed-box": {
           "kind": "scene",
@@ -9693,7 +9693,7 @@
         "handoff-empty-seat": {
           "kind": "scene",
           "alt": "주인공이 빈자리를 짚듯 탁자에 맨손인 오른손을 얹는다.",
-          "asset": "cs-garam-ep01-art-150-v1"
+          "asset": "cs-garam-ep01-art-150-main"
         },
         "handoff-silence": {
           "kind": "scene",
@@ -15384,7 +15384,7 @@
         "CS-GARAM-EP01/art-030": {
           "kind": "scene",
           "alt": "짐 상자가 쌓인 통로에서 후방 경비가 손바닥을 펴고 앞을 막는다.",
-          "asset": "cs-garam-ep01-art-030-v1"
+          "asset": "cs-garam-ep01-art-030-main"
         },
         "CS-GARAM-EP01/art-084": {
           "kind": "scene",
@@ -133572,7 +133572,7 @@
     },
     "cs-garam-ep01-art-008-main": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-008-main.webp",
-      "sha256": "278111ef231119e741b57171785fa284e331417c73e174a769b353f244b0ae06"
+      "sha256": "a1fcafb07e5d5860fc9568d0b0e04cbcda81253d993ec469b56b2719e2c82d13"
     },
     "cs-garam-ep01-art-007-v1": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-007-v1.webp",
@@ -133676,7 +133676,7 @@
     },
     "cs-garam-ep01-art-107-main": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-107-main.webp",
-      "sha256": "5a6a6ffd591743ccd6b4a392f2fa280b2f15701db00edd93b18790d7d5089b8a"
+      "sha256": "67c2be87deed692e77220ba59aef065bbcd51dca9bb409cd30d91bb1ef151b57"
     },
     "cs-garam-ep01-art-023-main": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-023-main.webp",
@@ -133724,7 +133724,7 @@
     },
     "cs-garam-ep01-art-118-main": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-118-main.webp",
-      "sha256": "e6f6cd5a7933dfe022fb3edda3fbb107df40c99836b261420a4bb3ee5f0fe34c"
+      "sha256": "5abc6a96d0254ec8d4db0d8f51033a3949b39d7ab5ef5323356a2d8c3bd49aa6"
     },
     "cs-garam-ep00-art-078-main": {
       "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-078-main.webp",
@@ -133732,7 +133732,7 @@
     },
     "cs-garam-ep01-art-115-main": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-115-main.webp",
-      "sha256": "976696747bc12eddad5c36b50ab06d9a4b285a6246c1f6f62f5a37467af5c08f"
+      "sha256": "99d0841dda0dee6b6d1c0c46dd3cb89988b62b6ee2d4184dcda486ca5f92bdad"
     },
     "cs-garam-ep01-art-117-main": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-117-main.webp",
@@ -133772,7 +133772,7 @@
     },
     "cs-garam-ep01-art-124-main": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-124-main.webp",
-      "sha256": "13f298b610948c451328e2009c4b15fa0bcbe6c6a7c040aedecdee6d370b02fc"
+      "sha256": "e98e390b6b4fb241532f75a3b520458eb947c5ea23ad7663c3d96f36611ed822"
     },
     "cs-garam-ep01-art-125-main": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-125-main.webp",
@@ -133824,11 +133824,11 @@
     },
     "cs-garam-ep01-art-131-main": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-131-main.webp",
-      "sha256": "0977427b1d76a7464db4de17444bc36643c310e3479d222b34a8d988f5f1f0a4"
+      "sha256": "4d33ac1a4538013bfcf2df6b7a7b1684d5c213007fb322874df0c115d57854fe"
     },
     "cs-garam-ep01-art-132-main": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-132-main.webp",
-      "sha256": "96ea64172ae994cc2517a7f9779b23594761e9adea76c5e0cdc85b133e990802"
+      "sha256": "6760b7658a8c3d093a616cb8a2c73b3e19b7c9c24a2c175f180243adf2346c1e"
     },
     "cs-garam-ep01-art-133-main": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-133-main.webp",
@@ -133836,15 +133836,15 @@
     },
     "cs-garam-ep01-art-134-main": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-134-main.webp",
-      "sha256": "471646a2e97523796591f34227d33b231b982319f7aca086a55951cc53de9176"
+      "sha256": "f1ffd7bac51822ca753122ca1877daeb5a61d0c8b2741ed28c1b734934af1394"
     },
     "cs-garam-ep01-art-135-main": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-135-main.webp",
-      "sha256": "028ce3bb22f5b706b2a62acbaf6abab8ed99c6c2006d1534bfa28f21a112ea04"
+      "sha256": "28d835f0d1aa19e3f16f0c8c7f0a078e174ebe658944d44266454d4fe421b5bf"
     },
     "cs-garam-ep01-art-136-main": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-136-main.webp",
-      "sha256": "f76020d93e6fcab20d99f83a3a58ff9ead7bb74ba5e73f5c3a3cd43b2a7aea56"
+      "sha256": "f363a5263386dcf693cf2943db3f200d3d8db0990228b0b3453ef7f696c6583e"
     },
     "cs-garam-ep01-art-056-v1": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-056-v1.webp",
@@ -133852,7 +133852,7 @@
     },
     "cs-garam-ep01-art-054-main": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-054-main.webp",
-      "sha256": "41395232dd6607e05ec34919e288b079b0cff4ce826766694cf77ee9f472ef67"
+      "sha256": "0550f6ecca1b0d63823eed15f2768fff42a293a87f9727d72a997b259f266a98"
     },
     "cs-garam-ep01-art-055-v1": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-055-v1.webp",
@@ -133864,11 +133864,11 @@
     },
     "cs-garam-ep01-art-053-main": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-053-main.webp",
-      "sha256": "5aeecc8b6cf79387758406935cc23a440cbac4e88271cb601539e058c52e277a"
+      "sha256": "e5ad6040e4b69a6c75f3a3ba5ecea68a1585d4f76a878dfff285eb28af1a9751"
     },
     "cs-garam-ep01-art-057-main": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-057-main.webp",
-      "sha256": "5030cbecd26b2703eb666a8ab2ad6f761c9bbdb282d2444cfeef16a7a2ba03d6"
+      "sha256": "384511e4a13bb721e9450965a747bbb1b871ebf717689ff72a26054266749c63"
     },
     "cs-garam-ep01-art-137-main": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-137-main.webp",
@@ -133894,9 +133894,9 @@
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-060-main.webp",
       "sha256": "f2b9b109b53f67fa331d35521f1e0da13e1a968c95963bda32d63e9d152e524d"
     },
-    "cs-garam-ep01-art-064-v1": {
-      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-064-v1.webp",
-      "sha256": "8b0953311d5af22ccf1d1cae0e5d13aab180b3ad3e214f9e38dbe08135bfe117"
+    "cs-garam-ep01-art-064-main": {
+      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-064-main.webp",
+      "sha256": "321c253fbe2559bc647aa799a9bccf67550b199cb239f1636dbb846bbb34b774"
     },
     "cs-garam-ep01-art-062-main": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-062-main.webp",
@@ -133962,9 +133962,9 @@
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-149-main.webp",
       "sha256": "0d0bf234496962dd4c51169257f5c9d2dbd7c8a3e9da92d78f6d2c3d98051fb9"
     },
-    "cs-garam-ep01-art-150-v1": {
-      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-150-v1.webp",
-      "sha256": "1908d3bfe878e7cd4f875090f21f47d369640270329e67129e5a934faed5bbea"
+    "cs-garam-ep01-art-150-main": {
+      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-150-main.webp",
+      "sha256": "588d3975f40eabdf0b75c45675126d57dc7d1b47fc666d015139e4558e6edaa4"
     },
     "cs-garam-ep01-art-151-main": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-151-main.webp",
@@ -134350,9 +134350,9 @@
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-082-main.webp",
       "sha256": "b21bbbdef9cb6d7ceaf85fbe805a3e2891d9f0b6af6db402a55f862b9c760d96"
     },
-    "cs-garam-ep01-art-030-v1": {
-      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-030-v1.webp",
-      "sha256": "a3c6aa79518338eb3d0c5da708bda8143f4f9c2195d43dae6767d9b0f4babfa2"
+    "cs-garam-ep01-art-030-main": {
+      "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-030-main.webp",
+      "sha256": "8f72b5365c0300a7d3ce8de63ab447b08a3435e21ce1c1960671dff8e2984c98"
     },
     "cs-garam-ep01-art-084-v1": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-084-v1.webp",
