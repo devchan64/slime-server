@@ -1902,7 +1902,7 @@
               "op": "say",
               "picture": "shared-support",
               "actor": "운송대원3",
-              "text": "제가 자꾸 발을 헛디뎌서……."
+              "text": "오른발이 자꾸 끌려서……."
             },
             {
               "op": "say",
@@ -1914,7 +1914,7 @@
               "op": "say",
               "picture": "shared-support",
               "actor": "주인공",
-              "text": "다친 발은 들고 계세요. 저희한테 기대시면 돼요."
+              "text": "저희한테 기대세요. 왼발만 조금씩 옮겨 보세요."
             },
             {
               "op": "say",
@@ -1932,7 +1932,7 @@
               "op": "say",
               "picture": "shared-support",
               "actor": "지문",
-              "text": "가람과 유나가 동시에 몸을 받쳐 올리자 운송대원이 성한 발을 한 뼘 앞으로 옮겼다."
+              "text": "가람과 유나가 몸을 받쳐 주자 운송대원이 왼발을 한 뼘 내디뎠다. 뒤따라 끌린 오른쪽 신발 앞코가 흙길에 짧은 줄을 그었다."
             },
             {
               "op": "say",
@@ -1971,7 +1971,7 @@
             {
               "op": "say",
               "actor": "운송대원3",
-              "text": "잠깐만요. 제 발부터 내려 볼게요."
+              "text": "잠깐만요. 왼발로 한번 버텨 볼게요."
             },
             {
               "op": "say",
@@ -1984,7 +1984,7 @@
           "screens": {
             "approach": "passage",
             "step-01": "passage",
-            "step-02": "yuna-stumble",
+            "step-02": "passage",
             "step-06": "shared-support",
             "step-04": "shared-support",
             "step-05": "shared-support",
@@ -2019,8 +2019,8 @@
       "pictures": {
         "passage": {
           "kind": "scene",
-          "alt": "유나가 부상자를 부축하고 카일이 뒤를 지킨다.",
-          "asset": "cs-garam-ep00-art-037-main"
+          "alt": "유나가 운송대원을 부축한다. 다친 오른발 앞코가 흙길에 끌린다.",
+          "asset": "cs-garam-ep00-art-094-main"
         },
         "shared-support": {
           "kind": "scene",
@@ -133348,7 +133348,7 @@
     },
     "cs-garam-ep00-art-087-main": {
       "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-087-main.webp",
-      "sha256": "35e656734700f7f6f27be596b7a03b844f00f07695fd89413b56d82d154d8f25"
+      "sha256": "e252bdb91cf2008305b32eeb72eecd41a415f69e994056d6347276cf418814df"
     },
     "cs-garam-ep00-art-086-main": {
       "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-086-main.webp",
@@ -133360,31 +133360,31 @@
     },
     "cs-garam-ep00-art-037-main": {
       "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-037-main.webp",
-      "sha256": "3f5f6ba0627216c191b9e15696a4c4e39d65a5944e79a6121098d7e2a26da0d9"
+      "sha256": "dc5fe45831b69dcc8949ef69391a35bdf8b206a47dedbece01517b4a55736589"
     },
     "cs-garam-ep00-art-036-main": {
       "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-036-main.webp",
-      "sha256": "3d23ed3d63844fce3a46e03bfd94209401414b4c52d380d3c97756cc785b9157"
+      "sha256": "5cdf58514c3349f40773a104f17552bbbdb3120a3350962266e700e68eb8c593"
     },
     "cs-garam-ep00-art-035-main": {
       "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-035-main.webp",
-      "sha256": "74ce949ad2a4f6968ec4affbd4f65b9c23e641717a681ae1ca9da3afa6644f16"
+      "sha256": "909b5334fed39407dbc7714e3ebb48b8da5130d0f369c5a564fa61ef0895b022"
     },
     "cs-garam-ep00-art-034-main": {
       "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-034-main.webp",
-      "sha256": "7eef2df1cf0187705140cfa6eb659f9e0fe108424ecc7e1bfb7ff941e2259a94"
+      "sha256": "26d9fe63b4ba087262c3145490a2d11db4827716f26c97a2450c80f58a4152f8"
     },
     "cs-garam-ep00-art-033-main": {
       "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-033-main.webp",
-      "sha256": "6383c2bbeaf3691ad7ff615c3d64f6237c69c336a0944affcd07e5bc4ecd0b71"
+      "sha256": "6d48a867f9bf86489d2ffce183061856177829960451dae207cd950b344ba735"
     },
     "cs-garam-ep00-art-039-main": {
       "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-039-main.webp",
-      "sha256": "be661066acb0526d2649ab4164b87ce9f16ac2fd2bfa71a459bb619eb220644c"
+      "sha256": "3bd2994365d38871f234b6b678c31065fe97fcfebd13f792146451d9629d72d8"
     },
     "cs-garam-ep00-art-038-main": {
       "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-038-main.webp",
-      "sha256": "97fe74a0cc35e447b11e9add10925233cb665c07c3e306f4398bdbbf8212cd8d"
+      "sha256": "f361d866ccf541817eb8052247c3e63676f587eeb5c872751c95b174873317ea"
     },
     "cs-garam-ep00-art-045-main": {
       "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-045-main.webp",
@@ -133396,7 +133396,7 @@
     },
     "cs-garam-ep00-art-088-main": {
       "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-088-main.webp",
-      "sha256": "5737f2b8f6654eb630c7baca1480ca42703cf7a1260820de9e025b5fd5d1b877"
+      "sha256": "f61905b3994164a64a37c6603bdc96875654e4644d8e2ba411f938b50410752f"
     },
     "cs-garam-ep00-art-041-main": {
       "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-041-main.webp",
@@ -133422,6 +133422,10 @@
       "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-093-main.webp",
       "sha256": "dc15518224b4fce6bb304e18f9bb1770dc5c05001e0f2689d8a860d30e0d9a1f"
     },
+    "cs-garam-ep00-art-094-main": {
+      "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-094-main.webp",
+      "sha256": "cf022ee6b798f072c16b32be66216aac3f29c96243e6927a494b0b67c66a66c7"
+    },
     "cs-garam-ep00-art-092-main": {
       "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-092-main.webp",
       "sha256": "3a4fca158b88dec23ca9f23b29463e62fca457bca30d490882d4d521d4669d94"
@@ -133444,7 +133448,7 @@
     },
     "cs-garam-ep00-art-050-main": {
       "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-050-main.webp",
-      "sha256": "30054f3037d95c614951b4f5010db1741bf17bd92656cf0a7805143ca3518d99"
+      "sha256": "37475b5abf2e1b3fe4ff0ca12ef72ff3e4c25004dcf18e2ce8a0f723993d0d52"
     },
     "cs-garam-ep00-art-057-main": {
       "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-057-main.webp",
@@ -133460,19 +133464,19 @@
     },
     "cs-garam-ep00-art-062-main": {
       "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-062-main.webp",
-      "sha256": "2ac4d59b88eaf57c11a8ba16b30417fd6d57ad6f273960776d0f47edfc713b09"
+      "sha256": "b54a7a071f246e37a2bb983941fe1ab6ade6e64c34b952b69b2ba568f086dd39"
     },
     "cs-garam-ep00-art-061-main": {
       "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-061-main.webp",
-      "sha256": "72bf5d61fbba66f14d2bb1cb158dd5f7596fe7be3d11e910f2949cf3da3e8f41"
+      "sha256": "45e2f6154a3fed8ac464aa89301f60bee2d33f06b747515398e595dc6f75b919"
     },
     "cs-garam-ep00-art-060-main": {
       "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-060-main.webp",
-      "sha256": "fc612419dcf3f054fb36e87b9b93a95edef00a54c1ce9f8bd9d70b84a1d19fb5"
+      "sha256": "56fccf33c3a26e9e20b853e7792daf7b5d6ce744eb52b1fa86cc34bc0015bae7"
     },
     "cs-garam-ep00-art-059-main": {
       "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-059-main.webp",
-      "sha256": "2d113de2468898aa176792e86784214d39139654330c8537bf53a783b0d1b7c2"
+      "sha256": "a5f8e037265f8c687a160ffc37a3d9ba8ecd56a9a2a0cf0a4760c719a8d96fb7"
     },
     "cs-garam-ep00-art-058-main": {
       "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-058-main.webp",
@@ -133480,7 +133484,7 @@
     },
     "cs-garam-ep00-art-065-main": {
       "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-065-main.webp",
-      "sha256": "6ea540aabcd85c7d119438f4f73ae152a66d18cbdafa8ff1c5c6b64954cdfb05"
+      "sha256": "2f7a31e33408c3be8730f41f2a0f9c7d7cab67aa4089f1a866bc52503b123954"
     },
     "cs-garam-ep00-art-063-main": {
       "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-063-main.webp",
@@ -133488,11 +133492,11 @@
     },
     "cs-garam-ep00-art-067-main": {
       "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-067-main.webp",
-      "sha256": "3dccb3b432d0bd3c3c9cc73fb3b82d31ac4cb18930f48e0bfcbb308cb4382ba3"
+      "sha256": "63b0fbffbf419e1315c34bd227196f53c82d4a1a6a5fd0aad91e5fc186841627"
     },
     "cs-garam-ep00-art-068-main": {
       "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-068-main.webp",
-      "sha256": "313bb686acc130502c4a8ee262e28ca6e8bb3254ecc6ade1125411d8936552af"
+      "sha256": "eb50eee414182b9836844eac2cdc87d3ddb4f53eb63f746f51d4944b2d75cd28"
     },
     "cs-garam-ep00-art-069-main": {
       "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-069-main.webp",
