@@ -6,6 +6,7 @@ from types import SimpleNamespace
 
 from app import character_story as story, story_fields, rule_codes, story_codes
 from app.domain import game_states, story_regions
+from app.story_engine.runtime import reached, validate_request
 from app.rule_errors import RuleError, require
 
 PROGRESS = "fieldStoryProgress"
@@ -47,8 +48,7 @@ def context(data):
     place = scene.get(story.DESTINATION, progress[story.PLACE])
     progress[story.PLACE] = place
     target = pack[story_fields.PLACES][place]
-    away = progress[story.INDEX] < total and (
-        data.get(LAST_MAP) != target[MAP] or any(data[POSITION][axis] != target[axis] for axis in (COLUMN,ROW)))
+    away = progress[story.INDEX] < total and not reached(data, data.get(LAST_MAP), target[MAP], target)
     step = story.project(book, progress, field=True)
     return book, progress, step, target, away
 
@@ -57,7 +57,7 @@ def view(data):
     try:
         _, _, step, target, away = context(data)
     except (KeyError, ValueError, IndexError, TypeError, OSError, RuleError):
-        return dict(status=story.MISMATCH, traceLines=[])
+        return dict(status=story.MISMATCH, traceLines=[], traceTrap="저장된 이야기 버전을 확인하세요.")
     title = step[story.TITLE]
     label = f"{step['location']} ({target[COLUMN]}, {target[ROW]})"
     options = [] if away else step[story.OPTIONS]
@@ -82,14 +82,14 @@ def act(db, player, field, body, now, fields):
     data = player["data"]
     book, progress, step, target, away = context(data)
     require(not away and target[MAP] == field["name"],rule_codes.UNREACHABLE,"목적지까지 이동하세요.")
-    require(step.get(story.REQUEST) and step[story.REQUEST]==body.stepRequestId,
-            rule_codes.STALE_STATE,"현재 이야기 단계를 확인하세요.")
+    validate_request(step, body)
     ids = [option[ID] for option in step[story.OPTIONS]]
     require(body.action in ids,rule_codes.INVALID_ACTION,"현재 선택지를 확인하세요.")
     if step[story.STAGE] == story.BATTLE:
         species = step[SPECIES]
         require(progress[story.PARTY] and species in field[SPECIES], rule_codes.STORY_UNAVAILABLE,"전투 편성을 확인하세요.")
-        stats = story_fields.packs()[key(data)][BATTLE_STATS][species]
+        stats = story_fields.packs()[key(data)][BATTLE_STATS].get(species)
+        require(stats, rule_codes.STORY_UNAVAILABLE, "스토리 전투 능력치를 확인하세요.")
         encounter = dict(battleActor=species,monsterStats=stats)
         state = SimpleNamespace(current_request_id=step[story.REQUEST],step_id=step[SCENE_ID])
         return begin_battle(db,player,field,step[SCENE_ID],state,encounter,now,fields)

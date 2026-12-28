@@ -4,16 +4,17 @@ from copy import deepcopy
 from functools import lru_cache
 from pathlib import Path
 
-from app import rule_codes, story_codes
+from app import rule_codes
 from app.domain import story_regions
 from app.story_engine import runtime
 from app.rule_errors import require
 
-RELEASE = Path(__file__).resolve().parents[1] / ".local" / "saenyeok-story.json"
-PROGRESS = "saenyeokProgress"
 from app.character_story import (
     MISMATCH, OPTIONS, REQUEST, REVISION, STAGE, STEP, initial, project, resolve,
 )
+
+RELEASE = Path(__file__).resolve().parents[1] / ".local" / "saenyeok-story.json"
+PROGRESS = "saenyeokProgress"
 
 
 def checkpoint(data, book):

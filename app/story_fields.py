@@ -14,14 +14,18 @@ TERRAIN, TILES, OBJECTS, ROWS = "terrain", "tiles", "objects", "rows"
 ARENA_SOURCE, VIEW, WORLD = "arenaSource", "view", "worldV2"
 SHARED = ("arenas","species","drops","lock","costVersion","costs","codes","spawnVersion",
           "encounterCatalogVersion","spawn_encounters","policy")
-PATCH = "*.json"
+PACK_PATTERN = "*.json"
+THUMBNAIL_PREFIX = "image.ui.world-map."
+DIRECTION, GATE_ID, REVERSE = "direction", "id", "targetWaypointId"
+BASIC_LINK = (TARGET, DIRECTION)
+WAYPOINT_LINK = (*BASIC_LINK, GATE_ID, REVERSE)
 
 
 @lru_cache(maxsize=1)
 def packs():
     result = {}
     seen = set()
-    for path in sorted(ROOT.glob(PATCH)):
+    for path in sorted(ROOT.glob(PACK_PATTERN)):
         book = json.loads(path.read_bytes())
         if book[STORY] != path.stem or seen.intersection(book[FIELDS]) or not book[PLACES]:
             raise ValueError(f"전용 지역 등록 충돌 {path.name}")
@@ -46,9 +50,14 @@ def build(name, spec, base, properties):
                  spawn=dict(startPoint=dict(column=terrain["columns"]//2,row=terrain[ROWS]//2),safeRadius=1),
                  sizes={}, slots={}, spawn_groups=[], spawn_cells=set(), large_spawn_cells=set(), road_buffer=set())
     names = spec[NAMES]
-    node = dict(id=name,name=names["ko"],nameTranslations=names,safeTown=False,
-                column=spec[COLUMN],row=spec[ROW],connections=gates)
-    field.update(worldV1=node, worldV2=dict(node,thumbnailId=name))
+    # 월드맵은 필드의 출구 좌표와 표시 속성을 받지 않는다. 버전별 전송 키만 복사한다.
+    node = dict(id=name, name=names["ko"], nameTranslations=names, safeTown=False,
+                column=spec[COLUMN], row=spec[ROW])
+    field.update(
+        worldV1=dict(node, connections=[{k: gate[k] for k in BASIC_LINK} for gate in gates]),
+        worldV2=dict(node, thumbnailId=THUMBNAIL_PREFIX + name,
+                     connections=[{k: gate[k] for k in WAYPOINT_LINK} for gate in gates]),
+    )
     return field
 
 
