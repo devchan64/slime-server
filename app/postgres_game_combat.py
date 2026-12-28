@@ -3,8 +3,10 @@ from operator import itemgetter
 from typing import NamedTuple
 
 from app import story_duel
+from app.swordplay_ai import sword_choice
 from app.domain import swordplay as sword
 from app.battle_commands import Action
+from slime_engine.battle_actions import action_effects, spend_ap
 from slime_engine.geometry import grid_distance, within_range
 from slime_engine.targeting import (
     ATTACK_RANGE, PROTECTED_BY_ID, PROTECTING_ID, in_attack_range, preferred_target, skill_range,
@@ -41,7 +43,7 @@ from app.map_asset_source import open_verified_map_read_snapshot, read_verified_
 from app.postgres_game_inventory import catalog
 from app.postgres_game_monsters import equip_monster, decide
 from app.postgres_game_tactics import (
-    open_cells, parried, automatic_watch_cell, interrupt_step,
+    best_secondary, open_cells, parried, automatic_watch_cell, interrupt_step,
     ALWAYS, AUTOMATIC_PATTERN, CONDITION, GUILD_THRUST, HP_PERCENT as HP_PERCENT, SELF_HP, SKILL_ACTIONS, execute_skill, guild_spear,
     health_threshold, hit_target, meets_skill_requirements, recover_ap, release_broken_links, skill_choice,
 )
@@ -385,12 +387,18 @@ def record_action(battle, actor, action, target=None, *, motion="melee", damage=
                   action_id=None, movement=None, ap_before=None, intended=None, followup=False):
     """행동 종료 효과를 한 번 적용하고 회복 전 잔액을 기록한다. 중단된 이동도 실제로 지나간 칸의 비용만 남긴다."""
     unit = battle[UNITS][actor]
-    if not followup and unit.get(SIDE) == ALLY_SIDE:
+
+    def finish():
         enemies = [enemy for enemy in battle[UNITS] if enemy.get(SIDE) == ENEMY_SIDE]
         if spore_snail.finish_action(unit, enemies):
             release_broken_links(battle)
-        if target is not None and damage:
+
+    def notify_hit():
+        if target is not None:
             spore_snail.warn_on_hit(battle[UNITS][target], unit, damage)
+
+    if unit.get(SIDE) == ALLY_SIDE:
+        action_effects(followup=followup, damage=damage or 0, finish=finish, on_hit=notify_hit)
     sequence = battle.get("actionCount", 0)
     entry = dict(actorIndex=actor, action=action, turnId=battle[TURN_ID])
     if ap_before is not None:
@@ -470,12 +478,11 @@ def automatic_action(battle, actor, target):
     reachable = in_range(actor, actor[POSITION], target)
     basic_enabled = actor.get(BASIC_ATTACK_AVAILABLE, True)
     if not pattern:
-        if actor.get(sword.POLICY) and sword.armed(actor):
-            for key in (sword.DISENGAGE, sword.CUT, sword.THRUST):
-                choice = skill_choice(battle, actor, dict(actionId=key))
-                if choice:
-                    return choice
-            if sword.CUT in actor[SKILL_ACTIONS] and not reachable and ap > 0:
+        if actor.get(sword.POLICY) and (sword.armed(actor) or not basic_enabled or ap < attack_cost):
+            choice = sword_choice(battle, actor)
+            if choice:
+                return choice
+            if sword.armed(actor) and sword.CUT in actor[SKILL_ACTIONS] and not reachable and ap > 0:
                 return APPROACH_ACTION
         if not basic_enabled or not can_accumulate_ap(actor, battle, attack_cost):
             return escort_ai.END_TURN
@@ -554,7 +561,7 @@ def player_auto_step(battle):
         if key == sword.POINT:
             command[POSITION] = automatic_watch_cell(battle, hero)
         if key == sword.DOUBLE:
-            command[POSITION] = sword.second_targets(battle, hero, recipient)[0][POSITION]
+            command[POSITION] = best_secondary(battle, hero, recipient)[0][POSITION]
         return command
     if choice == game_states.ACTION_ATTACK:
         return dict(type=game_states.ACTION_ATTACK, targetId=target["id"])
@@ -639,7 +646,7 @@ def resolve_automatic_turn(battle, actor, targets, guard=False):
             record_action(battle, index, escort_ai.END_TURN)
             return 0
         if AP in actor:
-            actor[AP] -= cost
+            actor[AP] = spend_ap(actor[AP], cost)
         actor[GUARDING] = True
         record_action(battle, index, escort_ai.GUARD, ap_before=ap_before)
         return 0
@@ -664,7 +671,7 @@ def resolve_automatic_turn(battle, actor, targets, guard=False):
             record_action(battle, index, "END_TURN")
         return 0
     if AP in actor:
-        actor[AP] -= basic_attack_cost(battle)
+        actor[AP] = spend_ap(actor[AP], basic_attack_cost(battle))
     intended = target
     target, multiplier = hit_target(battle, intended)
     victim = battle["units"].index(target)
@@ -772,8 +779,9 @@ def turn(battle: dict, action: Action, data: dict) -> str | None:
     elif plan.path:
         movement = follow_path(battle, hero, plan.path, after_step=interrupt_step)
         release_broken_links(battle)
-    if AP in hero:
-        hero[AP] -= plan.fixed_cost
+    # 이동은 걸음마다 정산해 확률 비용으로 음수 잔액도 가능하다.
+    if AP in hero and plan.fixed_cost:
+        hero[AP] = spend_ap(hero[AP], plan.fixed_cost)
     if target is not None or (action.type == game_states.ACTION_SKILL and action.actionId == sword.POINT):
         used = battle.setdefault(SKILL_USES, {}).setdefault(hero[ID], {})
         key = skill[SKILL_ID] if action.type == game_states.ACTION_SKILL else PHYSICAL_ACTIVITY

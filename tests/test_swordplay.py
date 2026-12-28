@@ -218,3 +218,78 @@ class SwordplayTests(TestCase):
         self.assertIsNone(attack_choice(self.battle, self.hero, self.enemy, attacks))
         self.enemy['hp'] = 1
         self.assertEqual(attack_choice(self.battle, self.hero, self.enemy, attacks).action_id, 'longsword_cut')
+
+    def test_double_hit_warns_both_snails_and_ticks_poison_once(self):
+        from app.domain import spore_snail
+        self.enemy.update(appearance=spore_snail.SPECIES)
+        other = dict(self.enemy, id='other', position=cell(1, 0))
+        self.battle['units'].append(other)
+        self.hero[spore_snail.POISON] = 2
+        turn(self.battle, self.command('longsword_turn_cut', 'foe', cell(1, 0)), dict(hp=100))
+        self.assertEqual(self.hero[spore_snail.POISON], 1)
+        for unit in (self.enemy, other):
+            self.assertEqual(unit[spore_snail.PHASE], spore_snail.WARNING)
+
+    def test_auto_pattern_chooses_exposed_secondary_but_manual_target_wins(self):
+        from app.postgres_game_combat import player_auto_step
+        armored = dict(self.enemy, id='x-armor', position=cell(1, 0), defense=50)
+        exposed = dict(self.enemy, id='z-exposed', position=cell(1, 2), hp=12)
+        self.battle['units'].extend([armored, exposed])
+        self.hero.update(automaticPattern=dict(version=1, rules=[
+            dict(action='SKILL', condition='ALWAYS', actionId='longsword_turn_cut'),
+            dict(action='END_TURN', condition='ALWAYS'),
+        ]))
+        before = deepcopy(self.battle)
+        self.assertEqual(player_auto_step(self.battle)['position'], exposed['position'])
+        self.assertEqual(self.battle, before)
+        turn(self.battle, self.command('longsword_turn_cut', 'foe', armored['position']), dict(hp=100))
+        self.assertEqual((armored['hp'], exposed['hp']), (99, 12))
+
+    def test_auto_defends_counters_and_watches_approach(self):
+        from app.postgres_game_combat import player_auto_step
+        self.enemy['equipment'] = deepcopy(self.hero['equipment'])
+        self.hero['ap'] = 3
+        self.assertEqual(player_auto_step(self.battle)['actionId'], 'longsword_parry')
+        self.hero['ap'] = 1
+        self.assertEqual(player_auto_step(self.battle)['actionId'], 'longsword_guard')
+        self.hero['ap'] = 4
+        self.enemy['position'] = cell(4)
+        command = player_auto_step(self.battle)
+        self.assertEqual((command['actionId'], command['position']), ('longsword_point', cell(2)))
+        self.enemy.update(position=cell(2), hp=6)
+        self.battle['units'].append(dict(self.enemy, id='second', position=cell(1, 0)))
+        self.hero['ap'] = 5
+        self.assertEqual(player_auto_step(self.battle)['actionId'], 'longsword_turn_cut')
+
+    def test_blocker_distinguishes_recovery_budget_requirement_and_target(self):
+        def parry():
+            return next(entry for entry in skill_options(self.battle, self.hero)
+                        if entry['actionId'] == 'longsword_parry')
+        self.assertEqual(parry()['unavailableReason'], 'target')
+        self.assertEqual(parry()['restTurns'], 1)
+        self.hero['ap'] = 1
+        self.assertEqual(parry()['unavailableReason'], 'ap')
+        self.sword['currentDurability'] = 0
+        self.assertEqual(parry()['unavailableReason'], 'requirements')
+        self.hero['parryRecovery'] = 1
+        self.assertEqual(parry()['unavailableReason'], 'recovery')
+
+    def test_auto_saves_ap_if_guard_would_prevent_recovery(self):
+        from app.postgres_game_combat import player_auto_step
+        self.hero.update(ap=2, maxAp=3)
+        self.battle.update(apRecoveryPolicyVersion=2, recoveryBasisPoints=5000)
+        self.assertEqual(player_auto_step(self.battle)['type'], 'END_TURN')
+        recover_ap(self.hero, self.battle)
+        self.assertEqual(player_auto_step(self.battle)['actionId'], 'longsword_cut')
+
+    def test_auto_does_not_repeat_missed_watch_or_watch_blocked_line(self):
+        from app.swordplay_ai import sword_choice
+        self.enemy['position'] = cell(4)
+        self.battle['battlefield']['blocked'] = [cell(3)]
+        self.assertIsNone(sword_choice(self.battle, self.hero))
+        self.battle['battlefield']['blocked'] = []
+        watch = sword_choice(self.battle, self.hero)
+        execute_skill(self.battle, self.hero, watch[1], self.hero, watch[0], cell=cell(2))
+        recover_ap(self.hero, self.battle)
+        self.assertIsNone(sword_choice(self.battle, self.hero))
+        self.assertTrue(player_tactics(self.battle, self.hero, 'hero', [], arrivals=[])['pointCells'])

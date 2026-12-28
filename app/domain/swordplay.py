@@ -1,6 +1,6 @@
 """신규 전투용 검술 규칙. 저장된 전투에는 개시 시 확정한 동작과 위력만 사용한다."""
 
-from slime_engine.battle_actions import action_power, adjacent_cells, perpendicular_pair
+from slime_engine.battle_actions import expire_reactions, action_power, adjacent_cells, perpendicular_pair
 from slime_engine.targeting import MAXIMUM_RANGE, MINIMUM_RANGE
 from slime_engine.spawn import SIDE
 
@@ -34,6 +34,7 @@ REST_AFTER_PARRY = 'restAfterParry'
 PARRY_RECOVERY = 'parryRecovery'
 PARRY_TARGET = 'parryTargetId'
 WATCH_CELL = 'watchCell'
+WATCH_MISSED = 'watchMissed'
 STOPPED = 'movementLocked'
 ACTIONS_FIELD = 'battleSkillActions'
 GUARD_LIMITS = {BODY_GUARD: 4500, SWORD_GUARD: 6500}
@@ -114,11 +115,12 @@ def activate_guard(unit, key):
 
 
 def expire(unit):
-    # 예약 직후 첫 자기 턴은 흘리기를 쉬고, 다음 턴부터 다시 허용한다.
-    if unit.pop(PARRY_RECOVERY, 0) == 2:
-        unit[PARRY_RECOVERY] = 1
-    for field in (PARRY_TARGET, WATCH_CELL, STOPPED):
-        unit.pop(field, None)
+    # 요격이 발동하면 WATCH_CELL은 이미 소모됐다. 빗나간 다음 턴에는 기본 AI가 직접 접근한다.
+    if WATCH_CELL in unit:
+        unit[WATCH_MISSED] = True
+    else:
+        unit.pop(WATCH_MISSED, None)
+    expire_reactions(unit, (PARRY_TARGET, WATCH_CELL, STOPPED), (PARRY_RECOVERY,))
     if unit.pop(ACTIVE_GUARD, None):
         unit.pop(GUARDING, None)
 

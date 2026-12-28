@@ -4,7 +4,7 @@ from app.domain.battle_stats import ATTACK_VALUE, BASIC_ATTACK_AVAILABLE, DEFENS
 from app.domain.battle_stats import HEALING, effective_healing, healing_power
 from app.domain import game_states, swordplay as sword
 from app.domain.battle_stats import POWER
-from app.postgres_game_tactics import open_cells, can_use_skill
+from app.postgres_game_tactics import open_cells, can_use_skill, skill_blocker
 from app.domain.battle_skills import DEFENSE_RATE, NAME, SKILL_ID, PROTECT, RALLY, SWAP, defense_rate
 from app import rule_codes
 from app.domain.action_points import (
@@ -254,6 +254,11 @@ def skill_options(battle: dict, actor: dict) -> list[dict]:
             targets.append(option)
         entry = dict(actionId=key, skillId=skill[SKILL_ID], name=skill.get(NAME) or key,
                      effect=skill[EFFECT], apCost=skill[AP_COST], targets=targets)
+        blocker = skill_blocker(actor, key, skill, actor[AP], has_target=bool(targets))
+        if blocker:
+            entry.update(unavailableReason=blocker.value)
+        if key == sword.PARRY and skill.get(sword.REST_AFTER_PARRY):
+            entry.update(restTurns=1)
         if skill[EFFECT] in DAMAGE_EFFECTS:
             entry[DEFENSE_RATE] = defense_rate(skill)
         result.append(entry)

@@ -16,7 +16,7 @@ from app.domain.battle_stats import (
     DRAIN, HEALING, HP, POWER, effective_healing, health_ratio, exact_hp as exact_hp, heal as heal, healing_power,
 )
 from slime_engine.health import damage_loss
-from slime_engine.combat import damage_risk
+from slime_engine import battle_actions
 from slime_engine.spawn import SIDE
 from slime_engine.costs import BASIS_POINTS, maximum_ap, scale_amount
 from app import story_duel
@@ -228,11 +228,17 @@ def automatic_healing(
     )
 
 
+def skill_blocker(actor: dict, key: str, action: dict, budget: int, *, has_target=True):
+    """대상 탐색 전에는 사용자 조건만, 탐색 후에는 대상 유무까지 같은 순서로 판정한다."""
+    recovery = actor.get(sword.PARRY_RECOVERY, 0) if key == sword.PARRY else 0
+    return battle_actions.action_blocker(
+        budget, action[AP_COST], recovery=recovery, has_target=has_target,
+        eligible=meets_skill_requirements(actor, key, action),
+    )
+
+
 def can_use_skill(actor: dict, key: str, action: dict, budget: int) -> bool:
-    """사거리 판정 전에 실행 또는 예측 시점의 AP와 저장된 사용 조건을 검사한다."""
-    if key == sword.PARRY and actor.get(sword.PARRY_RECOVERY):
-        return False
-    return budget >= action[AP_COST] and meets_skill_requirements(actor, key, action)
+    return skill_blocker(actor, key, action, budget) is None
 
 
 def meets_skill_requirements(actor: dict, key: str, action: dict) -> bool:
@@ -381,16 +387,8 @@ def skill_damage(actor: dict, action: dict, target: dict, multiplier: int, *, in
 
 def attack_value(battle: dict, recipient: dict, maximum: int) -> Fraction:
     """균등 피해에서 남은 HP까지만 세고 처치 확률에 상대 행동 한 번의 가치를 더한다."""
-    hp = recipient[HP]
-    randomized = DAMAGE_RANDOM in battle
-    risk = damage_risk([maximum], hp, randomized)
-    if not randomized:
-        effective = min(maximum, hp)
-    elif maximum <= hp:
-        effective = risk.expected
-    else:
-        effective = hp - Fraction(hp * (hp - 1), 2 * maximum)
-    return effective + risk.knockout * KNOCKOUT_VALUE
+    return battle_actions.hit_value(recipient[HP], maximum, DAMAGE_RANDOM in battle,
+                                    knockout_value=KNOCKOUT_VALUE)
 
 
 def best_secondary(battle: dict, actor: dict, first: dict) -> tuple[dict, Fraction]:
@@ -409,41 +407,45 @@ def best_secondary(battle: dict, actor: dict, first: dict) -> tuple[dict, Fracti
 def multi_attack_value(battle: dict, actor: dict, target: dict, key: str, maximum: int, cost: int) -> Fraction:
     """복수 공격이 가능한 상황에서 후속 베기와 방어를 남길 수 있는지 비교한다."""
     recipient, factor = hit_target(battle, target)
-    score = attack_value(battle, recipient, maximum)
-    primary = score
+    primary = attack_value(battle, recipient, maximum)
+    extra = follow_up_value = Fraction()
+    split_penalty = guard_penalty = 0
     if key == sword.DOUBLE:
         secondary, extra = best_secondary(battle, actor, target)
-        score += extra
         other, multiplier = hit_target(battle, secondary)
         second_maximum = skill_damage(actor, actor[SKILL_ACTIONS][key], other, multiplier, intended=secondary)
         # 둘 모두 확실히 살아남으면 다음 턴에도 두 번 공격받을 수 있다.
         if maximum < recipient[HP] and second_maximum < other[HP]:
-            score -= SPLIT_DAMAGE_COST
+            split_penalty = SPLIT_DAMAGE_COST
     remaining = actor[AP] - cost
     skills = actor[SKILL_ACTIONS]
     guard = sword.preferred_guard(actor)
     reserve = skills[guard][AP_COST] if guard else 0
     cut = skills.get(sword.CUT)
     if remaining < reserve:
-        score -= GUARD_VALUE
+        guard_penalty = GUARD_VALUE
     elif cut and remaining >= reserve + cut[AP_COST]:
         follow_up = skill_damage(actor, cut, recipient, factor, intended=target)
-        score += min(attack_value(battle, recipient, follow_up), max(0, recipient[HP] - primary))
-    return score
+        follow_up_value = attack_value(battle, recipient, follow_up)
+    return battle_actions.attack_value(
+        primary, primary_hp=recipient[HP], secondary=extra, split_penalty=split_penalty,
+        guard_penalty=guard_penalty, follow_up=follow_up_value,
+    )
 
 
 def execute_skill(battle, actor, action, target, action_id, *, hit=None, secondary=None, cell=None):
-    actor[AP] -= action[AP_COST]
+    actor[AP] = battle_actions.spend_ap(actor[AP], action[AP_COST])
     if action_id in sword.GUARDS:
         sword.activate_guard(actor, action_id)
         return
     if action_id == sword.PARRY:
-        actor[sword.PARRY_TARGET] = target[ID]
-        if action.get(sword.REST_AFTER_PARRY):
-            actor[sword.PARRY_RECOVERY] = 2
+        battle_actions.reserve_reaction(
+            actor, sword.PARRY_TARGET, target[ID], recovery_field=sword.PARRY_RECOVERY,
+            rest_turns=1 if action.get(sword.REST_AFTER_PARRY) else 0,
+        )
         return
     if action_id == sword.POINT:
-        actor[sword.WATCH_CELL] = cell or automatic_watch_cell(battle, actor)
+        battle_actions.reserve_reaction(actor, sword.WATCH_CELL, cell or automatic_watch_cell(battle, actor))
         return
     if action[EFFECT] == PROTECT:
         actor[PROTECTING_ID] = target[ID]
@@ -466,14 +468,18 @@ def execute_skill(battle, actor, action, target, action_id, *, hit=None, seconda
         if hit is not None:
             hit.update(damage=0)
         return target
+    additional = ()
     if action_id == sword.DOUBLE:
-        secondary = secondary or best_secondary(battle, actor, target)[0]
-    actual = deal_skill_hit(battle, actor, action, target, action_id, hit)
-    if action_id == sword.DOUBLE and secondary and secondary[HP]:
-        extra = {}
-        victim = deal_skill_hit(battle, actor, action, secondary, action_id, extra)
-        queue_hit(battle, actor, victim, action_id, extra)
-    return actual
+        additional = (secondary or best_secondary(battle, actor, target)[0],)
+
+    def strike(intended, followup):
+        details = {} if followup else hit
+        actual = deal_skill_hit(battle, actor, action, intended, action_id, details)
+        if followup:
+            queue_hit(battle, actor, actual, action_id, details)
+        return actual
+
+    return battle_actions.resolve_hits(target, additional, alive=lambda unit: unit[HP] > 0, hit=strike)
 
 
 def deal_skill_hit(battle, actor, action, intended, action_id, hit):
