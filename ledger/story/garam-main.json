@@ -4977,7 +4977,7 @@
       "pictures": {
         "market-question": {
           "kind": "scene",
-          "alt": "펼친 장부 너머로 주인공과 유나가 모라를 바라본다. 유나가 몸을 앞으로 기울여 묻는다.",
+          "alt": "모라의 어깨 너머로 가람과 유나가 서로를 바라본다.",
           "asset": "cs-garam-ep01-art-097-main"
         },
         "reed-parcels": {
@@ -5312,7 +5312,7 @@
         },
         "last-cart": {
           "kind": "scene",
-          "alt": "마지막 수레가 강변 길을 지나자 라온이 허리에 손을 얹고 숨을 내쉰다.",
+          "alt": "마지막 수레가 길목을 빠져나가자 라온이 양팔을 내리고 가람을 부른다.",
           "asset": "cs-garam-ep01-art-013-main"
         },
         "art-011": {
@@ -5322,7 +5322,7 @@
         },
         "art-012": {
           "kind": "scene",
-          "alt": "강변 좁은 길에 마지막 짐수레와 나귀가 있다. 라온과 주인공이 뒷바퀴 곁에서 뒤를 돌아본다.",
+          "alt": "가람은 강변길 앞쪽을 경계하고 라온은 마지막 짐수레의 뒷바퀴를 돌아본다.",
           "asset": "cs-garam-ep01-art-012-main"
         }
       }
@@ -6413,7 +6413,7 @@
       "pictures": {
         "reed-landing": {
           "kind": "scene",
-          "alt": "주인공이 지도 위 귀환 지점을 오른손 엄지로 짚는다. 지도 너머로 갈대가 우거진 수로와 물길을 따라 이어지는 흙길이 보인다.",
+          "alt": "가람이 지도 위 귀환 지점을 오른손 엄지로 짚는다. 지도 너머로 갈대가 우거진 수로와 흙길이 보인다.",
           "asset": "cs-garam-ep01-art-017-main"
         },
         "relay-side-door": {
@@ -6428,7 +6428,7 @@
         },
         "relay-signal": {
           "kind": "scene",
-          "alt": "미레가 닫힌 옆문 곁 석벽에 뺨을 댄다. 주인공은 장갑 낀 손바닥으로 벽의 진동을 확인하고 라온은 뒤에서 통로를 살핀다.",
+          "alt": "미레가 석벽에 뺨을 댄다. 가람은 가죽 건틀릿을 낀 손바닥으로 벽의 진동을 확인하고 라온은 뒤에서 통로를 살핀다.",
           "asset": "cs-garam-ep01-art-106-main"
         },
         "relay-guard": {
@@ -7516,7 +7516,7 @@
         },
         "yard-worn-fitting": {
           "kind": "scene",
-          "alt": "검지에 검은 가루가 묻은 주인공의 오른손 위에 홈이 닳은 금속 부품이 놓여 있다.",
+          "alt": "화로 옆에서 가람이 천을 걷어 맨손에 홈이 파인 쇠고리를 올려놓는다.",
           "asset": "cs-garam-ep01-art-122-main"
         },
         "art-111": {
@@ -9062,7 +9062,7 @@
         },
         "player-brushes-ash-from-closed-box": {
           "kind": "scene",
-          "alt": "주인공이 닫힌 보관함 뚜껑에 내려앉은 재를 소매로 쓸어 낸다.",
+          "alt": "가람이 한쪽 무릎을 꿇고 가죽 건틀릿을 낀 손으로 닫힌 보관함 위의 재를 쓸어 낸다.",
           "asset": "cs-garam-ep01-art-062-main"
         },
         "groove-orders": {
@@ -44295,7 +44295,7 @@
               {
                 "ko": "경비조 후위",
                 "en": "Guard Rearguard",
-                "battleActor": "pursuer",
+                "battleActor": "musketeer",
                 "combatStats": {
                   "hp": 42,
                   "attack": 16,
@@ -44373,7 +44373,7 @@
               {
                 "ko": "경비조 후위",
                 "en": "Guard Rearguard",
-                "battleActor": "pursuer",
+                "battleActor": "musketeer",
                 "combatStats": {
                   "hp": 42,
                   "attack": 16,
@@ -47295,7 +47295,7 @@
               {
                 "ko": "드렌",
                 "en": "Dren",
-                "battleActor": "guard",
+                "battleActor": "dren-enemy",
                 "combatStats": {
                   "hp": 201,
                   "attack": 22,
@@ -57447,7 +57447,7 @@
             "id": "s26",
             "op": "say",
             "next": "farGuard",
-            "text": "대답이 돌아오기도 전에 건너편 경비가 이쪽을 겨눴다. 가람은 시야가 트인 곳을 벗어나 이어진 발판 쪽으로 몸을 낮췄다.",
+            "text": "대답이 돌아오기도 전에 건너편 총병이 이쪽을 겨눴다. 가람은 시야가 트인 곳을 벗어나 이어진 발판 쪽으로 몸을 낮췄다.",
             "actor": "지문"
           },
           {
@@ -57712,7 +57712,7 @@
               {
                 "ko": "원거리 경비",
                 "en": "Ranged guard",
-                "battleActor": "guard",
+                "battleActor": "musketeer",
                 "combatStats": {
                   "hp": 85,
                   "attack": 18,
@@ -73780,7 +73780,7 @@
             "id": "s03",
             "op": "say",
             "next": "s04",
-            "text": "위쪽 진입로에서 사람들이 빠졌다는 전갈을 받고 점검 발판에 올랐다. 기둥 너머로 긴 조립 작업대가 보였다. 건너편 경비가 이쪽을 겨눴다.",
+            "text": "위쪽 진입로에서 사람들이 빠졌다는 전갈을 받고 점검 발판에 올랐다. 기둥 너머로 긴 조립 작업대가 보였다. 건너편 경비가 검을 뽑아 길을 막았다.",
             "actor": "지문"
           },
           {
@@ -73794,7 +73794,7 @@
             "id": "s05",
             "op": "say",
             "next": "highGuard",
-            "text": "저쪽 사정거리 안이야. 다음 기둥까지 한 번에 갈 수 있을 때 움직이자.",
+            "text": "기둥을 끼고 돌자. 저쪽이 길을 막기 전에 다음 기둥까지 가야 해.",
             "actor": "주인공"
           },
           {
@@ -76144,7 +76144,7 @@
               {
                 "ko": "호위조",
                 "en": "Escort",
-                "battleActor": "guard",
+                "battleActor": "heavy-escort",
                 "combatStats": {
                   "hp": 56,
                   "attack": 16,
@@ -76154,7 +76154,7 @@
               {
                 "ko": "바르덴",
                 "en": "Barden",
-                "battleActor": "guard",
+                "battleActor": "barden-enemy",
                 "combatStats": {
                   "hp": 217,
                   "attack": 27,
@@ -76181,7 +76181,7 @@
               {
                 "ko": "호위조",
                 "en": "Escort",
-                "battleActor": "guard",
+                "battleActor": "heavy-escort",
                 "combatStats": {
                   "hp": 56,
                   "attack": 16,
@@ -76191,7 +76191,7 @@
               {
                 "ko": "바르덴",
                 "en": "Barden",
-                "battleActor": "guard",
+                "battleActor": "barden-enemy",
                 "combatStats": {
                   "hp": 217,
                   "attack": 27,
@@ -77186,7 +77186,7 @@
         },
         "art-562": {
           "kind": "scene",
-          "alt": "도미닉이 마무리한 받침을 묶은 머리의 인수 담당에게 직접 건넨다.",
+          "alt": "도미닉이 마무리한 받침을 콧수염을 기른 남색 조끼 차림의 인수 담당에게 직접 건넨다.",
           "asset": "cs-garam-ep04-art-562-main"
         },
         "art-563": {
@@ -80024,8 +80024,8 @@
             "s02": "art-629",
             "s04": "art-630",
             "s05": "art-630",
-            "s07": "art-631",
-            "s08": "art-631",
+            "s07": "art-683",
+            "s08": "art-683",
             "s10": "art-632",
             "s11": "art-633",
             "s13": "art-633",
@@ -80048,7 +80048,7 @@
             "side": "art-634",
             "take": "art-633",
             "guard": "art-631",
-            "remove": "art-631"
+            "remove": "art-683"
           }
         },
         "regions": {
@@ -80237,6 +80237,11 @@
           "kind": "scene",
           "alt": "네 사람이 모인 자리에서 미레가 가방을 안고 테사가 밑에 손을 댄다.",
           "asset": "cs-garam-ep04-art-637-main"
+        },
+        "art-683": {
+          "kind": "scene",
+          "asset": "cs-garam-ep04-art-683-main",
+          "alt": "가람이 빈 운반 틀 안쪽을 살피고 현장담당132가 바깥에 덧댄 잠금쇠를 짚는다."
         }
       }
     },
@@ -88433,7 +88438,7 @@
               {
                 "ko": "감시조 후위",
                 "en": "Lookout Rearguard",
-                "battleActor": "pursuer",
+                "battleActor": "musketeer",
                 "combatStats": {
                   "hp": 34,
                   "attack": 16,
@@ -91829,7 +91834,7 @@
               {
                 "ko": "감시조 후위",
                 "en": "Lookout Rearguard",
-                "battleActor": "pursuer",
+                "battleActor": "musketeer",
                 "combatStats": {
                   "hp": 35,
                   "attack": 16,
@@ -94215,7 +94220,7 @@
               {
                 "ko": "감시조 후위",
                 "en": "Lookout Rearguard",
-                "battleActor": "pursuer",
+                "battleActor": "musketeer",
                 "combatStats": {
                   "hp": 35,
                   "attack": 16,
@@ -95216,7 +95221,7 @@
               {
                 "ko": "감시조 후위",
                 "en": "Lookout Rearguard",
-                "battleActor": "pursuer",
+                "battleActor": "musketeer",
                 "combatStats": {
                   "hp": 35,
                   "attack": 16,
@@ -95926,7 +95931,7 @@
               {
                 "ko": "감시조 후위",
                 "en": "Lookout Rearguard",
-                "battleActor": "pursuer",
+                "battleActor": "musketeer",
                 "combatStats": {
                   "hp": 35,
                   "attack": 16,
@@ -97432,7 +97437,7 @@
               {
                 "ko": "호위조 후위",
                 "en": "Escort Rearguard",
-                "battleActor": "guard",
+                "battleActor": "musketeer",
                 "combatStats": {
                   "hp": 35,
                   "attack": 16,
@@ -107324,7 +107329,7 @@
               {
                 "ko": "감시조 후위",
                 "en": "Lookout Rearguard",
-                "battleActor": "pursuer",
+                "battleActor": "musketeer",
                 "combatStats": {
                   "hp": 36,
                   "attack": 17,
@@ -109263,7 +109268,7 @@
             "escape": "fight",
             "victory": "cut",
             "encounter": "fight",
-            "objective": "공급 구획의 의식조를 제압한다"
+            "objective": "공급 구획의 경비조를 제압한다"
           },
           {
             "id": "cut",
@@ -109418,7 +109423,7 @@
         },
         "encounters": {
           "fight": {
-            "label": "공급 구획의 의식조를 제압한다",
+            "label": "공급 구획의 경비조를 제압한다",
             "mapId": "lantern-wood",
             "encounterPosition": {
               "column": 14,
@@ -113674,7 +113679,7 @@
               {
                 "ko": "호위조 후위",
                 "en": "Escort Rearguard",
-                "battleActor": "pursuer",
+                "battleActor": "musketeer",
                 "combatStats": {
                   "hp": 37,
                   "attack": 17,
@@ -114842,7 +114847,7 @@
               {
                 "ko": "호위조 후위",
                 "en": "Escort Rearguard",
-                "battleActor": "pursuer",
+                "battleActor": "musketeer",
                 "combatStats": {
                   "hp": 37,
                   "attack": 17,
@@ -127954,7 +127959,7 @@
               {
                 "ko": "감시조 후위",
                 "en": "Lookout Rearguard",
-                "battleActor": "pursuer",
+                "battleActor": "musketeer",
                 "combatStats": {
                   "hp": 39,
                   "attack": 18,
@@ -128006,7 +128011,7 @@
               {
                 "ko": "호위조 후위",
                 "en": "Escort Rearguard",
-                "battleActor": "pursuer",
+                "battleActor": "musketeer",
                 "combatStats": {
                   "hp": 39,
                   "attack": 18,
@@ -128328,7 +128333,7 @@
               {
                 "ko": "의식 수호조 후위",
                 "en": "Ritual guard Rearguard",
-                "battleActor": "pursuer",
+                "battleActor": "musketeer",
                 "combatStats": {
                   "hp": 56,
                   "attack": 20,
@@ -128918,7 +128923,7 @@
               {
                 "ko": "호위조 후위",
                 "en": "Escort Rearguard",
-                "battleActor": "pursuer",
+                "battleActor": "musketeer",
                 "combatStats": {
                   "hp": 39,
                   "attack": 18,
@@ -128961,7 +128966,7 @@
               {
                 "ko": "오르센",
                 "en": "Orsen",
-                "battleActor": "guard",
+                "battleActor": "orsen-enemy",
                 "combatStats": {
                   "hp": 259,
                   "attack": 29,
@@ -133672,7 +133677,7 @@
     },
     "cs-garam-ep01-art-107-main": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-107-main.webp",
-      "sha256": "67c2be87deed692e77220ba59aef065bbcd51dca9bb409cd30d91bb1ef151b57"
+      "sha256": "fb18b4f8e7f3f4b444e487422ec86e5f7bc20edba4b431b4192b72bdf7304b23"
     },
     "cs-garam-ep01-art-023-main": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-023-main.webp",
@@ -133924,11 +133929,11 @@
     },
     "cs-garam-ep01-art-144-main": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-144-main.webp",
-      "sha256": "4f59748d45a8e69b67868fcc32ce49eb2f0d47f374d0a701f19d9928f00cdf99"
+      "sha256": "ac9a56de9a3114f77d2b8d92d5b06ffb205be70a4c08d404e04051b24046bfc7"
     },
     "cs-garam-ep01-art-145-main": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-145-main.webp",
-      "sha256": "9bf983911c85f913e7348cea8a992631adc47d2bb82a9cf8dcf4471cb409b6e6"
+      "sha256": "048e5c209d25b04834e4adba94d64c06f38a8e6acf99c67fabe2cd7b87fcde4b"
     },
     "cs-garam-ep01-art-146-main": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-146-main.webp",
@@ -134112,7 +134117,7 @@
     },
     "cs-garam-ep02-art-022-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-022-main.webp",
-      "sha256": "4c593978e9d25fbf950706f7bd1007cfdbc77f55ef78708d39f9a413b829931d"
+      "sha256": "9dce113fd9f4094a85a2ed028424a3db98f2da42f57ef5fb15401b1405a7b679"
     },
     "cs-garam-ep02-art-023-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-023-main.webp",
@@ -134156,7 +134161,7 @@
     },
     "cs-garam-ep02-art-033-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-033-main.webp",
-      "sha256": "10782ddddf5be0c6572c55a1bf9978c38919100e85eb4f48ed6cd6871ab46852"
+      "sha256": "0a988c078e69535cc3d384b4c7f79347394ab88ff4a0ecd5ebe2ff8d3c58dc11"
     },
     "cs-garam-ep02-art-034-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-034-main.webp",
@@ -134316,7 +134321,7 @@
     },
     "cs-garam-ep02-art-076-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-076-main.webp",
-      "sha256": "650094e3d07529186e55d884c8c744d97b721d72982ff461b7acaafffb0178b2"
+      "sha256": "bfcf7daad44aace6e28bb2ceaaebc2982c00f41acc90507e54dded3c3e97a80d"
     },
     "cs-garam-ep02-art-077-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-077-main.webp",
@@ -134340,7 +134345,7 @@
     },
     "cs-garam-ep02-art-081-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-081-main.webp",
-      "sha256": "8815fa300ac68a6c660f33a2fda61f11aba4e330a4780725726712b417e8e7c0"
+      "sha256": "bb1f13e200f61d9729875aab9c3bb0c2b9facda3ee8035e43d3c522d1c6de2b2"
     },
     "cs-garam-ep02-art-082-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-082-main.webp",
@@ -134348,7 +134353,7 @@
     },
     "cs-garam-ep01-art-030-main": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-030-main.webp",
-      "sha256": "8f72b5365c0300a7d3ce8de63ab447b08a3435e21ce1c1960671dff8e2984c98"
+      "sha256": "2e2c30fc9c7626e4a81ae405baf358890165d6aa2c0368ce723ec9a88f8bd292"
     },
     "cs-garam-ep01-art-084-v1": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-084-v1.webp",
@@ -134388,7 +134393,7 @@
     },
     "cs-garam-ep02-art-092-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-092-main.webp",
-      "sha256": "9d3351ea5708202683b21571b41da2c8f434849b3a55eaa4e3ce27d6f80b0a92"
+      "sha256": "f5e04d45e749ca8e3d78e001a07242a41b5318e90f9e5194570e518680204ff0"
     },
     "cs-garam-ep02-art-093-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-093-main.webp",
@@ -134404,7 +134409,7 @@
     },
     "cs-garam-ep02-art-097-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-097-main.webp",
-      "sha256": "0110713dcc6821abf262a12a70c1482144bcad3a431751338b1362d9b7d9ff96"
+      "sha256": "00389ef6501a889f18203bc30308adf61dff83b7aa80ffb4b3bfd658da46a274"
     },
     "cs-garam-ep02-art-098-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-098-main.webp",
@@ -134452,7 +134457,7 @@
     },
     "cs-garam-ep02-art-110-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-110-main.webp",
-      "sha256": "2ef178280433b12a479d8e64e5b00e0954f7d13f1e6e121992299303507f5848"
+      "sha256": "f550b156e2124d2536dc54115b98514adea41f2b5864f47a7ad6786fc31506f1"
     },
     "cs-garam-ep02-art-111-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-111-main.webp",
@@ -134464,7 +134469,7 @@
     },
     "cs-garam-ep02-art-113-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-113-main.webp",
-      "sha256": "fa7556603dfd9bc30c7ee54c80aab8b36d33e65ed941a8a2df1948891f614def"
+      "sha256": "c41794feef9c0b28cb17041818cf9c331d7e6d1ea7a2f54afdb645e6658a1700"
     },
     "cs-garam-ep02-art-114-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-114-main.webp",
@@ -134520,7 +134525,7 @@
     },
     "cs-garam-ep02-art-129-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-129-main.webp",
-      "sha256": "2d95da63e3dc945853e56abfd2a19977b4062e8c702b2b6ab8281d89c53ade23"
+      "sha256": "645817c9e900a6f6efce6557797b33aa5f96ef2c7463e959449920e14e3d3a28"
     },
     "cs-garam-ep02-art-130-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-130-main.webp",
@@ -135456,7 +135461,7 @@
     },
     "cs-garam-ep03-art-146-main": {
       "path": "assets/story/illustrations/garam/ep03-survivors/cs-garam-ep03-art-146-main.webp",
-      "sha256": "76d6db7a1255e48013e5eca1a32b801fe2b93bdc9d047ecccf3bbaaca96a077c"
+      "sha256": "546109e101baf604710f282ef561b4e3a14fd99822eb0b82674daa0036118c25"
     },
     "cs-garam-ep03-art-147-main": {
       "path": "assets/story/illustrations/garam/ep03-survivors/cs-garam-ep03-art-147-main.webp",
@@ -135536,7 +135541,7 @@
     },
     "cs-garam-ep03-art-167-main": {
       "path": "assets/story/illustrations/garam/ep03-survivors/cs-garam-ep03-art-167-main.webp",
-      "sha256": "b671139357e1ce49507d758d7f2220a4e7275414afe4998e5d05bdc7da24b297"
+      "sha256": "ba5e858f16ffba6402c49121cee30c314fd9029348ced66f23b44ea4731b7236"
     },
     "cs-garam-ep03-art-168-main": {
       "path": "assets/story/illustrations/garam/ep03-survivors/cs-garam-ep03-art-168-main.webp",
@@ -135556,11 +135561,11 @@
     },
     "cs-garam-ep03-art-172-main": {
       "path": "assets/story/illustrations/garam/ep03-survivors/cs-garam-ep03-art-172-main.webp",
-      "sha256": "63c00aa4f6ebd15dad5b728551051d22a117856f89f7b219a556d305f32f65f6"
+      "sha256": "99a8a6d5a2532eb3ca820841fd8ea11365d1feb5f97cb5ef1e0df04e486acb61"
     },
     "cs-garam-ep03-art-173-main": {
       "path": "assets/story/illustrations/garam/ep03-survivors/cs-garam-ep03-art-173-main.webp",
-      "sha256": "b08748729b8b993cbc5719d85c1636407785be6bf2116f97c638e000268b3f99"
+      "sha256": "52504c193434a488040b1199d722cc634dd3f3c519a41181eb0bb76b9ade8baf"
     },
     "cs-garam-ep03-art-174-main": {
       "path": "assets/story/illustrations/garam/ep03-survivors/cs-garam-ep03-art-174-main.webp",
@@ -135824,7 +135829,7 @@
     },
     "cs-garam-ep03-art-242-main": {
       "path": "assets/story/illustrations/garam/ep03-survivors/cs-garam-ep03-art-242-main.webp",
-      "sha256": "2d7c477776f5608453c11876dfbcbe9c007b26d79bdccf157684dabf37dae2b6"
+      "sha256": "c38b747c146aac3aa386319dad779e8e3c30cc6823cfcb8028ec60a01c7256d7"
     },
     "cs-garam-ep03-art-243-main": {
       "path": "assets/story/illustrations/garam/ep03-survivors/cs-garam-ep03-art-243-main.webp",
@@ -135964,11 +135969,11 @@
     },
     "cs-garam-ep03-art-278-main": {
       "path": "assets/story/illustrations/garam/ep03-survivors/cs-garam-ep03-art-278-main.webp",
-      "sha256": "b88e80c655919cd98c4983ca8a1fcbd1926b7c72d6ddf46441fe0d607e752151"
+      "sha256": "6326a45f198c249ba5570e2bce7f86619ae18092d413aece3f6a1d250d87c37b"
     },
     "cs-garam-ep03-art-279-main": {
       "path": "assets/story/illustrations/garam/ep03-survivors/cs-garam-ep03-art-279-main.webp",
-      "sha256": "c3f2f6ef3cba177392ab5eba4b90e3a8fafb345db9d7b6e11e116a4194e91d2d"
+      "sha256": "f69839726e2873d7e6c147d6fb3c9317a1dfc50b71d920368cc13e355341971f"
     },
     "cs-garam-ep03-art-280-main": {
       "path": "assets/story/illustrations/garam/ep03-survivors/cs-garam-ep03-art-280-main.webp",
@@ -136056,15 +136061,15 @@
     },
     "cs-garam-ep03-art-303-main": {
       "path": "assets/story/illustrations/garam/ep03-survivors/cs-garam-ep03-art-303-main.webp",
-      "sha256": "10d629ec64beab27dd4836566a4c7afd31da345d51572deda80ea5aae413c3e4"
+      "sha256": "b04d4412cf9c8f8a340aa81fe03415b4b7cfb17815300532faacc2a5ebced124"
     },
     "cs-garam-ep03-art-304-main": {
       "path": "assets/story/illustrations/garam/ep03-survivors/cs-garam-ep03-art-304-main.webp",
-      "sha256": "8e7fee46dd2a0333e8ba37adc9c77dbe9dbdf394e8009e0db4b9e03d23fc2d17"
+      "sha256": "af55cb5ead1ee7d4fa1391765fe66cb4ed8a6af685dc9468134035a1d68e3c84"
     },
     "cs-garam-ep03-art-305-main": {
       "path": "assets/story/illustrations/garam/ep03-survivors/cs-garam-ep03-art-305-main.webp",
-      "sha256": "3ade6e7f405a3be8978559f55bcfd2ddacc8c63eb360cf68952e0f40f0333672"
+      "sha256": "531e53a7a17af51256b5ab8a58204138db0f89c4dca50690fa3cd3ae04c9adc3"
     },
     "cs-garam-ep03-art-306-main": {
       "path": "assets/story/illustrations/garam/ep03-survivors/cs-garam-ep03-art-306-main.webp",
@@ -136904,15 +136909,15 @@
     },
     "cs-garam-ep03-art-519-main": {
       "path": "assets/story/illustrations/garam/ep03-survivors/cs-garam-ep03-art-519-main.webp",
-      "sha256": "59a70b7097c30c9d46163e1f03b0343e9aa14d3f196baf00846b964c4b6e9e8d"
+      "sha256": "81e0fd3d13ed49dc35b39525de30330fa688131df7a0cde0337350adc1244498"
     },
     "cs-garam-ep03-art-520-main": {
       "path": "assets/story/illustrations/garam/ep03-survivors/cs-garam-ep03-art-520-main.webp",
-      "sha256": "ea4f2088ea280c1ab0ef0fc88a3702b4607fb7734bcc44327bae61a8c1f37c4f"
+      "sha256": "48b3601dc8e3530de6eb1c16f68572ff847142eaca42f211bd8e7da4594ee29d"
     },
     "cs-garam-ep03-art-521-main": {
       "path": "assets/story/illustrations/garam/ep03-survivors/cs-garam-ep03-art-521-main.webp",
-      "sha256": "010c5bd14ebc6ca579008b462377eb2fc6d187016db7a84fdbb1b12ff3d04231"
+      "sha256": "9a4268c141ae35c4e38c7ddd6df9b645915e63bca306b0d5e6bfa930c9326a1f"
     },
     "cs-garam-ep03-art-522-main": {
       "path": "assets/story/illustrations/garam/ep03-survivors/cs-garam-ep03-art-522-main.webp",
@@ -137064,7 +137069,7 @@
     },
     "cs-garam-ep03-art-559-main": {
       "path": "assets/story/illustrations/garam/ep03-survivors/cs-garam-ep03-art-559-main.webp",
-      "sha256": "c24c096294abb486889d8c37cc63a7fa5771a1dee3157273153ba7a6279ffcd3"
+      "sha256": "10d8bce6a20350b669e9c520dbb1bb451b24d8abfb7b19f7994cbcee9a49fb6f"
     },
     "cs-garam-ep03-art-560-main": {
       "path": "assets/story/illustrations/garam/ep03-survivors/cs-garam-ep03-art-560-main.webp",
@@ -137116,7 +137121,7 @@
     },
     "cs-garam-ep03-art-573-main": {
       "path": "assets/story/illustrations/garam/ep03-survivors/cs-garam-ep03-art-573-main.webp",
-      "sha256": "285a91b247bb57a956cc8dc10972650fdb0f1de8f7c13fcb65423c31a2a5310b"
+      "sha256": "8cb51df0a426a6540adcd3f71b62126fdddc6484a5ee67d31a76828fa6b135e5"
     },
     "cs-garam-ep03-art-574-main": {
       "path": "assets/story/illustrations/garam/ep03-survivors/cs-garam-ep03-art-574-main.webp",
@@ -137140,7 +137145,7 @@
     },
     "cs-garam-ep03-art-579-main": {
       "path": "assets/story/illustrations/garam/ep03-survivors/cs-garam-ep03-art-579-main.webp",
-      "sha256": "7b6421c6cddb7df2b1a198af9b9487212255f8093f36d72a5d49c756873b0b5b"
+      "sha256": "8e9cdc4eb137439f4daa0dab5c7e8c45aafa9077d8981fb38a61eed909dcba5d"
     },
     "cs-garam-ep03-art-580-main": {
       "path": "assets/story/illustrations/garam/ep03-survivors/cs-garam-ep03-art-580-main.webp",
@@ -137184,7 +137189,7 @@
     },
     "cs-garam-ep03-art-590-main": {
       "path": "assets/story/illustrations/garam/ep03-survivors/cs-garam-ep03-art-590-main.webp",
-      "sha256": "47b3194b15cc4ea58a253293dbf4fcb78f62ad05a4a32ca49039ed025ee5c83d"
+      "sha256": "64325a47ea8da111c89a62f0a428275796dd0a45a937ab2ecbff0d289fe0206d"
     },
     "cs-garam-ep03-art-591-main": {
       "path": "assets/story/illustrations/garam/ep03-survivors/cs-garam-ep03-art-591-main.webp",
@@ -137492,11 +137497,11 @@
     },
     "cs-garam-ep03-art-667-main": {
       "path": "assets/story/illustrations/garam/ep03-survivors/cs-garam-ep03-art-667-main.webp",
-      "sha256": "1dced518015c80ac01c265434e13aacd1d7323535fe9cfda7e2d4113cec248be"
+      "sha256": "064952ef902b80da3e864da08863928249fce5ce7699625fa310ebb468215a4e"
     },
     "cs-garam-ep03-art-668-main": {
       "path": "assets/story/illustrations/garam/ep03-survivors/cs-garam-ep03-art-668-main.webp",
-      "sha256": "c1153af11bc64bb4326862d1aa37d7cc6431f4a1c88cdb32350083137883ccfc"
+      "sha256": "13f72e3678bfdf9b7c86f2015e1713fff0d09f718796b5f53d7243e625b12197"
     },
     "cs-garam-ep03-art-669-main": {
       "path": "assets/story/illustrations/garam/ep03-survivors/cs-garam-ep03-art-669-main.webp",
@@ -137984,7 +137989,7 @@
     },
     "cs-garam-ep04-art-070-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-070-main.webp",
-      "sha256": "974e300497a9de5ac6e0286458e4a070c7d495a67a7b90c268172daaeac045ce"
+      "sha256": "a61bb7961d55b7a3265ea0faef8e1e945ea343930d69416efa5690ae0a552025"
     },
     "cs-garam-ep04-art-071-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-071-main.webp",
@@ -138120,7 +138125,7 @@
     },
     "cs-garam-ep04-art-104-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-104-main.webp",
-      "sha256": "9ad766664bac35ef360c04e9e9d111a335b7a48efa17b884bfb2d5caa51b596c"
+      "sha256": "7e156f8968e10431c429180f17890544f075ca30cb3bb6b0477f941407bd0778"
     },
     "cs-garam-ep04-art-105-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-105-main.webp",
@@ -138144,7 +138149,7 @@
     },
     "cs-garam-ep04-art-110-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-110-main.webp",
-      "sha256": "b373f98ab65b27cb9accdcbe9e23afa61bacb141614cbc3bf362cd68cf5e8ba2"
+      "sha256": "88d4201d33a98feef1ed1a56a69ad2dc481a8155d112105d8437b06121eb04f8"
     },
     "cs-garam-ep04-art-111-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-111-main.webp",
@@ -138192,7 +138197,7 @@
     },
     "cs-garam-ep04-art-123-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-123-main.webp",
-      "sha256": "4dfc278142e64b88fa86ef7c4f6fdb0a336cc40711fcfe16c1d8e3bd9455d8fe"
+      "sha256": "cb3b166b62222299c06fc4a696bddff2e662b23e83f958a0bd6bf3c107ee0eaa"
     },
     "cs-garam-ep04-art-124-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-124-main.webp",
@@ -138364,7 +138369,7 @@
     },
     "cs-garam-ep04-art-166-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-166-main.webp",
-      "sha256": "97b88ee923a8a51abbf6ba4c4166870b9010682477e37e9dfd9d525a5f11efe8"
+      "sha256": "6b6655986f6ddb10b64c3c0bb6f0d8f6818a5a06df46e4f9dd8e3458b3e98391"
     },
     "cs-garam-ep04-art-167-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-167-main.webp",
@@ -138372,7 +138377,7 @@
     },
     "cs-garam-ep04-art-168-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-168-main.webp",
-      "sha256": "3b4de62ac3586e2826c2e129667319a38a3d87eb1c5b3ff1f1e739febc3f8256"
+      "sha256": "41293504451deeee83fe5376ca7b4900de843488950f10cdc74b8f32796ef381"
     },
     "cs-garam-ep04-art-169-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-169-main.webp",
@@ -139188,7 +139193,7 @@
     },
     "cs-garam-ep04-art-376-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-376-main.webp",
-      "sha256": "6ec1d2aa5c8adbb3963804cec2cfe6261772ce74677ba7fc104684728fbec430"
+      "sha256": "5b0eea5691f9b3b04d3892d53ff8f09f400c9652d0ea217556819075c30fdb6a"
     },
     "cs-garam-ep04-art-377-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-377-main.webp",
@@ -139200,7 +139205,7 @@
     },
     "cs-garam-ep04-art-379-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-379-main.webp",
-      "sha256": "0d5d7ec2bb8018e6e600d9ef7296599a6a951fe730d7c55bfe446967f86a63d2"
+      "sha256": "fe4f158c8b266835e4200f3ffed26b16764563067846f7dc184cb9c924484d31"
     },
     "cs-garam-ep04-art-380-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-380-main.webp",
@@ -139216,7 +139221,7 @@
     },
     "cs-garam-ep04-art-383-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-383-main.webp",
-      "sha256": "2a52693a5a690d5a8b982870aa5853e252d9872ad36f116676fc6acc722f8ddd"
+      "sha256": "43a3e474ed802574dfb4998d1bfbd1c935a17ab3e7d810f5362367d5e7cd5664"
     },
     "cs-garam-ep04-art-384-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-384-main.webp",
@@ -139456,7 +139461,7 @@
     },
     "cs-garam-ep04-art-442-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-442-main.webp",
-      "sha256": "5f70bf5d81902bfb00da9b91dbddbdb3f46b15c7c70ee01c96e4b1cfa8494bda"
+      "sha256": "ecf5602e574b22acfa9a3f61d603cd3bb999110c5aa78aec3a1504fe0d66334f"
     },
     "cs-garam-ep04-art-443-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-443-main.webp",
@@ -139464,7 +139469,7 @@
     },
     "cs-garam-ep04-art-444-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-444-main.webp",
-      "sha256": "96ea5b527a4b6e19b328cd0bae03ad717240da0eabd071ba466310784156d95e"
+      "sha256": "0ca991c539143d205c131014d97208af451a8aef7b07f37d0a780d2deb90f616"
     },
     "cs-garam-ep04-art-445-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-445-main.webp",
@@ -139592,7 +139597,7 @@
     },
     "cs-garam-ep04-art-476-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-476-main.webp",
-      "sha256": "0ad462d69e8df7b6323e5bb9ee8981f1c0b15cc1540cbcfe6485161dec947474"
+      "sha256": "0133f021b3db46da0f1a491ab6e68906b8e0e184c5b895369c835fea99748432"
     },
     "cs-garam-ep04-art-477-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-477-main.webp",
@@ -139620,7 +139625,7 @@
     },
     "cs-garam-ep04-art-483-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-483-main.webp",
-      "sha256": "b989e33c557f2387235be795f1206bcf74351352b2a6afb5b1e00b7bc0af273b"
+      "sha256": "e4ff4eccfd74fdc760f72e8e2b8069a87a998c04f9da4bac97523efda1432a3d"
     },
     "cs-garam-ep04-art-484-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-484-main.webp",
@@ -139672,11 +139677,11 @@
     },
     "cs-garam-ep04-art-496-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-496-main.webp",
-      "sha256": "581b3e664183b2f853f77149d114411a3cf2eca8d02c57b47903af6a36f4e5a9"
+      "sha256": "8e907e77deaecdec68c18264df7fc17d57735b638e092b969ce9c26d5c14648c"
     },
     "cs-garam-ep04-art-497-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-497-main.webp",
-      "sha256": "40ad46275928039cccda959998b54832e796bd4c050c804bff4338db36a7f2a3"
+      "sha256": "ef1f39e9b4983ea2b59d73956d0ba1e38123f86200e5a3339e0ac8dbf288623e"
     },
     "cs-garam-ep04-art-498-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-498-main.webp",
@@ -139696,7 +139701,7 @@
     },
     "cs-garam-ep04-art-502-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-502-main.webp",
-      "sha256": "512ea59826d8ebe645663b9704ce9a1539641c6a76ce0fcba8aa12ac8eda15cf"
+      "sha256": "ba1dc5370af43f81eaee714960527518de8bef8c948d97c34f9ba68627f972f6"
     },
     "cs-garam-ep04-art-503-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-503-main.webp",
@@ -139712,7 +139717,7 @@
     },
     "cs-garam-ep04-art-506-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-506-main.webp",
-      "sha256": "cd4d60854c1275e5e1f601a54730df1bcd925389f6cedeaec92d8fbe86b74154"
+      "sha256": "6c6807b72fcfec47e217e930facdfcd8e1eec3c3c122b1e9d063e254f39cfef6"
     },
     "cs-garam-ep04-art-507-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-507-main.webp",
@@ -139728,7 +139733,7 @@
     },
     "cs-garam-ep04-art-510-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-510-main.webp",
-      "sha256": "9fd10d0918cd0133a51b5532229b6a74388babee4f213d29b13bad92bc42cd75"
+      "sha256": "244fd61912a2a7f6da6f8326c1edee0d0c22101fa712ee20bfd9784faa13874b"
     },
     "cs-garam-ep04-art-511-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-511-main.webp",
@@ -139756,11 +139761,11 @@
     },
     "cs-garam-ep04-art-517-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-517-main.webp",
-      "sha256": "9abcf86d1c7c0a9423c849679c4bee187f1040aaa281fe8f4204da644ef39826"
+      "sha256": "e15b4f408c21b3c4ab2355b6a39103705ce89480f2b3f0e52b2d1d93990480b2"
     },
     "cs-garam-ep04-art-518-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-518-main.webp",
-      "sha256": "2d76ad501a862c6ac9365150d55b83bb0bca2149b06fb341093c2144121f37f8"
+      "sha256": "1c790d3b5c27a55cc1dc8a55723fc6fbcf12d2989247e2d79eae8bcc51f92683"
     },
     "cs-garam-ep04-art-519-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-519-main.webp",
@@ -139772,19 +139777,19 @@
     },
     "cs-garam-ep04-art-522-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-522-main.webp",
-      "sha256": "fe30d0bea961579e937fa5469018397c942c9bd02781e717b246db83086cd0ba"
+      "sha256": "85083f832a3d7c911ac17f5e930d872f2064eac31cc00dd1650600b0e847350a"
     },
     "cs-garam-ep04-art-523-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-523-main.webp",
-      "sha256": "6347fbc5537851a1b37531148c87ba9817118889fe1315e564a7bd824d0d3cd9"
+      "sha256": "8f2f52b9ebe473af15da9c4b34d6bf3e1b86078573a15ad28c426368c4dbfd2b"
     },
     "cs-garam-ep04-art-524-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-524-main.webp",
-      "sha256": "0e95ee6e0452f649e550146aea71e8d9c5d1e84fc915f78648b067ae1dbd7aa3"
+      "sha256": "3aa2d7d5235495f51230509174adcfa3e696f2cbeeb2f16fe006d408ed5afd6e"
     },
     "cs-garam-ep04-art-525-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-525-main.webp",
-      "sha256": "4d40c95e69aa5add85b3721f68041a1b9c51c226699b3446505ed413f45c261f"
+      "sha256": "d8ac549d0b003a0af00e82adec5a3f40d115b7c1fe853de8b937c0f06f614358"
     },
     "cs-garam-ep04-art-526-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-526-main.webp",
@@ -139792,11 +139797,11 @@
     },
     "cs-garam-ep04-art-527-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-527-main.webp",
-      "sha256": "9a3d2e45a6e7b6b2df02affb9419878a601996277f3ba063b3c874364d7817d5"
+      "sha256": "ae47c9a6b9ece4c06c1646fa8aac30d03e4ae2a4b5cb7bf8456a4fd28ccd2bcf"
     },
     "cs-garam-ep04-art-528-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-528-main.webp",
-      "sha256": "b4aa0429e30b32c4c7a14cc705b6e24a82e45f32601d327f1bd742314e476b68"
+      "sha256": "cd95b2b3f6d50fbc452bd5a79b67f5f0c361b665db81b9067faec9f526d60b16"
     },
     "cs-garam-ep04-art-529-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-529-main.webp",
@@ -139844,19 +139849,19 @@
     },
     "cs-garam-ep04-art-540-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-540-main.webp",
-      "sha256": "ec992c486e6d8937089a58271f8561052e2df3218a9daadd1f5e09a9c54c8f68"
+      "sha256": "3db741fb757e8cfdb8f778f03757a61143a3cd6cc06f389a455476ec23b8ecda"
     },
     "cs-garam-ep04-art-541-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-541-main.webp",
-      "sha256": "3bc57a37bb572c9d0346b64b819ab2614f25d210947c19ab9e8692c13c522a7c"
+      "sha256": "b107796bfe25d47b6da85e46ef548553377a427d379127cbaf7407bf6155a730"
     },
     "cs-garam-ep04-art-542-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-542-main.webp",
-      "sha256": "807143a8d07f9dfb53966a64c291b36ac48e9c38428d841fb1c028921bab80af"
+      "sha256": "d3aff78fcc3fb08dc24c0068e7f78b9f0cd840d4b44145958bd7c53372bf5b82"
     },
     "cs-garam-ep04-art-543-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-543-main.webp",
-      "sha256": "8d7ed08e11c9fb6e5ecf4ddd37fdb03072ffcc7374e7b76476fd2ba027645cfe"
+      "sha256": "d452f3cbdc124f7179449e8bf927c7faa403860573a7f5b5ec236b52e11dbf53"
     },
     "cs-garam-ep04-art-544-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-544-main.webp",
@@ -139876,7 +139881,7 @@
     },
     "cs-garam-ep04-art-548-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-548-main.webp",
-      "sha256": "0b40cc4685787b28ad79eb6cd26e40e5293f16321008f158b17fb5bb807cc4b8"
+      "sha256": "679cae93f16155d0bc0343ae4a0f806996851f4b01da04302c299d2c931f4b09"
     },
     "cs-garam-ep04-art-549-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-549-main.webp",
@@ -139884,7 +139889,7 @@
     },
     "cs-garam-ep04-art-550-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-550-main.webp",
-      "sha256": "ddf37703240df89d997aff7b4e453180957acb16798ff02cc1ec062e5ed915bf"
+      "sha256": "7f8d9222b4df2cf174fddecb373417752cd504535c6c4ed72ca61e9337f48aed"
     },
     "cs-garam-ep04-art-552-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-552-main.webp",
@@ -139892,7 +139897,7 @@
     },
     "cs-garam-ep04-art-553-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-553-main.webp",
-      "sha256": "d4788c69e35013af1122202ee2ebff21c093810e3e442ec6a04677a68f5c20fb"
+      "sha256": "f9008707a07a8e8cd14f3ffc30f6072a6a1c364fb76b376907095663bc1a9ded"
     },
     "cs-garam-ep04-art-554-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-554-main.webp",
@@ -139908,7 +139913,7 @@
     },
     "cs-garam-ep04-art-557-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-557-main.webp",
-      "sha256": "73c94339c5ccef69f11e6b174baa0e5bb8d354913111c28cc54601e1d347f359"
+      "sha256": "5722c3be12fd8b4574628382d6ea67e1af5210563d3cf8257d3bf251f5b0a680"
     },
     "cs-garam-ep04-art-558-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-558-main.webp",
@@ -139928,27 +139933,27 @@
     },
     "cs-garam-ep04-art-562-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-562-main.webp",
-      "sha256": "fbc506b3e25d2740fd9a4f76b1a9942684b6efdccf99b3d71350da5ef594f896"
+      "sha256": "f44833154cf83ea69cc00515d1871b5503e98f4ca52333674425e654270ecb60"
     },
     "cs-garam-ep04-art-563-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-563-main.webp",
-      "sha256": "d56eaf2026bb94c37c529204156fe848cae3e0de497388a68f03ff442157d69d"
+      "sha256": "cd806bb59eb4242213244ebfcadafd6d652172e8cf84bf679537c2cc3f17b684"
     },
     "cs-garam-ep04-art-564-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-564-main.webp",
-      "sha256": "8f34672e46b4624f542e48fe6a4c1d0ac4659a56f73d7f8392e1a55c63e042ef"
+      "sha256": "c63b8d543667c06aa17d510d9c8d05fa156596a7af9252cc4db026d8f58df372"
     },
     "cs-garam-ep04-art-565-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-565-main.webp",
-      "sha256": "0aae4b61edef21b9ba973bc26665671b1f6b4e17a58968f32b16bc5c54ca59c2"
+      "sha256": "abb170203a227d137ba0f10c3811160ba0ad724fe9822de2c609f9f2d9e70a50"
     },
     "cs-garam-ep04-art-566-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-566-main.webp",
-      "sha256": "6ec122706dd594c2d1402a7634f3b94f9d997c8b96cccbe05df035bd51b8d1f2"
+      "sha256": "c50c6816010fd5c2cbab19d219ccea7cb101eb937ea15ee1b81b35a97a68f775"
     },
     "cs-garam-ep04-art-567-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-567-main.webp",
-      "sha256": "c784ce70364b1b798b4e4bf2e61c1c146e93fa745cbe00a14e94aba1cfa338c0"
+      "sha256": "15869303b538a0d46ed4b41e396f4c934b4cd81f7b768768d475fca03d1267bd"
     },
     "cs-garam-ep04-art-568-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-568-main.webp",
@@ -139960,19 +139965,19 @@
     },
     "cs-garam-ep04-art-570-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-570-main.webp",
-      "sha256": "ae5cae7237d28b5a888205aa0be74af6b5cb2a763d9f91243a993563c89f22e7"
+      "sha256": "031ecacd26f5cc9dd933938beba5f4f9e1911ff6f4784db1d55151d126859a14"
     },
     "cs-garam-ep04-art-571-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-571-main.webp",
-      "sha256": "b3ae200bc822910f56c6c6e1e9e53ecba1eca16531e659b7330afe240fc67604"
+      "sha256": "5614a1caddcc732ac2262ba507ae03a7933310b16256863b3297ac205440302c"
     },
     "cs-garam-ep04-art-572-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-572-main.webp",
-      "sha256": "e3fa8395819b3fcfd2d7e48ae89c09b340d64b37dec15d5496b78fa37210ed53"
+      "sha256": "8bf044157bcbc78f9f5177c00767ae784725a4ae862c98f5ebaef618598545f9"
     },
     "cs-garam-ep04-art-573-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-573-main.webp",
-      "sha256": "1d41346c429fadab7442e98ea65723db8fe727b85987309cffe61125c625cc3c"
+      "sha256": "244480399f65a1d2e1d360b9c56aef5834cf570ad7dc3a0c8adaf936a9c00b50"
     },
     "cs-garam-ep04-art-574-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-574-main.webp",
@@ -139984,7 +139989,7 @@
     },
     "cs-garam-ep04-art-576-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-576-main.webp",
-      "sha256": "40292acf9adff6441329f8c88aa26a39df60db4ae008586fe8c288ac003ec42e"
+      "sha256": "75d95f34efdc59b35538232da02f3470f824992bb5ca06f762a60d194597cc48"
     },
     "cs-garam-ep04-art-577-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-577-main.webp",
@@ -139992,7 +139997,7 @@
     },
     "cs-garam-ep04-art-578-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-578-main.webp",
-      "sha256": "05bbb0841c1b1659f036c206f67c1634338556d055dd6a64e04830d0cd2c6c44"
+      "sha256": "2e755a971b24f07a6c4b220999c1bac4fdddc76e7f710ed8922b67c58e1e772b"
     },
     "cs-garam-ep04-art-579-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-579-main.webp",
@@ -140004,15 +140009,15 @@
     },
     "cs-garam-ep04-art-581-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-581-main.webp",
-      "sha256": "da7095c608bd4a4647b698b006a42abce52b3e0ab25a5fb1396b517b127ec1ab"
+      "sha256": "1e54bf6245427aff1e8475d952a7387eae08bcd05788df1983581705197cbbbc"
     },
     "cs-garam-ep04-art-582-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-582-main.webp",
-      "sha256": "737a17c511601849742fd521cf4d647e2a236f9fdd37aa080bd91c61c2f78091"
+      "sha256": "9c9dddc5193196537419fbb6fcdb8a73516f8ff2b20183332040ba3d124cc784"
     },
     "cs-garam-ep04-art-583-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-583-main.webp",
-      "sha256": "ee9493f4f139103ca4c5f5d53eed8358069e425ec8d3db541a8037f1f6f6cc43"
+      "sha256": "52b12cdf33e1e57304b85a6150b45e518a4c8173c467e7d9568941f6c0e43b96"
     },
     "cs-garam-ep04-art-584-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-584-main.webp",
@@ -140028,19 +140033,19 @@
     },
     "cs-garam-ep04-art-587-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-587-main.webp",
-      "sha256": "77244bea7b68da4488cbcce4615aed4a92b5aadc16d0bb3efc53f45bf2807f56"
+      "sha256": "59692738244896d2aa6bc2b9b9859b3774fe1a80185bccd87f6653e4e20db906"
     },
     "cs-garam-ep04-art-588-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-588-main.webp",
-      "sha256": "c9cfa25f0a5edb86deff7912b3c58b7a7df5b4264a5c2eda0507056a99008f61"
+      "sha256": "98dde0d9ffddd91c435076a4a964d9073d158a35d8a7859e00bf115a0a77f28f"
     },
     "cs-garam-ep04-art-589-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-589-main.webp",
-      "sha256": "5f06c45c6e632a459099096882978ba3af1a09c1e839e86e3ba9ab7b603c804a"
+      "sha256": "7f19f28be80351044c20bb96e5a3f74400f27a129bca554b7c456c3c98d7a5d4"
     },
     "cs-garam-ep04-art-590-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-590-main.webp",
-      "sha256": "e1af55badf479e2e5778a2f484808d7c2dffd11405de4c80794ee40e0c9eccc8"
+      "sha256": "8826eec10a1c48f5f241790bd99d8d723ad9ff46f73acc4dacc82527e0af0fc0"
     },
     "cs-garam-ep04-art-591-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-591-main.webp",
@@ -140052,11 +140057,11 @@
     },
     "cs-garam-ep04-art-593-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-593-main.webp",
-      "sha256": "d89dc3f0225e580467b20c4ed42953061f7a8c6913f6adbf0adafaa6df68af1e"
+      "sha256": "17cfd572bde67e166a05126b1e09f4aeb6721119a44e1d4785e3eefd05a98533"
     },
     "cs-garam-ep04-art-594-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-594-main.webp",
-      "sha256": "66307c406ee4c8ce791f7938dd6954d49d9e17eb358beef1ee7ae67573bcec6e"
+      "sha256": "09ee6abd180c6a822183f7ed8dc3a964a936cec3d1f641b1888307c1475238d7"
     },
     "cs-garam-ep04-art-595-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-595-main.webp",
@@ -140076,11 +140081,11 @@
     },
     "cs-garam-ep04-art-599-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-599-main.webp",
-      "sha256": "43fd60f869c42a058f47a23a5c90b4054551ece750bbd0aa5caf28e4f22bf2bb"
+      "sha256": "c63e5aa7b47c5668cb283ca511cc304e66e9354e812150a148fa7c291c9728be"
     },
     "cs-garam-ep04-art-600-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-600-main.webp",
-      "sha256": "4bf502ffd16ef1395e26b29a217e884d3c32d3e28dff5cd3dd41e037dde403b4"
+      "sha256": "f9daf2f7ffbddc2cc92cf527d976d7669c36f5f9a7f5a00d3c7dabb4005fddf3"
     },
     "cs-garam-ep04-art-601-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-601-main.webp",
@@ -140096,11 +140101,11 @@
     },
     "cs-garam-ep04-art-604-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-604-main.webp",
-      "sha256": "6e99eddd82064789b990280f85a3f27094bf309ea3302c9e50a9ddfecf7de2cc"
+      "sha256": "c2496a8865ccbda4cc17715105f4167b434a33a0786af3b017b2f21a0f433bd3"
     },
     "cs-garam-ep04-art-605-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-605-main.webp",
-      "sha256": "63ed33e62a3e027b948022502a8f2ed16954229fbb5f0b961e5365af07fbe413"
+      "sha256": "53f0b1df8cdad0f17cdd980d336eee27677ae2f926c614dcab296a027ed4072f"
     },
     "cs-garam-ep04-art-606-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-606-main.webp",
@@ -140124,7 +140129,7 @@
     },
     "cs-garam-ep04-art-611-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-611-main.webp",
-      "sha256": "6434be20005bdb62ccf741f71140c045e072cfb18399f623972ed295a6722363"
+      "sha256": "9b8822e838b064b2d2279c7d5502ad30722b906b0a2d7e652161a5e7afdfbf32"
     },
     "cs-garam-ep04-art-612-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-612-main.webp",
@@ -140168,31 +140173,31 @@
     },
     "cs-garam-ep04-art-622-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-622-main.webp",
-      "sha256": "573d923ab0f2481161d873c880e920fb92aa56aa3de469adb9f87acc2ccce868"
+      "sha256": "04922e147ccdc622fe29e1a182201941013e5207244c0b08e827e5861e5a3179"
     },
     "cs-garam-ep04-art-623-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-623-main.webp",
-      "sha256": "139807bfcacddc9afc83f95cb45e15d58cf4d21dd535655c1dbf212bf84fe266"
+      "sha256": "d21d40d97e42939c43192841a7186e33ebcc966e07680988a29a53dfbe96759f"
     },
     "cs-garam-ep04-art-624-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-624-main.webp",
-      "sha256": "ceea23c656fb2025a226ada80c3cd9b14d1b54d9c33692bd236cb38c192f2ead"
+      "sha256": "b3f1807a0878fb6db0dc819dda71d7f39d23105eea008191af5474f93200a6ee"
     },
     "cs-garam-ep04-art-625-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-625-main.webp",
-      "sha256": "df9658090b68f5bc2a8e4011088bf39e070cafdb886d79a777f8797385703d8c"
+      "sha256": "a39112eb86dcf036e3376e7dcbc1e37b2a0861b5c61f2cf1c49ea84d4e88f4b1"
     },
     "cs-garam-ep04-art-626-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-626-main.webp",
-      "sha256": "ab48bc036651ea8b07be803235bd70e0bbd4eb7f5638f7ee2ff6b8d3e2aa9a29"
+      "sha256": "fedaff39f3f88757b9828c69ef4cfeec0a5069bc6c416363541c491dc92eb927"
     },
     "cs-garam-ep04-art-627-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-627-main.webp",
-      "sha256": "498813594d279b955d3fc421b0fb17cd54274073900a941b8929d084b3461bc2"
+      "sha256": "28323e68974277e2e10353aac314b02931c1acfc3c2688a26c59c134b152519e"
     },
     "cs-garam-ep04-art-628-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-628-main.webp",
-      "sha256": "a608596fcf73f0a5fe5e995bec439436f964a9f22324094585bd1b956dc9fa71"
+      "sha256": "54293d6f55b316cda56d05ce3819ed9258fa93e0ada295e643eeadb5cf8769c9"
     },
     "cs-garam-ep04-art-629-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-629-main.webp",
@@ -140200,15 +140205,15 @@
     },
     "cs-garam-ep04-art-630-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-630-main.webp",
-      "sha256": "2a09a964cfdaa86d2a9c38b950ef714bbdc1d4b90713dccb2570dff877a454f5"
+      "sha256": "02096ab8164e344c95bdca2d8fb8a2fcc3f87a9be4188869ef29a33fd38b9074"
     },
     "cs-garam-ep04-art-631-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-631-main.webp",
-      "sha256": "d3f0809564817d6ec5973e4dbd4a9b4605d9597439ac5b682d320340c1437a18"
+      "sha256": "7d1b88b1ab1dfdb1d234a517c0ded75b774183720db8bb0962496ebe2db5f95b"
     },
     "cs-garam-ep04-art-632-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-632-main.webp",
-      "sha256": "3d7031585c264e39b45e74b77792d5d9e9d5557d09be16b7b99d8fb73f0d54ad"
+      "sha256": "046752ea087eec880f1089ba98c5c98a918ccf8c3a65c0954d28f0a29ef63d5c"
     },
     "cs-garam-ep04-art-633-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-633-main.webp",
@@ -140256,7 +140261,7 @@
     },
     "cs-garam-ep04-art-644-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-644-main.webp",
-      "sha256": "470b27be9c691e7cdc4ce8bcc5e3073872199b1648c8a1d3a08ca830c608b3a2"
+      "sha256": "e3c6a3fd0929901d6d39621488f46c766043d60b3d66ce9e90a638173692cea8"
     },
     "cs-garam-ep04-art-645-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-645-main.webp",
@@ -140272,7 +140277,7 @@
     },
     "cs-garam-ep04-art-648-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-648-main.webp",
-      "sha256": "d6265ad16f153bb7bbb2dcfe76a1d32ab7b5869995564b6d3d821b7ba8b082b0"
+      "sha256": "5886ab951534dc623534011b6c4a46200af722150a291eb0f099bbcb69dff50b"
     },
     "cs-garam-ep04-art-649-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-649-main.webp",
@@ -140288,7 +140293,7 @@
     },
     "cs-garam-ep04-art-652-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-652-main.webp",
-      "sha256": "594bd9fae1060a18b2da6e86875f2b991f696a80954c02fa3b08a85e25e1effb"
+      "sha256": "f8f3c57c9e363e4495e45812d074be04222430fc9cbbe94971701b5847593bec"
     },
     "cs-garam-ep04-art-653-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-653-main.webp",
@@ -140296,11 +140301,11 @@
     },
     "cs-garam-ep04-art-654-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-654-main.webp",
-      "sha256": "fea3d333ed8c44e16af260951a719f09aef06c07f4e1ed8380b338d9b4555483"
+      "sha256": "c2cad6352aca1195224befebe0156897f896d08948f0384c31b3d032e09699e5"
     },
     "cs-garam-ep04-art-655-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-655-main.webp",
-      "sha256": "533ed22e1aa3bc4e951d70d05a3dcebcdae3aeead7a79282ed7ff43d3e1d436a"
+      "sha256": "49a27151016c1c78c6295b1330c9d1074956ed9e7f44f4662ad1a4fe977f7b74"
     },
     "cs-garam-ep04-art-656-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-656-main.webp",
@@ -140352,15 +140357,15 @@
     },
     "cs-garam-ep04-art-668-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-668-main.webp",
-      "sha256": "926a8a49934c52123418a98d7424b77395199c242e77d765d610e84db483f8b9"
+      "sha256": "47c15e9d80cb8a6c10fdae54ebac161bc45e7d9f4f086feae8aa242cfe3b1cd6"
     },
     "cs-garam-ep04-art-669-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-669-main.webp",
-      "sha256": "bbb1a38334901e68370522d668f0caae048e6a1332d4dc5203ac2da9d6e6cee2"
+      "sha256": "222b6623f3b8c6341f49f0fa0c5b0d78233e7cab03e91c619353fe9476d7e05a"
     },
     "cs-garam-ep04-art-670-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-670-main.webp",
-      "sha256": "c8a81c472de660fb747f66524a8d876a58fe84b83e971a32170789bfe3021c1e"
+      "sha256": "54f2ab1717413f2a47936197b7b0d7f963a71ee75439ff2e2bf3199ae8bc3498"
     },
     "cs-garam-ep04-art-671-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-671-main.webp",
@@ -140392,19 +140397,19 @@
     },
     "cs-garam-ep04-art-678-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-678-main.webp",
-      "sha256": "870e7bd1a0904c668269177fee6fb3044bbbd4d1d499fc83c7fc1e7d9342a3f9"
+      "sha256": "2872f2162d062e293c6e99ecd9287c549ee1aeee1ca6d4d8cc0416abebc0c129"
     },
     "cs-garam-ep04-art-679-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-679-main.webp",
-      "sha256": "a05bd70544e5ed3243196925e15a7f6c481d0cc437c54933db2e0db1189e0d79"
+      "sha256": "7c5b87f1308462c88647bc6bf075b819273a0449ca2865212424a1d2598e58a8"
     },
     "cs-garam-ep04-art-680-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-680-main.webp",
-      "sha256": "6842b1e59fe47125828d3fc0905181c436164b28d7884036696f295e45fe8d96"
+      "sha256": "8026d6ab630fd30b8e0dd66654551b56646901e1b8fdc426e7acf6837ed26246"
     },
     "cs-garam-ep04-art-681-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-681-main.webp",
-      "sha256": "c1f2341eac789a41c8378fc2d1b8e2fa147e071f10f3e6b1c8868e5ec60606d4"
+      "sha256": "5d25f3c741b461bfe2ab6c7a9cc795652730ce54db1a92c9b34fb530422a6c42"
     },
     "cs-garam-ep04-art-682-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-682-main.webp",
@@ -140928,7 +140933,7 @@
     },
     "cs-garam-ep05-art-129-main": {
       "path": "assets/story/illustrations/garam/ep05-manifestation/cs-garam-ep05-art-129-main.webp",
-      "sha256": "4d899f4ed5b3c8e8f774434f02bdde02937046591de14613f3eb24193ba7b657"
+      "sha256": "6026d3d6080b8a44c01db99ebb1d0bb20279b9eee3a8fe70430909924559a635"
     },
     "cs-garam-ep05-art-130-main": {
       "path": "assets/story/illustrations/garam/ep05-manifestation/cs-garam-ep05-art-130-main.webp",
@@ -141216,7 +141221,7 @@
     },
     "cs-garam-ep05-art-201-main": {
       "path": "assets/story/illustrations/garam/ep05-manifestation/cs-garam-ep05-art-201-main.webp",
-      "sha256": "9c422b1c11faa4172359e67cf05e5b324f1c1262517f8f71c196ca366c8bd536"
+      "sha256": "f3ffe956db7f6badeeae54d4c42854adefe82951a7d11a4f4e2aea69e8c15960"
     },
     "cs-garam-ep05-art-202-main": {
       "path": "assets/story/illustrations/garam/ep05-manifestation/cs-garam-ep05-art-202-main.webp",
@@ -141232,7 +141237,7 @@
     },
     "cs-garam-ep05-art-205-main": {
       "path": "assets/story/illustrations/garam/ep05-manifestation/cs-garam-ep05-art-205-main.webp",
-      "sha256": "b8fbeea2a095e56b0edcc4cc452c05c88dd59bcb7b45351cee77f622cd4e55dd"
+      "sha256": "a1a882ae6cf466b4394e5a3c78c28c26ef0fd66da9a49384d5250d710063ac5d"
     },
     "cs-garam-ep05-art-206-main": {
       "path": "assets/story/illustrations/garam/ep05-manifestation/cs-garam-ep05-art-206-main.webp",
@@ -141408,7 +141413,7 @@
     },
     "cs-garam-ep05-art-249-main": {
       "path": "assets/story/illustrations/garam/ep05-manifestation/cs-garam-ep05-art-249-main.webp",
-      "sha256": "3fa1e9c549899bf804e7bc23ff7aee1a1206a33f1e04c4018079caf018d0a166"
+      "sha256": "a27d66547a9420c4dc1ca21a39d7a0caccefac89b6c5ab85cf5e506c04707393"
     },
     "cs-garam-ep05-art-250-main": {
       "path": "assets/story/illustrations/garam/ep05-manifestation/cs-garam-ep05-art-250-main.webp",
@@ -141492,7 +141497,7 @@
     },
     "cs-garam-ep05-art-270-main": {
       "path": "assets/story/illustrations/garam/ep05-manifestation/cs-garam-ep05-art-270-main.webp",
-      "sha256": "68ce14fa80cabf23e6b354860a9e1a33e8fa88634e2a529d8a00dd3a2d7d76aa"
+      "sha256": "79955a0eddc403ddf21ae80b94f5394e2051f1abf05e8095f47fdabed6702d65"
     },
     "cs-garam-ep05-art-271-main": {
       "path": "assets/story/illustrations/garam/ep05-manifestation/cs-garam-ep05-art-271-main.webp",
@@ -141548,7 +141553,7 @@
     },
     "cs-garam-ep05-art-284-main": {
       "path": "assets/story/illustrations/garam/ep05-manifestation/cs-garam-ep05-art-284-main.webp",
-      "sha256": "c098fa1eb688c20ffb1a3edb554ca209cd88db972967c0e080bcbf619cd260d3"
+      "sha256": "272198fc7a78764b4be84b4af471c77c1b4caee547555487dcff99eb8653deea"
     },
     "cs-garam-ep05-art-285-main": {
       "path": "assets/story/illustrations/garam/ep05-manifestation/cs-garam-ep05-art-285-main.webp",
@@ -141672,7 +141677,7 @@
     },
     "cs-garam-ep05-art-317-main": {
       "path": "assets/story/illustrations/garam/ep05-manifestation/cs-garam-ep05-art-317-main.webp",
-      "sha256": "c38c31b29a32ce7de6a56fe8afedfacd7f445f93e2fded7a6497d1bcef392b12"
+      "sha256": "68460fe3dcfc3865ab0af776b391da6317c8955246a5b7ce171908c173f847c3"
     },
     "cs-garam-ep05-art-318-main": {
       "path": "assets/story/illustrations/garam/ep05-manifestation/cs-garam-ep05-art-318-main.webp",
@@ -142236,7 +142241,7 @@
     },
     "cs-garam-ep05-art-468-main": {
       "path": "assets/story/illustrations/garam/ep05-manifestation/cs-garam-ep05-art-468-main.webp",
-      "sha256": "812b883c8a4b301b14ea6eaf56e81b319107290367953c386c48cfe1c1ddf04c"
+      "sha256": "e963e990d58c6465615e4fa1ff12a071b919a4fbe9b0639e24057b203fc8027f"
     },
     "cs-garam-ep05-art-469-main": {
       "path": "assets/story/illustrations/garam/ep05-manifestation/cs-garam-ep05-art-469-main.webp",
@@ -142300,7 +142305,7 @@
     },
     "cs-garam-ep05-art-487-main": {
       "path": "assets/story/illustrations/garam/ep05-manifestation/cs-garam-ep05-art-487-main.webp",
-      "sha256": "cc1655efa90ead90c9272fa4c0ce66a4aef7058aaaee881fbdbae00dd7d57c67"
+      "sha256": "d911e7bc67b97f042f8c5e8f2bb74239c089bd1931612ff0d69c8c9a7f217874"
     },
     "cs-garam-ep05-art-488-main": {
       "path": "assets/story/illustrations/garam/ep05-manifestation/cs-garam-ep05-art-488-main.webp",
@@ -142336,7 +142341,7 @@
     },
     "cs-garam-ep05-art-497-main": {
       "path": "assets/story/illustrations/garam/ep05-manifestation/cs-garam-ep05-art-497-main.webp",
-      "sha256": "4db426b579f4773be19507fdf57f9de68c8c1b8dde63da2a76bd42df5feab440"
+      "sha256": "5a788609b97402bbac8a0a0639c1d17377737e958e5c8fbe98b0edfe6eee7e11"
     },
     "cs-garam-ep05-art-498-main": {
       "path": "assets/story/illustrations/garam/ep05-manifestation/cs-garam-ep05-art-498-main.webp",
@@ -142372,7 +142377,7 @@
     },
     "cs-garam-ep05-art-506-main": {
       "path": "assets/story/illustrations/garam/ep05-manifestation/cs-garam-ep05-art-506-main.webp",
-      "sha256": "a958d3fa3551277f1aa2376eb4bd64ca4270df6f000c2806be3b43057a4b6a91"
+      "sha256": "05ca0fa428207249c9c22cc4e7b20d3aef76283aa096ca315c8ae4a27ef1d9c2"
     },
     "cs-garam-ep05-art-507-main": {
       "path": "assets/story/illustrations/garam/ep05-manifestation/cs-garam-ep05-art-507-main.webp",
@@ -142488,7 +142493,7 @@
     },
     "cs-garam-ep05-art-540-main": {
       "path": "assets/story/illustrations/garam/ep05-manifestation/cs-garam-ep05-art-540-main.webp",
-      "sha256": "991e981016a10d035ff87c14221120f85f3eaf273b1e8f2044a89fe0cb69dfe7"
+      "sha256": "94ab342a09b12dcea87624c2b2592a4a1936213da021c41587375d36125fad23"
     },
     "cs-garam-ep05-art-541-main": {
       "path": "assets/story/illustrations/garam/ep05-manifestation/cs-garam-ep05-art-541-main.webp",
@@ -142532,7 +142537,7 @@
     },
     "cs-garam-ep05-art-557-main": {
       "path": "assets/story/illustrations/garam/ep05-manifestation/cs-garam-ep05-art-557-main.webp",
-      "sha256": "e987c3f8acc552169f6fdf58970d7ba5cac5b655d1801e3d973bbd6fbd7ed561"
+      "sha256": "fa9f46cc2ba6b3e2520c28499b31a529097237415329629f9ff080acd32707ed"
     },
     "cs-garam-ep05-art-558-main": {
       "path": "assets/story/illustrations/garam/ep05-manifestation/cs-garam-ep05-art-558-main.webp",
@@ -142600,7 +142605,7 @@
     },
     "cs-garam-ep05-art-580-main": {
       "path": "assets/story/illustrations/garam/ep05-manifestation/cs-garam-ep05-art-580-main.webp",
-      "sha256": "2837ebf21e4817e734439ba7e2e742bff363acc8f47f53372c685a1d0a13d6ca"
+      "sha256": "db36e5647a728f0c0b59746930557a77c96d892ae019d89604e9ef0127b2040a"
     },
     "cs-garam-ep05-art-581-main": {
       "path": "assets/story/illustrations/garam/ep05-manifestation/cs-garam-ep05-art-581-main.webp",
@@ -142632,7 +142637,7 @@
     },
     "cs-garam-ep05-art-588-main": {
       "path": "assets/story/illustrations/garam/ep05-manifestation/cs-garam-ep05-art-588-main.webp",
-      "sha256": "3c32a8293bc49aaee438dd59b385583b5cd534ab9e4cbabbefff595506178c13"
+      "sha256": "3547dd79d3fbdbc7d971b2154a9499d3ab017e09310ad583c9e0320bb27889d8"
     },
     "cs-garam-ep05-art-589-main": {
       "path": "assets/story/illustrations/garam/ep05-manifestation/cs-garam-ep05-art-589-main.webp",
@@ -142692,7 +142697,7 @@
     },
     "cs-garam-ep05-art-604-main": {
       "path": "assets/story/illustrations/garam/ep05-manifestation/cs-garam-ep05-art-604-main.webp",
-      "sha256": "73d177a6e72a1ab36814f949ba02efb74ba967777ddc7bdd6a3eac32ccd29c22"
+      "sha256": "810272efdb168d533abcc512a2300a14e391d3fc4c1fb50342735072943c1577"
     },
     "cs-garam-ep05-art-605-main": {
       "path": "assets/story/illustrations/garam/ep05-manifestation/cs-garam-ep05-art-605-main.webp",
@@ -142724,7 +142729,7 @@
     },
     "cs-garam-ep05-art-614-main": {
       "path": "assets/story/illustrations/garam/ep05-manifestation/cs-garam-ep05-art-614-main.webp",
-      "sha256": "df9b94459a4f7f03f25713d6f1f7f58b23f792ac72f4db44468cd4b9f633a8a5"
+      "sha256": "5477c30d9ebdd150903aabbe92d745475efc51f75226584692d2d1ca0d441d4c"
     },
     "cs-garam-ep05-art-615-main": {
       "path": "assets/story/illustrations/garam/ep05-manifestation/cs-garam-ep05-art-615-main.webp",
@@ -142756,7 +142761,7 @@
     },
     "cs-garam-ep05-art-623-main": {
       "path": "assets/story/illustrations/garam/ep05-manifestation/cs-garam-ep05-art-623-main.webp",
-      "sha256": "f14018e2f18db335ec9d7f5b4b3c659c9c39330a7692e427de4ebb1ae5a40002"
+      "sha256": "2025d55fdd0505032f734ba93e5d9c63d706391155a810b18fcab53c2daad33f"
     },
     "cs-garam-ep05-art-624-main": {
       "path": "assets/story/illustrations/garam/ep05-manifestation/cs-garam-ep05-art-624-main.webp",
@@ -142940,7 +142945,7 @@
     },
     "cs-garam-ep06-art-022-main": {
       "path": "assets/story/illustrations/garam/ep06-return/cs-garam-ep06-art-022-main.webp",
-      "sha256": "6d20274ccb140485b7742f8d4c6cb542698ca4c20f9da88e01dd480c6b8f86f2"
+      "sha256": "47a75df2a093fbe9a4f563102780d11f78fc62c605afc9a9f9830e49a47a8b6c"
     },
     "cs-garam-ep06-art-023-main": {
       "path": "assets/story/illustrations/garam/ep06-return/cs-garam-ep06-art-023-main.webp",
@@ -143044,7 +143049,7 @@
     },
     "cs-garam-ep06-art-054-main": {
       "path": "assets/story/illustrations/garam/ep06-return/cs-garam-ep06-art-054-main.webp",
-      "sha256": "18c7fc4a801d588f3158d603e868b8e07d2faa5e26b129fd78d5d33e44b9acc2"
+      "sha256": "342bf74d6a436baaef7a4313161b87685eb6d004f8f402e3c527cfdcf86d85c0"
     },
     "cs-garam-ep06-art-055-main": {
       "path": "assets/story/illustrations/garam/ep06-return/cs-garam-ep06-art-055-main.webp",
@@ -143136,7 +143141,7 @@
     },
     "cs-garam-ep06-art-080-main": {
       "path": "assets/story/illustrations/garam/ep06-return/cs-garam-ep06-art-080-main.webp",
-      "sha256": "db70bbfaaf0cc402425028e111e1b2bae31ea360cc0544d6f4040259f018b5b6"
+      "sha256": "d57e87d1b354948df91ac4a4845efbfaa9b0727aa860c7c14376b9a661fe1993"
     },
     "cs-garam-ep06-art-081-main": {
       "path": "assets/story/illustrations/garam/ep06-return/cs-garam-ep06-art-081-main.webp",
@@ -143284,7 +143289,7 @@
     },
     "cs-garam-ep06-art-127-main": {
       "path": "assets/story/illustrations/garam/ep06-return/cs-garam-ep06-art-127-main.webp",
-      "sha256": "e80592b1d6a929aba9b4f0867e69bacea1b594df2fb9482643d4adeb409bbbb9"
+      "sha256": "185ee4dae635d7882f75a41290b95f9c445fc27e82f970602adf73e0c8fb28db"
     },
     "cs-garam-ep06-art-128-main": {
       "path": "assets/story/illustrations/garam/ep06-return/cs-garam-ep06-art-128-main.webp",
@@ -143316,7 +143321,7 @@
     },
     "cs-garam-ep06-art-138-main": {
       "path": "assets/story/illustrations/garam/ep06-return/cs-garam-ep06-art-138-main.webp",
-      "sha256": "13270104652a532a896d2ccfc1c592ee5a13f5ede94c799c378839d16e14bdc4"
+      "sha256": "1c1dd25aa2957cfa0619c12ce465ec406ff5fd70b2eff4f10a9bad0365f753b6"
     },
     "cs-garam-ep06-art-139-main": {
       "path": "assets/story/illustrations/garam/ep06-return/cs-garam-ep06-art-139-main.webp",
@@ -143408,7 +143413,7 @@
     },
     "cs-garam-ep06-art-168-main": {
       "path": "assets/story/illustrations/garam/ep06-return/cs-garam-ep06-art-168-main.webp",
-      "sha256": "f4391884a7dca5d8fede2a315003f8dc6d9b33762fcba694d3a7469abba59adc"
+      "sha256": "b75774e050cbd07f8a413b175a6824cab9605f2877d3d760058245e0881bbb3d"
     },
     "cs-garam-ep06-art-169-main": {
       "path": "assets/story/illustrations/garam/ep06-return/cs-garam-ep06-art-169-main.webp",
@@ -143968,7 +143973,7 @@
     },
     "cs-garam-ep06-art-328-main": {
       "path": "assets/story/illustrations/garam/ep06-return/cs-garam-ep06-art-328-main.webp",
-      "sha256": "cf3ab6b1764eb468002968694c542b2eb4f8401b04febc73b22dcd33f427fa9d"
+      "sha256": "4548c58d097ac8d6fe62acf8cc7c72304f0368bfb7cc5ec0337b39d168cc236f"
     },
     "cs-garam-ep06-art-329-main": {
       "path": "assets/story/illustrations/garam/ep06-return/cs-garam-ep06-art-329-main.webp",
@@ -144032,7 +144037,7 @@
     },
     "cs-garam-ep06-art-345-main": {
       "path": "assets/story/illustrations/garam/ep06-return/cs-garam-ep06-art-345-main.webp",
-      "sha256": "9a73179d99a2ed601a8720bc039ada1db9547a1c45398f7ee64b717425ef7eef"
+      "sha256": "b3921f504284482d6d22d4122993b7e1684a7d495a8d6fdbd70eb15ee59fc248"
     },
     "cs-garam-ep06-art-346-main": {
       "path": "assets/story/illustrations/garam/ep06-return/cs-garam-ep06-art-346-main.webp",
@@ -144385,6 +144390,10 @@
     "cs-garam-ep00-art-094-main": {
       "path": "assets/story/illustrations/garam/ep00-prologue/cs-garam-ep00-art-094-main.webp",
       "sha256": "cf022ee6b798f072c16b32be66216aac3f29c96243e6927a494b0b67c66a66c7"
+    },
+    "cs-garam-ep04-art-683-main": {
+      "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-683-main.webp",
+      "sha256": "62dc5569e7601b33a81b575efa38708ee6c691a5c03112e201b6afe72a04b088"
     }
   }
 }

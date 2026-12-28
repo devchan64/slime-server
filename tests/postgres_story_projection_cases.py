@@ -198,9 +198,57 @@ class StoryProjectionTests(TestCase):
         self.assertEqual(board["blocked"], [dict(column=1, row=0)])
         self.assertEqual(board["objects"][0]["position"], board["blocked"][0])
 
+    def test_musketeer_slots_and_combat_stats(self):
+        document, graphs = release()
+        # 위치는 상대 목록의 0 기준 인덱스이며 수치는 외형 교체 전 값이다.
+        expected = {
+            ("CS-GARAM-SC0138", "upper", 1): (42, 16, 8, [1, 4]),
+            ("CS-GARAM-SC0138", "lower", 1): (42, 16, 8, [1, 4]),
+            ("CS-GARAM-SC0179", "farGuard", 0): (85, 18, 9, [2, 4]),
+            ("CS-GARAM-SC0271", "watch", 2): (34, 16, 9, [1, 4]),
+            ("CS-GARAM-SC0281", "guard", 2): (35, 16, 9, [1, 4]),
+            ("CS-GARAM-SC0289", "guard", 2): (35, 16, 9, [1, 4]),
+            ("CS-GARAM-SC0292", "guard", 2): (35, 16, 9, [1, 4]),
+            ("CS-GARAM-SC0294", "guard", 2): (35, 16, 9, [1, 4]),
+            ("CS-GARAM-SC0299", "fight", 2): (35, 16, 9, [1, 4]),
+            ("CS-GARAM-SC0328", "guard", 2): (36, 17, 9, [1, 4]),
+            ("CS-GARAM-SC0348", "guard", 2): (37, 17, 9, [1, 4]),
+            ("CS-GARAM-SC0352", "guard", 2): (37, 17, 9, [1, 4]),
+            ("CS-GARAM-SC0396", "front", 2): (39, 18, 10, [1, 4]),
+            ("CS-GARAM-SC0396", "last", 2): (39, 18, 10, [1, 4]),
+            ("CS-GARAM-SC0397", "guard", 1): (56, 20, 10, [1, 4]),
+            ("CS-GARAM-SC0399", "guard", 2): (39, 18, 10, [1, 4]),
+        }
+        actual = {}
+        for scene, graph in graphs.items():
+            for step in graph.steps.values():
+                if step["op"] != "battle":
+                    continue
+                encounter = step["encounter"]
+                encounters = document["scenes"][scene]["bindings"]["encounters"]
+                for index, enemy in enumerate(encounters[encounter].get("opponents", [])):
+                    if enemy["battleActor"] == "musketeer":
+                        stats = enemy["combatStats"]
+                        actual[scene, encounter, index] = (
+                            stats["hp"], stats["attack"], stats["defense"], enemy["attackRange"]
+                        )
+        self.assertEqual(actual, expected)
+
     def test_all_encounter_appearances(self):
         document, graphs = release()
         scenes, sheets = set(), set()
+        # 전용 외형과 함께 등장하는 일반 적의 순서도 유지해야 한다.
+        expected_actors = {
+            ("CS-GARAM-SC0036", "slope-throwers"): ["pursuer", "pursuer"],
+            ("CS-GARAM-SC0404", "last"): ["guard", "guard", "guard"],
+            ("CS-GARAM-SC0147", "command"): ["guard", "dren-enemy"],
+            ("CS-GARAM-SC0234", "wide"): ["heavy-escort", "barden-enemy"],
+            ("CS-GARAM-SC0234", "side"): ["heavy-escort", "barden-enemy"],
+            ("CS-GARAM-SC0335", "fight"): ["pursuer", "pursuer"],
+            ("CS-GARAM-SC0341", "fight"): ["sabel-enemy"],
+            ("CS-GARAM-SC0399", "battle"): ["guard", "orsen-enemy"],
+        }
+        checked_actors = set()
         board = dict(id="sample", columns=5, rows=4, elevations=[[0]*5 for _ in range(4)],
                      blocked=[], allySpawns=[dict(column=0,row=i) for i in range(4)],
                      enemySpawns=[dict(column=4,row=i) for i in range(4)])
@@ -210,9 +258,14 @@ class StoryProjectionTests(TestCase):
                     continue
                 scenes.add(scene)
                 encounter = document["scenes"][scene]["bindings"]["encounters"][step["encounter"]]
-                if scene == "CS-GARAM-SC0341" and step["encounter"] == "fight":
-                    # 사벨의 단독 전투에 공용 경비병 시트가 다시 연결되지 않도록 확인한다.
-                    self.assertEqual([enemy["battleActor"] for enemy in encounter["opponents"]], ["sabel-enemy"])
+                key = (scene, step["encounter"])
+                if key == ("CS-GARAM-SC0335", "fight"):
+                    self.assertEqual(step["objective"], "공급 구획의 경비조를 제압한다")
+                    self.assertEqual(encounter["label"], step["objective"])
+                    self.assertEqual([unit["ko"] for unit in encounter["opponents"]], ["경비조 선봉", "경비조 후위"])
+                if key in expected_actors:
+                    self.assertEqual([enemy["battleActor"] for enemy in encounter["opponents"]], expected_actors[key])
+                    checked_actors.add(key)
                 db = Mock()
                 player = dict(id="hero", channel="sample", data=dict(hp=10, attributes=dict(body=10)))
                 with patch("app.postgres_game_story.arena", return_value=board):
@@ -259,7 +312,9 @@ class StoryProjectionTests(TestCase):
                                              ("beast" if sheet == "beast" else "human", "medium", sheet))
                     self.assertEqual(saved, before)
         self.assertEqual(len(scenes), 156)
-        self.assertEqual(sheets, {"guard", "pursuer", "captain", "serk", "beast", "sabel-enemy"})
+        self.assertEqual(checked_actors, set(expected_actors))
+        self.assertEqual(sheets, {"guard", "pursuer", "captain", "serk", "beast", "musketeer",
+                                  "barden-enemy", "dren-enemy", "heavy-escort", "orsen-enemy", "sabel-enemy"})
 
     def test_companion_actions_and_old_save(self):
         from app.postgres_game_combat import automatic_turn
