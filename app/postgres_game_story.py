@@ -1,9 +1,10 @@
 """가람편 발행본의 현재 단계와 서버가 승인한 사건만 저장한다."""
-from app import story_codes as codes, story_companions, trace_story
+from app import arrival_payment, story_codes as codes, story_companions, trace_story
 from app.story_playback import (
     release as release,
     current as current,
     CHOICES,
+    REVIEW_FIELD_FACTS,
     scene_facts,
     start_scene,
 )
@@ -342,6 +343,8 @@ def view(data, fields=None, *, db=None):
         health = player_health(data)
         if health.current_hundredths < health.maximum_hp * HEALTH_POINT_FRACTION_SCALE:
             result[OBJECTIVE] = f'{result[OBJECTIVE]} 출발 전 결계탑 보호 지점에서 휴식해 HP를 모두 회복하세요.'
+    if amount := arrival_payment.active_amount(data, scene, step, bindings):
+        result.update(arrivalReward=dict(moneyP=amount, alreadyClaimed=False))
     if op == story_journey.COMPLETE:
         if reward := story_journey.pending(data, scene):
             result[story_journey.PREVIEW] = reward
@@ -368,7 +371,7 @@ def view(data, fields=None, *, db=None):
             result[OBJECTIVE] = growth_objective(data, result[OBJECTIVE], recommended_body)
         elif scene in CROSSING_SCENES:
             result[OBJECTIVE] = crossing_objective(data, result[OBJECTIVE])
-        result["companions"] = story_companions.party_summary(scene)
+        result["companions"] = story_companions.party_summary(scene, state.step_id)
         result["action"] = "BATTLE"
         if story_companions.RECOMMENDED_POWER in encounter:
             result[story_companions.RECOMMENDED_POWER] = encounter[story_companions.RECOMMENDED_POWER]
@@ -399,9 +402,11 @@ def advance(data, event, value=None, *, now=None):
     scene, graph, state, bindings = current(data, snapshot)
     saved = data.get("garamPlayback", {})
     step = graph.steps[state.step_id]
+    review = data.get(story_journey.REVIEW) or {}
+    review_fields = review.get(REVIEW_FIELD_FACTS, {}).get(scene)
     state = advance_story_playback(
         graph, state, request_id=state.current_request_id, event=event, value=value,
-        facts=scene_facts(saved, bindings),
+        facts=scene_facts(saved, bindings, review_fields=review_fields),
     )
     if state.completed and step["op"] == story_journey.COMPLETE and now is not None:
         story_journey.grant_completion(data, scene, now)
@@ -419,8 +424,10 @@ def advance(data, event, value=None, *, now=None):
     if state.completed and scene not in saved.setdefault("completedScenes", []):
         saved["completedScenes"].append(scene)
     if state.completed and step.get("nextScene"):
+        # 다음 장면 첫 단계가 자동 분기이면 완료 입력에서 한 번만 검수 조건을 적용한다.
         scene = step["nextScene"]
-        _, _, state, _ = start_scene(snapshot, saved, scene)
+        entry_fields = review.pop(REVIEW_FIELD_FACTS, {}).get(scene)
+        _, _, state, _ = start_scene(snapshot, saved, scene, review_fields=entry_fields)
     if state.completed or step.get("nextScene") or not story_depot.stage_at(scene, step["id"], graph.steps):
         saved.pop(story_depot.MAZE, None)
     saved.update(sceneId=scene, checkpoint=state.save_story_checkpoint(), findings={})
@@ -498,6 +505,7 @@ def begin_battle(db, player, field, scene, state, encounter, now, fields):
         "units": units,
         "battlefield": board,
         "storySceneId": scene,
+        story_companions.STORY_STEP_ID: state.step_id,
         "storyRequest": state.current_request_id,
         "startedAt": now,
         **battle_action_costs(battle_catalog),
@@ -516,6 +524,23 @@ def begin_battle(db, player, field, scene, state, encounter, now, fields):
     return {"battleId": bid}
 
 
+FINAL_GUILD_SCENE = "CS-GARAM-SC0375"
+FINAL_GUILD_STEP = "guild"
+OPTIONAL_EXPEDITION_LIMIT = 1
+BORROWED_IDS = "borrowedPartyLoanIds"
+
+
+def require_expedition_capacity(db, player, now, fields):
+    """출발 전 실제 출전 가능한 대여원만 센다. 계약이나 선택 명단은 바꾸지 않는다."""
+    if len(player["data"].get(BORROWED_IDS, [])) <= OPTIONAL_EXPEDITION_LIMIT:
+        return
+    from app.loan_formation import project_formation
+
+    selected, _ = project_formation(db, player, now, fields)
+    require(len(selected) <= OPTIONAL_EXPEDITION_LIMIT, rule_codes.PARTY_FORMATION_INVALID,
+            "라온과 미레가 동행합니다. 현재 파티 편성에서 출전 가능한 대여원을 한 명 이하로 조정하세요.")
+
+
 def act(db, player, field, body, now, fields=None):
     data = player["data"]
     if trace_story.owns_story(data):
@@ -523,6 +548,9 @@ def act(db, player, field, body, now, fields=None):
     require(story_regions.current_story(data) != story_regions.TRACE,
             rule_codes.STORY_LOCKED, "트레이스 지역에서 가람편을 진행할 수 없습니다.")
     require(data.get("achievementSeasonId") == story_confirmations.INITIAL_SEASON, rule_codes.STORY_LOCKED, "가람편 캐릭터가 필요합니다.")
+    if body.action == arrival_payment.RETRY:
+        arrival_payment.settle(db, player, now)
+        return {}
     projected = view(data)
     require(
         projected.get("requestId") and projected["status"] != codes.COMPLETED,
@@ -579,7 +607,18 @@ def act(db, player, field, body, now, fields=None):
             codes.WAIT_INPUT: codes.EVENT_CONTINUE,
             codes.WAIT_ANIMATION: codes.EVENT_SHOWN,
         }.get(projected["status"], APPROVED)
+        from app import story_grain
+        if not story_grain.confirm_transport(data, scene, state.step_id, fields, now):
+            return {}
+        if scene == FINAL_GUILD_SCENE and state.step_id == FINAL_GUILD_STEP:
+            require_expedition_capacity(db, player, now, fields)
+        amount = arrival_payment.active_amount(data, scene, step, bindings)
+        if amount:
+            require(region and body.stepRequestId == projected["requestId"], rule_codes.STALE_STATE,
+                    "도착 목표와 위치를 확인하세요.")
         advance(data, event, now=now)
+        if amount:
+            arrival_payment.settle(db, player, now, amount)
         story_first_hunt.begin(data, scene, state.step_id)
     return {}
 

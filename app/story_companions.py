@@ -25,6 +25,15 @@ ATTACKER = "attacker"
 GUARD_ONLY = "guardOnly"
 COMBATANT = "combatant"
 ESCORT = "escort_tactics"
+STORY_STEP_ID = "storyStepId"
+# 이탈한 동료도 지원 슬롯을 점유한다. 전투에 직접 참가하는 명단에서만 제외한다.
+RESERVED_COMPANIONS = {
+    ("CS-GARAM-SC0246", "side"): frozenset({MIRE}),
+    ("CS-GARAM-SC0281", "guard"): frozenset({RAON}),
+    ("CS-GARAM-SC0282", "guard"): frozenset({RAON}),
+    ("CS-GARAM-SC0328", "guard"): frozenset({RAON}),
+    ("CS-GARAM-SC0341", "fight"): frozenset({RAON}),
+}
 MAX_ALLIES = 4
 MAX_AP = 6
 OPENING_APPROACH_AP = 2
@@ -68,9 +77,15 @@ def encounter_party(scene):
     return []
 
 
-def party_summary(scene):
+def active_companions(scene, step_id):
+    """전투 안내와 신규 배치에서 같은 명단을 사용한다. 구저장은 기존 편성을 지킨다."""
+    reserved = RESERVED_COMPANIONS.get((scene, step_id), ())
+    return [key for key in encounter_party(scene) if key not in reserved]
+
+
+def party_summary(scene, step_id=None):
     return [dict(id=key, nameTranslations=dict(ko=PROFILES[key][0], en=PROFILES[key][1]),
-                 role=PROFILES[key][2]) for key in encounter_party(scene)]
+                 role=PROFILES[key][2]) for key in active_companions(scene, step_id)]
 
 
 def growth_level(story_power):
@@ -147,7 +162,7 @@ def restore_party(battle, *, creating=False, story_power=0):
         unit.update(owner=None, automaticPlay=True)
     board = battle["battlefield"]
     level = growth_level(story_power) if creating else 0
-    for key in encounter_party(scene):
+    for key in active_companions(scene, battle.get(STORY_STEP_ID)):
         if key in present:
             continue
         role = PROFILES[key][2]

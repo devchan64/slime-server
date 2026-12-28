@@ -382,8 +382,12 @@ def player_view(player):
     prepare(data)
     season = data["achievementSeasonId"]
     progress = display = None
+    from app import trace_story
     spec = policy()[0]["seasons"].get(season)
-    if spec and not data.get("openWorldOnly") and "developerStoryCheckpoint" not in data:
+    if trace_story.owns_story(data) and trace_story.REVIEW not in data:
+        progress = trace_story.achievement_progress(data)
+        display = dict(number=trace_story.STORY_NUMBER, names=dict(ko="트레이스", en="Trace"))
+    elif spec and not data.get("openWorldOnly") and "developerStoryCheckpoint" not in data:
         total = spec["sceneCount"]
         playback = data.get("garamPlayback", {})
         completed = set(playback.get("completedScenes", []))

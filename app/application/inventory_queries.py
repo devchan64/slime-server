@@ -97,16 +97,47 @@ def equipment(db, token, after, includeRefining):
     }
 
 
-def equipment_history(db, instance_id, token):
+HISTORY_PAGE_SIZE = 50
+HISTORY_VERSION = "stateVersion"
+HISTORY_KIND = "eventKind"
+HISTORY_TIME = "createdAt"
+HISTORY_FIELDS = ("stateVersion", "currentDurability", "maxDurability", "equippedSlot", "reserved")
+BEFORE_STATE = "before_state"
+AFTER_STATE = "after_state"
+SOURCE_ID = "source_id"
+
+
+def history_snapshot(snapshot, owner):
+    """최초 획득 전 상태는 비어 있다. 보유자 본인의 내구도와 장착 필드만 내보낸다."""
+    if not snapshot:
+        return None
+    return dict(ownerPlayerId=owner, **{key: snapshot[key] for key in HISTORY_FIELDS})
+
+
+def equipment_history(db, instance_id, token, before=None):
+    """기존 events를 유지하고 현재 클라이언트가 읽는 상세 이력을 같은 페이지에서 제공한다."""
     _, player, _ = lock_roster(db, token)
-    item = owned(db, player["id"], instance_id)
+    owner = player[PLAYER_ID]
+    item = owned(db, owner, instance_id)
     rows = db.execute(
-        """SELECT event_kind AS "eventKind",state_version AS "stateVersion",created_at AS "createdAt"
+        """SELECT id,source_id,before_state,after_state,event_kind AS "eventKind",
+                  state_version AS "stateVersion",created_at AS "createdAt"
         FROM game.equipment_history WHERE owner_player_id=%s AND instance_id=%s
-        ORDER BY state_version DESC LIMIT 50""",
-        (player["id"], item["id"]),
+        AND (%s::bigint IS NULL OR state_version < %s)
+        ORDER BY state_version DESC LIMIT %s""",
+        (owner, item[ROW_ID], before, before, HISTORY_PAGE_SIZE + 1),
     ).fetchall()
-    return {"instanceId": item["id"], "events": rows}
+    page = rows[:HISTORY_PAGE_SIZE]
+    cursor = page[-1][HISTORY_VERSION] if len(rows) > HISTORY_PAGE_SIZE else None
+    events = [dict(eventKind=row[HISTORY_KIND], stateVersion=row[HISTORY_VERSION],
+                   createdAt=row[HISTORY_TIME]) for row in page]
+    items = [
+        dict(recordId=row[ROW_ID], sourceId=row[SOURCE_ID], kind=row[HISTORY_KIND],
+             createdAt=row[HISTORY_TIME], before=history_snapshot(row[BEFORE_STATE], owner),
+             after=history_snapshot(row[AFTER_STATE], owner))
+        for row in page
+    ]
+    return dict(instanceId=item[ROW_ID], events=events, items=items, nextBefore=cursor)
 
 
 def refining_result(db, rid, token):

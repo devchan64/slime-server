@@ -68,9 +68,9 @@ def equipment(token: Token, after: UUID | None = None, includeRefining: bool = F
 
 
 @router.get("/equipment/{instance_id}/history")
-def equipment_history(instance_id: UUID, token: Token):
+def equipment_history(instance_id: UUID, token: Token, before: int | None = Query(None, ge=1, le=2**53-1)):
     with connect() as db:
-        return inventory_queries.equipment_history(db, instance_id, token)
+        return inventory_queries.equipment_history(db, instance_id, token, before)
 
 
 @router.post("/equipment/loadout")

@@ -17,14 +17,34 @@ FROM dev_story.scenes
 CROSS JOIN LATERAL jsonb_array_elements(body->'script'->'steps') AS step
 WHERE management_id=%s AND scene_id=%s AND language=%s AND step->>'id'=%s
 """
+READ_PREVIEWS = """
+SELECT scene_id, body->'script'->>'title' AS title,
+       step->>'id' AS step_id, step->>'op' AS op,
+       step->>'text' AS text, step->>'objective' AS objective
+FROM dev_story.scenes
+CROSS JOIN LATERAL jsonb_array_elements(body->'script'->'steps') AS step
+WHERE management_id=%s AND language=%s AND scene_id<>%s
+"""
+
+
+def _copy_enabled(db):
+    if db is None or os.getenv("APP_ENV") not in LOCAL_STAGES:
+        return False
+    info = db.info
+    return (info.host, info.port, info.dbname, info.user) == GAME_ENDPOINT and ENABLED.is_file()
+
+
+def preview_copies(db):
+    """검수 메뉴는 한 번의 조회로 게임과 동일한 장면·단계·명령에 해당하는 문구만 찾는다."""
+    if not _copy_enabled(db):
+        return {}
+    rows = db.execute(READ_PREVIEWS, (REGISTERED, LANGUAGE, OPENING)).fetchall()
+    return {(row["scene_id"], row["step_id"], row["op"]): row for row in rows}
 
 
 def current_copy(db, scene, step_id, op):
     """개발 환경에서 동일한 화면과 명령만 매칭한다. 다른 실행 환경은 DB를 조회하지 않는다."""
-    if db is None or scene == OPENING or os.getenv("APP_ENV") not in LOCAL_STAGES:
-        return None
-    info = db.info
-    if (info.host, info.port, info.dbname, info.user) != GAME_ENDPOINT or not ENABLED.is_file():
+    if scene == OPENING or not _copy_enabled(db):
         return None
     row = db.execute(READ_STEP, (step_id, REGISTERED, scene, LANGUAGE, step_id)).fetchone()
     if row and row["step"]["op"] == op:

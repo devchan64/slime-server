@@ -345,15 +345,15 @@
             "step-02": "cart-loading",
             "step-03": "cart-loading",
             "step-04": "crossed-rope",
-            "step-04-HOLD_CARGO-1": "cart-loading",
-            "step-04-HOLD_CARGO-2": "cart-loading",
+            "step-04-HOLD_CARGO-1": "crossed-rope",
+            "step-04-HOLD_CARGO-2": "crossed-rope",
             "step-04-HOLD_CARGO-3": "cart-secured",
-            "step-04-RETIE_ROPE-1": "cart-loading",
-            "step-04-RETIE_ROPE-2": "cart-loading",
+            "step-04-RETIE_ROPE-1": "crossed-rope",
+            "step-04-RETIE_ROPE-2": "crossed-rope",
             "step-04-RETIE_ROPE-3": "cart-secured",
             "step-05": "doyun-smile",
-            "step-06": "cart-secured",
-            "step-07": "cart-secured",
+            "step-06": "doyun-smile",
+            "step-07": "doyun-smile",
             "step-08": "cart-secured",
             "step-09": "cart-secured",
             "step-10": "cart-secured",
@@ -3637,9 +3637,7 @@
             "step-02": "doyun-compass",
             "step-03": "doyun-compass",
             "step-04": "prisoner-call",
-            "step-05": "prisoner-call",
-            "step-06": "prisoner-call",
-            "step-07": "prisoner-call"
+            "step-05": "prisoner-call"
           }
         },
         "regions": {
@@ -4076,8 +4074,8 @@
           {
             "id": "step-09",
             "op": "say",
-            "actor": "리네",
-            "text": "이건 여기 맡겨 주세요. 이 무늬를 쓰는 운송대가 어디인지 알아볼게요.",
+            "actor": "지문",
+            "text": "그날 밤, 계단에서 발소리가 날 때마다 가람은 속으로 그 말을 처음부터 다시 했다.",
             "next": "end"
           },
           {
@@ -4143,9 +4141,7 @@
             "step-08": "evening-testimony",
             "step-01": "evening-testimony",
             "step-02": "evening-testimony",
-            "step-03": "evening-testimony",
-            "approach": "evening-testimony",
-            "step-09": "guild-reed-wrapper"
+            "step-03": "evening-testimony"
           }
         },
         "narration": {
@@ -4164,13 +4160,13 @@
             },
             {
               "op": "say",
-              "picture": "evening-testimony",
+              "picture": "guild-water-cup",
               "actor": "주인공",
               "text": "카일 선배 이름부터…… 써 주세요."
             },
             {
               "op": "say",
-              "picture": "evening-testimony",
+              "picture": "guild-water-cup",
               "actor": "리네",
               "text": "카일 씨요?"
             },
@@ -4182,7 +4178,7 @@
             },
             {
               "op": "say",
-              "picture": "evening-testimony",
+              "picture": "guild-first-line",
               "actor": "리네",
               "text": "첫 줄에 적어 뒀어요. 다음 얘기는 천천히 하셔도 돼요."
             },
@@ -4294,20 +4290,72 @@
           "step-09": [
             {
               "op": "say",
-              "picture": "evening-testimony",
+              "text": "리네 씨, 이것도 한번 봐 주세요.",
               "actor": "유나",
-              "text": "리네 씨, 이것도 한번 봐 주세요."
+              "picture": "evening-testimony"
             },
             {
               "op": "say",
-              "actor": "지문",
               "text": "유나가 아침에 주머니에 넣어 둔 포장지를 펼쳤다. 갈대 사이로 작은 나룻배가 그려져 있었다.",
+              "actor": "지문",
               "picture": "guild-reed-wrapper"
             },
             {
               "op": "say",
+              "text": "아침에 옆 운송대 짐에서도 이 무늬를 봤어요. 그분들도 같은 길로 가셨다면 수레를 보셨을지도 몰라요.",
               "actor": "유나",
-              "text": "아침에 옆 운송대 짐에서도 이 무늬를 봤어요. 그분들도 같은 길로 가셨다면 수레를 보셨을지도 몰라요."
+              "picture": "guild-reed-wrapper"
+            },
+            {
+              "op": "say",
+              "text": "이건 여기 맡겨 주세요. 이 무늬를 쓰는 운송대가 어디인지 알아볼게요.",
+              "actor": "리네",
+              "picture": "guild-reed-wrapper"
+            },
+            {
+              "op": "say",
+              "text": "수색대가 나갈 때 가람은 문을 잡아 주었다. 마지막 사람이 계단을 다 내려간 뒤에도 한참을 그러고 서 있었다.",
+              "actor": "지문"
+            },
+            {
+              "op": "say",
+              "text": "가람 씨, 뭐라고 하셨어요?",
+              "actor": "유나"
+            },
+            {
+              "op": "say",
+              "text": "……나 소리 내서 말했어?",
+              "actor": "주인공"
+            },
+            {
+              "op": "say",
+              "text": "‘선배’까지만 들렸어요.",
+              "actor": "유나"
+            },
+            {
+              "op": "say",
+              "text": "가람이 문을 살며시 닫았다. 유나가 그 옆에 나란히 섰다.",
+              "actor": "지문"
+            },
+            {
+              "op": "say",
+              "text": "선배 오시면 이 얘기부터 하려고.",
+              "actor": "주인공"
+            },
+            {
+              "op": "say",
+              "text": "가람은 문 쪽을 보고 다시 해 봤다.",
+              "actor": "지문"
+            },
+            {
+              "op": "say",
+              "text": "선배, 맨 뒤에 한 분 더 계셨어요.",
+              "actor": "주인공"
+            },
+            {
+              "op": "say",
+              "text": "저, 그분도 모시고 왔어요.",
+              "actor": "주인공"
             }
           ]
         },
@@ -7083,8 +7131,8 @@
           {
             "id": "step-05-REST_IN_TOWN-1",
             "op": "say",
-            "actor": "미레",
-            "text": "인계는 끝났어요. 필요하면 쉬고, 준비되면 그 적재장에서 만나요.",
+            "actor": "이든",
+            "text": "조금만 더 앉아 계실래요? ……물 끓는 소리 들으니까 생각났어요. 그날도 저런 소리가 났어요. 짐을 다 싣고 나서야 화로에 불을 붙였거든요.",
             "next": "end"
           },
           {
@@ -14704,7 +14752,7 @@
             "id": "s19",
             "op": "say",
             "next": "end",
-            "text": "미레가 가람의 장갑을 꾹 눌렀다. 약속한 대로 가람은 걸음을 멈췄다. 돌아보니 미레가 한쪽 귀를 막은 채 씩 웃고 있었다. 라온의 손까지 포개지자 가람도 웃었다.",
+            "text": "미레가 가람의 손등을 꾹 눌렀다. 약속한 대로 가람은 걸음을 멈췄다. 돌아보니 미레가 한쪽 귀를 막은 채 씩 웃고 있었다. 바로 곁에서 라온이 고개를 끄덕였다. 가람도 따라 웃었다.",
             "actor": "지문"
           },
           {
@@ -35604,7 +35652,7 @@
         },
         "art-320": {
           "kind": "scene",
-          "alt": "접점으로 되돌아가는 가람이 자료를 담당에게 건넨다.",
+          "alt": "인수점으로 돌아온 미레가 끈으로 묶은 판을 담당자에게 건넨다.",
           "asset": "cs-garam-ep03-art-320-main"
         }
       }
@@ -39646,7 +39694,7 @@
         },
         "art-413": {
           "kind": "scene",
-          "alt": "가람이 낟알 하나를 손가락 사이에 든다.",
+          "alt": "열린 곡식 그릇 두 개 앞에서 가람이 왼손바닥 위의 낟알 하나를 오른손 검지로 짚는다.",
           "asset": "cs-garam-ep03-art-413-main"
         },
         "art-414": {
@@ -41246,7 +41294,7 @@
         },
         "art-451": {
           "kind": "scene",
-          "alt": "운송 담당이 반입선 바깥의 빈 통로에 발자국을 그린다.",
+          "alt": "가람과 보리가 빈 통로의 굽은 선 양쪽에 서로 반대 방향으로 발자국을 그린다.",
           "asset": "cs-garam-ep03-art-451-main"
         }
       }
@@ -89845,7 +89893,7 @@
         },
         "art-156": {
           "kind": "scene",
-          "alt": "미레가 양손으로 나누어 놓았던 작은 짐의 너비를 보여 준다.",
+          "alt": "이리스가 지도 위에서 두 손을 벌려 나누어 놓은 작은 짐의 폭을 보여 준다.",
           "asset": "cs-garam-ep05-art-156-main"
         },
         "art-157": {
@@ -113627,7 +113675,7 @@
           "road": {
             "mapId": "wind-hills",
             "column": 14,
-            "row": 20
+            "row": 21
           },
           "guide": {
             "mapId": "wind-hills",
@@ -118573,7 +118621,7 @@
           "times": {
             "label": "문서별 실제 수신 시각과 유효 범위를 대조한다",
             "action": "times",
-            "finding": "문서별 실제 수신 시각과 유효 범위를 대조한다 · 확인 완료"
+            "finding": "두 사람이 편지를 받은 날은 같았다. 한쪽은 이른 아침, 다른 쪽은 해 질 무렵이었다. 두 번째 편지가 도착했을 때는 이미 방문이 끝나 함께 의논할 수 없었다."
           }
         }
       },
@@ -120927,7 +120975,7 @@
           "go": {
             "mapId": "ash-edge",
             "column": 14,
-            "row": 15
+            "row": 17
           }
         },
         "inspections": {
@@ -130775,49 +130823,49 @@
             "id": "s12",
             "op": "say",
             "next": "s13",
-            "text": "인원 확인 담당이 가람에게 자리를 내주려고 몸을 일으켰다.",
+            "text": "인원 확인 담당이 바위를 가리켰다. 라온이 손바닥으로 제 옆자리를 쓸었다.",
             "actor": "지문"
           },
           {
             "id": "s13",
             "op": "say",
             "next": "s14",
-            "text": "조금만 옆으로 가 주세요.",
+            "text": "라온, 옆에 좀 앉아도 돼?",
             "actor": "주인공"
           },
           {
             "id": "s14",
             "op": "say",
             "next": "s15",
-            "text": "이만큼이면 되겠어요?",
-            "actor": "인원 확인 담당241"
+            "text": "그럼. 이만큼이면 돼?",
+            "actor": "라온"
           },
           {
             "id": "s15",
             "op": "say",
             "next": "s16",
-            "text": "예. 저 혼자 여기 앉아 있기는 싫어서요.",
+            "text": "응. 고마워.",
             "actor": "주인공"
           },
           {
             "id": "s16",
             "op": "say",
             "next": "s17",
-            "text": "한 사람이 겨우 걸터앉을 틈이 생겼다. 가람은 거기 앉고도 한참 양손으로 무릎을 짚고 있었다. 일어나라는 말이 들리면 곧장 일어설 수 있게.",
+            "text": "라온이 옆으로 조금 비켜 앉았다. 가람은 그 옆에 앉고도 한참 두 손으로 무릎을 짚고 있었다. 누가 부르면 곧장 일어설 수 있게.",
             "actor": "지문"
           },
           {
             "id": "s17",
             "op": "say",
             "next": "s18",
-            "text": "담당이 발끝으로 돌멩이 하나를 굴려 보냈다. 돌이 두어 번 튀다가 풀섶에 멎었다. 가람은 무릎에서 두 손을 떼고 풀밭을 짚었다.",
+            "text": "인원 확인 담당이 발끝으로 돌멩이 하나를 굴려 보냈다. 돌이 두어 번 튀다가 풀섶에 멎었다.",
             "actor": "지문"
           },
           {
             "id": "s18",
             "op": "say",
             "next": "end",
-            "text": "어깨가 옆 사람의 어깨에 닿았다. 그 사람이 비켜 앉지 않기에 가람은 조금 더 기댔다.",
+            "text": "가람은 무릎에서 두 손을 떼고 바위를 짚었다. 둘은 나란히 앉아 한동안 굽이진 길을 바라봤다.",
             "actor": "지문"
           },
           {
@@ -130930,7 +130978,7 @@
         },
         "art-384": {
           "kind": "scene",
-          "alt": "담당이 마지막 응답을 전하고 가람이 앉을 자리를 찾는다.",
+          "alt": "담당이 바위를 가리키고 라온이 옆자리를 쓸어 준다.",
           "asset": "cs-garam-ep06-art-384-main"
         },
         "art-385": {
@@ -130940,7 +130988,7 @@
         },
         "art-386": {
           "kind": "scene",
-          "alt": "두 사람의 어깨가 닿고 가람의 손이 무릎에서 내려온다.",
+          "alt": "가람이 두 손으로 바위를 짚고 라온과 나란히 앉아 굽이진 길을 바라본다.",
           "asset": "cs-garam-ep06-art-386-main"
         }
       }
@@ -134337,7 +134385,7 @@
     },
     "cs-garam-ep02-art-079-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-079-main.webp",
-      "sha256": "0c9e7a3a80f362f487c99c5f13475aa96cec313d988b30ee86a6fb47b1589877"
+      "sha256": "3ebcc4bb430edaa0b1eee15898b8e77925daefe827c65cccec1553db7bebaa80"
     },
     "cs-garam-ep02-art-080-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-080-main.webp",
@@ -134349,7 +134397,7 @@
     },
     "cs-garam-ep02-art-082-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-082-main.webp",
-      "sha256": "b21bbbdef9cb6d7ceaf85fbe805a3e2891d9f0b6af6db402a55f862b9c760d96"
+      "sha256": "65cdbf2f3ddd91cc9c6787f4991d92ce0651436d989ca3a4dbf8339f76f71c3c"
     },
     "cs-garam-ep01-art-030-main": {
       "path": "assets/story/illustrations/garam/ep01-footprints/cs-garam-ep01-art-030-main.webp",
@@ -134373,7 +134421,7 @@
     },
     "cs-garam-ep02-art-087-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-087-main.webp",
-      "sha256": "6326bd89d3943df61aa4ac1a9a3b7645c68b4b948b71fcf309d773d669fbb157"
+      "sha256": "5d3a304ce95a36649465b13429d514af12e9b82cc634013962931818d1d2a285"
     },
     "cs-garam-ep02-art-088-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-088-main.webp",
@@ -134405,7 +134453,7 @@
     },
     "cs-garam-ep02-art-096-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-096-main.webp",
-      "sha256": "1181d4c87f32fb10bf7c1732b4bc2608de6a1064b0659bf6611959084a78fd65"
+      "sha256": "586ae9a17bba8ba0c357413283d73b0aa74aef2eb8a5cc091ce0e3008ad7611c"
     },
     "cs-garam-ep02-art-097-main": {
       "path": "assets/story/illustrations/garam/ep02-revenge/cs-garam-ep02-art-097-main.webp",
@@ -138817,7 +138865,7 @@
     },
     "cs-garam-ep04-art-280-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-280-main.webp",
-      "sha256": "1782d44f492882be7c26d214168688d1627d94ca21217a5cca297dcfa6289236"
+      "sha256": "63244493c176821f419a21f1e11e03752450f468a610ab114a2af81a444bc531"
     },
     "cs-garam-ep04-art-281-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-281-main.webp",
@@ -142493,7 +142541,7 @@
     },
     "cs-garam-ep05-art-540-main": {
       "path": "assets/story/illustrations/garam/ep05-manifestation/cs-garam-ep05-art-540-main.webp",
-      "sha256": "94ab342a09b12dcea87624c2b2592a4a1936213da021c41587375d36125fad23"
+      "sha256": "88c5565d86418a920e7e2d09f71a712ab423abc95a57dc111f806bf73215c640"
     },
     "cs-garam-ep05-art-541-main": {
       "path": "assets/story/illustrations/garam/ep05-manifestation/cs-garam-ep05-art-541-main.webp",
@@ -142553,7 +142601,7 @@
     },
     "cs-garam-ep05-art-563-main": {
       "path": "assets/story/illustrations/garam/ep05-manifestation/cs-garam-ep05-art-563-main.webp",
-      "sha256": "0f2c0806c7928594a101054a708fdc656d96accef73cf908dbcc0e74a11cd157"
+      "sha256": "33f15db109f7800b14a03afb6e5f32bc6d32bf592fb198d466245440bcbce42b"
     },
     "cs-garam-ep05-art-564-main": {
       "path": "assets/story/illustrations/garam/ep05-manifestation/cs-garam-ep05-art-564-main.webp",
@@ -144193,7 +144241,7 @@
     },
     "cs-garam-ep06-art-386-main": {
       "path": "assets/story/illustrations/garam/ep06-return/cs-garam-ep06-art-386-main.webp",
-      "sha256": "99756291ab88b401fb8d69a91c822f7243ca3c8e10feacb78e9c951d3934d51b"
+      "sha256": "73cac465d6d34458e5bfc660e0a64ed93f066dbd0f18f6fbfc9f7d8863006013"
     },
     "cs-garam-ep07-art-001-main": {
       "path": "assets/story/illustrations/garam/ep07-epilogue/cs-garam-ep07-art-001-main.webp",

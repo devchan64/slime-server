@@ -9,22 +9,28 @@ release = LiveRelease()
 CHOICES = "choices"
 CHOICE_FACTS = "choiceFacts"
 FIELD_FACTS = "fieldFacts"
+REVIEW_FIELD_FACTS = "reviewFieldFacts"
 
 
-def scene_facts(saved, bindings):
-    """외부 조건은 발행본의 현장 설정과 서버가 기록한 해당 선택 ID에서만 읽는다."""
+def scene_facts(saved, bindings, *, review_fields=None):
+    """검수 재생의 서버 지정 현장 값만 덮어쓴다. 플레이어가 기록한 선택이 항상 우선한다."""
     facts = dict(bindings.get(FIELD_FACTS, {}))
+    if review_fields:
+        for name, value in review_fields.items():
+            if name in facts and type(value) is type(facts[name]):
+                facts[name] = value
     choices = saved.get(CHOICES, {})
     for name, key in bindings.get(CHOICE_FACTS, {}).items():
         facts[name] = choices[key]
     return facts
 
 
-def start_scene(snapshot, saved, scene):
+def start_scene(snapshot, saved, scene, *, review_fields=None):
     doc, graphs = snapshot
     graph = graphs[scene]
     bindings = doc["scenes"][scene].get("bindings", {})
-    state = start_story_playback(graph, scene, facts=scene_facts(saved, bindings))
+    facts = scene_facts(saved, bindings, review_fields=review_fields)
+    state = start_story_playback(graph, scene, facts=facts)
     return scene, graph, state, bindings
 
 

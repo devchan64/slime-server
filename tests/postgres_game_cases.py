@@ -2323,6 +2323,102 @@ class GameTests(TestCase):
         self.assertEqual(self.client.get(url).json()["contracts"],[])
         return results[0].json()
 
+    def test_garam_arrival_reward(self):
+        self.check_garam_arrival_reward(replay=False)
+
+    def test_garam_arrival_replay(self):
+        self.check_garam_arrival_reward(replay=True)
+
+    def check_garam_arrival_reward(self, *, replay):
+        """빈 시험 DB에서만 도착과 재시도, 같은 요청 재전송을 검사한다."""
+        from app.map_asset_source import MAP_ASSET_ROOT_DIRECTORY
+        from app.postgres_game_world import initialize, load_worlds
+        from app.postgres_game_story import release
+        from app.story_engine import start_story_playback
+        from psycopg.types.json import Jsonb
+
+        if not MAP_ASSET_ROOT_DIRECTORY.is_dir():
+            self.skipTest("필드 맵을 사용하는 도착 보상 검사")
+        fields = {}
+        worlds = load_worlds(fields)
+        self.client.app.state.fields = fields
+        self.enterContext(patch("app.runtime_fields.runtime_fields", return_value=fields))
+        scene = "CS-GARAM-SC0018"
+        state = start_story_playback(release()[1][scene], scene)
+        data = dict(
+            mode="FIELD", name="visitor", achievementSeasonId="initial", version=0, coins=12,
+            position=dict(column=20, row=16), lastMapId="reed-crossing", attributes=dict(body=7),
+            hp=40, fp=20, fpUpdatedAt=0, fpLoginDate=None,
+            garamPlayback=dict(sceneId=scene, checkpoint=state.save_story_checkpoint()),
+        )
+        if replay:
+            data["developerStoryCheckpoint"] = {}
+        with connect() as db:
+            self.assertEqual(db.info.dbname, "world_test")
+            initialize(db, worlds)
+            db.execute("INSERT INTO game.players(id,channel,data) VALUES (%s,'reed-crossing',%s)",
+                       (self.player, Jsonb(data)))
+
+        path = "/v1/game/story/prologue"
+
+        def submit(command):
+            response = self.client.post(path, json=command)
+            self.assertEqual(response.status_code, 200, response.text)
+            return response.json()["state"]["me"]
+
+        player = self.client.get("/v1/game/state").json()["me"]
+        step = player["storyPrologue"]
+        command = dict(expectedVersion=player["version"], requestId=str(uuid4()),
+                       action=step["action"], stepRequestId=step["requestId"])
+        if not replay:
+            self.assertEqual(step["arrivalReward"], dict(moneyP=1, alreadyClaimed=False))
+            stale = dict(command, requestId=str(uuid4()), stepRequestId=None)
+            self.assertEqual(self.client.post(path, json=stale).status_code, 409)
+        arrived = submit(command)
+        self.assertEqual(arrived["storyPrologue"]["stepId"], "step-02")
+        self.assertEqual(arrived["coins"], 12)
+        self.assertEqual(submit(command)["version"], arrived["version"])
+        if replay:
+            self.assertNotIn("arrivalReward", step)
+            self.assertFalse(arrived.get("storyPendingRewards"))
+            with connect() as db:
+                self.assertIsNone(db.execute("SELECT 1 FROM game.story_reward_payments WHERE player_id=%s",
+                                             (self.player,)).fetchone())
+            return
+
+        self.assertEqual(arrived["storyPrologue"]["lastArrivalReward"]["status"], "PENDING")
+        self.assertEqual(len(arrived["storyPendingRewards"]), 1)
+        self.login()
+        resumed = self.client.get("/v1/game/state").json()["me"]
+        self.assertEqual(resumed["storyPendingRewards"], arrived["storyPendingRewards"])
+        retry = dict(expectedVersion=resumed["version"], requestId=str(uuid4()), action="RETRY_STORY_REWARDS")
+        waiting = submit(retry)
+        self.assertEqual(waiting["storyPendingRewards"], arrived["storyPendingRewards"])
+        self.assertEqual(waiting["coins"], 12)
+        with connect() as db:
+            self.assertEqual(db.info.dbname, "world_test")
+            db.execute("""
+                INSERT INTO game.story_reward_issuance_approvals VALUES
+                    ('fixture-approval','merchant-guild-union','fixture',1,'test',1,NULL);
+                INSERT INTO game.story_reward_issuances VALUES ('fixture-issue','fixture-approval',1,2);
+                INSERT INTO game.story_reward_allocations VALUES
+                    ('fixture-allocation','adventurer-guild-story',1,'fixture-approval','fixture-issue','test',3);
+                UPDATE game.story_reward_budgets SET balance_p=1 WHERE budget_id='adventurer-guild-story'
+            """)
+        payment = dict(retry, expectedVersion=waiting["version"], requestId=str(uuid4()))
+        paid = submit(payment)
+        self.assertEqual(paid["coins"], 13)
+        self.assertFalse(paid.get("storyPendingRewards"))
+        self.assertEqual(paid["storyPrologue"]["lastArrivalReward"]["status"], "PAID")
+        self.assertEqual(submit(payment)["version"], paid["version"])
+        repeated = submit(dict(retry, expectedVersion=paid["version"], requestId=str(uuid4())))
+        self.assertEqual(repeated["coins"], 13)
+        with connect() as db:
+            budget = db.execute("SELECT balance_p FROM game.story_reward_budgets WHERE budget_id='adventurer-guild-story'")
+            self.assertEqual(budget.fetchone()["balance_p"], 0)
+            payments = db.execute("SELECT status FROM game.story_reward_payments WHERE player_id=%s", (self.player,))
+            self.assertEqual(payments.fetchall(), [{"status": "PAID"}])
+
     def test_workshop_loadout(self):
         self.check_workshop_loadout()
 
@@ -2357,7 +2453,18 @@ class GameTests(TestCase):
         with connect() as db:
             db.execute("UPDATE game.equipment_instances SET current_durability=50 WHERE id=%s",(iid,))
         self.make_item(dict(kind="repair",targetId=iid),"equipment_repair_contracts",expectedInstanceVersion=3)
-        history = self.client.get(self.gear+"/"+iid+"/history").json()["events"]
+        history_path = self.gear+"/"+iid+"/history"
+        page = self.client.get(history_path).json()
+        history = page["events"]
+        self.assertIsNone(page["nextBefore"])
+        self.assertEqual([row["kind"] for row in page["items"]], [row["eventKind"] for row in history])
+        self.assertIsNone(page["items"][-1]["before"])
+        self.assertEqual(page["items"][0]["after"]["currentDurability"], 59)
+        self.assertEqual(self.client.get(history_path+"?before=0").status_code, 422)
+        with patch("app.application.inventory_queries.HISTORY_PAGE_SIZE", 2):
+            first = self.client.get(history_path).json()
+            second = self.client.get(history_path, params={"before": first["nextBefore"]}).json()
+            self.assertEqual(first["items"] + second["items"], page["items"][:4])
         self.assertEqual([e["eventKind"] for e in history],
                          ["REPAIRED","REPAIR_RESERVED","UNEQUIPPED","EQUIPPED","ACQUIRED"])
         self.assertEqual(self.client.get(self.gear).json()["items"][0]["currentDurability"],59)
@@ -2824,6 +2931,28 @@ class GameTests(TestCase):
                 self.assertEqual(step["action"], "traceEvent:" + action)
                 me = command(path, me["version"], action=step["action"], stepRequestId=step["requestId"])
             self.assertEqual(me["storyPrologue"]["sceneId"], "07.08")
+
+            # 각 결말 직전의 저장을 읽어 실제 명령, 재로그인, 중복 완료를 대조한다.
+            from psycopg.types.json import Jsonb
+            for branch, ending, location in (("44.01","56.12","upper-valley"),
+                                             ("45.01","57.12","reed-knee"),
+                                             ("46.01","58.12","white-ledge")):
+                checkpoint = dict(scene=ending, choices=["07.01", "25.01", "35.01", branch])
+                with connect() as db:
+                    db.execute("UPDATE game.players SET channel=%s,data=data || %s WHERE id=%s",
+                               (location, Jsonb(dict(lastMapId=location, traceProgress=checkpoint)), pid))
+                me = self.client.get("/v1/game/state").json()["me"]
+                last = dict(action="CONTINUE", stepRequestId=me["storyPrologue"]["requestId"])
+                me = command(path, me["version"], **last)
+                self.login()
+                step = self.client.get("/v1/game/state").json()["me"]["storyPrologue"]
+                self.assertEqual(step["status"], "COMPLETED")
+                self.assertEqual(step["sceneId"], ending)
+                self.assertEqual(step["traceJourney"]["completed"], 600)
+                self.assertNotIn("requestId", step)
+                self.assertEqual(self.client.post(path, json=dict(last, requestId=str(uuid4()),
+                                 expectedVersion=me["version"])).status_code, 409)
+
 
     def test_trace_first_entry_equipment(self):
         from app.postgres_game_world import initialize, load_worlds

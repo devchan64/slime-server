@@ -4,6 +4,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from app import rule_codes, story_codes
+from app.story_journey import REVIEW
 from app.domain import story_regions
 from app.rule_errors import require
 
@@ -61,6 +62,74 @@ PRIOR_STAGE = {CAPTURE: SETUP, HANDOVER: CAPTURE}
 STAGE_TEXT = {SETUP: "덫 설치 완료", CAPTURE: "슬라임 생포 · 인계 대기", HANDOVER: "슬라임 인계 완료"}
 
 
+RELEASE_ANIMAL = "release"
+ENDING = "ending"
+FINISHED_AT = "finishedAt"
+CHECK = "check"
+QUESTION = "question"
+ANSWERS = "answers"
+CORRECT = "correct"
+ANSWER_PREFIX = "traceAnswer:"
+FIRST_COUNT = 3
+FIRST_TRADE = {"07.07"}
+STORY_TITLE = "슬라임이 사라진 봄"
+STORY_NUMBER = 2
+PRIOR_STAGE[RELEASE_ANIMAL] = CAPTURE
+STAGE_TEXT[RELEASE_ANIMAL] = "슬라임 방사 완료"
+
+
+@lru_cache(maxsize=64)
+def route(choices):
+    """미선택 구간은 분량이 같은 첫 경로로 계산하고 실제로 지나온 장면만 기록에 쓴다."""
+    scenes = release()
+    key = START
+    path = []
+    while key in scenes and len(path) < len(scenes):
+        path.append(key)
+        scene = scenes[key]
+        if OPTIONS in scene:
+            targets = scene[OPTIONS]
+            key = next((target for target in targets if target in choices), next(iter(targets)))
+        elif ROUTES in scene:
+            routes = scene[ROUTES]
+            key = next((target for origin, target in routes.items() if origin in path), None)
+        else:
+            key = scene.get(NEXT)
+    return tuple(path)
+
+
+def journey(progress):
+    """기존 저장본도 장면과 선택 기록으로 복원한다. 인계와 방사는 포획으로 중복 계산하지 않는다."""
+    choices = tuple(progress.get(CHOICES, []))
+    path = route(choices)
+    key = progress.get(SCENE, START)
+    done = key is None and path and path[-1] == progress.get(ENDING)
+    count = len(path) if done else path.index(key) if key in path else 0
+    scenes = release()
+    catches = sum(scenes[k].get(FIELD_EVENT, {}).get(KIND) == CAPTURE for k in path[:count])
+    return dict(completed=count, total=len(path), captures=catches, endingReached=bool(done),
+                choices=[scenes[k][CHAPTER] for k in choices if k in scenes])
+
+
+def achievement_progress(data):
+    record = journey(data.get(PROGRESS, {}))
+    count, total = record["completed"], record["total"]
+    return dict(number=STORY_NUMBER, storyId=story_regions.TRACE, completed=count, total=total,
+                percent=count * 100 // max(1, total), endingReached=record["endingReached"])
+
+
+def answer_id(index):
+    return ANSWER_PREFIX + str(index)
+
+
+def challenge(scene):
+    check = scene.get(CHECK)
+    if not check:
+        return {}
+    return dict(traceQuestion=check[QUESTION], action=None, op=story_codes.CHOICE,
+                options=[dict(id=answer_id(i), label=label) for i, label in enumerate(check[ANSWERS])])
+
+
 def pending_event(progress, key, scene):
     """이전 대본에서 설치·포획 사이에 저장한 캐릭터는 빠진 절차부터 같은 장면에서 진행한다."""
     event = scene.get(FIELD_EVENT, {})
@@ -68,11 +137,17 @@ def pending_event(progress, key, scene):
     if kind == BATTLE and progress.get(VICTORY) == key:
         return {k: v for k, v in event.items() if k not in (KIND, LABEL)}
     stage = progress.get(TRAP_STATE)
-    if kind in PRIOR_STAGE and stage is None:
+    if kind in PRIOR_STAGE and stage not in (SETUP, CAPTURE):
         return dict(event, kind=SETUP, label=TRAP_ACTIONS[SETUP])
-    if kind == HANDOVER and stage == SETUP:
+    if kind in (HANDOVER, RELEASE_ANIMAL) and stage == SETUP:
         return dict(event, kind=CAPTURE, label=TRAP_ACTIONS[CAPTURE])
     return event
+
+
+def trap_status(progress, key):
+    if progress.get(TRAP_STATE) == CAPTURE and key not in FIRST_TRADE:
+        return "슬라임 생포 · 방사 대기"
+    return STAGE_TEXT.get(progress.get(TRAP_STATE))
 
 
 def objective(data, key, scene):
@@ -89,7 +164,7 @@ def objective(data, key, scene):
         label += f" ({point['column']}, {point['row']})"
     result = dict(tracePlace=label, traceTravel=away, traceAction=event.get(LABEL) if kind else None,
                   traceSamples=list(progress.get(SAMPLES, {}).values()),
-                  traceTrap=STAGE_TEXT.get(progress.get(TRAP_STATE)))
+                  traceTrap=trap_status(progress, key))
     if away:
         result.update(region=dict(label=label, position=dict(mapId=event[MAP_ID], **(point or dict(column=15, row=15)))))
     if kind:
@@ -105,7 +180,7 @@ def complete_interaction(db, player, progress, event, key):
     elif kind == SETUP:
         equipment = db.execute(
             """SELECT id FROM game.equipment_instances WHERE owner_player_id=%s
-               AND definition_id=%s AND current_durability>0""", (player["id"], TRAP)
+               AND definition_id=%s AND current_durability>0 AND retired_at IS NULL AND reservation_id IS NULL""", (player["id"], TRAP)
         ).fetchone()
         require(equipment, rule_codes.INVALID_STATE, "사용 가능한 접이식 덫이 필요합니다.")
         progress[TRAP_STATE] = SETUP
@@ -123,7 +198,7 @@ def begin_encounter(db, player, field, fields, current, event, now):
     # 퇴로를 확보하는 단독 접전이다. 종별 행동은 유지하고 저지에 필요한 체력만 제한한다.
     stats = field["species"][species]
     encounter = dict(battleActor=species, monsterStats=dict(hp=min(6, stats["hp"]), attack=2, defense=0))
-    state = SimpleNamespace(current_request_id=current[REQUEST])
+    state = SimpleNamespace(current_request_id=current[REQUEST], step_id=current["stepId"])
     return begin_battle(db, player, field, current["sceneId"], state, encounter, now, fields)
 
 
@@ -159,19 +234,25 @@ def view(data):
         return None
     progress = data.get(PROGRESS, {})
     key = progress.get(SCENE, START)
+    record = journey(progress)
+    review = REVIEW in data
     if key is None:
-        return dict(status=story_codes.COMPLETED, title="슬라임이 사라진 봄", sceneId=progress["ending"],
-                    stepId=story_codes.COMPLETED, traceLines=[])
+        last = progress[ENDING]
+        ending = release().get(last, {})
+        return dict(status=story_codes.COMPLETED, title=STORY_TITLE, sceneId=last,
+                    stepId=story_codes.COMPLETED, traceLines=ending.get(LINES, []),
+                    traceChapter=ending.get(CHAPTER), traceJourney=record, traceReview=review,
+                    traceSamples=list(progress.get(SAMPLES, {}).values()), traceTrap=STAGE_TEXT.get(progress.get(TRAP_STATE)))
     scene = release().get(key)
     if not scene:
         return dict(status="CHECKPOINT_MISMATCH", sceneId=key, stepId=key, traceLines=[])
     choices = scene.get(OPTIONS, {})
     pending = [row[SNAPSHOT]["name"] for row in data.get(CARDS, {}).values() if row.get(SOURCE) == CARD_SOURCE]
     return dict(sceneId=key, stepId=key, title=scene[TITLE], traceChapter=scene[CHAPTER],
-                traceLines=scene[LINES], traceCards=pending, status=story_codes.WAIT_INPUT,
+                traceLines=scene[LINES], traceJourney=record, traceReview=review, traceCards=pending, status=story_codes.WAIT_INPUT,
                 requestId=CHOICE_PREFIX + key, op=story_codes.CHOICE if choices else story_codes.SAY,
                 options=[dict(id=CHOICE_PREFIX + target, label=label) for target, label in choices.items()],
-                action=None if choices else story_codes.ACTION_CONTINUE) | objective(data, key, scene)
+                action=None if choices else story_codes.ACTION_CONTINUE) | objective(data, key, scene) | challenge(scene)
 
 
 def grant_card(data, scene, now):
@@ -212,16 +293,24 @@ def act(data, body, now, *, db=None, player=None, field=None, fields=None):
         target = targets[body.action]
         choices.append(target)
     else:
-        require(body.action == current[ACTION], rule_codes.INVALID_STATE, "현재 장면을 확인하세요.")
+        if CHECK in scene:
+            expected = scene[CHECK][CORRECT]
+            if expected is None:
+                expected = current["traceJourney"]["captures"] - FIRST_COUNT
+            require(body.action == answer_id(expected), rule_codes.STORY_ANSWER_MISMATCH, "현장 기록과 맞지 않습니다. 다시 살펴보세요.")
+        else:
+            require(body.action == current[ACTION], rule_codes.INVALID_STATE, "현재 장면을 확인하세요.")
         target = scene.get(NEXT)
         if ROUTES in scene:
             target = next((dest for origin, dest in scene[ROUTES].items() if origin in choices), None)
     require(target in release() or (key in ENDPOINTS and target is None),
             rule_codes.STORY_UNAVAILABLE, "다음 장면의 연결을 확인하세요.")
-    grant_card(data, key, now)
+    if REVIEW not in data:
+        grant_card(data, key, now)
     progress[SCENE] = target
     if target is None:
-        progress["ending"] = key
+        progress[ENDING] = key
+        progress[FINISHED_AT] = now
     return dict(sceneId=key, nextSceneId=target)
 
 

@@ -65,13 +65,16 @@ def daily_points(data, now):
     grant_login_points(data, day, now)
 
 
-def create(db, pid, body, fields, now, *, trace=False):
+def create(db, pid, body, fields, now, *, trace=False, saenyeok=False):
     profile = initial()
     if trace:
         town = trace_story.TOWN
         require(trace_story.enabled() and town in fields, rule_codes.STORY_UNAVAILABLE, "트레이스 대본과 시작 도시를 확인하세요.")
         profile = dict(profile, startMapId=town, startPosition=safe_start_position(fields[town]),
                        citizenshipCityId=town, skills={PHYSICAL_ACTIVITY: 1}, battleSkillLoadout=[], equipment={})
+    elif saenyeok:
+        # 대본 발행 전에는 대기실에만 저장하며 가람의 시작 장비와 스킬을 지급하지 않는다.
+        profile = dict(profile, skills={}, battleSkillLoadout=[], equipment={})
     name = profile["startMapId"]
     pos = profile["startPosition"]
     field = fields.get(name)
@@ -114,7 +117,7 @@ def create(db, pid, body, fields, now, *, trace=False):
         achievements={},
         seasonalAchievements={},
         seasonTransitions=[],
-        storyProloguePending=not trace,
+        storyProloguePending=not (trace or saenyeok),
         position=pos,
         lastPosition=pos,
         lastMapId=name,
@@ -137,6 +140,9 @@ def create(db, pid, body, fields, now, *, trace=False):
     if trace:
         data[story_regions.STORY_ID] = story_regions.TRACE
         data["achievementSeasonId"] = story_regions.TRACE
+    elif saenyeok:
+        data[story_regions.STORY_ID] = story_regions.SAENYEOK
+        data["achievementSeasonId"] = story_regions.SAENYEOK
     from app.application.costumes import policy
 
     costumes = policy()[1]
@@ -202,6 +208,8 @@ def transition(db, player, kind, body, fields, now):
         "전투나 기존 접속을 확인하세요.",
     )
     require(body.expectedVersion == data["version"], rule_codes.STALE_STATE, "플레이어 버전을 확인하세요.")
+    require(data.get(story_regions.STORY_ID) != story_regions.SAENYEOK,
+            rule_codes.STORY_UNAVAILABLE, "새녘편은 시나리오 준비 중입니다.")
     if kind == world_commands.SUBSTITUTE_HUNT:
         from app.postgres_game_hunting import hunt
 

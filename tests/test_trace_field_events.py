@@ -45,11 +45,28 @@ class TraceEvents(TestCase):
                     story.finish_encounter(data, battle, "WIN")
                     step = story.view(data)
                     body.stepRequestId = step["requestId"]
-                body.action = step["action"] or next(o["id"] for o in step["options"] if o["id"][6:] in route)
+                if "check" in scenes[key]:
+                    correct = scenes[key]["check"]["correct"]
+                    if key == "55.11":
+                        correct = int("07.01" in route) + int("35.01" in route)
+                    body.action = story.answer_id((correct + 1) % len(step["options"]))
+                    with self.assertRaises(RuleError):
+                        story.act(data, body, 0, field=field)
+                    self.assertEqual(story.view(data)["sceneId"], key)
+                    body.action = story.answer_id(correct)
+                else:
+                    body.action = step["action"] or next(o["id"] for o in step["options"] if o["id"][6:] in route)
                 with patch.object(story, "grant_card"):
                     story.act(data, body, 0, field=field, db=Mock(), player=dict(id="p"))
             else:
                 self.fail("경로 순환")
-            self.assertEqual(data["traceProgress"].get("trapState"), "handover" if "07.01" in route else None)
+            self.assertEqual(data["traceProgress"]["trapState"], "release")
+            record = story.view(data)["traceJourney"]
+            self.assertTrue(record["endingReached"])
+            self.assertEqual((record["completed"], record["total"]), (600, 600))
+            self.assertEqual(story.achievement_progress(data)["percent"], 100)
+            self.assertEqual(record["captures"], 3 + ("07.01" in route) + ("35.01" in route) + ("44.01" in route))
+            self.assertEqual(len(record["choices"]), 4)
+            self.assertNotIn("requestId", story.view(data))
         self.assertEqual(covered, set(scenes))
         self.assertEqual(endings, story.ENDPOINTS)

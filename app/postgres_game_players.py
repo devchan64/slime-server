@@ -93,21 +93,28 @@ def select(body: Selection, request: Request, token=Depends(access_token)):
             for r in rows
             if not r["data"].get("openWorldOnly") and r["data"]["achievementSeasonId"] == body.seasonId
         ]
-        if not matches and body.seasonId == story_regions.TRACE:
+        saenyeok = body.seasonId == story_regions.SAENYEOK
+        if saenyeok:
+            from app.application.costumes import garam_completed
+
+            garam = next((row for row in rows if row["id"] == session["user_id"]), None)
+            require(garam and garam_completed(garam), rule_codes.STORY_LOCKED, "가람편을 먼저 완료하세요.", 403)
+        if not matches and (saenyeok or body.seasonId == story_regions.TRACE):
             from app.application.world_entry import create
 
             require(body.nickname and body.nickname.strip() and body.nickname.isprintable(),
-                    rule_codes.PLAYER_REQUIRED, "트레이스편 별명을 입력하세요.")
+                    rule_codes.PLAYER_REQUIRED, "캐릭터 별명을 입력하세요.")
             require(not current["active"] and not current["data"].get("battleId")
                     and not current["data"].get("partyId") and not current["data"].get("openWorldOnly")
                     and story_regions.REGION_REVIEW not in current["data"],
                     rule_codes.PLAYER_BUSY, "접속과 파티, 지역 검수를 끝낸 뒤 생성하세요.")
             pid = str(uuid4())
             creation = SimpleNamespace(nickname=body.nickname.strip(), expectedVersion=0)
-            target = create(db, pid, creation, request.app.state.fields, database_time(db), trace=True)
+            target = create(db, pid, creation, request.app.state.fields, database_time(db),
+                            trace=not saenyeok, saenyeok=saenyeok)
             db.execute("""INSERT INTO game.story_characters(owner_id,season_id,player_id)
-                          VALUES (%s,%s,%s)""", (session["user_id"], story_regions.TRACE, pid))
-            target["season_id"] = story_regions.TRACE
+                          VALUES (%s,%s,%s)""", (session["user_id"], body.seasonId, pid))
+            target["season_id"] = body.seasonId
             matches.append(target)
         else:
             require(body.nickname is None, rule_codes.INVALID_STATE, "기존 캐릭터를 선택하세요.")

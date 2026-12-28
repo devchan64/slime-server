@@ -21,6 +21,9 @@ def grant_game_roles(db, api, worker):
           AND coalesce(r.player_id,a.account_id)=t.player""")
     for role, grants in (
         (api, (
+            "SELECT ON game.story_reward_allocations, game.story_reward_issuances, game.story_reward_issuance_approvals",
+            "SELECT, UPDATE(balance_p) ON game.story_reward_budgets",
+            "SELECT, INSERT, UPDATE(status,paid_at) ON game.story_reward_payments",
             "SELECT, INSERT ON game.substitute_hunt_receipts",
             "SELECT, INSERT, DELETE, UPDATE(acknowledged_at) ON game.direct_messages",
             "SELECT, INSERT ON game.direct_message_requests",

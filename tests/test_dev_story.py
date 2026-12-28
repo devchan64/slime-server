@@ -39,3 +39,9 @@ class DevStoryTests(TestCase):
                 self.assertEqual(view["text"], expected)
                 self.assertEqual(view["requestId"], "sample:1")
             self.assertIsNone(dev_story.current_copy(db, "sample", "line", "say"))
+
+    def test_preview_never_queries_non_development_accounts(self):
+        db = Mock()
+        with patch.dict("os.environ", APP_ENV="service"):
+            self.assertEqual(dev_story.preview_copies(db), {})
+        db.execute.assert_not_called()

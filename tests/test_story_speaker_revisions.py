@@ -84,3 +84,59 @@ class SpeakerRevisionTests(TestCase):
                             garamPlayback=dict(sceneId=scene, checkpoint=state.save_story_checkpoint()))
                 self.assertEqual(story.view(data)["actor"], expected)
                 self.assertEqual(graph.steps[step]["actor"], "디노")
+
+    def test_previous_testimony_and_inn_saves_resume_at_the_same_line(self):
+        from app import postgres_game_story as story
+
+        _, graphs = release()
+        for scene, step, actor in (
+            ("CS-GARAM-SC0014", "step-09", "지문"),
+            ("CS-GARAM-SC0023", "step-05-REST_IN_TOWN-1", "이든"),
+        ):
+            for prior in SPEAKER_REVISIONS[scene][:-1]:
+                with self.subTest(scene=scene, previous=prior):
+                    state = StoryPlaybackState(scene, prior, step, sequence=8)
+                    saved = dict(sceneId=scene, checkpoint=state.save_story_checkpoint())
+                    data = dict(achievementSeasonId=story.story_confirmations.INITIAL_SEASON,
+                                garamPlayback=saved)
+                    before = deepcopy(saved)
+                    result = story.view(data)
+                    self.assertEqual(saved, before)
+                    self.assertEqual((result["stepId"], result["actor"]), (step, actor))
+                    if scene == "CS-GARAM-SC0014":
+                        self.assertNotIn("illustration", result)
+                        turns = result["readingTurns"]
+                        self.assertEqual(len(turns), 13)
+                        for turn in turns[1:4]:
+                            self.assertIn("art-077", turn["propImage"]["url"])
+                        self.assertFalse(any("propImage" in turn for turn in turns[4:]))
+                    story.advance(data, story.codes.EVENT_CONTINUE)
+                    checkpoint = data["garamPlayback"]["checkpoint"]
+                    self.assertEqual(checkpoint["graph_hash"], graphs[scene].digest)
+                    self.assertEqual(checkpoint["step_id"], "end")
+                    self.assertEqual(checkpoint["sequence"], 9)
+
+    def test_roadside_rest_resumes_with_raon_and_the_same_pictures(self):
+        from app import postgres_game_story as story
+
+        scene = "CS-GARAM-SC0405"
+        graph = release()[1][scene]
+        for old in SPEAKER_REVISIONS[scene][:-1]:
+            state = StoryPlaybackState(scene, old, "s12", sequence=11)
+            data = dict(achievementSeasonId=story.story_confirmations.INITIAL_SEASON,
+                        garamPlayback=dict(sceneId=scene, checkpoint=state.save_story_checkpoint()))
+            for number, art in enumerate((384, 384, 384, 384, 385, 385, 386), start=12):
+                before = deepcopy(data)
+                line = story.view(data)
+                self.assertEqual(before, data)
+                self.assertEqual(line["stepId"], f"s{number}")
+                self.assertIn(f"art-{art}", line["illustration"]["url"])
+                if number == 14:
+                    self.assertEqual((line["actor"], line["text"]), ("라온", "그럼. 이만큼이면 돼?"))
+                if number == 18:
+                    self.assertIn("바위를 짚었다", line["text"])
+                    self.assertIn("나란히 앉아", line["illustration"]["alt"])
+                story.advance(data, story.codes.EVENT_CONTINUE)
+                checkpoint = data["garamPlayback"]["checkpoint"]
+                self.assertEqual(checkpoint["graph_hash"], graph.digest)
+                self.assertEqual(checkpoint["sequence"], number)

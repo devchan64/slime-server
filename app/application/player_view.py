@@ -1,7 +1,7 @@
 """현재 트랜잭션 안에서 조회용 사본을 조립한다. 저장 원본은 갱신하지 않는다."""
 
 from app.domain import achievement_codes
-from app import story_codes, trace_story
+from app import arrival_payment, story_codes, trace_story
 from app import rule_codes
 from app.domain import story_regions
 from app.field_monster_view import project_field_monster
@@ -246,9 +246,21 @@ def snapshot(db, session, player):
         bag=summarize_bag_weight(bag(data), permits),
         storyPrologue=story_view(data, fields, db=db),
     )
+    arrival_payment.project(db, player, me)
+    # 접속 중에는 선택 메뉴를 열 수 없으므로 이동마다 계정 본편을 재조회하지 않는다.
+    if not player.get("active"):
+        from app.application.costumes import garam_completed
+
+        owner = session.get("user_id", player["id"])
+        garam = player if owner == player["id"] else db.execute(
+            "SELECT id,data FROM game.players WHERE id=%s", (owner,)
+        ).fetchone()
+        me["saenyeokAvailable"] = bool(garam and garam_completed(garam))
     me["traceAvailable"] = trace_story.enabled() and trace_story.TOWN in fields
     if story_regions.current_story(data) == story_regions.TRACE:
         me.update( storyProloguePending=False, protagonistNames=dict(ko="트레이스", en="Trace"))
+    elif story_regions.current_story(data) == story_regions.SAENYEOK:
+        me.update(storyProloguePending=False, protagonistNames=dict(ko="새녘", en="Saenyeok"))
     elif data.get("achievementSeasonId") == achievement_codes.INITIAL_SEASON:
         me["protagonistNames"] = (
             dict(ko=data["name"], en=data["name"])

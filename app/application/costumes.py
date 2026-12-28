@@ -1,45 +1,31 @@
 """계정 의상 지급과 월드 접근 조건을 함께 검증한다."""
 
+from functools import lru_cache
+
 from psycopg.types.json import Jsonb
 
 from app import rule_codes
 from app.account_ownership import account_owner
 from app.costume_policy import policy
 from app.rule_errors import require
-from app.domain import game_states
+from app.domain import game_states, achievement_codes, story_regions
 
 
 COSTUME_VALUE = "valueP"
 
 
-def access(player):
-    series, _ = policy()
-    require(
-        series["serviceStatus"] == game_states.SERIES_OPEN,
-        rule_codes.WORLD_SERIES_PREPARING,
-        "오픈월드는 준비 중입니다.",
-        403,
-    )
+SEASON_FIELD = "achievementSeasonId"
+DEVELOPER_CHECKPOINT = "developerStoryCheckpoint"
+
+
+@lru_cache(maxsize=16)
+def required_scenes(story_id, total):
+    return tuple(f"{story_id}-SC{i:04}" for i in range(1, total + 1))
+
+
+def completion_records(player, spec):
     data = player["data"]
-    season = data.get("achievementSeasonId")
-    result = dict(
-        seasonId=season,
-        serviceStatus=game_states.SERIES_OPEN,
-        qualified=True,
-        unlocked=True,
-        reason=None,
-        remaining=[],
-        progress=None,
-    )
-    if data.get("openWorldOnly") and data.get(game_states.PLAY_MODE) == game_states.WORLD_STORY:
-        return result
-    spec = series["seasons"].get(season)
-    require(
-        spec and spec["episodes"] and "developerStoryCheckpoint" not in data,
-        rule_codes.WORLD_SERIES_LOCKED,
-        "스토리 완료 기록을 확인하세요.",
-        403,
-    )
+    season = data[SEASON_FIELD]
     saved = data.get("garamPlayback") or {}
     completed = set(saved.get("completedScenes", []))
     story = data.get("storyPrologue")
@@ -53,8 +39,53 @@ def access(player):
         )
     ):
         completed.update(story.get("completedScenes", []))
-    total = spec["sceneCount"]
-    required = [f"{spec['storyId']}-SC{i:04}" for i in range(1, total + 1)]
+    required = required_scenes(spec["storyId"], spec["sceneCount"])
+    return saved, story, completed, required
+
+
+def garam_completed(player):
+    """오픈월드 서비스 개방 여부와 독립적으로 가람 본편 전체 완료를 확인한다."""
+    data = player["data"]
+    if (data.get(SEASON_FIELD) != achievement_codes.INITIAL_SEASON or data.get(story_regions.OPEN_WORLD)
+            or DEVELOPER_CHECKPOINT in data or story_regions.REGION_REVIEW in data):
+        return False
+    spec = policy()[0]["seasons"].get(achievement_codes.INITIAL_SEASON)
+    if not spec or not spec["sceneCount"]:
+        return False
+    _, _, completed, required = completion_records(player, spec)
+    return completed.issuperset(required)
+
+
+def access(player):
+    series, _ = policy()
+    require(
+        series["serviceStatus"] == game_states.SERIES_OPEN,
+        rule_codes.WORLD_SERIES_PREPARING,
+        "오픈월드는 준비 중입니다.",
+        403,
+    )
+    data = player["data"]
+    season = data.get(SEASON_FIELD)
+    result = dict(
+        seasonId=season,
+        serviceStatus=game_states.SERIES_OPEN,
+        qualified=True,
+        unlocked=True,
+        reason=None,
+        remaining=[],
+        progress=None,
+    )
+    if data.get("openWorldOnly") and data.get(game_states.PLAY_MODE) == game_states.WORLD_STORY:
+        return result
+    spec = series["seasons"].get(season)
+    require(
+        spec and spec["episodes"] and DEVELOPER_CHECKPOINT not in data,
+        rule_codes.WORLD_SERIES_LOCKED,
+        "스토리 완료 기록을 확인하세요.",
+        403,
+    )
+    saved, story, completed, required = completion_records(player, spec)
+    total = len(required)
     require(set(required) <= completed, rule_codes.WORLD_SERIES_LOCKED, "현재 스토리를 모두 완료하세요.", 403)
     result["progress"] = dict(
         number=spec["number"],
