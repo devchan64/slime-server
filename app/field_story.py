@@ -4,6 +4,7 @@ from functools import lru_cache
 import json
 from types import SimpleNamespace
 
+from app import story_companions as companions
 from app import character_story as story, story_fields, rule_codes, story_codes
 from app.domain import game_states, story_regions
 from app.story_engine.runtime import reached, validate_request
@@ -36,6 +37,24 @@ def release(name):
     return load(path, path.stat().st_mtime_ns)
 
 
+def formation(book, pack, progress):
+    """진행 중인 경로에서 마지막으로 확정한 합류를 찾는다. 기존 이름 목록 저장도 그대로 읽는다."""
+    party = progress[story.PARTY]
+    if not party or companions.FORMATION not in pack:
+        return []
+    route_id, current_id, _, _ = story.current(book, progress)
+    if story.JOIN in progress[story.CLEARED]:
+        return companions.roster_for_join(pack, current_id, party)
+    sequence = book[story.ROUTES][route_id][story.SCENES]
+    for scene_id in reversed(sequence[:progress[story.INDEX]]):
+        scene = book[story.SCENES][scene_id]
+        if scene.get(story.DISBAND):
+            break
+        if story.PARTY in scene:
+            return companions.roster_for_join(pack, scene_id, party)
+    raise RuleError(companions.FORMATION_ERROR, "동행 시작 장면을 확인하세요.")
+
+
 def context(data):
     """목표 위치는 조회 사본에서 계산한다. 도착 전에 저장 위치나 보상을 변경하지 않는다."""
     name = key(data)
@@ -50,6 +69,7 @@ def context(data):
     target = pack[story_fields.PLACES][place]
     away = progress[story.INDEX] < total and not reached(data, data.get(LAST_MAP), target[MAP], target)
     step = story.project(book, progress, field=True)
+    step[companions.ROSTER] = formation(book, pack, progress)
     return book, progress, step, target, away
 
 
@@ -68,6 +88,8 @@ def view(data):
                       dict(actor=line.get("speaker"),text=line["text"]) for line in step.get(story.LINES,[])],
                   traceJourney=dict(completed=step["completed"],total=step["total"],captures=step[story.VICTORIES],
                                     endingReached=step[story.STAGE]==story.END,choices=step[story.CHOICES]),
+                  companions=[{k:v for k,v in member.items() if k != companions.HEALTH}
+                              for member in step[companions.ROSTER]],
                   companionsText=step[story.PARTY], stage=step[story.STAGE],options=options,
                   requestId=step.get(story.REQUEST),op=story_codes.CHOICE if options else story_codes.SAY)
     if away:
@@ -91,9 +113,12 @@ def act(db, player, field, body, now, fields):
         stats = story_fields.packs()[key(data)][BATTLE_STATS].get(species)
         require(stats, rule_codes.STORY_UNAVAILABLE, "스토리 전투 능력치를 확인하세요.")
         encounter = dict(battleActor=species,monsterStats=stats)
+        encounter[companions.ROSTER] = step[companions.ROSTER]
         state = SimpleNamespace(current_request_id=step[story.REQUEST],step_id=step[SCENE_ID])
         return begin_battle(db,player,field,step[SCENE_ID],state,encounter,now,fields)
     story.resolve(book,progress,step[story.STAGE],ids.index(body.action))
+    if step[story.STAGE] == story.JOIN:
+        formation(book, story_fields.packs()[key(data)], progress)
     progress[story.STEP] += 1
     data.setdefault(PROGRESS,{})[key(data)] = progress
     return {}

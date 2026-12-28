@@ -40,7 +40,7 @@ def deploy_party(db, player, battle, now, fields):
 
     selected, excluded = project_formation(db, player, now, fields)
     if battle.get("storySceneId"):
-        slots = companions.MAX_ALLIES - 1 - len(companions.encounter_party(battle["storySceneId"]))
+        slots = companions.MAX_ALLIES - 1 - companions.reserved_slots(battle)
         require(len(selected) <= slots, companions.FORMATION_ERROR, "스토리 동행자를 포함해 네 명까지 출전할 수 있습니다.")
     battle["excludedSupporters"] = excluded
     if not selected:
@@ -112,7 +112,7 @@ def settle_support(db, player, battle, now):
     for unit in battle["units"]:
         if unit["side"] != game_states.ALLY_SIDE or unit["id"] == player["id"]:
             continue
-        if unit.get("storyCompanion") in companions.PROFILES and unit["id"] == companions.PREFIX + unit["storyCompanion"]:
+        if companions.is_companion(unit, battle):
             continue
         require(
             unit.get("owner") == unit["id"] and unit["id"].startswith(game_states.LOAN_UNIT_PREFIX),

@@ -518,6 +518,8 @@ def begin_battle(db, player, field, scene, state, encounter, now, fields):
     }
     from app.postgres_game_movement import initialize_movement
     initialize_movement(battle, catalog=battle_catalog)
+    if story_companions.ROSTER in encounter:
+        battle[story_companions.ROSTER] = encounter[story_companions.ROSTER]
     deploy(db, player, battle, now, fields, story_power=encounter.get(story_companions.RECOMMENDED_POWER, 0))
     initialize_damage_random(battle)
     db.execute(

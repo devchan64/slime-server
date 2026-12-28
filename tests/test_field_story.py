@@ -4,7 +4,7 @@ from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import patch
 
-from app import field_story, story_fields
+from app import field_story, story_fields, story_companions
 from app.domain import game_states, story_regions
 from app.rule_errors import RuleError
 
@@ -65,6 +65,40 @@ class FieldStoryTest(TestCase):
             field_story.finish(self.data,battle,game_states.BATTLE_WIN)
         self.action(step["options"][0]["id"])
         self.assertEqual(field_story.view(self.data)["status"],"COMPLETED")
+
+    def test_join_freezes_automatic_combatant_and_preserves_defeat(self):
+        self.pack.update(formations={"first": ["scout"]},
+                         companions={"scout": dict(ko="동료", en="Scout", role="attacker", hp=12)})
+        self.data["position"]["column"] = 2
+        self.action("join")
+        self.assertEqual(field_story.view(self.data)["companions"], [
+            dict(id="scout", nameTranslations=dict(ko="동료", en="Scout"), role="attacker")
+        ])
+        with patch("app.postgres_game_story.begin_battle", return_value={"battleId": "b"}) as begin:
+            self.action("battle")
+        roster = begin.call_args.args[5]["storyBattleRoster"]
+        self.pack["companions"]["scout"]["hp"] = 20
+        self.assertEqual(roster[0]["hp"], 12)
+        unit = story_companions.companion_unit("scout", dict(column=1, row=1), "attacker", member=roster[0])
+        battle = dict(storySceneId="first", status="ACTIVE", storyBattleRoster=roster,
+                      battlefield={}, units=[unit])
+        self.assertEqual(story_companions.reserved_slots(battle), 1)
+        self.assertTrue(story_companions.is_companion(unit, battle))
+        unit.update(hp=0, ap=0)
+        story_companions.restore_party(battle)
+        story_companions.restore_party(battle)
+        self.assertEqual(len(battle["units"]), 1)
+        self.assertEqual((unit["hp"], unit["ap"], unit["maxHp"]), (0, 0, 12))
+        self.assertTrue(unit["automaticPlay"])
+        self.assertIsNone(unit["owner"])
+
+    def test_invalid_formation_rejected(self):
+        profile = dict(ko="동료", en="Scout", role="defender", hp=10)
+        for ids, changes in [(["a", "a"], {}), (["missing"], {}), (["a"], dict(hp=0)),
+                             (["a"], dict(role="unknown"))]:
+            with self.subTest(ids=ids, changes=changes), self.assertRaises(RuleError):
+                pack = dict(formations={"first": ids}, companions={"a": dict(profile, **changes)})
+                story_companions.roster_for_join(pack, "first", ids)
 
     def test_revision_mismatch_keeps_saved_state(self):
         self.data["position"]["column"]=2

@@ -1,4 +1,4 @@
-"""가람편 동행자는 계정이나 대여 계약 없이 해당 조우에만 참가한다."""
+"""스토리 동행자는 계정이나 대여 계약 없이 해당 조우에만 참가한다."""
 from app import story_codes as codes
 from app import rule_codes
 from copy import deepcopy
@@ -34,6 +34,13 @@ RESERVED_COMPANIONS = {
     ("CS-GARAM-SC0328", "guard"): frozenset({RAON}),
     ("CS-GARAM-SC0341", "fight"): frozenset({RAON}),
 }
+ROSTER = "storyBattleRoster"
+MEMBER = "storyCompanion"
+ROLE = "storyCombatRole"
+FORMATION = "formations"
+PROFILES_KEY = "companions"
+MEMBER_ID, JOB, HEALTH = "id", "role", "hp"
+TRANSLATIONS = "nameTranslations"
 MAX_ALLIES = 4
 MAX_AP = 6
 OPENING_APPROACH_AP = 2
@@ -49,6 +56,35 @@ PROFILES = {
     "seon": ("세온", "Seon", COMBATANT, 14),
     "doyun": ("카일", "Kyle", COMBATANT, 10),
 }
+
+
+def roster_for_join(pack, join_id, party):
+    """편성 ID는 합류 장면에서만 결정한다. 대본의 표시 이름을 행동 키로 쓰지 않는다."""
+    members = pack.get(FORMATION, {}).get(join_id, [])
+    require(len(members) == len(party) < MAX_ALLIES and len(set(members)) == len(members),
+            FORMATION_ERROR, "동행자 수와 중복을 확인하세요.")
+    roster = []
+    for key in members:
+        profile = pack.get(PROFILES_KEY, {}).get(key)
+        require(profile and profile.get(JOB) in (DEFENDER, ATTACKER, COMBATANT)
+                and type(profile.get(HEALTH)) is int and profile[HEALTH] > 0,
+                FORMATION_ERROR, "동행자의 전투 역할과 체력을 확인하세요.")
+        roster.append(dict(id=key, role=profile[JOB], hp=profile[HEALTH],
+                           nameTranslations=dict(ko=profile["ko"], en=profile["en"])))
+    return roster
+
+
+def reserved_slots(battle):
+    """대여 동료를 넣기 전에 확정 명단의 자리를 확보한다. 가람의 후방 대기는 유지한다."""
+    if ROSTER in battle:
+        return len(battle[ROSTER])
+    return len(encounter_party(battle["storySceneId"]))
+
+
+def is_companion(unit, battle):
+    key = unit.get(MEMBER)
+    return bool(key and unit["id"] == PREFIX + key and
+                (any(row[MEMBER_ID] == key for row in battle[ROSTER]) if ROSTER in battle else key in PROFILES))
 
 
 def encounter_party(scene):
@@ -93,14 +129,18 @@ def growth_level(story_power):
     return min(MAX_GROWTH, max(0, 1 + (story_power - GROWTH_START) // GROWTH_INTERVAL))
 
 
-def companion_unit(key, position, role, *, level=0):
+def companion_unit(key, position, role, *, level=0, member=None):
     from app.combat_stats import player_stats
     from app.postgres_game_tactics import capture_tactics
 
-    ko, en, _, hp = PROFILES[key]
+    if member is None:
+        ko, en, _, hp = PROFILES[key]
+    else:
+        names = member[TRANSLATIONS]
+        ko, en, hp = names["ko"], names["en"], member[HEALTH]
     stats = dict(attributes=dict(body=1, intellect=1, spirit=1),
                  skills=dict(physical_activity=1, longsword_technique=1))
-    if key == RAON and role == DEFENDER:
+    if role == DEFENDER:
         stats["skills"][ESCORT] = 7
         stats["battleSkillLoadout"] = [ESCORT]
     attack, defense = player_stats(stats)
@@ -122,6 +162,8 @@ def companion_unit(key, position, role, *, level=0):
 def display_fields(unit):
     """역할을 기록하기 전의 라온은 방어 전용으로 표시한다."""
     key = unit["storyCompanion"]
+    if unit.get(ROLE) and unit.get(TRANSLATIONS):
+        return {MEMBER: key, ROLE: unit[ROLE], TRANSLATIONS: unit[TRANSLATIONS]}
     if key not in PROFILES:
         return {}
     ko, en, _, _ = PROFILES[key]
@@ -146,31 +188,35 @@ def formation_position(board, units, role, creating):
 def restore_party(battle, *, creating=False, story_power=0):
     """기존 행동 인덱스와 전투 불능 상태를 보존한다. 남는 시작 칸이 없으면 진행 중 전투는 유지한다."""
     scene = battle.get("storySceneId")
-    if not scene or not scene.startswith("CS-GARAM-") or battle.get("status") != ACTIVE or battle.get("storyPartyResolved"):
+    if not scene or battle.get("status") != ACTIVE or battle.get("storyPartyResolved"):
+        return
+    if ROSTER not in battle and not scene.startswith("CS-GARAM-"):
         return
     units = battle["units"]
+    roster = {row[MEMBER_ID]: row for row in battle.get(ROSTER, ())}
     present = set()
     for unit in units:
         key = unit.get("storyCompanion") or unit["id"].removeprefix(PREFIX)
-        if unit["side"] != ALLY or key not in PROFILES or unit["id"] != PREFIX + key:
+        if unit["side"] != ALLY or key not in (roster if ROSTER in battle else PROFILES) or unit["id"] != PREFIX + key:
             continue
         present.add(key)
         unit.update(display_fields(dict(unit, storyCompanion=key)))
         role = unit["storyCombatRole"]
-        for field, value in companion_unit(key, unit["position"], role).items():
+        for field, value in companion_unit(key, unit["position"], role, member=roster.get(key)).items():
             unit.setdefault(field, value)
         unit.update(owner=None, automaticPlay=True)
     board = battle["battlefield"]
     level = growth_level(story_power) if creating else 0
-    for key in active_companions(scene, battle.get(STORY_STEP_ID)):
+    members = roster if ROSTER in battle else active_companions(scene, battle.get(STORY_STEP_ID))
+    for key in members:
         if key in present:
             continue
-        role = PROFILES[key][2]
+        role = roster[key][JOB] if key in roster else PROFILES[key][2]
         position = formation_position(board, units, role, creating)
         if not position or sum(u["side"] == ALLY for u in units) >= MAX_ALLIES:
             require(not creating, FORMATION_ERROR, "동행자의 시작 칸을 확인하세요.")
             break
-        unit = companion_unit(key, position, role, level=level)
+        unit = companion_unit(key, position, role, level=level, member=roster.get(key))
         # 초반에는 이동 후에도 호위·공격 비용을 남긴다. 성장으로 확보한 행동력과 중첩하지 않는다.
         if creating and key in (RAON, MIRE):
             unit[AP] = unit[MAXIMUM_AP] = max(unit[AP], MAX_AP + OPENING_APPROACH_AP)
