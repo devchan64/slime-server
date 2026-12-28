@@ -1,4 +1,4 @@
-"""가람편 화자 변경 관련 장면의 호환 가능한 컴파일 해시. 마지막 값이 현행판. 발화 외 단계와 분기·저장 위치는 동일하다."""
+"""가람편 화자·문구 변경 관련 장면의 호환 가능한 컴파일 해시. 마지막 값이 현행판. 발화 외 단계와 분기·저장 위치는 동일하다."""
 
 SPEAKER_REVISIONS = {
     "CS-GARAM-SC0001": (
@@ -50,6 +50,10 @@ SPEAKER_REVISIONS = {
     "CS-GARAM-SC0054": (
         "82b2d7dd32844d72cae860d29340ae2852041ead129e6a740abc42ff0bd54dbf",
         "0f9b33835ab81733d8ebbd49ff90ef24f68a7e389bdb50e80d9ff7979e76a6ff",
+    ),
+    "CS-GARAM-SC0059": (
+        "e4c3e56fec3244dfb7a667b09c233729ada8817bd550c67d5632a844ddc18a1c",
+        "140f59650cf73de84ae2715bd87525eb063a69efc2ad9c2f3c3b50c6910634f0",
     ),
     "CS-GARAM-SC0061": (
         "2a3b29b2d55c16139759ca491622023649dbe1d42b19b00cf09c94005d398482",
@@ -158,10 +162,19 @@ SPEAKER_REVISIONS = {
     "CS-GARAM-SC0113": (
         "6b83ff08e4e2a063953c6fa6c58ab6cf7cb4738e7a1b6fcd39089869146556cf",
         "9a612d70d824ad9a1bce2ab9af375559dd4f4507e120a54d0103e16c826c152d",
+        "7d4f271b321183ef8bde5b8bd31b9630cc6cffc3544de7212a1f5bbe97d520d7",
+    ),
+    "CS-GARAM-SC0115": (
+        "f6c41a150a17fa2aa46a3387479b11eb975e12c192b77660c07caecec7a48621",
+        "146dedb604edfc369112e030841514a637152d4edc231431450c0f7fc0cb94fc",
     ),
     "CS-GARAM-SC0117": (
         "8338519c5e583ba8ccae559b3fafcd8d178ef35f1cc40025e767185b04902551",
         "71569306ab201c0024e362a950d0a93fd86afe80b1118340b29cfaf31fcb44bb",
+    ),
+    "CS-GARAM-SC0119": (
+        "a81a3092765a675f8889cbcb841781377b358ee6746da95b34748c055bf5d94b",
+        "aff60713ac5cc24c45e56d794454e4469e20c39bbe45dc0859f555b94eaa57ee",
     ),
     "CS-GARAM-SC0121": (
         "661cf2fa0b4e55acc078fab5257b600432cd4999d4890584a991d2390ef6de81",
@@ -170,6 +183,7 @@ SPEAKER_REVISIONS = {
     "CS-GARAM-SC0122": (
         "b10831443180c087417a3668f00710da657825524f4f18790dde0e2afe281eac",
         "ebbb96c3ba5625063303e49735fe5c8d7420cfdfcae7e94c4886b9c3b0fd70f8",
+        "bd29de6e94a1751a6ba4bb580c30ecd1eded9929c87d91095707d9c2f1bed015",
     ),
     "CS-GARAM-SC0124": (
         "31b64f94a30bdafae0bc759839ab45263e0eb833afd624b0d66b7f5e68a01911",
@@ -511,6 +525,10 @@ SPEAKER_REVISIONS = {
         "8a46f65e2422ed8cb8d5ff6e81a99824bb5817bb82a78770c3946503ceb59fdf",
         "02ba338a262df5d249bb31fc2358b45465c8a4fdf8a74a024cc38bd4fa67008e",
     ),
+    "CS-GARAM-SC0284": (
+        "db6d827d76e3665ca32aa7adf36c1c98f9542949c506d188504596d2964ff6c8",
+        "329584f68b4da300919f5c7f97e28e45db3282c35ddde24dca8b9853f57904a7",
+    ),
     "CS-GARAM-SC0285": (
         "02cf13f60214c811d6e8ffc119813cf0e10627af81f1927cd6569278b13354f2",
         "b86403532f4da0624d283fb12527c5a0db28d1b0d4a83ffc8846fb3fee0ce6df",
@@ -825,6 +843,7 @@ SPEAKER_REVISIONS = {
     "CS-GARAM-SC0401": (
         "cb65439220a24bc04a9f264a0b6b5ab50063bb722d2b8d6051e8c57631604ca3",
         "c4bf5e38be19da19433ee5848243c7cc7d0c0ad1c82c890e2798f3e4194e2b35",
+        "77e266ae69c0c557abf6ec3aa93f2b27ceb028f5f24c0d8c22b5fc86501b2f2b",
     ),
     "CS-GARAM-SC0405": (
         "4c826fb96f01094c988ec31c712d47f6b122e78bfb18d2a3c39291df14bd8f0e",
