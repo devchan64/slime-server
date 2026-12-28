@@ -9,6 +9,16 @@ from app.story_speaker_revisions import SPEAKER_REVISIONS
 
 
 class SpeakerRevisionTests(TestCase):
+    def test_checkpoint_guard_keeps_identity_in_the_warehouse(self):
+        doc, graphs = release()
+        guard = graphs["CS-GARAM-SC0005"].steps["step-01"]["actor"]
+        self.assertEqual(guard, "검문병2")
+        scene = "CS-GARAM-SC0009"
+        self.assertEqual(graphs[scene].steps["step-04"]["actor"], guard)
+        narration = doc["scenes"][scene]["bindings"]["narration"]
+        self.assertEqual(narration["step-08"][1]["actor"], guard)
+        self.assertEqual(graphs["CS-GARAM-SC0011"].steps["step-01"]["actor"], "추격조장15")
+
     def test_previous_dialogue_keeps_position_without_writing_on_read(self):
         doc, graphs = release()
         for scene, revisions in SPEAKER_REVISIONS.items():
