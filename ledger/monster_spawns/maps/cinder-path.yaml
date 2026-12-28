@@ -68,9 +68,9 @@ data:
     mode: ROAM
     interval: 12
     radius: 3
-- id: cinder-path-moss-turtle-fixed
+- id: cinder-path-ember-hedgehog-fixed
   kind: passive
-  encounterId: moss-turtle
+  encounterId: ember-hedgehog
   disposition: PASSIVE
   aggroRange: 2
   placement:
