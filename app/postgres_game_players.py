@@ -88,52 +88,58 @@ def select(body: Selection, request: Request, token=Depends(access_token)):
             "선택한 플레이어가 변경되었습니다.",
             409,
         )
-        matches = [
-            r
-            for r in rows
-            if not r["data"].get("openWorldOnly") and r["data"]["achievementSeasonId"] == body.seasonId
-        ]
-        saenyeok = body.seasonId == story_regions.SAENYEOK
-        if saenyeok:
+        if body.seasonId == story_regions.SAENYEOK:
             from app.application.costumes import garam_completed
 
             garam = next((row for row in rows if row["id"] == session["user_id"]), None)
             require(garam and garam_completed(garam), rule_codes.STORY_LOCKED, "가람편을 먼저 완료하세요.", 403)
-        if not matches and (saenyeok or body.seasonId == story_regions.TRACE):
-            from app.application.world_entry import create
-
-            require(body.nickname and body.nickname.strip() and body.nickname.isprintable(),
-                    rule_codes.PLAYER_REQUIRED, "캐릭터 별명을 입력하세요.")
-            require(not current["active"] and not current["data"].get("battleId")
-                    and not current["data"].get("partyId") and not current["data"].get("openWorldOnly")
-                    and story_regions.REGION_REVIEW not in current["data"],
-                    rule_codes.PLAYER_BUSY, "접속과 파티, 지역 검수를 끝낸 뒤 생성하세요.")
-            pid = str(uuid4())
-            creation = SimpleNamespace(nickname=body.nickname.strip(), expectedVersion=0)
-            target = create(db, pid, creation, request.app.state.fields, database_time(db),
-                            trace=not saenyeok, saenyeok=saenyeok)
-            db.execute("""INSERT INTO game.story_characters(owner_id,season_id,player_id)
-                          VALUES (%s,%s,%s)""", (session["user_id"], body.seasonId, pid))
-            target["season_id"] = body.seasonId
-            matches.append(target)
-        else:
-            require(body.nickname is None, rule_codes.INVALID_STATE, "기존 캐릭터를 선택하세요.")
-        require(len(matches) == 1, rule_codes.PLAYER_REQUIRED, "선택 가능한 기존 시즌 플레이어가 없습니다.")
-        target = matches[0]
-        if target != current:
-            require(
-                not current["data"].get("battleId") and not target["data"].get("battleId")
-                and story_regions.REGION_REVIEW not in current["data"],
-                rule_codes.PLAYER_BUSY,
-                "전투를 마친 뒤 캐릭터를 변경하세요.",
-            )
-            require(
-                not current["active"] and not target["active"] and not current["data"].get("openWorldOnly"),
-                rule_codes.PLAYER_BUSY,
-                "기존 월드 세션이 종료된 뒤 시즌을 변경하세요.",
-            )
-            switch_selection(db, session, target)
+        target = select_owned_character(db, session, current, rows, body, request)
         return dict(user_id=target["id"], generation=session["generation"])
+
+
+def select_owned_character(db, session, current, rows, body, request):
+    """호출자가 잠근 본인 명단과 해금 권한을 확인한 뒤에만 생성·전환한다."""
+    matches = [
+        r
+        for r in rows
+        if not r["data"].get("openWorldOnly") and r["data"]["achievementSeasonId"] == body.seasonId
+    ]
+    saenyeok = body.seasonId == story_regions.SAENYEOK
+    if not matches and (saenyeok or body.seasonId == story_regions.TRACE):
+        from app.application.world_entry import create
+
+        require(body.nickname and body.nickname.strip() and body.nickname.isprintable(),
+                rule_codes.PLAYER_REQUIRED, "캐릭터 별명을 입력하세요.")
+        require(not current["active"] and not current["data"].get("battleId")
+                and not current["data"].get("partyId") and not current["data"].get("openWorldOnly")
+                and story_regions.REGION_REVIEW not in current["data"],
+                rule_codes.PLAYER_BUSY, "접속과 파티, 지역 검수를 끝낸 뒤 생성하세요.")
+        pid = str(uuid4())
+        creation = SimpleNamespace(nickname=body.nickname.strip(), expectedVersion=0)
+        target = create(db, pid, creation, request.app.state.fields, database_time(db),
+                        trace=not saenyeok, saenyeok=saenyeok)
+        db.execute("""INSERT INTO game.story_characters(owner_id,season_id,player_id)
+                      VALUES (%s,%s,%s)""", (session["user_id"], body.seasonId, pid))
+        target["season_id"] = body.seasonId
+        matches.append(target)
+    else:
+        require(body.nickname is None, rule_codes.INVALID_STATE, "기존 캐릭터를 선택하세요.")
+    require(len(matches) == 1, rule_codes.PLAYER_REQUIRED, "선택 가능한 기존 시즌 플레이어가 없습니다.")
+    target = matches[0]
+    if target != current:
+        require(
+            not current["data"].get("battleId") and not target["data"].get("battleId")
+            and story_regions.REGION_REVIEW not in current["data"],
+            rule_codes.PLAYER_BUSY,
+            "전투를 마친 뒤 캐릭터를 변경하세요.",
+        )
+        require(
+            not current["active"] and not target["active"] and not current["data"].get("openWorldOnly"),
+            rule_codes.PLAYER_BUSY,
+            "기존 월드 세션이 종료된 뒤 시즌을 변경하세요.",
+        )
+        switch_selection(db, session, target)
+    return target
 
 
 @router.get("/v1/game/state")

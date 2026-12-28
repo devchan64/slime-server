@@ -209,7 +209,7 @@ def transition(db, player, kind, body, fields, now):
     )
     require(body.expectedVersion == data["version"], rule_codes.STALE_STATE, "플레이어 버전을 확인하세요.")
     require(data.get(story_regions.STORY_ID) != story_regions.SAENYEOK,
-            rule_codes.STORY_UNAVAILABLE, "새녘편은 시나리오 준비 중입니다.")
+            rule_codes.STORY_UNAVAILABLE, "새녘편은 캐릭터 선택 화면에서 전용 지도로 진행하세요.")
     if kind == world_commands.SUBSTITUTE_HUNT:
         from app.postgres_game_hunting import hunt
 

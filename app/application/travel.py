@@ -6,7 +6,7 @@ from hashlib import sha256 as digest256
 from uuid import uuid4
 
 from app import postgres_game_story as story
-from app import rule_codes, world_commands
+from app import rule_codes, world_commands, saenyeok_story
 from app.application.player_view import snapshot
 from app.application.receipts import RESULT, previous_command
 from app.application.sessions import lock_roster
@@ -137,7 +137,7 @@ def execute(token, maps, body, kind, guard=None):
     rid = str(body.requestId)
     digest = digest256(f"{kind}:{guard}:{body.model_dump_json()}".encode()).hexdigest()
     with connect() as db:
-        session, player, _ = lock_roster(db, token)
+        session, player, roster = lock_roster(db, token)
         pid, data = player["id"], player["data"]
         prior = previous_command(db, pid, rid, digest)
         if prior:
@@ -145,6 +145,15 @@ def execute(token, maps, body, kind, guard=None):
         require(
             data.get("version") == body.expectedVersion, rule_codes.STALE_STATE, "플레이어 버전을 확인하세요."
         )
+        if kind == world_commands.STORY and saenyeok_story.owns_story(data):
+            garam = next((row for row in roster if row["id"] == session["user_id"]), None)
+            require(saenyeok_story.session_allowed(data, session, garam),
+                    rule_codes.STORY_LOCKED, "가람편 완료 기록을 확인하세요.", 403)
+            require(not player["active"] and data["mode"] == game_states.PLAYER_LOBBY
+                    and not data.get("partyId") and not data.get("battleId"),
+                    rule_codes.PLAYER_BUSY, "진행 중인 접속을 확인하세요.")
+            result = saenyeok_story.act(data, body)
+            return save_story_or_travel(db, session, player, kind, result, rid, digest, database_time(db))
         field = source(db, player, maps)
         channels = {player["channel"]: field["name"]}
         if kind == world_commands.TRANSITION:
@@ -208,17 +217,23 @@ def execute(token, maps, body, kind, guard=None):
         else:
             result = story.act(db, player, field, body, now, maps)
         sync_town(data, maps, now)
-        advance_player(player)
-        save_travel(db, player)
-        result["state"] = snapshot(db, session, player)
-        result.update(
-            ok=True,
-            kind=kind,
-            requestId=rid,
-            version=data["version"],
-            epoch=player["epoch"],
-            cursor=player["head"],
-        )
-        record_command(db, pid, rid, digest, result, now)
-        append_state(db, player, result["state"], now)
-        return result
+        return save_story_or_travel(db, session, player, kind, result, rid, digest, now)
+
+
+def save_story_or_travel(db, session, player, kind, result, rid, digest, now):
+    """플레이어·이벤트·재시도 영수증을 같은 트랜잭션에 남긴다."""
+    pid, data = player["id"], player["data"]
+    advance_player(player)
+    save_travel(db, player)
+    result["state"] = snapshot(db, session, player)
+    result.update(
+        ok=True,
+        kind=kind,
+        requestId=rid,
+        version=data["version"],
+        epoch=player["epoch"],
+        cursor=player["head"],
+    )
+    record_command(db, pid, rid, digest, result, now)
+    append_state(db, player, result["state"], now)
+    return result
