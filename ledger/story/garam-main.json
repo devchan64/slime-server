@@ -37076,23 +37076,23 @@
         "regions": {
           "entry": {
             "position": {
-              "mapId": "grove",
-              "column": 17,
-              "row": 17
+              "mapId": "iseulon",
+              "column": 16,
+              "row": 24
             },
             "label": "이동 · 이슬온의 기록 정리 자리"
           }
         },
         "positions": {
           "scope": {
-            "mapId": "grove",
-            "column": 17,
-            "row": 17
+            "mapId": "iseulon",
+            "column": 16,
+            "row": 24
           },
           "prepare": {
-            "mapId": "grove",
-            "column": 17,
-            "row": 17
+            "mapId": "iseulon",
+            "column": 16,
+            "row": 24
           }
         }
       },

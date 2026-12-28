@@ -25,6 +25,14 @@ class StoryReleaseTests(TestCase):
                      if step["op"] == "complete"}
             self.assertEqual(exits, {successor}, scene)
 
+    def test_tessa_record_review_requires_return_to_iseulon(self):
+        # 적재장 조사를 끝낸 숲에서는 도시 복귀 지문과 기록 확인이 열리지 않아야 한다.
+        bindings = self.doc["scenes"]["CS-GARAM-SC0117"]["bindings"]
+        room = dict(mapId="iseulon", column=16, row=24)
+        self.assertEqual(bindings["regions"]["entry"]["position"], room)
+        for action in ("scope", "prepare"):
+            self.assertEqual(bindings["positions"][action], room)
+
     def test_orsen_objectives_stay_on_the_upper_path(self):
         # 남쪽 (14,18)은 절벽 아래라 호위조에서 두 칸으로 보여도 56칸을 우회한다.
         bindings = self.doc["scenes"]["CS-GARAM-SC0399"]["bindings"]
