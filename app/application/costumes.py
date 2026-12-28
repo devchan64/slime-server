@@ -43,6 +43,20 @@ def completion_records(player, spec):
     return saved, story, completed, required
 
 
+REVIEW_GARAM_CLEAR = "reviewGaramClearOwner"
+
+
+def unlocks_character_stories(player):
+    """후속 캐릭터에만 로컬 클리어 등록을 인정한다. 업적과 지급 조건은 변경하지 않는다."""
+    if not player:
+        return False
+    data = player["data"]
+    if (data.get(SEASON_FIELD) != achievement_codes.INITIAL_SEASON or data.get(story_regions.OPEN_WORLD)
+            or DEVELOPER_CHECKPOINT in data or story_regions.REGION_REVIEW in data):
+        return False
+    return data.get(REVIEW_GARAM_CLEAR) == player["id"] or garam_completed(player)
+
+
 def garam_completed(player):
     """오픈월드 서비스 개방 여부와 독립적으로 가람 본편 전체 완료를 확인한다."""
     data = player["data"]

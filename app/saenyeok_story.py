@@ -75,9 +75,9 @@ REVIEW_GENERATION = "saenyeokReviewGeneration"
 
 def session_allowed(data, session, garam):
     """검수 선택은 해당 세션 세대에 한정한다. 정상 플레이는 본편 완료 기록을 확인한다."""
-    from app.application.costumes import garam_completed
+    from app.application.costumes import unlocks_character_stories
 
     generation = data.get(REVIEW_GENERATION)
     if generation is not None and generation == session.get("generation"):
         return True
-    return bool(garam and garam_completed(garam))
+    return bool(unlocks_character_stories(garam))

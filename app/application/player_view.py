@@ -250,12 +250,13 @@ def snapshot(db, session, player):
     arrival_payment.project(db, player, me)
     # 접속 중에는 선택 메뉴를 열 수 없으므로 이동마다 계정 본편을 재조회하지 않는다.
     if not player.get("active"):
-        from app.application.costumes import garam_completed
+        from app.application.costumes import unlocks_character_stories
 
         owner = session.get("user_id", player["id"])
         garam = player if owner == player["id"] else db.execute(
             "SELECT id,data FROM game.players WHERE id=%s", (owner,)
         ).fetchone()
+        me.update(garamClearedForStories=unlocks_character_stories(garam))
         from app import field_story, saenyeok_story
         if field_story.key(data) and saenyeok_story.owns_story(data):
             me["saenyeokAvailable"] = saenyeok_story.session_allowed(data,session,garam)
@@ -266,8 +267,8 @@ def snapshot(db, session, player):
             if me["saenyeokAvailable"]:
                 me["saenyeokStory"] = ENGINE.project(Context(player, db), Venue.LOBBY, session=session, owner=garam)
         else:
-            me["saenyeokAvailable"] = bool(garam and garam_completed(garam))
-    me["traceAvailable"] = trace_story.enabled() and trace_story.TOWN in fields
+            me["saenyeokAvailable"] = me["garamClearedForStories"]
+        me["traceAvailable"] = me["garamClearedForStories"] and trace_story.enabled() and trace_story.TOWN in fields
     if story_regions.current_story(data) == story_regions.TRACE:
         me.update( storyProloguePending=False, protagonistNames=dict(ko="트레이스", en="Trace"))
     elif story_regions.current_story(data) == story_regions.SAENYEOK:

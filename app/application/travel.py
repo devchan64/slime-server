@@ -6,7 +6,7 @@ from hashlib import sha256 as digest256
 from uuid import uuid4
 
 from app import postgres_game_story as story
-from app import rule_codes, world_commands, field_story, saenyeok_story
+from app import rule_codes, world_commands, field_story, saenyeok_story, trace_story
 from app.story_engine.runtime import Context, Venue
 from app.application.player_view import snapshot
 from app.application.receipts import RESULT, previous_command
@@ -146,6 +146,8 @@ def execute(token, maps, body, kind, guard=None):
         require(
             data.get("version") == body.expectedVersion, rule_codes.STALE_STATE, "플레이어 버전을 확인하세요."
         )
+        if kind == world_commands.STORY and trace_story.owns_story(data):
+            trace_story.require_garam_clear(session, roster)
         if kind == world_commands.STORY and saenyeok_story.owns_story(data):
             garam = next((row for row in roster if row["id"] == session["user_id"]), None)
             require(saenyeok_story.session_allowed(data,session,garam),rule_codes.STORY_LOCKED,"가람편 완료 기록을 확인하세요.",403)

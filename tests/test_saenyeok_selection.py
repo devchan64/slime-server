@@ -69,3 +69,29 @@ class SaenyeokSelectionTest(TestCase):
         self.assertEqual(create.call_args.kwargs, dict(trace=False, saenyeok=True))
         self.assertEqual(self.target["season_id"], "saenyeok")
         switch.assert_called_once_with(connect.return_value.__enter__.return_value, self.session, self.target)
+
+    @patch("app.postgres_game_players.connect")
+    @patch("app.postgres_game_players.lock_roster")
+    @patch("app.postgres_game_players.switch_selection")
+    def test_trace_checks_owner_for_creation_selection_and_entry(self, switch, roster, connect):
+        from app.trace_story import require_garam_clear
+
+        self.body.seasonId = "trace"
+        self.target["data"]["achievementSeasonId"] = "trace"
+        self.scenes.pop()
+        rows = [self.garam]
+        roster.return_value = self.session, self.garam, rows
+        with self.assertRaises(RuleError):
+            select(self.body, None, "token")
+        rows.append(self.target)
+        self.data["reviewGaramClearOwner"] = "other"
+        with self.assertRaises(RuleError):
+            select(self.body, None, "token")
+        with self.assertRaises(RuleError):
+            require_garam_clear(self.session, rows)
+        switch.assert_not_called()
+        self.data["reviewGaramClearOwner"] = "owner"
+        self.assertFalse(garam_completed(self.garam))
+        require_garam_clear(self.session, rows)
+        select(self.body, None, "token")
+        switch.assert_called_once()

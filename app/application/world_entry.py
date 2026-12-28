@@ -332,6 +332,8 @@ def execute(token, fields, body, kind):
         pid = session["user_id"]
         if kind != world_commands.PLAYER:
             _, player, roster = selected_roster(db, session)
+            if kind == world_commands.ENTER and trace_story.owns_story(player["data"]):
+                trace_story.require_garam_clear(session, roster)
             if saenyeok_story.owns_story(player["data"]):
                 garam = next((row for row in roster if row["id"] == session["user_id"]), None)
                 require(field_story.key(player["data"]) and saenyeok_story.session_allowed(player["data"], session, garam),

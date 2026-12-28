@@ -223,6 +223,14 @@ def owns_story(data):
     return runtime.owns_story(data, story_regions.TRACE)
 
 
+def require_garam_clear(session, roster):
+    """기존 선택 캐릭터의 재입장과 장면 명령도 소유 계정의 해금을 확인한다."""
+    from app.application.costumes import unlocks_character_stories
+
+    owner = next((row for row in roster if row["id"] == session["user_id"]), None)
+    require(unlocks_character_stories(owner), rule_codes.STORY_LOCKED, "가람편을 먼저 완료하세요.", 403)
+
+
 def replay_offer(data, record):
     """검수 세션에는 재시작을 노출하지 않는다. 물매듭 도착 후에만 요청을 발급한다."""
     if (not record[ENDING_REACHED] or REVIEW in data or story_regions.REGION_REVIEW in data

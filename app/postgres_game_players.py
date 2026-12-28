@@ -88,11 +88,11 @@ def select(body: Selection, request: Request, token=Depends(access_token)):
             "선택한 플레이어가 변경되었습니다.",
             409,
         )
-        if body.seasonId == story_regions.SAENYEOK:
-            from app.application.costumes import garam_completed
+        if body.seasonId in (story_regions.TRACE, story_regions.SAENYEOK):
+            from app.application.costumes import unlocks_character_stories
 
             garam = next((row for row in rows if row["id"] == session["user_id"]), None)
-            require(garam and garam_completed(garam), rule_codes.STORY_LOCKED, "가람편을 먼저 완료하세요.", 403)
+            require(unlocks_character_stories(garam), rule_codes.STORY_LOCKED, "가람편을 먼저 완료하세요.", 403)
         target = select_owned_character(db, session, current, rows, body, request)
         return dict(user_id=target["id"], generation=session["generation"])
 
