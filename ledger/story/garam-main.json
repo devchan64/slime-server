@@ -14780,8 +14780,8 @@
                 "en": "Guard",
                 "battleActor": "pursuer",
                 "combatStats": {
-                  "hp": 62,
-                  "attack": 16,
+                  "hp": 36,
+                  "attack": 10,
                   "defense": 8
                 }
               },
@@ -14790,13 +14790,13 @@
                 "en": "Guard",
                 "battleActor": "pursuer",
                 "combatStats": {
-                  "hp": 62,
-                  "attack": 16,
+                  "hp": 44,
+                  "attack": 11,
                   "defense": 9
                 }
               }
             ],
-            "recommendedPower": 170
+            "recommendedPower": 103
           }
         }
       },
@@ -15040,8 +15040,8 @@
                 "en": "Guard",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 64,
-                  "attack": 16,
+                  "hp": 36,
+                  "attack": 10,
                   "defense": 8
                 }
               },
@@ -15050,13 +15050,13 @@
                 "en": "Guard",
                 "battleActor": "pursuer",
                 "combatStats": {
-                  "hp": 64,
-                  "attack": 16,
+                  "hp": 44,
+                  "attack": 11,
                   "defense": 9
                 }
               }
             ],
-            "recommendedPower": 171
+            "recommendedPower": 103
           }
         },
         "positions": {
@@ -15342,13 +15342,13 @@
                 "en": "Guard",
                 "battleActor": "pursuer",
                 "combatStats": {
-                  "hp": 64,
-                  "attack": 16,
+                  "hp": 60,
+                  "attack": 15,
                   "defense": 8
                 }
               }
             ],
-            "recommendedPower": 171
+            "recommendedPower": 103
           }
         },
         "inspections": {
@@ -15696,8 +15696,8 @@
                 "en": "Guard",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 64,
-                  "attack": 17,
+                  "hp": 36,
+                  "attack": 10,
                   "defense": 8
                 }
               },
@@ -15706,13 +15706,13 @@
                 "en": "Guard",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 64,
-                  "attack": 17,
+                  "hp": 40,
+                  "attack": 10,
                   "defense": 9
                 }
               }
             ],
-            "recommendedPower": 172
+            "recommendedPower": 103
           }
         },
         "battleParty": {
@@ -16006,8 +16006,8 @@
                 "en": "Guard",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 66,
-                  "attack": 17,
+                  "hp": 36,
+                  "attack": 10,
                   "defense": 8
                 }
               },
@@ -16016,13 +16016,13 @@
                 "en": "Guard",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 66,
-                  "attack": 17,
+                  "hp": 44,
+                  "attack": 11,
                   "defense": 9
                 }
               }
             ],
-            "recommendedPower": 172
+            "recommendedPower": 103
           }
         },
         "positions": {
@@ -16745,8 +16745,8 @@
                 "en": "Guard",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 66,
-                  "attack": 17,
+                  "hp": 36,
+                  "attack": 10,
                   "defense": 8
                 }
               },
@@ -16755,13 +16755,13 @@
                 "en": "Guard",
                 "battleActor": "pursuer",
                 "combatStats": {
-                  "hp": 66,
-                  "attack": 17,
+                  "hp": 40,
+                  "attack": 10,
                   "defense": 9
                 }
               }
             ],
-            "recommendedPower": 173
+            "recommendedPower": 103
           }
         },
         "battleParty": {
@@ -17040,8 +17040,8 @@
                 "en": "Guard",
                 "battleActor": "pursuer",
                 "combatStats": {
-                  "hp": 68,
-                  "attack": 17,
+                  "hp": 36,
+                  "attack": 10,
                   "defense": 8
                 }
               },
@@ -17050,13 +17050,13 @@
                 "en": "Guard",
                 "battleActor": "pursuer",
                 "combatStats": {
-                  "hp": 68,
-                  "attack": 17,
+                  "hp": 40,
+                  "attack": 10,
                   "defense": 9
                 }
               }
             ],
-            "recommendedPower": 174
+            "recommendedPower": 103
           }
         },
         "battleParty": {
@@ -17684,8 +17684,8 @@
                 "en": "Guard",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 68,
-                  "attack": 17,
+                  "hp": 36,
+                  "attack": 10,
                   "defense": 8
                 }
               },
@@ -17694,13 +17694,13 @@
                 "en": "Guard",
                 "battleActor": "pursuer",
                 "combatStats": {
-                  "hp": 68,
-                  "attack": 17,
+                  "hp": 44,
+                  "attack": 11,
                   "defense": 9
                 }
               }
             ],
-            "recommendedPower": 175
+            "recommendedPower": 103
           }
         },
         "records": {
@@ -17990,8 +17990,8 @@
                 "en": "Guard Vanguard",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 42,
-                  "attack": 17,
+                  "hp": 38,
+                  "attack": 10,
                   "defense": 8
                 }
               },
@@ -18000,13 +18000,13 @@
                 "en": "Guard Rearguard",
                 "battleActor": "guard",
                 "combatStats": {
-                  "hp": 36,
-                  "attack": 16,
+                  "hp": 32,
+                  "attack": 9,
                   "defense": 7
                 }
               }
             ],
-            "recommendedPower": 175
+            "recommendedPower": 103
           },
           "ramp": {
             "label": "적재 경사로에 남은 호위조를 제압한다",
@@ -18026,8 +18026,8 @@
                 "en": "Guard Vanguard",
                 "battleActor": "pursuer",
                 "combatStats": {
-                  "hp": 42,
-                  "attack": 17,
+                  "hp": 38,
+                  "attack": 10,
                   "defense": 8
                 }
               },
@@ -18036,13 +18036,13 @@
                 "en": "Guard Rearguard",
                 "battleActor": "pursuer",
                 "combatStats": {
-                  "hp": 36,
-                  "attack": 16,
+                  "hp": 32,
+                  "attack": 9,
                   "defense": 7
                 }
               }
             ],
-            "recommendedPower": 175
+            "recommendedPower": 103
           }
         },
         "positions": {
@@ -18343,8 +18343,8 @@
                 "en": "Guard",
                 "battleActor": "pursuer",
                 "combatStats": {
-                  "hp": 70,
-                  "attack": 18,
+                  "hp": 36,
+                  "attack": 10,
                   "defense": 8
                 }
               },
@@ -18353,13 +18353,13 @@
                 "en": "Guard",
                 "battleActor": "pursuer",
                 "combatStats": {
-                  "hp": 70,
-                  "attack": 18,
+                  "hp": 44,
+                  "attack": 11,
                   "defense": 9
                 }
               }
             ],
-            "recommendedPower": 176
+            "recommendedPower": 103
           }
         },
         "positions": {

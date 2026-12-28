@@ -71,23 +71,34 @@ class StoryBalanceTests(TestCase):
             ("CS-GARAM-SC0041", "afterClear", 7, 5, 103, 30),
             ("CS-GARAM-SC0041", "beforeClear", 9, 5, 103, 30),
             ("CS-GARAM-SC0045", "patrol", 1, 5, 103, 30),
+            ("CS-GARAM-SC0046", "watch", 16, 5, 103, 30),
+            ("CS-GARAM-SC0047", "guard", 13, 5, 103, 30),
+            ("CS-GARAM-SC0048", "hall", 14, 5, 103, 30),
+            ("CS-GARAM-SC0049", "guard", 12, 5, 103, 30),
+            ("CS-GARAM-SC0050", "watch", 4, 5, 103, 30),
+            ("CS-GARAM-SC0052", "guard", 16, 5, 103, 30),
+            ("CS-GARAM-SC0053", "pursuit", 4, 5, 103, 30),
+            ("CS-GARAM-SC0055", "platform", 6, 5, 103, 30),
+            ("CS-GARAM-SC0057", "papers", 2, 5, 103, 30),
             ("CS-GARAM-SC0037", "entrance", 3, 5, 103, 30),
+            ("CS-GARAM-SC0056", "gate", 2, 5, 103, 30),
         ]
         for scene, step, sequence, level, power, maximum in cases:
             with self.subTest(scene=scene):
                 self.assert_growth_hint(scene, step, sequence, level, power, maximum)
 
-    def test_waterway_exit_keeps_original_objective_when_injured(self):
+    def test_second_battle_keeps_original_objective_when_injured(self):
         from app.postgres_game_story import release, view
         from app.story_engine import StoryPlaybackState
 
-        scene = "CS-GARAM-SC0037"
-        graph = release()[1][scene]
-        state = StoryPlaybackState(scene, graph.digest, "exit", sequence=16)
-        data = dict(achievementSeasonId="initial", hp=10, attributes=dict(body=5, intellect=1, spirit=1),
-                    skills=dict(physical_activity=1, longsword_technique=1),
-                    garamPlayback=dict(sceneId=scene, checkpoint=state.save_story_checkpoint()))
-        self.assertEqual(view(data)["objective"], graph.steps["exit"]["objective"])
+        for scene, step, sequence in [("CS-GARAM-SC0037", "exit", 16), ("CS-GARAM-SC0056", "ramp", 8)]:
+            with self.subTest(scene=scene):
+                graph = release()[1][scene]
+                state = StoryPlaybackState(scene, graph.digest, step, sequence=sequence)
+                data = dict(achievementSeasonId="initial", hp=10, attributes=dict(body=5, intellect=1, spirit=1),
+                            skills=dict(physical_activity=1, longsword_technique=1),
+                            garamPlayback=dict(sceneId=scene, checkpoint=state.save_story_checkpoint()))
+                self.assertEqual(view(data)["objective"], graph.steps[step]["objective"])
 
     def assert_growth_hint(self, scene, step, sequence, level, power, maximum):
         from app.postgres_game_story import release, view
@@ -149,7 +160,17 @@ class StoryBalanceTests(TestCase):
             (41, "afterClear"): (103, [(60, 15, 8)]),
             (41, "beforeClear"): (103, [(60, 15, 8)]),
             (45, "patrol"): (103, [(36, 10, 8), (44, 11, 9)]),
-            (56, "gate"): (175, [(42, 17, 8), (36, 16, 7)]),
+            (46, "watch"): (103, [(36, 10, 8), (44, 11, 9)]),
+            (47, "guard"): (103, [(36, 10, 8), (44, 11, 9)]),
+            (48, "hall"): (103, [(60, 15, 8)]),
+            (49, "guard"): (103, [(36, 10, 8), (40, 10, 9)]),
+            (50, "watch"): (103, [(36, 10, 8), (44, 11, 9)]),
+            (52, "guard"): (103, [(36, 10, 8), (40, 10, 9)]),
+            (53, "pursuit"): (103, [(36, 10, 8), (40, 10, 9)]),
+            (55, "platform"): (103, [(36, 10, 8), (44, 11, 9)]),
+            (57, "papers"): (103, [(36, 10, 8), (44, 11, 9)]),
+            (56, "gate"): (103, [(38, 10, 8), (32, 9, 7)]),
+            (56, "ramp"): (103, [(38, 10, 8), (32, 9, 7)]),
             (399, "guard"): (269, [(46, 20, 11), (40, 19, 10), (39, 18, 10)]),
             (147, "command"): (219, [(56, 16, 9), (201, 22, 14)]),
             (234, "wide"): (236, [(56, 16, 9), (217, 27, 13)]),

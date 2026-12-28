@@ -38,7 +38,10 @@ from slime_engine.spawn import select_battle_positions
 from app.domain.health_precision import display_health_ceiling, read_health_hundredths
 
 TOWER_DEPARTURE_SCENE = "CS-GARAM-SC0007"
-RECOMMENDED_BODY_BY_STEP = {("CS-GARAM-SC0037", "entrance"): 5}
+RECOMMENDED_BODY_BY_STEP = {
+    ("CS-GARAM-SC0037", "entrance"): 5,
+    ("CS-GARAM-SC0056", "gate"): 5,
+}
 RECOMMENDED_BODY_BY_SCENE = {
     "CS-GARAM-SC0011": 3,
     "CS-GARAM-SC0020": 4,
@@ -50,6 +53,15 @@ RECOMMENDED_BODY_BY_SCENE = {
     "CS-GARAM-SC0039": 5,
     "CS-GARAM-SC0041": 5,
     "CS-GARAM-SC0045": 5,
+    "CS-GARAM-SC0046": 5,
+    "CS-GARAM-SC0047": 5,
+    "CS-GARAM-SC0048": 5,
+    "CS-GARAM-SC0049": 5,
+    "CS-GARAM-SC0050": 5,
+    "CS-GARAM-SC0052": 5,
+    "CS-GARAM-SC0053": 5,
+    "CS-GARAM-SC0055": 5,
+    "CS-GARAM-SC0057": 5,
 }
 CROSSING_SCENES = frozenset(("CS-GARAM-SC0017", "CS-GARAM-SC0018"))
 CROSSING_RECOMMENDED_HP = 15
