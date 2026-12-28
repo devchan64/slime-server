@@ -6,7 +6,8 @@ from pathlib import Path
 from app import rule_codes, story_codes
 from app.story_journey import REVIEW
 from app.domain import story_regions
-from app.story_engine import runtime
+from app.story_engine import routes, runtime
+from app.story_engine.routes import NEXT, OPTIONS, ROUTES
 from app.rule_errors import require
 
 RELEASE = Path(__file__).resolve().parents[1] / ".local" / "trace-story.json"
@@ -15,9 +16,6 @@ TOWN = "waterknot"
 PROGRESS = story_regions.TRACE_PROGRESS
 SCENE = story_regions.TRACE_SCENE
 CHOICES = "choices"
-OPTIONS = "options"
-ROUTES = "routes"
-NEXT = "next"
 LINES = "lines"
 TITLE = "title"
 CHAPTER = "chapter"
@@ -84,21 +82,7 @@ STAGE_TEXT[RELEASE_ANIMAL] = "슬라임 방사 완료"
 @lru_cache(maxsize=64)
 def route(choices):
     """미선택 구간은 분량이 같은 첫 경로로 계산하고 실제로 지나온 장면만 기록에 쓴다."""
-    scenes = release()
-    key = START
-    path = []
-    while key in scenes and len(path) < len(scenes):
-        path.append(key)
-        scene = scenes[key]
-        if OPTIONS in scene:
-            targets = scene[OPTIONS]
-            key = next((target for target in targets if target in choices), next(iter(targets)))
-        elif ROUTES in scene:
-            routes = scene[ROUTES]
-            key = next((target for origin, target in routes.items() if origin in path), None)
-        else:
-            key = scene.get(NEXT)
-    return tuple(path)
+    return routes.preview(release(), START, choices)
 
 
 def journey(progress):
@@ -291,12 +275,11 @@ def act(data, body, now, *, db=None, player=None, field=None, fields=None):
         complete_interaction(db, player, progress, event, key)
         if event[KIND] != scene[FIELD_EVENT][KIND]:
             return dict(sceneId=key, nextSceneId=key)
-    choices = progress.setdefault(CHOICES, [])
+    choices = progress.get(CHOICES, [])
     if OPTIONS in scene:
         targets = {CHOICE_PREFIX + target: target for target in scene[OPTIONS]}
         require(body.action in targets, rule_codes.INVALID_STATE, "제시된 경로 중 하나를 선택하세요.")
-        target = targets[body.action]
-        choices.append(target)
+        target = routes.successor(scene, (targets[body.action],))
     else:
         if CHECK in scene:
             expected = scene[CHECK][CORRECT]
@@ -305,13 +288,14 @@ def act(data, body, now, *, db=None, player=None, field=None, fields=None):
             require(body.action == answer_id(expected), rule_codes.STORY_ANSWER_MISMATCH, "현장 기록과 맞지 않습니다. 다시 살펴보세요.")
         else:
             require(bypass or body.action == current[ACTION], rule_codes.INVALID_STATE, "현재 장면을 확인하세요.")
-        target = scene.get(NEXT)
-        if ROUTES in scene:
-            target = next((dest for origin, dest in scene[ROUTES].items() if origin in choices), None)
+        target = routes.successor(scene, choices)
     require(target in release() or (key in ENDPOINTS and target is None),
             rule_codes.STORY_UNAVAILABLE, "다음 장면의 연결을 확인하세요.")
     if REVIEW not in data:
         grant_card(data, key, now)
+    if OPTIONS in scene:
+        choices.append(target)
+    progress[CHOICES] = choices
     progress[SCENE] = target
     if target is None:
         progress[ENDING] = key
