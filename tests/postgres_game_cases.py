@@ -2327,7 +2327,8 @@ class GameTests(TestCase):
         self.assertEqual(inventory["items"][0]["instanceId"],iid)
         loadout = dict(requestId=str(uuid4()),slot="body",expectedVersion=4,instanceId=iid,expectedInstanceVersion=1)
         url = self.gear+"/loadout"
-        self.assertEqual(self.client.post(url,json=dict(loadout,slot="feet")).status_code,409)
+        self.assertEqual(self.client.post(url,json=dict(loadout,slot="feet")).status_code,422)
+        self.assertEqual(self.client.post(url,json=dict(loadout,slot="accessory_4")).status_code,409)
         self.assertEqual(self.client.post(url,json=dict(loadout,expectedInstanceVersion=2)).status_code,409)
         self.assertEqual(self.client.post(url,json=loadout).status_code,200)
         self.assertEqual(self.client.get(self.gear).json()["slots"]["body"]["stateVersion"],2)

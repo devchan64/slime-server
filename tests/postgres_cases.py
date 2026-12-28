@@ -22,6 +22,51 @@ class PostgreSQLTests(TestCase):
         self.addCleanup(self.db.rollback)
         self.db.execute("SELECT 1")
 
+    def test_upgrade_and_replace_accessories(self):
+        from uuid import uuid4
+        from psycopg.types.json import Jsonb
+        from app.postgres_game_items import Loadout
+        from app.postgres_game_inventory import catalog, equip, refresh
+        from app.rule_errors import RuleError
+
+        db = self.db
+        with patch("app.db.MIGRATIONS", MIGRATIONS[:5]):
+            apply_migrations(db)
+        player = db.execute("INSERT INTO game.players(id,data) VALUES ('gear','{}') RETURNING *").fetchone()
+        ids = []
+        for slot, key in [( "back", "reed-cloak"), ("feet","trail-boots"), ("tool","survey-lens"),
+                          (None,"survey-lens"), (None,"trail-boots")]:
+            item = catalog()["craft"][key]
+            ids.append(uuid4())
+            db.execute("""INSERT INTO game.equipment_instances
+                (id,owner_player_id,definition_id,definition_version,definition_snapshot,current_durability,
+                 max_durability,created_at,origin_contract_id,equipped_slot)
+                VALUES (%s,'gear',%s,1,%s,5,5,0,%s,%s)""",
+                (str(ids[-1]), key, Jsonb(item), str(uuid4()), slot))
+        refresh(db, player)
+        db.execute("UPDATE game.players SET data=%s WHERE id='gear'", (Jsonb(player["data"]),))
+        apply_migrations(db)
+        self.assertEqual(apply_migrations(db), 0)
+        migrated = db.execute("SELECT data FROM game.players WHERE id='gear'").fetchone()["data"]
+        refresh(db, player)
+        self.assertEqual(player["data"], migrated)
+
+        def change(slot, index):
+            command = Loadout(requestId=uuid4(), expectedVersion=1, slot=slot,
+                instanceId=ids[index] if index is not None else None,
+                expectedInstanceVersion=1 if index is not None else None)
+            equip(db, player, command, 1)
+            return player["data"]["equipmentLoadout"]["slots"]
+
+        with self.assertRaises(RuleError):
+            change("body", 3)
+        slots = change("accessory_4", 3)
+        self.assertEqual([slots[f"accessory_{n}"]["instanceId"] for n in range(1,5)], list(map(str,ids[:4])))
+        with self.assertRaises(RuleError):
+            change("accessory_1", 3)
+        self.assertEqual(change("accessory_1", 4)["accessory_1"]["instanceId"], str(ids[4]))
+        self.assertNotIn("accessory_4", change("accessory_4", None))
+
     def legacy(self):
         db = self.db
         with patch("app.db.MIGRATIONS", MIGRATIONS[:3]):

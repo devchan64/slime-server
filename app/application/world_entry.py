@@ -29,6 +29,7 @@ from slime_engine.geometry import point
 from app.repositories.commands import record_command
 from app.rule_errors import require
 from app.domain import game_states
+from app.domain.equipment_slots import ITEM_SLOT, compatible_slots
 from app.domain.field_points import grant_login_points, recover
 from app.domain.player_precision import ATTRIBUTE_PRECISION_POLICY_VERSION
 from app.domain.vitality import starting_health
@@ -43,7 +44,7 @@ def initial():
     if (
         not set(profile["skills"]) <= rules["skillIndex"]["includes"]["skills"].keys()
         or not set(profile["battleSkillLoadout"]) <= profile["skills"].keys()
-        or any(rules["craft"][key]["slot"] != slot for slot, key in profile["equipment"].items())
+        or any(slot not in compatible_slots(rules["craft"][key][ITEM_SLOT]) for slot, key in profile["equipment"].items())
     ):
         raise ValueError("시작 스킬과 장비를 확인하세요.")
     return profile

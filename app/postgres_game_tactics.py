@@ -6,6 +6,7 @@ from slime_engine.battlefield import permits_battle_step
 
 from app.combat_stats import CATEGORY, DURABILITY, PHYSICAL_ACTIVITY, SKILLS, SLOTS, player_stats, LOADOUT, LONGSWORD_TECHNIQUE
 from app.domain import battle_priorities
+from app.domain.equipment_slots import ACCESSORY_SLOTS, REQUIRED_TOOL, TOOL
 from app.domain.battle_skills import (
     ACTIONS, BATTLE_SKILL_EFFECTS, CONFIRMED_SKILL, DAMAGE_EFFECTS, DEFENSE_RATE as DEFENSE_RATE, EFFECT, MAGIC_DAMAGE, defense_rate,
     PHYSICAL_DAMAGE, PHYSICAL_DRAIN as PHYSICAL_DRAIN, REQUIRED_LEVEL, REQUIRES_FEEDING_ANATOMY, SKILL_ID, STATUS,
@@ -249,10 +250,17 @@ def meets_skill_requirements(actor: dict, key: str, action: dict) -> bool:
         # 구 아군 사본은 생성 시 적합한 동작만 저장하고 신체 조건 자체는 저장하지 않았다.
         if actor.get(FEEDING_ANATOMY, actor.get(SIDE) == ALLY) is not True:
             return False
+    slots = actor.get(EQUIPMENT, {}).get(SLOTS, {})
+    if REQUIRED_TOOL in action and not any(
+        tool and tool.get(CATEGORY) == TOOL and tool.get(DEFINITION_ID) == action[REQUIRED_TOOL]
+        and tool.get(DURABILITY, 0) > 0
+        for tool in (slots.get(slot) for slot in ACCESSORY_SLOTS)
+    ):
+        return False
     required = action.get(REQUIRED_EQUIPMENT)
     if not required:
         return True
-    weapon = actor.get(EQUIPMENT, {}).get(SLOTS, {}).get(MAIN_HAND)
+    weapon = slots.get(MAIN_HAND)
     return bool(weapon and weapon.get(CATEGORY) == required and weapon.get(DURABILITY, 0) > 0)
 
 

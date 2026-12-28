@@ -1,5 +1,6 @@
 """서버 검증 이벤트로 업적 체크리스트·포인트 원장·스킬 획득을 함께 갱신한다."""
 from app.domain import achievement_codes
+from app.domain.equipment_slots import REQUIRED_TOOL
 from app.domain.swordplay import GROWTH, CAP
 from app.achievement_catalog import (
     PATH as PATH,
@@ -359,6 +360,10 @@ def skill_definitions() -> dict:
             if action[SKILL_ID] != key or action.get(STATUS) != CONFIRMED_SKILL:
                 continue
             entry = dict(actionId=action_id, **{field: action.get(field) for field in SKILL_ACTION_FIELDS})
+            if REQUIRED_TOOL in action:
+                tool_id = action[REQUIRED_TOOL]
+                tool = catalog()["craft"][tool_id]
+                entry.update(requiredToolId=tool_id, requiredToolNames=dict(ko=tool["name"], en=tool["englishName"]))
             for field in (GROWTH, CAP):
                 if field in action:
                     entry[field] = action[field]

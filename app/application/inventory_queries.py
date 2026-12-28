@@ -6,6 +6,7 @@ from app import rule_codes
 from app.application.sessions import lock_roster
 from app.channel_jobs import database_time
 from app.domain.player import DATA, VERSION
+from app.domain.equipment_slots import ITEM_SLOT, compatible_slots
 from app.repositories.players import PLAYER_ID
 from app.postgres_game_documents import permit_summary
 from app.postgres_game_inventory import (
@@ -31,7 +32,6 @@ EQUIPMENT_PAGE = EQUIPMENT_SELECT + f" AND item.id>%s ORDER BY item.id LIMIT {EQ
 EQUIPPED_SLOT_COLUMN = "equipped_slot"
 TOTAL_WEIGHT = "total"
 EQUIPPED_ITEMS = EQUIPMENT_SELECT + " AND item.equipped_slot IS NOT NULL"
-SLOT = "slot"
 EQUIPPED_SLOT = "equippedSlot"
 
 
@@ -39,17 +39,25 @@ def loadout_previews(data: dict, slots: dict, items: list[dict]) -> dict:
     """현재 페이지의 후보를 전체 장착 목록에 하나씩 교체해 본다. 원본 슬롯은 유지한다."""
     rules = catalog()
     equip = {}
+    accessories = {}
     for item in items:
-        if item[EQUIPPED_SLOT] is None:
-            replaced = {**slots, item[SLOT]: item}
-            equip[item[INSTANCE_ID]] = equipment_ap_summary(data, replaced, rules)
+        if item[EQUIPPED_SLOT] is not None:
+            continue
+        targets = compatible_slots(item[ITEM_SLOT])
+        if len(targets) == 1:
+            equip[item[INSTANCE_ID]] = equipment_ap_summary(data, {**slots, targets[0]: item}, rules)
+        elif targets:
+            # 교체되는 장비마다 무게가 달라 네 칸의 결과를 각각 계산한다.
+            accessories[item[INSTANCE_ID]] = {
+                slot: equipment_ap_summary(data, {**slots, slot: item}, rules) for slot in targets
+            }
     unequip = {}
     for slot in slots:
         remaining = slots.copy()
         del remaining[slot]
         unequip[slot] = equipment_ap_summary(data, remaining, rules)
     return dict(actionPoints=equipment_ap_summary(data, slots, rules),
-                equipActionPoints=equip, unequipActionPoints=unequip)
+                equipActionPoints=equip, accessoryActionPoints=accessories, unequipActionPoints=unequip)
 
 
 def equipment_page(rows: list[dict]) -> tuple[list[dict], str | None]:

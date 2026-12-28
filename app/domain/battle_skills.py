@@ -4,6 +4,7 @@ from slime_engine.costs import BASIS_POINTS
 from slime_engine.targeting import MAXIMUM_RANGE, MINIMUM_RANGE
 
 from .action_points import AP_COST
+from .equipment_slots import REQUIRED_TOOL
 from .battle_stats import DRAIN, HEALING, LONGSWORD, POWER, REQUIRED_EQUIPMENT
 
 SKILL_ACTIONS_DOCUMENT = "config.skills.actions"
@@ -48,6 +49,8 @@ def _validate_action(action: dict) -> None:
         raise ValueError("지원하지 않는 전투 효과입니다.")
     if action.get(REQUIRED_EQUIPMENT) not in (None, LONGSWORD, LEGACY_TWO_HANDED_SWORD):
         raise ValueError("지원하지 않는 장비 조건입니다.")
+    if REQUIRED_TOOL in action and (not isinstance(action[REQUIRED_TOOL], str) or not action[REQUIRED_TOOL].strip()):
+        raise ValueError("사용할 도구의 품목 ID가 필요합니다.")
     if type(action.get(REQUIRES_FEEDING_ANATOMY)) is not bool:
         raise ValueError("섭식 기관 조건은 불리언이어야 합니다.")
 

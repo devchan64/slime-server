@@ -5,6 +5,7 @@ from functools import lru_cache
 import yaml
 
 from app.domain.swordplay import current_actions
+from app.domain.equipment_slots import REQUIRED_TOOL, TOOL, ITEM_SLOT
 from app.content_release import collect
 from app.domain.action_points import ACTION_POINTS
 
@@ -29,6 +30,11 @@ def catalog():
     items = entries("equipment", "index.yaml", "items")
     for key in read("equipment/index.yaml")["closedSupplyItemIds"]:
         items.pop(key, None)
+    actions = current_actions(yaml.safe_load(files["ledger/skills/actions.yaml"])["data"]["actions"])
+    tools = {key for key, item in items.items() if item[ITEM_SLOT] == TOOL}
+    for action_id, action in actions.items():
+        if REQUIRED_TOOL in action and action[REQUIRED_TOOL] not in tools:
+            raise ValueError(f"등록된 도구가 필요한 동작입니다: {action_id}")
     goods = entries("consumables", "index.yaml", "consumables")
     raw = entries("materials", "index.yaml", "materials")
     for item in [*items.values(), *goods.values()]:
@@ -56,5 +62,5 @@ def catalog():
         ACTION_POINTS: read("equipment/action-points.yaml"),
         "firstAid": yaml.safe_load(files["ledger/skills/first-aid.yaml"])["data"],
         "skillIndex": yaml.safe_load(files["ledger/skills/index.yaml"])["data"],
-        "actions": current_actions(yaml.safe_load(files["ledger/skills/actions.yaml"])["data"]["actions"]),
+        "actions": actions,
     }

@@ -1,6 +1,7 @@
 """플레이어 버전, 명령 영수증, 인벤토리와 계약 변경을 함께 커밋한다."""
 
 from app.domain import item_codes
+from app.domain.equipment_slots import LOADOUT_SLOTS
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -41,7 +42,7 @@ Token = Annotated[str, Depends(access_token)]
 
 
 class Loadout(Command):
-    slot: Literal["main_hand", "off_hand", "body", "back", "feet", "tool"]
+    slot: Literal[*LOADOUT_SLOTS]
     instanceId: UUID | None
     expectedInstanceVersion: int | None = Field(strict=True, ge=1)
 

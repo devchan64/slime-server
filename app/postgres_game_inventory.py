@@ -1,5 +1,6 @@
 """기존 플레이어의 수량형 가방, 장비 개체와 전투용 장착 사본."""
 from app.domain import item_codes
+from app.domain.equipment_slots import ITEM_SLOT, LOADOUT_SLOTS, compatible_slots
 from app.item_catalog import (
     catalog as catalog,
 )
@@ -211,7 +212,7 @@ def display(row):
         entry(row),
         **level,
         name=spec["name"],
-        slot=spec["slot"],
+        slot=spec[ITEM_SLOT],
         equippedSlot=row["equipped_slot"],
         nameTranslations={"ko": spec["name"], "en": spec["englishName"]},
         description=spec["description"],
@@ -269,6 +270,7 @@ def refresh(db, player):
 
 
 def equip(db, player, body, now):
+    require(body.slot in LOADOUT_SLOTS, rule_codes.INVALID_EQUIPMENT, "장착 위치를 확인하세요.")
     pid = player["id"]
     target = owned(db, pid, body.instanceId) if body.instanceId else None
     if target:
@@ -277,7 +279,7 @@ def equip(db, player, body, now):
             and not target["reservation_id"]
             and target["equipped_slot"] is None
             and target["current_durability"] > 0
-            and target["definition_snapshot"]["slot"] == body.slot,
+            and body.slot in compatible_slots(target["definition_snapshot"][ITEM_SLOT]),
             rule_codes.INVALID_EQUIPMENT,
             "장비 상태와 슬롯을 확인하세요.",
         )

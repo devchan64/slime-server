@@ -8,7 +8,8 @@ import psycopg
 from psycopg.rows import dict_row
 
 
-MIGRATIONS = ("001_player_columns.sql", "002_game.sql", "003_game_features.sql", "004_accounts.sql", "005_account_costumes.sql")
+MIGRATIONS = ("001_player_columns.sql", "002_game.sql", "003_game_features.sql", "004_accounts.sql", "005_account_costumes.sql",
+              "006_accessory_slots.sql")
 
 
 def game_database_options():
