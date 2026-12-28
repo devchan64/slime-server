@@ -1292,6 +1292,19 @@ class GameTests(TestCase):
             db.execute("""UPDATE game.battles SET data=jsonb_set(data,'{autoPlay,nextAt}','0')
                 WHERE id=%s""",(bid,))
 
+    def test_worker_can_project_arrival_reward_without_payment_writes(self):
+        from app import arrival_payment
+        with worker_connection() as db:
+            self.assertIsNone(db.execute(arrival_payment.ROW, (self.player, *arrival_payment.KEY)).fetchone())
+            for privilege in ("INSERT", "UPDATE"):
+                allowed = db.execute(
+                    "SELECT has_any_column_privilege('game.story_reward_payments', %s) AS allowed",
+                    (privilege,),
+                ).fetchone()
+                self.assertFalse(allowed["allowed"])
+            with self.assertRaises(psycopg.errors.InsufficientPrivilege):
+                db.execute("DELETE FROM game.story_reward_payments WHERE false")
+
     def test_worker_auto(self):
         from app.postgres_game_auto import tick_auto
         grant,bid=self.enable_auto()
