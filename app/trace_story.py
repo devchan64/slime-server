@@ -6,6 +6,7 @@ from pathlib import Path
 from app import rule_codes, story_codes
 from app.story_journey import REVIEW
 from app.domain import story_regions
+from app.story_engine import runtime
 from app.rule_errors import require
 
 RELEASE = Path(__file__).resolve().parents[1] / ".local" / "trace-story.json"
@@ -53,10 +54,10 @@ TRAP_STATE = "trapState"
 SAMPLES = "samples"
 VICTORY = "victory"
 SPECIES = "species"
-ACTOR = "battleActor"
+ACTOR = runtime.BATTLE_ACTOR
 EVENT_ACTION = "traceEvent:"
-STORY_SCENE = "storySceneId"
-STORY_REQUEST = "storyRequest"
+STORY_SCENE = runtime.BATTLE_SCENE
+STORY_REQUEST = runtime.BATTLE_REQUEST
 ACTION = "action"
 TRAVEL = "traceTravel"
 TRAP_ACTIONS = {SETUP: "접이식 덫 다시 설치", CAPTURE: "슬라임 포획 후 두 핵 확인"}
@@ -160,7 +161,7 @@ def objective(data, key, scene):
         return {}
     kind = event.get(KIND)
     point = event.get(POSITION)
-    away = data.get(LAST_MAP) != event[MAP_ID] or bool(point and data.get(POSITION) != point)
+    away = not runtime.reached(data, data.get(LAST_MAP), event[MAP_ID], point)
     label = event[NAME]
     if point:
         label += f" ({point['column']}, {point['row']})"
@@ -229,8 +230,7 @@ def enabled():
 
 
 def owns_story(data):
-    return (data.get(story_regions.STORY_ID) == story_regions.TRACE
-            and not data.get(story_regions.OPEN_WORLD) and story_regions.REGION_REVIEW not in data)
+    return runtime.owns_story(data, story_regions.TRACE)
 
 
 def view(data):
@@ -275,8 +275,7 @@ def grant_card(data, scene, now):
 
 def act(data, body, now, *, db=None, player=None, field=None, fields=None):
     current = view(data)
-    require(current and current.get(REQUEST) and body.stepRequestId == current[REQUEST],
-            rule_codes.STALE_STATE, "현재 트레이스 장면을 다시 확인하세요.")
+    runtime.validate_request(current, body)
     progress = data.setdefault(PROGRESS, {})
     key = current["sceneId"]
     scene = release()[key]

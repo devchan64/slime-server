@@ -1,5 +1,7 @@
-"""가람편 발행본의 현재 단계와 서버가 승인한 사건만 저장한다."""
-from app import arrival_payment, story_codes as codes, story_companions, trace_story
+"""캐릭터 스토리 실행기 등록과 공통 전투 처리. 기존 조회·명령 호출 규약을 유지한다."""
+from app import arrival_payment, story_codes as codes, story_companions, trace_story, saenyeok_story
+from app.story_engine.runtime import (BATTLE_ACTOR, BATTLE_SCENE, STORY_POSITION, Context, Program,
+                                      StoryEngine, Venue, require_region, validate_request)
 from app.story_playback import (
     release as release,
     current as current,
@@ -80,7 +82,6 @@ FINDINGS = "findings"
 FIXED_BATTLEFIELD = "battlefieldId"
 ENTRY_LABEL = "entryLabel"
 ENTRY_REGION = "entryRegion"
-STORY_POSITION = "STORY_POSITION"
 
 
 def image_url(asset, doc):
@@ -283,8 +284,11 @@ def collected_findings(saved, scene, graph):
 
 
 def view(data, fields=None, *, db=None):
-    if story_regions.current_story(data) == story_regions.TRACE:
-        return trace_story.view(data)
+    return ENGINE.project(Context(dict(data=data), db=db, fields=fields), Venue.FIELD)
+
+
+def _project_graph(context: Context):
+    data, fields, db = context.data, context.fields, context.db
     if data.get("achievementSeasonId") != story_confirmations.INITIAL_SEASON:
         return None
     try:
@@ -455,7 +459,7 @@ def begin_battle(db, player, field, scene, state, encounter, now, fields):
     )
     board = story_battlefield(field, encounter)
     enemies = encounter.get("opponents") or [
-        {"combatStats": encounter["monsterStats"], "battleActor": encounter.get(trace_story.ACTOR, "slime")}
+        {"combatStats": encounter["monsterStats"], "battleActor": encounter.get(BATTLE_ACTOR, "slime")}
     ]
     positions = select_battle_positions(board, 1, len(enemies))
     attack, defense = player_stats(data)
@@ -543,11 +547,12 @@ def require_expedition_capacity(db, player, now, fields):
 
 
 def act(db, player, field, body, now, fields=None):
-    data = player["data"]
-    if trace_story.owns_story(data):
-        return trace_story.act(data, body, now, db=db, player=player, field=field, fields=fields)
-    require(story_regions.current_story(data) != story_regions.TRACE,
-            rule_codes.STORY_LOCKED, "트레이스 지역에서 가람편을 진행할 수 없습니다.")
+    return ENGINE.execute(Context(player, db, field, fields, now), body, Venue.FIELD)
+
+
+def _execute_graph(context: Context, body):
+    data, player, db = context.data, context.player, context.db
+    field, fields, now = context.field, context.fields, context.now
     require(data.get("achievementSeasonId") == story_confirmations.INITIAL_SEASON, rule_codes.STORY_LOCKED, "가람편 캐릭터가 필요합니다.")
     if body.action == arrival_payment.RETRY:
         arrival_payment.settle(db, player, now)
@@ -560,19 +565,9 @@ def act(db, player, field, body, now, fields=None):
     )
     scene, graph, state, bindings = current(data, release())
     step = graph.steps[state.step_id]
-    if body.stepRequestId is not None:
-        require(
-            body.stepRequestId == projected["requestId"], rule_codes.STALE_STATE, "현재 이야기 단계를 확인하세요."
-        )
+    validate_request(projected, body, allow_legacy=True)
     region = projected.get("region")
-    if region:
-        pos = region["position"]
-        cells = region.get("cells", [{"column": pos["column"], "row": pos["row"]}])
-        require(
-            field["name"] == pos["mapId"] and data["position"] in cells,
-            STORY_POSITION,
-            "목표 지점에 도착하세요.",
-        )
+    require_region(data, field, region)
     if projected.get(story_first_hunt.PROGRESS):
         if story_first_hunt.confirm(data, projected, body):
             story_first_hunt.equip_training_sword(db, player, body.requestId, now)
@@ -624,25 +619,40 @@ def act(db, player, field, body, now, fields=None):
     return {}
 
 
+def _settle_graph(data, battle, outcome):
+    scene, graph, state, bindings = current(data, release())
+    require(
+        scene == battle["storySceneId"] and state.current_request_id == battle["storyRequest"],
+        rule_codes.STORY_CHANGED,
+        "전투와 이야기 진행 상태가 다릅니다.",
+    )
+    encounter = bindings["encounters"][graph.steps[state.step_id]["encounter"]]
+    story_outcome = {
+        game_states.BATTLE_WIN: codes.OUTCOME_VICTORY,
+        game_states.BATTLE_LOSS: codes.OUTCOME_DEFEAT,
+        game_states.BATTLE_SURRENDER: codes.OUTCOME_ESCAPE,
+    }[outcome]
+    advance(data, codes.EVENT_BATTLE, story_outcome)
+    return encounter["returnPosition"]
+
+
+def _execute_field_book(context: Context, body):
+    return trace_story.act(context.data, body, context.now, db=context.db, player=context.player,
+                           field=context.field, fields=context.fields)
+
+
+ENGINE = StoryEngine((
+    Program(story_regions.GARAM, Venue.FIELD, _project_graph, _execute_graph, _settle_graph),
+    Program(story_regions.TRACE, Venue.FIELD, lambda ctx: trace_story.view(ctx.data),
+            _execute_field_book, trace_story.finish_encounter),
+    Program(story_regions.SAENYEOK, Venue.LOBBY, lambda ctx: saenyeok_story.view(ctx.data),
+            lambda ctx, body: saenyeok_story.act(ctx.data, body), session_allowed=saenyeok_story.session_allowed),
+))
+
+
 def finish_story_battle(data, battle, outcome, now):
-    if trace_story.owns_story(data):
-        scene = battle[trace_story.STORY_SCENE]
-        pos = trace_story.finish_encounter(data, battle, outcome)
-    else:
-        scene, graph, state, bindings = current(data, release())
-        require(
-            scene == battle["storySceneId"] and state.current_request_id == battle["storyRequest"],
-            rule_codes.STORY_CHANGED,
-            "전투와 이야기 진행 상태가 다릅니다.",
-        )
-        encounter = bindings["encounters"][graph.steps[state.step_id]["encounter"]]
-        story_outcome = {
-            game_states.BATTLE_WIN: codes.OUTCOME_VICTORY,
-            game_states.BATTLE_LOSS: codes.OUTCOME_DEFEAT,
-            game_states.BATTLE_SURRENDER: codes.OUTCOME_ESCAPE,
-        }[outcome]
-        advance(data, codes.EVENT_BATTLE, story_outcome)
-        pos = encounter["returnPosition"]
+    pos = ENGINE.settle(data, battle, outcome)
+    scene = battle[BATTLE_SCENE]
     data.update(
         mode=game_states.PLAYER_FIELD,
         battleId=None,

@@ -6,6 +6,7 @@ from pathlib import Path
 
 from app import rule_codes, story_codes
 from app.domain import story_regions
+from app.story_engine import runtime
 from app.rule_errors import require
 
 RELEASE = Path(__file__).resolve().parents[1] / ".local" / "saenyeok-story.json"
@@ -47,8 +48,7 @@ def release():
 
 
 def owns_story(data):
-    return (data.get(story_regions.STORY_ID) == story_regions.SAENYEOK
-            and story_regions.REGION_REVIEW not in data and not data.get(story_regions.OPEN_WORLD))
+    return runtime.owns_story(data, story_regions.SAENYEOK)
 
 
 def checkpoint(data, book):
@@ -202,8 +202,7 @@ def act(data, body):
         step = project(book, progress)
     except (IndexError, KeyError, TypeError, ValueError):
         require(False, rule_codes.STORY_CHANGED, "새녘편 저장 기록을 확인하세요.")
-    require(step.get(REQUEST) and body.stepRequestId == step[REQUEST],
-            rule_codes.STALE_STATE, "새녘의 현재 장면을 확인하세요.")
+    runtime.validate_request(step, body)
     options = [option["id"] for option in step[OPTIONS]]
     require(body.action in options, rule_codes.INVALID_ACTION, "현재 장면의 행동을 선택하세요.")
     resolve(book, progress, step[STAGE], options.index(body.action))

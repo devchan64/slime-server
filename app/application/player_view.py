@@ -1,7 +1,7 @@
 """현재 트랜잭션 안에서 조회용 사본을 조립한다. 저장 원본은 갱신하지 않는다."""
 
 from app.domain import achievement_codes
-from app import arrival_payment, story_codes, trace_story, saenyeok_story
+from app import arrival_payment, story_codes, trace_story
 from app import rule_codes
 from app.domain import story_regions
 from app.field_monster_view import project_field_monster
@@ -20,7 +20,8 @@ from app.postgres_game_progression import SKILL_BASELINES, growth_quotes
 from app.postgres_game_observation import exploration_options, scouting_options
 from app.combat_stats import SKILLS
 from app.player_rest import MAP_ID, MODE, POSITION, SETTLED_AT, STARTED_AT, TOWN_MAP_ID
-from app.postgres_game_story import view as story_view
+from app.postgres_game_story import ENGINE, view as story_view
+from app.story_engine.runtime import Context, Venue
 from app.rule_errors import require
 from app.domain import game_states
 from app.domain.health_precision import HEALTH_POINT_FRACTION_SCALE
@@ -255,10 +256,10 @@ def snapshot(db, session, player):
         garam = player if owner == player["id"] else db.execute(
             "SELECT id,data FROM game.players WHERE id=%s", (owner,)
         ).fetchone()
-        if saenyeok_story.owns_story(data):
-            me["saenyeokAvailable"] = saenyeok_story.session_allowed(data, session, garam)
+        if lobby := ENGINE.resolve(data, Venue.LOBBY):
+            me["saenyeokAvailable"] = ENGINE.allowed(lobby, data, session, garam)
             if me["saenyeokAvailable"]:
-                me["saenyeokStory"] = saenyeok_story.view(data)
+                me["saenyeokStory"] = ENGINE.project(Context(player, db), Venue.LOBBY, session=session, owner=garam)
         else:
             me["saenyeokAvailable"] = bool(garam and garam_completed(garam))
     me["traceAvailable"] = trace_story.enabled() and trace_story.TOWN in fields
@@ -273,7 +274,7 @@ def snapshot(db, session, player):
             else dict(ko="가람", en="Garam")
         )
         me["storyProloguePending"] = (
-            me["storyProloguePending"] and me["storyPrologue"].get("sceneId") == story_codes.OPENING_SCENE
+            me["storyProloguePending"] and (me["storyPrologue"] or {}).get("sceneId") == story_codes.OPENING_SCENE
         )
     party, members = visible_party(db, player, world, data)
     me.update(partyId=data.get("partyId"), borrowedPartyLoanIds=data.get("borrowedPartyLoanIds", []))

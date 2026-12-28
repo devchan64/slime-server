@@ -6,7 +6,8 @@ from hashlib import sha256 as digest256
 from uuid import uuid4
 
 from app import postgres_game_story as story
-from app import rule_codes, world_commands, saenyeok_story
+from app import rule_codes, world_commands
+from app.story_engine.runtime import Context, Venue
 from app.application.player_view import snapshot
 from app.application.receipts import RESULT, previous_command
 from app.application.sessions import lock_roster
@@ -145,14 +146,12 @@ def execute(token, maps, body, kind, guard=None):
         require(
             data.get("version") == body.expectedVersion, rule_codes.STALE_STATE, "플레이어 버전을 확인하세요."
         )
-        if kind == world_commands.STORY and saenyeok_story.owns_story(data):
+        if kind == world_commands.STORY and story.ENGINE.resolve(data, Venue.LOBBY):
             garam = next((row for row in roster if row["id"] == session["user_id"]), None)
-            require(saenyeok_story.session_allowed(data, session, garam),
-                    rule_codes.STORY_LOCKED, "가람편 완료 기록을 확인하세요.", 403)
             require(not player["active"] and data["mode"] == game_states.PLAYER_LOBBY
                     and not data.get("partyId") and not data.get("battleId"),
                     rule_codes.PLAYER_BUSY, "진행 중인 접속을 확인하세요.")
-            result = saenyeok_story.act(data, body)
+            result = story.ENGINE.execute(Context(player, db), body, Venue.LOBBY, session=session, owner=garam)
             return save_story_or_travel(db, session, player, kind, result, rid, digest, database_time(db))
         field = source(db, player, maps)
         channels = {player["channel"]: field["name"]}
