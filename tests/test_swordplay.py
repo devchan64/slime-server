@@ -245,6 +245,28 @@ class SwordplayTests(TestCase):
         turn(self.battle, self.command('longsword_turn_cut', 'foe', armored['position']), dict(hp=100))
         self.assertEqual((armored['hp'], exposed['hp']), (99, 12))
 
+    def test_auto_cuts_only_when_enemy_cannot_pay_for_an_attack(self):
+        from app.postgres_game_combat import player_auto_step
+
+        self.hero['ap'] = 3
+        self.enemy.update(equipment=deepcopy(self.hero['equipment']), ap=0, maxAp=5,
+                          basicAttackAvailable=False, battleSkillActions=deepcopy(self.actions))
+        self.battle.update(apRecoveryPolicyVersion=2, recoveryBasisPoints=5000)
+        before = deepcopy(self.battle)
+        self.assertEqual(player_auto_step(self.battle)['actionId'], 'longsword_cut')
+        self.assertEqual(self.battle, before)
+        self.assertTrue(self.options()['longsword_parry'])
+
+        self.enemy['ap'] = 1
+        self.assertEqual(player_auto_step(self.battle)['actionId'], 'longsword_parry')
+        self.enemy['ap'] = 0
+        self.enemy['basicAttackAvailable'] = True
+        self.battle['basicAttackApCost'] = 2
+        self.assertEqual(player_auto_step(self.battle)['actionId'], 'longsword_parry')
+        self.enemy['basicAttackAvailable'] = False
+        self.enemy['battleSkillActions']['longsword_disengage']['apCost'] = 2
+        self.assertEqual(player_auto_step(self.battle)['actionId'], 'longsword_parry')
+
     def test_auto_defends_counters_and_watches_approach(self):
         from app.postgres_game_combat import player_auto_step
         self.enemy['equipment'] = deepcopy(self.hero['equipment'])

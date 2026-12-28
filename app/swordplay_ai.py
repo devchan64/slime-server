@@ -12,6 +12,7 @@ from app.domain import swordplay as sword
 from app.domain.action_points import AP, AP_COST, MAX_AP, next_turn_ap, basic_attack_cost
 from app.domain.battle_footprint import ID, POSITION, UNITS
 from app.domain.battle_stats import HP
+from app.escort_ai import attack_options
 from app.postgres_game_movement import BATTLEFIELD, occupied
 from app.postgres_game_tactics import (
     ALWAYS, SKILL_ACTIONS, attack_value, hit_target, multi_attack_value, skill_choice, skill_damage,
@@ -42,6 +43,13 @@ def defensive_choice(battle: dict, actor: dict, attack_cost: int) -> tuple | Non
         if actor[AP] <= attack_cost:
             return None
     return guard
+
+
+def lacks_attack_budget(battle: dict, enemy: dict) -> bool:
+    """단독 적의 회복 후 공격 후보를 확인한다. 구 사본과 이동 후 공격 가능성은 보수적으로 남긴다."""
+    if AP not in enemy or MAX_AP not in enemy or SKILL_ACTIONS not in enemy:
+        return False
+    return not any(attack_options(enemy, battle=battle))
 
 
 def sword_choice(battle: dict, actor: dict) -> tuple | None:
@@ -87,6 +95,10 @@ def sword_choice(battle: dict, actor: dict) -> tuple | None:
             # 남은 체력이 베기 기대 피해 이하라면 바로 마무리한다.
             expected = Fraction(cut + 1, 2) if DAMAGE_RANDOM in battle else cut
             if recipient[HP] > expected:
+                if lacks_attack_budget(battle, close[0]):
+                    for _, _, _, choice in options:
+                        if choice[0] == sword.CUT:
+                            return choice
                 return parry
     if options:
         return max(options, key=lambda option: option[:3])[3]
