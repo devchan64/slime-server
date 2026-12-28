@@ -41,12 +41,58 @@ class SwordplayTests(TestCase):
     def options(self):
         return {action['actionId']: action['targets'] for action in skill_options(self.battle, self.hero)}
 
+    def restore_legacy_watch(self):
+        """이전 전투에서만 길목 지정과 요격을 재현한다."""
+        self.actions['longsword_point'] = dict(
+            self.actions['longsword_parry'], name='검끝 겨누기', requiredLevel=16,
+            apCost=4, growthBasisPoints=90, powerBasisPoints=9000)
+        self.actions['longsword_point'].pop('restAfterParry', None)
+
+    def restore_legacy_cut(self, level=16):
+        """폐기 전 전투에 저장된 돌려베기 사본을 재현한다."""
+        self.actions['longsword_turn_cut'] = dict(
+            self.actions['longsword_cut'], name='돌려베기', requiredLevel=9, apCost=4,
+            growthBasisPoints=75, powerBasisPoints=7500 + 75 * (level - 9))
+
+    def test_retired_actions_are_unavailable_in_new_battles(self):
+        from app.postgres_game_combat import player_auto_step
+
+        self.learn(40, 0)
+        self.enemy['guard'] = True
+        self.battle['units'].append(dict(self.enemy, id='other', position=cell(1, 0)))
+        self.assertEqual(set(self.actions), {
+            'longsword_cut', 'longsword_guard', 'longsword_thrust', 'longsword_parry'})
+        self.assertNotIn('pointCells', player_tactics(self.battle, self.hero, 'hero', [], arrivals=[]))
+        before = deepcopy(self.battle)
+        for key, position in [('longsword_turn_cut', cell(1, 0)), ('longsword_disengage', None),
+                              ('longsword_point', cell(1, 2))]:
+            self.assertNotIn(key, self.options())
+            with self.assertRaises(RuleError):
+                turn(self.battle, self.command(key, 'foe', position), dict(hp=100))
+            self.assertEqual(self.battle, before)
+        self.hero['automaticPattern'] = dict(version=1, rules=[
+            dict(action='SKILL', condition='ALWAYS', actionId='longsword_turn_cut'),
+            dict(action='SKILL', condition='ALWAYS', actionId='longsword_disengage'),
+            dict(action='SKILL', condition='ALWAYS', actionId='longsword_point'),
+            dict(action='END_TURN', condition='ALWAYS'),
+        ])
+        self.assertEqual(player_auto_step(self.battle)['type'], 'END_TURN')
+
+    def test_attack_power_reduction_keeps_fractional_growth_until_the_last_step(self):
+        self.learn(1, 0)
+        self.assertEqual(self.actions['longsword_cut']['powerBasisPoints'], 9900)
+        self.learn(3, 0)
+        self.assertEqual(self.actions['longsword_thrust']['powerBasisPoints'], 7200)
+        for level, power in [(6, 6750), (7, 6817), (8, 6885)]:
+            self.learn(level, 0)
+            self.assertEqual(self.actions['longsword_parry']['powerBasisPoints'], power)
+
     def test_levels_and_guard_caps(self):
-        for level, expected in [(1,1), (2,2), (3,3), (5,3), (6,4), (9,5), (12,6), (16,7)]:
+        for level, expected in [(1,1), (2,2), (3,3), (5,3), (6,4), (8,4), (9,4), (12,4), (15,4), (16,4)]:
             self.learn(level, 0)
             self.assertEqual(len(self.actions), expected)
         self.assertEqual([a['powerBasisPoints'] for a in self.actions.values()],
-                         [12650,5700,9040,8250,8025,9880,9000])
+                         [11385,5700,8136,7425])
         self.assertEqual(self.hero['swordAttack'],20)
         self.learn(40,40)
         self.assertEqual(self.actions['physical_guard']['powerBasisPoints'],4500)
@@ -78,6 +124,9 @@ class SwordplayTests(TestCase):
         turn(self.battle,self.command('longsword_guard'),dict(hp=100))
         self.assertEqual(self.hero['hp'],90)
         self.learn(12,1)
+        self.actions['longsword_disengage'] = dict(
+            self.actions['longsword_cut'], name='칼 빼어 베기', requiredLevel=12, apCost=4,
+            growthBasisPoints=95, powerBasisPoints=9500, bypassGuard=True)
         self.assertFalse(self.options()['longsword_disengage'])
         self.enemy.update(guard=True,defense=2)
         damage=self.options()['longsword_disengage'][0]['damage']
@@ -95,7 +144,8 @@ class SwordplayTests(TestCase):
         self.enemy['position']=cell(2,2)
         self.assertFalse(self.options()['longsword_thrust'])
 
-    def test_double_cut_costs_once_and_rejects_opposite(self):
+    def test_legacy_double_cut_costs_once_and_rejects_opposite(self):
+        self.restore_legacy_cut()
         other=dict(self.enemy,id='other',position=cell(0))
         self.battle['units'].append(other)
         self.assertFalse(self.options()['longsword_turn_cut'])
@@ -109,6 +159,7 @@ class SwordplayTests(TestCase):
 
     def test_double_cut_budget_uses_snapshot_cost(self):
         self.learn(9, 1)
+        self.restore_legacy_cut(9)
         self.battle['units'].append(dict(self.enemy, id='other', position=cell(1, 0)))
         command = self.command('longsword_turn_cut', 'foe', cell(1, 0))
         self.hero['ap'] = 3
@@ -134,7 +185,8 @@ class SwordplayTests(TestCase):
         self.assertEqual(self.enemy['hp'],0)
         self.assertNotIn('parryTargetId',self.hero)
 
-    def test_watch_cell_interrupts_voluntary_movement(self):
+    def test_legacy_watch_cell_interrupts_voluntary_movement(self):
+        self.restore_legacy_watch()
         self.enemy.update(position=cell(3),ap=5,maxAp=5)
         with self.assertRaises(RuleError):
             prepare_action(self.battle,self.command('longsword_point',position=cell(3)))
@@ -161,7 +213,8 @@ class SwordplayTests(TestCase):
         self.assertEqual(friend['hp'],80)
         self.assertEqual(self.enemy['hp'],100)
 
-    def test_failed_double_keeps_both_targets_and_ap(self):
+    def test_legacy_failed_double_keeps_both_targets_and_ap(self):
+        self.restore_legacy_cut()
         other=dict(self.enemy,id='other',position=cell(1,0))
         self.battle['units'].append(other)
         before=deepcopy(self.battle)
@@ -195,7 +248,8 @@ class SwordplayTests(TestCase):
         recover_ap(self.hero, self.battle)
         self.assertTrue(self.options()['longsword_parry'])
 
-    def test_pair_selection_and_automatic_second_target(self):
+    def test_legacy_pair_selection_and_automatic_second_target(self):
+        self.restore_legacy_cut()
         from app.postgres_game_monsters import attack_choice
         self.hero['ap'] = 6
         weak = dict(self.enemy, id='armored', position=cell(1, 0), defense=50)
@@ -210,7 +264,8 @@ class SwordplayTests(TestCase):
         self.assertEqual(exposed['hp'], 0)
         self.assertEqual(weak['hp'], 100)
 
-    def test_pair_keeps_guard_when_no_kill_is_possible(self):
+    def test_legacy_pair_keeps_guard_when_no_kill_is_possible(self):
+        self.restore_legacy_cut()
         from app.postgres_game_monsters import attack_choice
         self.hero['ap'] = 3
         self.battle['units'].append(dict(self.enemy, id='second', position=cell(1, 0)))
@@ -219,7 +274,8 @@ class SwordplayTests(TestCase):
         self.enemy['hp'] = 1
         self.assertEqual(attack_choice(self.battle, self.hero, self.enemy, attacks).action_id, 'longsword_cut')
 
-    def test_double_hit_warns_both_snails_and_ticks_poison_once(self):
+    def test_legacy_double_hit_warns_both_snails_and_ticks_poison_once(self):
+        self.restore_legacy_cut()
         from app.domain import spore_snail
         self.enemy.update(appearance=spore_snail.SPECIES)
         other = dict(self.enemy, id='other', position=cell(1, 0))
@@ -230,7 +286,8 @@ class SwordplayTests(TestCase):
         for unit in (self.enemy, other):
             self.assertEqual(unit[spore_snail.PHASE], spore_snail.WARNING)
 
-    def test_auto_pattern_chooses_exposed_secondary_but_manual_target_wins(self):
+    def test_legacy_auto_pattern_chooses_exposed_secondary_but_manual_target_wins(self):
+        self.restore_legacy_cut()
         from app.postgres_game_combat import player_auto_step
         armored = dict(self.enemy, id='x-armor', position=cell(1, 0), defense=50)
         exposed = dict(self.enemy, id='z-exposed', position=cell(1, 2), hp=12)
@@ -264,10 +321,10 @@ class SwordplayTests(TestCase):
         self.battle['basicAttackApCost'] = 2
         self.assertEqual(player_auto_step(self.battle)['actionId'], 'longsword_parry')
         self.enemy['basicAttackAvailable'] = False
-        self.enemy['battleSkillActions']['longsword_disengage']['apCost'] = 2
+        self.enemy['battleSkillActions']['longsword_cut']['apCost'] = 2
         self.assertEqual(player_auto_step(self.battle)['actionId'], 'longsword_parry')
 
-    def test_auto_defends_counters_and_watches_approach(self):
+    def test_auto_defends_counters_and_approaches(self):
         from app.postgres_game_combat import player_auto_step
         self.enemy['equipment'] = deepcopy(self.hero['equipment'])
         self.hero['ap'] = 3
@@ -277,11 +334,11 @@ class SwordplayTests(TestCase):
         self.hero['ap'] = 4
         self.enemy['position'] = cell(4)
         command = player_auto_step(self.battle)
-        self.assertEqual((command['actionId'], command['position']), ('longsword_point', cell(2)))
+        self.assertEqual(command['type'], 'MOVE')
         self.enemy.update(position=cell(2), hp=6)
         self.battle['units'].append(dict(self.enemy, id='second', position=cell(1, 0)))
         self.hero['ap'] = 5
-        self.assertEqual(player_auto_step(self.battle)['actionId'], 'longsword_turn_cut')
+        self.assertEqual(player_auto_step(self.battle)['actionId'], 'longsword_cut')
 
     def test_blocker_distinguishes_recovery_budget_requirement_and_target(self):
         def parry():
@@ -304,7 +361,8 @@ class SwordplayTests(TestCase):
         recover_ap(self.hero, self.battle)
         self.assertEqual(player_auto_step(self.battle)['actionId'], 'longsword_cut')
 
-    def test_auto_does_not_repeat_missed_watch_or_watch_blocked_line(self):
+    def test_legacy_auto_does_not_repeat_missed_watch_or_watch_blocked_line(self):
+        self.restore_legacy_watch()
         from app.swordplay_ai import sword_choice
         self.enemy['position'] = cell(4)
         self.battle['battlefield']['blocked'] = [cell(3)]

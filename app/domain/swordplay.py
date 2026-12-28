@@ -21,9 +21,11 @@ BODY_GUARD = 'physical_guard'
 SWORD_GUARD = 'longsword_guard'
 THRUST = 'longsword_thrust'
 PARRY = 'longsword_parry'
+
+# 폐기 전 시작된 전투의 명령과 기록을 해석할 때만 사용한다.
+POINT = 'longsword_point'
 DOUBLE = 'longsword_turn_cut'
 DISENGAGE = 'longsword_disengage'
-POINT = 'longsword_point'
 DEFEND = 'skill_guard'
 REACTION = 'sword_reaction'
 GUARDS = (SWORD_GUARD, BODY_GUARD)
@@ -49,20 +51,17 @@ def definition(name, level, cost, power, *, reach=1, effect=PHYSICAL_DAMAGE, swo
         REQUIRED_LEVEL: level, AP_COST: cost, POWER: power, MINIMUM_RANGE: reach, MAXIMUM_RANGE: reach,
         STATUS: CONFIRMED_SKILL, EFFECT: effect, DRAIN: 0, REQUIRES_FEEDING_ANATOMY: False,
         REQUIRED_EQUIPMENT: LONGSWORD if sword else None,
-        GROWTH: 50 if effect == DEFEND else power // 100,
+        GROWTH: 50 if effect == DEFEND else power / 100,
     }
 
 
 # 편집 원장 v2의 예전 검술은 기존 전투 사본에만 남긴다.
 TECHNIQUES = {
-    CUT: definition('베기', 1, 3, 11000),
+    CUT: definition('베기', 1, 3, 9900),
     BODY_GUARD: definition('신체활동 방어', 1, 1, 3000, reach=0, effect=DEFEND, sword=False),
     SWORD_GUARD: definition('롱소드 방어', 2, 1, 5000, reach=0, effect=DEFEND),
-    THRUST: definition('지르기', 3, 3, 8000, reach=2),
-    PARRY: definition('흘리기', 6, 3, 7500, effect=REACTION),
-    DOUBLE: definition('돌려베기', 9, 4, 7500),
-    DISENGAGE: definition('칼 빼어 베기', 12, 4, 9500),
-    POINT: definition('검끝 겨누기', 16, 4, 9000, effect=REACTION),
+    THRUST: definition('지르기', 3, 3, 7200, reach=2),
+    PARRY: definition('흘리기', 6, 3, 6750, effect=REACTION),
 }
 
 
@@ -72,8 +71,6 @@ def current_actions(published):
         other[key] = definition.copy()
         if key == PARRY:
             other[key][REST_AFTER_PARRY] = True
-        if key == DISENGAGE:
-            other[key][BYPASS_GUARD] = True
         if key in GUARD_LIMITS:
             other[key][CAP] = GUARD_LIMITS[key]
     return other
@@ -81,8 +78,13 @@ def current_actions(published):
 
 def trained(action, level):
     result = action.copy()
-    result[POWER] = action_power(action[POWER], level - action[REQUIRED_LEVEL],
-                                 action.get(GROWTH, 0), action.get(CAP))
+    # 흘리기는 레벨당 67.5만분율이다. 누적한 뒤 한 번만 만분율 미만을 버린다.
+    growth, scale = action.get(GROWTH, 0).as_integer_ratio()
+    cap = action.get(CAP)
+    result[POWER] = action_power(
+        action[POWER] * scale, level - action[REQUIRED_LEVEL], growth,
+        cap * scale if cap is not None else None,
+    ) // scale
     return result
 
 
