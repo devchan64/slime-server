@@ -20,6 +20,7 @@ MONSTER_BASE_APPEARANCE = {
     monster_species.FIELD_RABBIT: BEAST,
     monster_species.REED_CRAWLER: BEAST,
     monster_species.LANTERN_MOTH: BEAST,
+    "crystal-bat": BEAST,
     monster_species.ASH_FOX: BEAST,
     habitat_skills.ROCK_MOUSE: BEAST,
     habitat_skills.MARSH_WEASEL: BEAST,

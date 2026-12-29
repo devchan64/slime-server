@@ -10,6 +10,7 @@ class MonsterSpriteTests(TestCase):
             "field-rabbit": "small",
             "reed-crawler": "small",
             "lantern-moth": "small",
+            "crystal-bat": "small",
             "ash-fox": "medium",
             "stone-ear-vole": "small",
             "reed-weasel": "medium",
