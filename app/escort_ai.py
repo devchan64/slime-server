@@ -20,7 +20,7 @@ from app.battle_damage import DAMAGE_RANDOM
 from app.postgres_game_tactics import (
     ALWAYS, DAMAGE_EFFECTS, EFFECT, HALF_HEALTH, SKILL_ACTIONS, automatic_healing, can_use_skill, skill_choice, skill_damage,
 )
-from slime_engine.geometry import grid_distance, within_range
+from slime_engine.geometry import BLOCKED, cells_in_range, grid_distance, within_range
 from slime_engine.escort import (
     DamageCaps, Forecast, GuardRisks, attacks_in_range, guard_risks, guard_step,
     interception_step, threat_count, threatened_allies,
@@ -222,7 +222,20 @@ def escort_choice(battle, actor, allies, enemies, actions, raon):
     return None
 
 
-def interception(battle, actor, allies, enemies):
+def rally_approach_board(battle, actor, allies, rally):
+    """지휘 범위 안의 라온이 저지 직후 주인공에게 되돌아오지 않도록 경로 탐색만 제한한다."""
+    leader = battle[UNITS][0]
+    if not rally or leader not in allies:
+        return battle
+    radius = skill_range(actor[SKILL_ACTIONS][rally])[1]
+    if gap(actor[POSITION], leader[POSITION]) > radius:
+        return battle
+    board = battle[BATTLEFIELD]
+    boundary = cells_in_range(leader[POSITION], board, radius + 1, radius + 1)
+    return {**battle, BATTLEFIELD: {**board, BLOCKED: [*board[BLOCKED], *boundary]}}
+
+
+def interception(battle, actor, allies, enemies, *, rally=None):
     """아군 가까이 온 적을 우선 저지하고, 선제 이동 시 대형을 벗어나지 않는다."""
     if not actor.get(BASIC_ATTACK_AVAILABLE, True) or actor[AP] < basic_attack_cost(battle):
         return GUARD if actor[AP] >= guard_cost(battle) else END_TURN
@@ -231,8 +244,18 @@ def interception(battle, actor, allies, enemies):
     if not allies:
         return None
 
+    formation = rally_approach_board(battle, actor, allies, rally)
+
     def approach_enemy(enemy: dict):
-        return attack_approach(battle, actor, [enemy], [(actor[ATTACK_RANGE], basic_attack_cost(battle))])
+        options = [(actor[ATTACK_RANGE], basic_attack_cost(battle))]
+        plan = attack_approach(formation, actor, [enemy], options)
+        if plan or formation is battle:
+            return plan
+        # 원거리 적의 선제 저지는 지휘 범위 안에서 전진할 수 있는 동안만 허용한다.
+        plan = attack_approach(battle, actor, [enemy], options)
+        if plan and plan[2] in formation[BATTLEFIELD][BLOCKED]:
+            return None
+        return plan
 
     def movement_limit(enemy: dict) -> int:
         if MOVE_DISTANCE in enemy:
@@ -331,4 +354,4 @@ def choose(battle, actor):
     choice = escort_choice(battle, actor, allies, enemies, actions, raon)
     if choice or not raon:
         return choice
-    return interception(battle, actor, allies, enemies)
+    return interception(battle, actor, allies, enemies, rally=actions.get(RALLY))

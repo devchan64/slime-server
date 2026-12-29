@@ -307,6 +307,33 @@ class EscortTests(TestCase):
         hit = action_log(self.battle)[-1]
         self.assertEqual((hit["targetId"], hit["intendedTargetId"]), (self.actor["id"], self.hero["id"]))
 
+    def test_raon_keeps_rally_range_when_intercepting(self):
+        # 두 출발점 모두 (4, 7)을 거치면 지휘 범위에서 벗어나지 않고 공격할 수 있다.
+        self.hero.update(position=cell(5, 7), hp=35, maxHp=35)
+        self.enemy.update(position=cell(4, 6), range=[1, 1])
+        self.actor.update(hp=2, maxHp=19)
+        self.battle.update(battlefield=dict(columns=12, rows=12, elevations=[[0]*12 for _ in range(12)], blocked=[]))
+        for ap, row in [(9, 6), (5, 7)]:
+            with self.subTest(row=row):
+                self.actor.update(position=cell(3, row), ap=ap)
+                self.battle.update(spectatorActions=[])
+                if row == 6:
+                    automatic_turn(self.battle, self.actor, [self.enemy])
+                    self.assertEqual(self.actor["position"], cell(3, 7))
+                self.assertEqual(self.choice(), escort_ai.EscortStep(cell(4, 7)))
+                automatic_turn(self.battle, self.actor, [self.enemy])
+                self.assertEqual(self.choice(), "ATTACK")
+
+    def test_raon_guards_when_only_approach_breaks_formation(self):
+        self.hero.update(position=cell(3, 1))
+        self.actor.update(position=cell(1, 1), ap=5, hp=2)
+        self.enemy.update(position=cell(2, 0), range=[1, 1])
+        self.battle["battlefield"]["blocked"] = [cell(2, 1), cell(3, 0)]
+        self.assertEqual(self.choice(), "GUARD")
+        self.battle["turnId"] += 1
+        self.battle["battlefield"]["blocked"].clear()
+        self.assertEqual(self.choice(), escort_ai.EscortStep(cell(2, 1)))
+
     def test_guard_after_attack(self):
         self.enemy["range"] = [1, 1]
         automatic_turn(self.battle, self.actor, [self.enemy])
