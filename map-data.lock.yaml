@@ -86,7 +86,7 @@ files:
 - path: assets/maps/field_tiles/white-ledge.yaml
   sha256: 50981399e270154b55321588ee433aaac603671d09c72d75199547c7e278be3d
 - path: assets/maps/field_tiles/wind-hills.yaml
-  sha256: 1a20bbfce16eff2d61f8a65686b608d6965fd206904ab7d1d84830369eebb066
+  sha256: f4211972ddaf081cedfc0fdc9021d9ccbab4601b43ea000708e95b62cca2823c
 - path: assets/maps/field_tiles/windrow-road.yaml
   sha256: 900b36b1f0e16376ade459e6b2a1e77c2ed3e3b707adaec6dc8d101d4908142b
 - path: assets/maps/field_waypoints/ash-edge.yaml
