@@ -1,4 +1,5 @@
 """발행 원고나 특정 캐릭터에 의존하지 않는 필드 이야기 계약."""
+import json
 from copy import deepcopy
 from types import SimpleNamespace
 from unittest import TestCase
@@ -110,6 +111,54 @@ class FieldStoryTest(TestCase):
             with self.subTest(ids=ids, changes=changes), self.assertRaises(RuleError):
                 pack = dict(formations={"first": ids}, companions={"a": dict(profile, **changes)})
                 story_companions.roster_for_join(pack, "first", ids)
+
+    def test_saved_branch_keeps_reward_and_rejects_duplicate_actions_through_ending(self):
+        self.data["position"]["column"] = 2
+        self.book.update(
+            decisions=["fork"], items={"key": "열쇠"},
+            routes=[dict(choices=[branch], scenes=["fork", branch, "exit"]) for branch in ("left", "right")],
+            scenes=dict(
+                fork=dict(title="갈림길", chapter="장", lines=[], grants=["key"]),
+                left=dict(title="왼쪽", chapter="장", lines=[]),
+                right=dict(title="오른쪽", chapter="장", lines=[dict(text="도착")],
+                           item="key", grants=["key"]),
+                exit=dict(title="출구", chapter="장", variants=[[dict(text="서쪽")], [dict(text="동쪽")]]),
+            ),
+        )
+        fork = field_story.view(self.data)
+        self.action(fork["options"][1]["id"])
+        self.data = json.loads(json.dumps(self.data))
+        arrived = field_story.view(self.data)
+        self.assertEqual((arrived["sceneId"], arrived["stage"], arrived["traceSamples"]),
+                         ("right", "use", ["열쇠"]))
+        self.assert_stale_action_rejected(fork, 1)
+        self.action(arrived["options"][0]["id"])
+        self.data = json.loads(json.dumps(self.data))
+        reading = field_story.view(self.data)
+        self.assertEqual(reading["stage"], "read")
+        self.action(reading["options"][0]["id"])
+        self.data = json.loads(json.dumps(self.data))
+        last = field_story.view(self.data)
+        # 두 장면 모두 같은 계속 버튼을 사용해도 이전 요청으로 엔딩을 확정할 수 없다.
+        self.assertEqual(last["options"], reading["options"])
+        self.assert_stale_action_rejected(reading)
+        self.action(last["options"][0]["id"])
+        self.data = json.loads(json.dumps(self.data))
+        ending = field_story.view(self.data)
+        self.assertEqual(ending["status"], "COMPLETED")
+        self.assertEqual(ending["options"], [])
+        self.assertEqual(ending["traceJourney"]["choices"], ["right"])
+        self.assertTrue(ending["traceJourney"]["endingReached"])
+        self.assertEqual(ending["traceSamples"], ["열쇠"])
+        self.assertEqual(ending["traceLines"][0]["text"], "동쪽")
+        self.assert_stale_action_rejected(last)
+
+    def assert_stale_action_rejected(self, step, option_index=0):
+        saved = deepcopy(self.data)
+        body = SimpleNamespace(action=step["options"][option_index]["id"], stepRequestId=step["requestId"])
+        with self.assertRaises(RuleError):
+            field_story.act(None, dict(data=self.data), self.field, body, 0, {})
+        self.assertEqual(self.data, saved)
 
     def test_revision_mismatch_keeps_saved_state(self):
         self.data["position"]["column"]=2
