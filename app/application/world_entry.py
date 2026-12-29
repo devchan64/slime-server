@@ -65,16 +65,18 @@ def daily_points(data, now):
     grant_login_points(data, day, now)
 
 
-def create(db, pid, body, fields, now, *, trace=False, saenyeok=False):
+def create(db, pid, body, fields, now, *, trace=False, saenyeok=False, field_book=None):
     profile = initial()
+    if saenyeok:
+        field_book = story_regions.SAENYEOK
     if trace:
         town = trace_story.TOWN
         require(trace_story.enabled() and town in fields, rule_codes.STORY_UNAVAILABLE, "트레이스 대본과 시작 도시를 확인하세요.")
         profile = dict(profile, startMapId=town, startPosition=safe_start_position(fields[town]),
                        citizenshipCityId=town, skills={PHYSICAL_ACTIVITY: 1}, battleSkillLoadout=[], equipment={})
-    elif saenyeok:
-        start = story_fields.packs().get(story_regions.SAENYEOK)
-        require(start and saenyeok_story.release(), rule_codes.STORY_UNAVAILABLE, "새녘의 필드와 대본을 확인하세요.")
+    elif field_book:
+        start = story_fields.packs().get(field_book)
+        require(field_story.available(field_book, fields), rule_codes.STORY_UNAVAILABLE, "전용 필드와 대본을 확인하세요.")
         origin = start[story_fields.PLACES][0]
         profile = dict(profile, startMapId=origin[field_story.MAP],
                        startPosition=dict(column=origin[field_story.COLUMN],row=origin[field_story.ROW]),
@@ -121,7 +123,7 @@ def create(db, pid, body, fields, now, *, trace=False, saenyeok=False):
         achievements={},
         seasonalAchievements={},
         seasonTransitions=[],
-        storyProloguePending=not (trace or saenyeok),
+        storyProloguePending=not (trace or field_book),
         position=pos,
         lastPosition=pos,
         lastMapId=name,
@@ -144,9 +146,9 @@ def create(db, pid, body, fields, now, *, trace=False, saenyeok=False):
     if trace:
         data[story_regions.STORY_ID] = story_regions.TRACE
         data["achievementSeasonId"] = story_regions.TRACE
-    elif saenyeok:
-        data[story_regions.STORY_ID] = story_regions.SAENYEOK
-        data["achievementSeasonId"] = story_regions.SAENYEOK
+    elif field_book:
+        data[story_regions.STORY_ID] = field_book
+        data["achievementSeasonId"] = field_book
     from app.application.costumes import policy
 
     costumes = policy()[1]
@@ -332,6 +334,10 @@ def execute(token, fields, body, kind):
         pid = session["user_id"]
         if kind != world_commands.PLAYER:
             _, player, roster = selected_roster(db, session)
+            if kind == world_commands.ENTER and field_story.owns_feinn(player["data"]):
+                trace_story.require_garam_clear(session, roster)
+                require(field_story.available(story_regions.FEINN, fields), rule_codes.STORY_UNAVAILABLE,
+                        "페인편 필드와 실행 대본을 확인하세요.")
             if kind == world_commands.ENTER and trace_story.owns_story(player["data"]):
                 trace_story.require_garam_clear(session, roster)
             if saenyeok_story.owns_story(player["data"]):

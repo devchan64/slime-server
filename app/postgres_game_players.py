@@ -88,7 +88,7 @@ def select(body: Selection, request: Request, token=Depends(access_token)):
             "선택한 플레이어가 변경되었습니다.",
             409,
         )
-        if body.seasonId in (story_regions.TRACE, story_regions.SAENYEOK):
+        if body.seasonId in story_regions.EXTRA_STORIES:
             from app.application.costumes import unlocks_character_stories
 
             garam = next((row for row in rows if row["id"] == session["user_id"]), None)
@@ -104,8 +104,7 @@ def select_owned_character(db, session, current, rows, body, request):
         for r in rows
         if not r["data"].get("openWorldOnly") and r["data"]["achievementSeasonId"] == body.seasonId
     ]
-    saenyeok = body.seasonId == story_regions.SAENYEOK
-    if not matches and (saenyeok or body.seasonId == story_regions.TRACE):
+    if not matches and body.seasonId in story_regions.EXTRA_STORIES:
         from app.application.world_entry import create
 
         require(body.nickname and body.nickname.strip() and body.nickname.isprintable(),
@@ -116,8 +115,11 @@ def select_owned_character(db, session, current, rows, body, request):
                 rule_codes.PLAYER_BUSY, "접속과 파티, 지역 검수를 끝낸 뒤 생성하세요.")
         pid = str(uuid4())
         creation = SimpleNamespace(nickname=body.nickname.strip(), expectedVersion=0)
+        start = dict(trace=body.seasonId == story_regions.TRACE, saenyeok=body.seasonId == story_regions.SAENYEOK)
+        if body.seasonId == story_regions.FEINN:
+            start = dict(field_book=story_regions.FEINN)
         target = create(db, pid, creation, request.app.state.fields, database_time(db),
-                        trace=not saenyeok, saenyeok=saenyeok)
+                        **start)
         db.execute("""INSERT INTO game.story_characters(owner_id,season_id,player_id)
                       VALUES (%s,%s,%s)""", (session["user_id"], body.seasonId, pid))
         target["season_id"] = body.seasonId

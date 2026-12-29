@@ -265,6 +265,9 @@ def snapshot(db, session, player):
         ).fetchone()
         me.update(garamClearedForStories=unlocks_character_stories(garam))
         from app import field_story, saenyeok_story
+        me["feinnAvailable"] = me["garamClearedForStories"] and field_story.available(story_regions.FEINN, fields)
+        if field_story.owns_feinn(data) and not me["feinnAvailable"]:
+            me["storyPrologue"] = None
         if field_story.key(data) and saenyeok_story.owns_story(data):
             me["saenyeokAvailable"] = saenyeok_story.session_allowed(data,session,garam)
             if not me["saenyeokAvailable"]:
@@ -278,6 +281,8 @@ def snapshot(db, session, player):
         me["traceAvailable"] = me["garamClearedForStories"] and trace_story.enabled() and trace_story.TOWN in fields
     if story_regions.current_story(data) == story_regions.TRACE:
         me.update( storyProloguePending=False, protagonistNames=dict(ko="트레이스", en="Trace"))
+    elif story_regions.current_story(data) == story_regions.FEINN:
+        me.update(storyProloguePending=False, protagonistNames=dict(ko="페인", en="Feinn"))
     elif story_regions.current_story(data) == story_regions.SAENYEOK:
         me.update(storyProloguePending=False, protagonistNames=dict(ko="새녘", en="Saenyeok"))
     elif data.get("achievementSeasonId") == achievement_codes.INITIAL_SEASON:

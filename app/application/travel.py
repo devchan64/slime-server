@@ -146,7 +146,7 @@ def execute(token, maps, body, kind, guard=None):
         require(
             data.get("version") == body.expectedVersion, rule_codes.STALE_STATE, "플레이어 버전을 확인하세요."
         )
-        if kind == world_commands.STORY and trace_story.owns_story(data):
+        if kind == world_commands.STORY and (trace_story.owns_story(data) or field_story.owns_feinn(data)):
             trace_story.require_garam_clear(session, roster)
         if kind == world_commands.STORY and saenyeok_story.owns_story(data):
             garam = next((row for row in roster if row["id"] == session["user_id"]), None)

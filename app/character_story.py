@@ -1,20 +1,20 @@
 """경로와 장면을 읽고 선택·소지품·동행·조사 상태를 계산한다. DB와 전투는 호출자가 담당한다."""
-from app import story_codes, rule_codes
+from app import story_codes, rule_codes, story_frames
 from app.rule_errors import require
 
 REVISION = "revision"
 COMPATIBLE_REVISIONS = "compatibleProgressRevisions"
 ROUTES, CHOICES, SCENES, DECISIONS = "routes", "choices", "scenes", "decisions"
-LINES, VARIANTS, CHAPTER, TITLE = "lines", "variants", "chapter", "title"
-INQUIRY, PROMPT, OPTIONS, ANSWER, HINT = "inquiry", "prompt", "options", "answer", "hint"
+LINES, VARIANTS, CHAPTER, TITLE = story_frames.LINES, "variants", "chapter", "title"
+INQUIRY, PROMPT, OPTIONS, ANSWER, HINT = "inquiry", story_frames.PROMPT, story_frames.OPTIONS, "answer", "hint"
 ACTION, REQUEST, STAGE = "action", "requestId", "stage"
 PARTY, DISBAND, ENEMY, SPECIES = "party", "disband", "enemy", "species"
-INDEX, STEP, CLEARED, BAG = "index", "step", "cleared", "bag"
-GRANTS, ITEM, ITEMS, SKILLS, SKILL, INITIAL = "grants", "item", "items", "skills", "skill", "initial"
-USE, JOIN, SOLVE, CHOOSE, READ, END = "use", "join", "solve", "choose", "read", "end"
+INDEX, STEP, CLEARED, BAG = "index", "step", "cleared", story_frames.BAG
+GRANTS, ITEM, ITEMS, SKILLS, SKILL, INITIAL = story_frames.GRANTS, "item", "items", "skills", "skill", "initial"
+USE, JOIN, SOLVE, CHOOSE, READ, END = "use", "join", story_frames.SOLVE, "choose", story_frames.READ, "end"
 BATTLE, ROUND, ERRORS, VICTORIES, DEFEATS = "battle", "round", "errors", "victories", "defeats"
 TACTICS, THREAT, COUNTER, MANEUVERS = "tactics", "threat", "counter", "maneuvers"
-FEEDBACK = "feedback"
+FEEDBACK = story_frames.FEEDBACK
 MAX_ERRORS = 3
 REQUEST_PREFIX = "character:"
 SELECT_PREFIX = "select:"
@@ -97,18 +97,24 @@ def stage_view(book, progress, key, scene, lines, *, field=False):
 
 def project(book, progress, *, field=False):
     route_id, key, scene, total = current(book, progress)
-    lines = scene[LINES] if LINES in scene else scene[VARIANTS][route_id]
     catalog = book[ITEMS] | book[SKILLS]
     result = dict(place=progress[PLACE], location=book[ATLAS][PLACES][progress[PLACE]][NAME], sceneId=key, title=scene[TITLE], chapter=scene[CHAPTER],
                   completed=progress[INDEX], total=total, choices=progress[CHOICES],
                   party=progress[PARTY], bag=[catalog[item] for item in progress[BAG]],
                   victories=progress[VICTORIES], defeats=progress[DEFEATS], feedback=progress.get(FEEDBACK))
-    if progress[INDEX] == total:
-        return dict(result, stage=END, options=[], lines=lines, status=story_codes.COMPLETED)
+    finished = progress[INDEX] == total
+    if story_frames.FRAMES in scene:
+        result.update(story_frames.project(scene, progress, finished=finished))
+        if finished:
+            return dict(result, stage=END, status=story_codes.COMPLETED)
+    else:
+        lines = scene[LINES] if LINES in scene else scene[VARIANTS][route_id]
+        if finished:
+            return dict(result, stage=END, options=[], lines=lines, status=story_codes.COMPLETED)
+        result.update(stage_view(book, progress, key, scene, lines, field=field))
     # 이전 판본의 진행 중 전투도 정산 전까지 같은 요청 키를 사용한다.
     request = f"{REQUEST_PREFIX}{progress[REVISION][:16]}:{key}:{progress[STEP]}"
-    return dict(result, requestId=request, status=story_codes.WAIT_INPUT,
-                **stage_view(book, progress, key, scene, lines, field=field))
+    return dict(result, requestId=request, status=story_codes.WAIT_INPUT)
 
 
 def defend(progress, scene, tactic):
@@ -132,7 +138,12 @@ def defend(progress, scene, tactic):
 
 
 def resolve(book, progress, stage, selected):
-    _, _, scene, _ = current(book, progress)
+    _, _, scene, total = current(book, progress)
+    if story_frames.FRAMES in scene:
+        if story_frames.advance(scene, progress, selected, last_scene=progress[INDEX] + 1 == total):
+            progress[INDEX] += 1
+            progress[CLEARED] = []
+        return
     progress.pop(FEEDBACK, None)
     if stage == WALK:
         progress[PLACE] = book[ATLAS][PLACES][progress[PLACE]][EXITS][selected]
