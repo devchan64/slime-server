@@ -78,7 +78,7 @@ files:
 - path: assets/maps/field_tiles/salt-flat.yaml
   sha256: 0d2887d8838019fe60ecae4346fab79e83f274cc398547c59190c1293b7fc494
 - path: assets/maps/field_tiles/silver-marsh.yaml
-  sha256: c87e84f96952fc6ac4dd134d1f500feb530a1e0849922332140069cbd0b8686a
+  sha256: a6deb285dcd218c44696cb9f8ef9a44b3b0e93326779df35031bb29a7bf3a588
 - path: assets/maps/field_tiles/stone-slope.yaml
   sha256: c67bdf307191b2cd163c02bb879e8bd3e8c1204e13dc5a6815c860842f9ad173
 - path: assets/maps/field_tiles/upper-valley.yaml
