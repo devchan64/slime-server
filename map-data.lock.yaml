@@ -62,7 +62,7 @@ files:
 - path: assets/maps/field_tiles/moss-clearing.yaml
   sha256: e9bd75a2f21d1dc55c0aa08fa2062139b0e6747bbf94a356df17853f81d5dcb9
 - path: assets/maps/field_tiles/old-boundary-gate.yaml
-  sha256: 9717dbcc237a13296e758b21d2ae9bb1d4e340360b11959955bd70833951ea7e
+  sha256: e9ef5144d3920ed2013b0d35c0c9566eb5cd7ef2255d0acd07af24560c94b16e
 - path: assets/maps/field_tiles/old-orchard.yaml
   sha256: 199d71aedadb860041d0809a2f434ce573a42b7c8cbf7d9a0bc1aacfcacf1a9a
 - path: assets/maps/field_tiles/pebble-shore.yaml
