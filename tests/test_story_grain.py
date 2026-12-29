@@ -56,6 +56,24 @@ class GrainTransportTest(unittest.TestCase):
             self.assertTrue(g.path(field, g.point(source), g.point(gate)))
             self.assertTrue(g.path(destination, g.point(arrival), g.point(target)))
 
+    def test_buyer_meeting_requires_city_and_loading_site(self):
+        scenes = load_release()[0]["scenes"]
+        meeting = scenes["CS-GARAM-SC0133"]["bindings"]
+        room = meeting["regions"]["entry"]["position"]
+        cart = meeting["positions"]["note"]
+        self.assertEqual(room, scenes["CS-GARAM-SC0154"]["bindings"]["regions"]["entry"]["position"])
+        self.assertEqual(cart, scenes["CS-GARAM-SC0123"]["bindings"]["positions"]["goods"])
+        field, town = self.fields[g.DESTINATION], self.fields[g.TOWN]
+        gate = next(entry for entry in field[g.CONNECTIONS] if entry[g.TARGET] == g.TOWN)
+        start = scenes["CS-GARAM-SC0132"]["bindings"]["positions"]["confirm"]
+        self.assertTrue(g.path(field, g.point(start), g.point(gate)))
+        arrival = g.waypoint_arrival(field[g.VIEW], gate, town[g.VIEW])
+        following = scenes["CS-GARAM-SC0134"]["bindings"]
+        route = [arrival, room, cart, following["regions"]["entry"]["position"], following["positions"]["route"]]
+        for origin, target in zip(route, route[1:]):
+            self.assertEqual(target["mapId"], g.TOWN)
+            self.assertGreater(len(g.path(town, g.point(origin), g.point(target))), 1)
+
     def test_arrival_and_reconnect(self):
         self.act(g.NOTE, 10, g.HANDOVER)
         self.act(g.END, 12, g.HANDOVER)

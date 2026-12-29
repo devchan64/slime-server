@@ -42726,18 +42726,18 @@
         "regions": {
           "entry": {
             "position": {
-              "mapId": "granary-flats",
-              "column": 12,
-              "row": 15
+              "mapId": "grainstead",
+              "column": 13,
+              "row": 12
             },
             "label": "이동 · 곡온벌 회합실과 수레 적재 자리"
           }
         },
         "positions": {
           "note": {
-            "mapId": "granary-flats",
+            "mapId": "grainstead",
             "column": 12,
-            "row": 15
+            "row": 14
           }
         }
       },
