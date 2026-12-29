@@ -36,7 +36,7 @@ class FieldEncounterTests(TestCase):
                                    repeatBonusPercent=10, repeatDistancePenaltyPercent=2, maximumPercent=95))
         monster = dict(id="m", state="AVAILABLE", enemyCount=5, position=cell(4), monsterInstanceId=str(uuid4()))
         data = dict(position=cell(0), skills=dict(scouting=1, literacy=2), fp=2)
-        field = dict(name="sample", slots=dict(m=dict(encounter=dict(enemyCount=1))))
+        field = dict(name="sample", slots=dict(m=dict(encounter=dict(speciesId="boar", enemyCount=1))))
         args = (None, dict(data=data), dict(monsters=[monster]), {}, field, "m", 10)
         before = deepcopy(data)
         with (
