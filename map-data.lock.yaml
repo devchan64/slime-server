@@ -354,21 +354,21 @@ files:
 - path: assets/maps/terrain/battlefields/broken-quarry-field-8.yaml
   sha256: 3a58a800a22bbba6cbfd1e6f87a9cb52332c144e23726c8e14fc289e266e643c
 - path: assets/maps/terrain/battlefields/cinder-path-field-1.yaml
-  sha256: 2c3ceb08e93fb119a2240f1cbff496870af348544a01696141aec57a0cf81c71
+  sha256: 40cac6d5fe6d4636e8a446160f003d01a14a3930f23c1a13e4b89c6c03313c48
 - path: assets/maps/terrain/battlefields/cinder-path-field-2.yaml
-  sha256: 5b6e1c93710ca4987f418cc8865dab344920e1a3bf79fe37be86e019876f95cc
+  sha256: b7af2bf03b0b659a2890b3fa764ab47f90e648db20039cbcfdf5edd7fad896b4
 - path: assets/maps/terrain/battlefields/cinder-path-field-3.yaml
-  sha256: 9bfe8b9c46aa68cd301428898455491110869f5ffc238ef5e96cf8e414021d90
+  sha256: 5e70c91460c6dfb723cd0ed5c21607829c4b768ef28850db11db9116612d9b0a
 - path: assets/maps/terrain/battlefields/cinder-path-field-4.yaml
-  sha256: 2e74b280a28bbfe6ba0873aff2f6daba60affbf7ba88051b7402bbff2ef00f1e
+  sha256: a9b048d9ba42b6fa29e52baa617669e2090c6ed05919545e5ecc6305ae70db84
 - path: assets/maps/terrain/battlefields/cinder-path-field-5.yaml
-  sha256: 39d63fe127486f20c22b3685629c609dbcfd153efec9ee5a0d7164ad1a11b418
+  sha256: fdea61491e50cd15d83b5207715311259d208bcddebcb858908629df8fa50e95
 - path: assets/maps/terrain/battlefields/cinder-path-field-6.yaml
-  sha256: 15a9153b0cd980d9b940cdec8ae96831540b7e600f4fd81ce2dbcfb03d3af58f
+  sha256: 99ff37a6b0cf512b3735a08bba927dadea6d14844a1f7a4561c8b0192ffc6229
 - path: assets/maps/terrain/battlefields/cinder-path-field-7.yaml
-  sha256: c0627eeaced844692deb2a9086dc280c91e0d8cf633f8d5c9214a9cfc1a82a97
+  sha256: 779050179792db7c552312194ee7b1350a0d40a8aa6ca2bc060910a40238ea0d
 - path: assets/maps/terrain/battlefields/cinder-path-field-8.yaml
-  sha256: a079e6c1b847d2406b40a311469c5489fd678cd1670b5698372409f215be6b52
+  sha256: 1d51e39b9da05838e62bea36fb24caaee213f4e6090dd3c4aa23d5f3f320c984
 - path: assets/maps/terrain/battlefields/clover-bank-field-1.yaml
   sha256: f3a9c60ec4ee224dc88fc13d09709b662539833362585aa649092e793801c4d2
 - path: assets/maps/terrain/battlefields/clover-bank-field-2.yaml
