@@ -342,17 +342,17 @@ files:
 - path: assets/maps/terrain/battlefields/brine-bank-field-8.yaml
   sha256: 3e125a9f1f8daf0614aa5de61d8c3e9cc935b0f6df5604e980ac32c548562166
 - path: assets/maps/terrain/battlefields/broken-quarry-field-1.yaml
-  sha256: 9a950ab665ff0012042b77574e9f220417ef24221187da0ab83f4a14c953d757
+  sha256: a1bfd891f3738dc57f9233d97b33316bd662eabadc8579361e6c18410bc0f55c
 - path: assets/maps/terrain/battlefields/broken-quarry-field-15.yaml
-  sha256: 2fd93f56d3893c45807bfec1a1fe5fc2143a770e08aafe3e3a518c184bee3e6f
+  sha256: 83e8b3cf0a5bfbad3e29c46b4bef6f2dbea64fb60b0e66f4603b6805307324b9
 - path: assets/maps/terrain/battlefields/broken-quarry-field-2.yaml
-  sha256: 5138b796ba4ad42631273a83ebbb1fa2c777d70db129d41b78493a47b877668c
+  sha256: ed032cf1d72b6503d75d2cab76cf2954f271e41c2987e57a7f7088cf5dc28457
 - path: assets/maps/terrain/battlefields/broken-quarry-field-3.yaml
-  sha256: bfcfc36ec45926589667914edecae41e46b7cf3f2ec1548a6bf039661ef23891
+  sha256: d0a51b60563cf1e5386b85577bc56226e992e7974a1e3a8ed5ea7f0a2c662ea1
 - path: assets/maps/terrain/battlefields/broken-quarry-field-4.yaml
-  sha256: 2bde174b37bd970868ba1b2a9105c71849e530ba9923d657820f394e615a93c0
+  sha256: bd90b48ffa73c3881350f0e21a466b880f6825cd3df8deb5cff6d874f0c6fd58
 - path: assets/maps/terrain/battlefields/broken-quarry-field-8.yaml
-  sha256: 09588b9e689b3c3333b59c9fcf2b8e71b34ba6667af4e52671481d4d1b02dff1
+  sha256: 3a58a800a22bbba6cbfd1e6f87a9cb52332c144e23726c8e14fc289e266e643c
 - path: assets/maps/terrain/battlefields/cinder-path-field-1.yaml
   sha256: 2c3ceb08e93fb119a2240f1cbff496870af348544a01696141aec57a0cf81c71
 - path: assets/maps/terrain/battlefields/cinder-path-field-2.yaml
@@ -386,13 +386,13 @@ files:
 - path: assets/maps/terrain/battlefields/clover-bank-field-8.yaml
   sha256: 14aece06501aea24cf073249b7124e49aa5470f3c5b200b8212755f053955eda
 - path: assets/maps/terrain/battlefields/crystal-cut-field-1.yaml
-  sha256: 5f85856deafa6dca135eb7d95c61a3e0675cb2c828e3083664c65d3c996e715d
+  sha256: 6041ed9b5592c63e5a9f3cc65b18c2b587886b501a710fb525156e0dbb4b6133
 - path: assets/maps/terrain/battlefields/crystal-cut-field-2.yaml
-  sha256: 63012894a5bd272e5f543a4ce9c65022f829c40ea6500b2d6ca30bad21aa066c
+  sha256: ff78be9e2f3930f64bd22f699713844344dd3acdce035ed158117bc97d674f82
 - path: assets/maps/terrain/battlefields/crystal-cut-field-3.yaml
-  sha256: 2e48b284487ca59b6a003a38f309e381e76223384655909f759c538bf40a9e7f
+  sha256: be10c8bad8e52fc00caad29bdf628702434621a85da82f40fe7693da89027b82
 - path: assets/maps/terrain/battlefields/crystal-cut-field-4.yaml
-  sha256: 929996371ccaaf4fdc087d39a1b4104b2c16b5a1f1f53bbca34975cf55638db4
+  sha256: 29094c720dcdc4ad75f9be88ca367c7fac859777840783fa41be14fc0de8ec34
 - path: assets/maps/terrain/battlefields/dawn-overlook-field-1.yaml
   sha256: 889dd38d657a2e46f021383bd9799f8a90e774c91ddc28d42177b8133f39b51b
 - path: assets/maps/terrain/battlefields/dawn-overlook-field-2.yaml
