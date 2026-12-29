@@ -480,17 +480,17 @@ files:
 - path: assets/maps/terrain/battlefields/mill-ridge-field-8.yaml
   sha256: 30bf990ee74bc79129871874b6d44ee285597c233852d8848af575a6bb47df7f
 - path: assets/maps/terrain/battlefields/mist-lake-field-11.yaml
-  sha256: 3e4a398e12c232ac20df772aaa066eadb4b039e00512b7247808e96c9ec9763c
+  sha256: d683fc3f74f86d03de30d46d58769005a47c8d73b54845d1f3e95a89524f8e48
 - path: assets/maps/terrain/battlefields/mist-lake-field-2.yaml
-  sha256: 1bd94d84ffb73b49bcf98c4a466c59455f05b198419761b74d09551c819fbf84
+  sha256: e0af919a451dd0f34bf35032fec7916a4d17cf11c14d6437e2077a5bd9ffd901
 - path: assets/maps/terrain/battlefields/mist-lake-field-3.yaml
-  sha256: 51522ea7cc6266e1196d5a37202c9e9864cced09723104d49b19f98d7c5e8779
+  sha256: 04aa71e635bab721dc2c790979c04e966adf4bf639139c6e2d7c1887e2978944
 - path: assets/maps/terrain/battlefields/mist-lake-field-5.yaml
-  sha256: 28ada79df64e61158481e464320b71fd5fa70bc423a5f270ee47be0982327e08
+  sha256: 53a69979a3dc8bb015dc344bf38bce9687375165f4e4f6998aaca0d1d902b594
 - path: assets/maps/terrain/battlefields/mist-lake-field-7.yaml
-  sha256: b30a8fb6cfbd3af6ba0653f014a2540c1243bf711123d563a9fa0c6502e4e110
+  sha256: f61cb4a9de5a1e88ee7cbfe9cb590196244f51d5906774edaed7be8b5e4b6c01
 - path: assets/maps/terrain/battlefields/mist-lake-field-8.yaml
-  sha256: d45fa6df9baeb451b4c30f7d9c939af5bdfac06be6a36933430f52d9241596ce
+  sha256: cb3e8973c69d06058c4e9c9d24a544e36d1dfbe1286b3671d8ef53c7bd7e6e45
 - path: assets/maps/terrain/battlefields/moss-clearing-field-1.yaml
   sha256: acf8eb2e5090871de56f38349074f211164100a3d9a260933806488abebfb714
 - path: assets/maps/terrain/battlefields/moss-clearing-field-2.yaml

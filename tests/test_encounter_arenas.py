@@ -36,6 +36,24 @@ class RegionSelection(TestCase):
             monster = dict(id="grove-strong", position=dict(column=column, row=row))
             self.assertEqual(arenas.encounter_candidates(field, monster), expected)
 
+    def test_lake_border_follows_roaming_and_excludes_water(self):
+        self.assertIn("mist-lake", arenas.REGIONAL_MAPS)
+        regions = dict(rows=["wgs."], regions={
+            "w": dict(battlefields=["wood-a", "wood-b"]),
+            "g": dict(battlefields=["path-a", "path-b"]),
+            "s": dict(battlefields=["shore-a", "shore-b"]),
+        })
+        keys = ["wood-a", "wood-b", "path-a", "path-b", "shore-a", "shore-b"]
+        catalog = dict(mapRegions={"mist-lake": regions})
+        cells = arenas.region_candidates_for_map(arenas.MIST_LAKE, catalog, dict(columns=4, rows=1),
+                                                keys, {(0, 0), (1, 0), (2, 0)})
+        field = dict(name="mist-lake", region_arenas=cells)
+        monster = dict(id="crab", movement=dict(origin=dict(column=0, row=0)))
+        for column, pair in enumerate([("wood-a", "wood-b"), ("path-a", "path-b"),
+                                       ("shore-a", "shore-b"), ()]):
+            monster.update(position=dict(column=column, row=0))
+            self.assertEqual(arenas.encounter_candidates(field, monster), pair)
+
     def test_fixed_monster_precedes_region(self):
         monster = dict(id="meadow-strong", position=dict(column=1, row=0))
         self.assertEqual(arenas.encounter_candidates(self.field, monster), ("meadow-guardian-ring",))
