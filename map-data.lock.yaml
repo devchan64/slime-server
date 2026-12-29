@@ -66,7 +66,7 @@ files:
 - path: assets/maps/field_tiles/old-orchard.yaml
   sha256: 16f70a045f214958487d2e9d4943e7bf7f5e81e6a23a71a227a3a17167023ac1
 - path: assets/maps/field_tiles/pebble-shore.yaml
-  sha256: 3ac37c6993f033096765a85c928fee9633e4fd3e9aa9a52489652d3364148fa4
+  sha256: ad9d1f6644079f5bf76bc9013b7888f510c3473184bb6af03f762729a6170e75
 - path: assets/maps/field_tiles/reed-crossing.yaml
   sha256: cc994618313cf0bc97e35f6905a7b2016e8479c65e4bbdcf634a2f39695fa943
 - path: assets/maps/field_tiles/reed-knee.yaml
