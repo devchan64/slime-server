@@ -84,7 +84,7 @@ files:
 - path: assets/maps/field_tiles/upper-valley.yaml
   sha256: 41a992115296fc9cc0fd3b89b2466e2020a482484abd9770f105020051b61057
 - path: assets/maps/field_tiles/white-ledge.yaml
-  sha256: 08a91ab10ec793365d22294be49b293f42f7aecb19407c5377e8d19406e17797
+  sha256: 6424d92e3bf7e72d8c0f9eeb6e9cf6eefed57fa8944df2ddcbd21b72cc7153c2
 - path: assets/maps/field_tiles/wind-hills.yaml
   sha256: 704d477196937889d8806d1cbfabf21016d6f424493a9f1f1b3034fa07fd80ab
 - path: assets/maps/field_tiles/windrow-road.yaml
