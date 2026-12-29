@@ -24,7 +24,7 @@ files:
 - path: assets/maps/field_tiles/basket-road.yaml
   sha256: b298cc537c82366f10b29d0ee1abcea062fcbcdff6e496de81b6f7539974e4e3
 - path: assets/maps/field_tiles/boar-ridge.yaml
-  sha256: 9e06eb3a71c9f2cfef77638fbca69eea2eb1a00664ab6d3065fa50e3fc1476aa
+  sha256: 4fb01067b2b025298c7fdd71a7d708798d63d6c39b5400e5c78acef74fd9b14d
 - path: assets/maps/field_tiles/brine-bank.yaml
   sha256: 469b1c361251a710c92ce27fcb8f8bf013555847991cc5ffa684429fe43a64c3
 - path: assets/maps/field_tiles/broken-quarry.yaml
@@ -602,7 +602,7 @@ files:
 - path: assets/maps/terrain/maps/basket-road.yaml
   sha256: bf8a1b1c2e06b546a4627b376bd411ccbf36093af6934bdc724c9cbb057d9925
 - path: assets/maps/terrain/maps/boar-ridge.yaml
-  sha256: a912bebbd4274924e453035040ff611420f4c2041dfc464aea937127910f1720
+  sha256: bc40f6ed106012223f27905eb9edf6da5e2915ea425150c60bbd9a295f6f0d73
 - path: assets/maps/terrain/maps/brine-bank.yaml
   sha256: 91c0346f8c4beebc506a36c4abf2de2184167cc056e500543d414485a3beff19
 - path: assets/maps/terrain/maps/broken-quarry.yaml
