@@ -22,7 +22,7 @@ files:
 - path: assets/maps/field_tiles/ash-edge.yaml
   sha256: f7a45291603b3cc917f89fa33371ab518fa00e8129b256140c74766519336577
 - path: assets/maps/field_tiles/basket-road.yaml
-  sha256: 7cb5308ca6afc7e6b04182b2d439dd7a2af67878f22544fdd2393475594423cf
+  sha256: 08b24c29d8ee01913f2b93dc5d683280866f9289d9d6e353ba86c688f463b1b6
 - path: assets/maps/field_tiles/boar-ridge.yaml
   sha256: 0ce1815fed242a48c1edb5311cc3372997398be21c1cba08d2290879ee1acef8
 - path: assets/maps/field_tiles/brine-bank.yaml
