@@ -7,6 +7,9 @@ from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.domain import story_regions
+from app.story_playback import release as garam_release
+from app.story_release import map_ids
+from slime_engine.layout import CONNECTIONS, TARGET
 from app import rule_codes, world_commands
 from app.application.sessions import lock_session, selected_roster
 from app.application.world_entry import ENTER_WORLD as ENTER_WORLD
@@ -126,13 +129,41 @@ def pattern(token=Depends(access_token)):
         return dict(playerVersion=data["version"], pattern=data.get("automaticPattern"))
 
 
+STORY_SCENES = "scenes"
+SCENE_BINDINGS = "bindings"
+VISIT_BINDINGS = ("regions", "positions", "encounters")
+
+
+def garam_visit_maps():
+    """현재 실행본에서 이동·인계·조우 위치만 수집한다. 연출 배경은 방문지가 아니다."""
+    document, _ = garam_release()
+    return {
+        destination
+        for scene in document[STORY_SCENES].values()
+        for kind in VISIT_BINDINGS
+        for destination in map_ids(scene.get(SCENE_BINDINGS, {}).get(kind))
+    }
+
+
+def world_map_nodes(data, fields, version):
+    """월드맵에서만 가람편 방문지와 그 사이의 연결을 노출한다. 공용 필드 원본은 유지한다."""
+    visits = garam_visit_maps() if story_regions.current_story(data) == story_regions.GARAM else None
+    visible = {
+        key: story_regions.visible_map(data, field[f"worldV{version}"])
+        for key, field in fields.items()
+        if story_regions.belongs_to_story(data, key) and (visits is None or key in visits)
+    }
+    for node in visible.values():
+        node[CONNECTIONS] = [link for link in node[CONNECTIONS] if link[TARGET] in visible]
+    return list(visible.values())
+
+
 def world_catalog(token, fields, version):
     with connect() as db:
         _, player, _ = selected_roster(db, lock_session(db, token))
     require(fields, rule_codes.WORLD_UNAVAILABLE, "맵을 초기화하세요.", 503)
     data = player["data"]
-    nodes = [story_regions.visible_map(data, field[f"worldV{version}"])
-             for key, field in fields.items() if story_regions.belongs_to_story(data, key)]
+    nodes = world_map_nodes(data, fields, version)
     return dict(version=version + 1, maps=nodes)
 
 
