@@ -36,7 +36,7 @@ files:
 - path: assets/maps/field_tiles/codes.yaml
   sha256: 22aa7aac5c6b1a72a8058cdb5cb3b81f656e93168046519a018b33aa5957d1c4
 - path: assets/maps/field_tiles/crystal-cut.yaml
-  sha256: 6c211e91a6a68ac3df4b127308fbef42ee0df5e015ab0834c26b4010bca65738
+  sha256: 3f10f44d91cf3e2a3774968c28227e65680ff6f16e4da3c4693af392505c9d49
 - path: assets/maps/field_tiles/dawn-overlook.yaml
   sha256: b805fda8d8dc9e91d9d2da12e578239bf3f3f76f87d1ef5726995f0ec348b7c5
 - path: assets/maps/field_tiles/dry-creek.yaml
@@ -612,7 +612,7 @@ files:
 - path: assets/maps/terrain/maps/clover-bank.yaml
   sha256: 3fa9b54d2345395f0c8c46f3633af6cc7473148b8574f2be26632289d28b870a
 - path: assets/maps/terrain/maps/crystal-cut.yaml
-  sha256: df5c2583899b2c4a88433d668eb506fd323614d875d81667b56e03695dfaab76
+  sha256: 9b78602143ff7935f3fc9774ed7594181ff2f038fdd2863b4491f8c1f267429e
 - path: assets/maps/terrain/maps/dawn-overlook.yaml
   sha256: 6b7642e874240bf5db5d3cbac1e7b7623ccdb7d93d8a38d9dac6196d4808172e
 - path: assets/maps/terrain/maps/dry-creek.yaml
