@@ -2,7 +2,7 @@ schema_version: 1
 repository: slime-assets
 files:
 - path: assets/maps/battlefield_encounters.yaml
-  sha256: ae29b3bc0c8a313483fc29b6871705ac6f64265912e978eac9110d12e47dc07b
+  sha256: 2b7652e6727a2a3569caf9596d6e2fce9b874908e46d5aa19fb1737b6d655ae9
 - path: assets/maps/city_layouts/grainstead.yaml
   sha256: 1f99fcced09c8d3ac8328f058683cf1c0712918670f4415e5088dd295efe5a3b
 - path: assets/maps/city_layouts/index.yaml
@@ -644,7 +644,7 @@ files:
 - path: assets/maps/terrain/maps/reed-crossing.yaml
   sha256: 4858b13a1ee02dec48cbf0c5c95901d64c4d45fc9280db0de682d83b6fe8e26a
 - path: assets/maps/terrain/maps/reed-knee.yaml
-  sha256: 98c5185d09b1bf98c24f7b859b6f08ec608f48c2708b5382b60bb6bb3dcc4ba8
+  sha256: e42588eb8534b0a7527ba91414a0eaca89186c006f8707fd84a3bf15a255df54
 - path: assets/maps/terrain/maps/root-trail.yaml
   sha256: ea6e8c2095a0d58c19c2d174ca9a5abaf4f8440ddbc2be68818732b486f81a75
 - path: assets/maps/terrain/maps/rope-bank.yaml
