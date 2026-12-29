@@ -30,7 +30,7 @@ files:
 - path: assets/maps/field_tiles/broken-quarry.yaml
   sha256: 184c6b07e851970afeb88cd71c8fe89021e41d76cd02c327d9ae6c6496678ee0
 - path: assets/maps/field_tiles/cinder-path.yaml
-  sha256: 6da8257054f74836c393e6b2938deaa0783c6e484e52baeb7801eec9c4356e32
+  sha256: 80698a7393d7986d721b2ffc1f32ff5e5f3a1d1a91ebe9da92c47b37a1a446f8
 - path: assets/maps/field_tiles/clover-bank.yaml
   sha256: c04f9f168300a8b987b3c274073286c0d69747cb08e70a266247929bfb5e0725
 - path: assets/maps/field_tiles/codes.yaml
