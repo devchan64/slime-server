@@ -322,17 +322,17 @@ files:
 - path: assets/maps/terrain/battlefields/ash-edge-field-6.yaml
   sha256: 3411367c79f46359672ff3e89af931231f349851df3fa552ae16f928ee964f87
 - path: assets/maps/terrain/battlefields/boar-ridge-field-1.yaml
-  sha256: c72964cdc7c46a4c8d2c8c82abb5afdd148cb59681f29656d3b66aeffd1362df
+  sha256: 135037d34fc478e087c25f0b14095589df103d124e2ab8498c1ceaa2a02ee91a
 - path: assets/maps/terrain/battlefields/boar-ridge-field-2.yaml
-  sha256: 7a96ef9dc3f4448270d6d4b60e40ce465f31f146f98e96dcc7d5e924682dc2b5
+  sha256: 0d31ddbeb71002530cec8dbb1f16a7a41752f5324a6934c0d4b3f16d383c125c
 - path: assets/maps/terrain/battlefields/boar-ridge-field-3.yaml
-  sha256: 73d8d71c8d1e160500e6d911d646d73d867941033621181189a7a9055b467dcc
+  sha256: 871cf1139cc757dd9e32bf04a430c9048babf79b40d985028d6f0be06181be42
 - path: assets/maps/terrain/battlefields/boar-ridge-field-4.yaml
-  sha256: 8c3b716addf075149ee77ffdaf5886eef0d0d3481612312cc1a2148fbaaec98a
+  sha256: fda29cab857c6afccb5e5504d3b5babfc742a703c5db9ab54f046140ee668447
 - path: assets/maps/terrain/battlefields/boar-ridge-field-5.yaml
-  sha256: 8ce6559102b03dc6111f32a918c2e6a09137b3f88e05a8e5ca0411cf7be978d4
+  sha256: dd3d8dab2f2a1fb003039ea5030d5b49e37489d9774f599000fd3159d2936fa1
 - path: assets/maps/terrain/battlefields/boar-ridge-field-6.yaml
-  sha256: 89cb862e326d83bd22c66725e95402f8a1617daf3438b037b80d4a0761ba2c0b
+  sha256: c4c8f657e4d2ef3e769962cd712ba2333e33451bd7eed8702e15f9c8e3283173
 - path: assets/maps/terrain/battlefields/brine-bank-field-1.yaml
   sha256: b7ceb906d04891e44adfe460c195391cb8ee49bd8f808cb4ef34877adb99ec09
 - path: assets/maps/terrain/battlefields/brine-bank-field-13.yaml
