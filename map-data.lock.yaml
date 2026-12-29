@@ -428,7 +428,7 @@ files:
 - path: assets/maps/terrain/battlefields/granary-flats-field-7.yaml
   sha256: 2469507818af144cfcf3101ccd968164823b8ef3edc9e6b4bc79de4b466aaa3f
 - path: assets/maps/terrain/battlefields/granary-flats-field-8.yaml
-  sha256: 63867f3d03f49e1d53070001992c9fbe1349f60ea75c3885c8362b836584dc76
+  sha256: 38fb66a1fe74c385a300a9980a8df7d393f7c525a667f941c38e27b5189a16ba
 - path: assets/maps/terrain/battlefields/grove-field-1.yaml
   sha256: 6968ab80b5b507237d45be9b490df59c86946ca835eb4b2b93c82144089e18d4
 - path: assets/maps/terrain/battlefields/grove-field-2.yaml
@@ -516,15 +516,15 @@ files:
 - path: assets/maps/terrain/battlefields/old-boundary-gate-field-6.yaml
   sha256: 4b92db1b91f9380a9fbf45785264a8f7bf4db0bcb162f12254154f288fc40ffd
 - path: assets/maps/terrain/battlefields/old-orchard-field-1.yaml
-  sha256: 90e4c541babd835d7b6d46f2be6f99a30801beb58560c802df040cea913afab3
+  sha256: 8b3b71ec72ecd133dd17e1f5fd6941d0e0c92d885d47b0fc740fc4b8326ca121
 - path: assets/maps/terrain/battlefields/old-orchard-field-2.yaml
   sha256: 2da66069d9b924e2bbb60695bed571876487d10da7baa08d386181e723477c6b
 - path: assets/maps/terrain/battlefields/old-orchard-field-3.yaml
-  sha256: 3fb8717c2f348333bb339b6fa728c5dd9f498172a8a67eb4e5a51584dcd903df
+  sha256: 4804e6692d1080b11911acdd608cf712387328ee4ef0bb7d22c5c57154bd2e0a
 - path: assets/maps/terrain/battlefields/old-orchard-field-4.yaml
   sha256: 2b55a242a146757ab68c4fbcdf705f869c3a5c91679e16a5bd5c9aefe12b6db8
 - path: assets/maps/terrain/battlefields/old-orchard-field-5.yaml
-  sha256: f63bab4308b026a93710b848809392f60c74c5b37f6f0947c1f9cc5dc9817a7d
+  sha256: 461c7d1f4a371bcae1b2b254d30810d3a7e4f934e53ae0c865b5cde5210d9500
 - path: assets/maps/terrain/battlefields/old-orchard-field-6.yaml
   sha256: 6977330676fbd30965d661499cf75cb5ea18bab15162893a3a6348c144370627
 - path: assets/maps/terrain/battlefields/old-orchard-field-7.yaml
