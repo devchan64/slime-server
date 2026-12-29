@@ -58,7 +58,7 @@ files:
 - path: assets/maps/field_tiles/mist-lake.yaml
   sha256: 112fd940fbdbeafe27fcc550b493c788d7e9dd1a53748ef1cbcb240a1bbf8d50
 - path: assets/maps/field_tiles/moonstone-flat.yaml
-  sha256: 2295d741c7a7f2bfb626a97e95373d5e9115b7c530892fa6871abf9863aad394
+  sha256: 7bdfe0a28a5ad62552a6995a41caad6b46af95ce5473affba6e225e7a97b3d3f
 - path: assets/maps/field_tiles/moss-clearing.yaml
   sha256: 34c1601e5bbc08b144ab21fa1bc0ccd9d9c22014f9a166a8a2a12b59db2d3686
 - path: assets/maps/field_tiles/old-boundary-gate.yaml
