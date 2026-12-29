@@ -74,7 +74,7 @@ files:
 - path: assets/maps/field_tiles/root-trail.yaml
   sha256: 6fba2182fd7cc752992457c68fc9c2ed269de85f8d6be3e69db8f06f81082b10
 - path: assets/maps/field_tiles/rope-bank.yaml
-  sha256: b59ba32804bdad0875dcfcf58b72cb1a0b1c0949dca526211e5df2b808fff413
+  sha256: 28f88ccc8c0cb822bcc00830b639b196c90ed077f9b035521da4d86433bd9d7f
 - path: assets/maps/field_tiles/salt-flat.yaml
   sha256: 01de7bbae7410772465dfc0fe55902aca22f0d501004d13628508f3c17b47032
 - path: assets/maps/field_tiles/silver-marsh.yaml
