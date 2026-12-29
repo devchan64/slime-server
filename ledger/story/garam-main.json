@@ -43935,7 +43935,7 @@
             "position": {
               "mapId": "mill-ridge",
               "column": 17,
-              "row": 18
+              "row": 16
             },
             "label": "이동 · 보호 지점에서 마른 인계실 바깥 두 창까지"
           }
@@ -43943,7 +43943,7 @@
         "positions": {
           "route": {
             "mapId": "mill-ridge",
-            "column": 17,
+            "column": 15,
             "row": 16
           },
           "wind": {
