@@ -2,7 +2,7 @@ schema_version: 1
 repository: slime-assets
 files:
 - path: assets/maps/battlefield_encounters.yaml
-  sha256: 6596713a902a985c6044dc1a792f39530426eb535e1d278c06c6dcd434a0ce7b
+  sha256: ae29b3bc0c8a313483fc29b6871705ac6f64265912e978eac9110d12e47dc07b
 - path: assets/maps/city_layouts/grainstead.yaml
   sha256: 1f99fcced09c8d3ac8328f058683cf1c0712918670f4415e5088dd295efe5a3b
 - path: assets/maps/city_layouts/index.yaml
@@ -580,13 +580,13 @@ files:
 - path: assets/maps/terrain/battlefields/silver-marsh-field-6.yaml
   sha256: 09b2e194f282e6e3b8fca47cd17b5ec2990b5bf686ac38c030e09850cd0627d9
 - path: assets/maps/terrain/battlefields/wind-hills-field-1.yaml
-  sha256: 15e1bcb7c0a674f7ef82b00b5f2abed898f37961159056b8edfac5ba495563ef
+  sha256: baf782d651218c99df527ab6b59b3d07d101001dfdcf495c9b7c09b3393b5f03
 - path: assets/maps/terrain/battlefields/wind-hills-field-2.yaml
-  sha256: 4201ecfc5990b18305baeb10743bdc2db579e712174fb7409be47c4403723224
+  sha256: 70c10b1625026b96ab80e42fa252efa966aeac401d3d832911280d1bd1751894
 - path: assets/maps/terrain/battlefields/wind-hills-field-3.yaml
-  sha256: 7cf7bb5285bc868a343fb90a53f1f93c337edc72e17f5b9f843873163e506f51
+  sha256: c2d4bba77530baf7d1dc8afa376ef5f2480a5bebbeded8faa690e43c4171e716
 - path: assets/maps/terrain/battlefields/wind-hills-field-4.yaml
-  sha256: 6fae4839c60bc95169d4af62de0c383828886b2803195a7ddf293f8a270822e1
+  sha256: cf8d004700b8ae8d19435815f2eab82b00489797662d39fe2bf7858c1875f5fb
 - path: assets/maps/terrain/battlefields/windrow-road-field-1.yaml
   sha256: eeb6d6ae4a3ca9798d44a07abdcbb9a1932d1a1509986714a9248d5232d18a1e
 - path: assets/maps/terrain/battlefields/windrow-road-field-2.yaml

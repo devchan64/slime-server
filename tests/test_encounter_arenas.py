@@ -54,6 +54,22 @@ class RegionSelection(TestCase):
             monster.update(position=dict(column=column, row=0))
             self.assertEqual(arenas.encounter_candidates(field, monster), pair)
 
+    def test_hills_roaming_crosses_the_roadside_boundary(self):
+        self.assertIn("wind-hills", arenas.REGIONAL_MAPS)
+        regions = dict(rows=["gpp"], regions={
+            "g": dict(battlefields=["hill-a", "hill-b"]),
+            "p": dict(battlefields=["road-a", "road-b"]),
+        })
+        catalog = dict(mapRegions={"wind-hills": regions})
+        cells = arenas.region_candidates_for_map(
+            arenas.WIND_HILLS, catalog, dict(columns=3, rows=1),
+            ["hill-a", "hill-b", "road-a", "road-b"], {(0, 0), (1, 0), (2, 0)})
+        field = dict(name="wind-hills", region_arenas=cells)
+        monster = dict(id="slime", movement=dict(origin=dict(column=1, row=0)))
+        for x, pair in [(1, ("road-a", "road-b")), (0, ("hill-a", "hill-b")), (2, ("road-a", "road-b"))]:
+            monster.update(position=dict(column=x, row=0))
+            self.assertEqual(arenas.encounter_candidates(field, monster), pair)
+
     def test_fixed_monster_precedes_region(self):
         monster = dict(id="meadow-strong", position=dict(column=1, row=0))
         self.assertEqual(arenas.encounter_candidates(self.field, monster), ("meadow-guardian-ring",))

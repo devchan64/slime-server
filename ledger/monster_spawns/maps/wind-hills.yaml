@@ -51,3 +51,18 @@ data:
     mode: ROAM
     interval: 12
     radius: 3
+- id: roadside-slime
+  kind: passive
+  encounterId: passive
+  disposition: PASSIVE
+  aggroRange: 2
+  placement:
+    type: FIXED
+    positions:
+    - column: 12
+      row: 7
+  respawnSeconds: 30
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 1

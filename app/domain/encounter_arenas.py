@@ -5,7 +5,8 @@ from app.domain.battle_footprint import ID, POSITION
 MEADOW = "meadow"
 GROVE = "grove"
 MIST_LAKE = "mist-lake"
-REGIONAL_MAPS = frozenset((MEADOW, GROVE, MIST_LAKE))
+WIND_HILLS = "wind-hills"
+REGIONAL_MAPS = frozenset((MEADOW, GROVE, MIST_LAKE, WIND_HILLS))
 GUARDIAN = "meadow-strong"
 GUARDIAN_ARENA = "meadow-guardian-ring"
 FIELD_NAME = "name"
