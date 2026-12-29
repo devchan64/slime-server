@@ -93,3 +93,44 @@ class BattleLightingTests(TestCase):
         self.assertEqual(client_field(lighting)["ambientTint"], "#d0e0d2")
         self.assertEqual(battle_lighting("moss-clearing", self.outdoor, []), {"ambientTint": "#abcdef"})
         self.assertEqual(battle_lighting("moss-clearing", {}, []), {})
+
+
+class ArenaLightingIntegrationTests(TestCase):
+    """같은 전장도 출발 지도의 효과만 받고 저장된 전투는 이후 변경과 분리된다."""
+
+    def setUp(self):
+        from unittest.mock import patch
+        from app import postgres_game_combat as combat
+
+        raw = dict(columns=4, rows=3, terrain=["gggg"] * 3, obstacleLayout="explicit",
+                   allySpawns=[[1, 0], [0, 0], [0, 1], [1, 1]],
+                   enemySpawns=[[2, 2], [3, 2], [3, 1], [2, 1]])
+        snapshot = self.enterContext(patch.object(combat, "open_verified_map_read_snapshot"))
+        snapshot.return_value.__enter__.return_value = (None, "sample")
+        self.enterContext(patch.object(combat, "read_verified_map_source_document", return_value=dict(data=raw)))
+        self.arena = combat.arena
+
+    def test_shared_board_keeps_each_source_tint_and_default(self):
+        source = dict(lock="sample", name="moss-clearing", view=dict(ambientTint="#abc123"))
+        saved = self.arena(source, "shared")
+        source["view"]["ambientTint"] = "#def456"
+        current = self.arena(source, "shared", fixed=True)
+        self.assertEqual(client_field(saved)["ambientTint"], "#abc123")
+        self.assertEqual(client_field(current)["ambientTint"], "#def456")
+        for fixed in (True, False):
+            regular = self.arena(dict(lock="sample", name="meadow", view={}), "shared", fixed=fixed)
+            view = client_field(regular)
+            self.assertNotIn("ambientTint", view)
+            self.assertNotIn("terrainEffects", view)
+            self.assertEqual(view["sourceMapId"], "meadow")
+
+    def test_fog_is_scoped_to_selected_region_for_random_and_fixed_encounters(self):
+        fog = dict(id="mist", version=2, kind="fog", position=dict(column=10, row=9), seed=19)
+        source = dict(lock="sample", name="mist-lake", view=dict(terrainEffects=[fog]),
+                      region_arenas={(10, 9): ("shore", "path"), (2, 3): ("forest", "plain")})
+        for fixed in (True, False):
+            shore = client_field(self.arena(source, "shore", fixed=fixed))
+            self.assertEqual(shore["terrainEffects"], [dict(fog, position=dict(column=2, row=1))])
+            forest = client_field(self.arena(source, "forest", fixed=fixed))
+            self.assertNotIn("terrainEffects", forest)
+        self.assertEqual(fog["position"], dict(column=10, row=9))
