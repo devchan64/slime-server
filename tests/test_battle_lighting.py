@@ -38,3 +38,27 @@ class BattleLightingTests(TestCase):
         self.assertEqual(battle_lighting("grove", self.outdoor, self.outdoor["objects"]), {})
         self.assertNotIn("terrainEffects", client_field({}))
         self.assertNotIn("ambientTint", client_field({}))
+
+    def test_swarms_keep_outdoor_animation_and_use_separate_battle_positions(self):
+        moths = dict(id="m", kind="moths", version=2, seed=2, periodMs=4000,
+                     position=dict(column=24, row=16))
+        lights = dict(id="f", kind="fireflies", version=2, seed=1, periodMs=1600,
+                      position=dict(column=11, row=15))
+        self.outdoor["terrainEffects"].extend([moths, lights, dict(lights, id="extra")])
+        objects = [
+            dict(id="cap", textureKey="caps", position=dict(column=4, row=2)),
+            dict(id="fern", position=dict(column=5, row=2)),
+            dict(id="ivy", position=dict(column=7, row=9)),
+            dict(id="wall", position=dict(column=10, row=10), blockedCells=[[10, 10]]),
+        ]
+        source = deepcopy(self.outdoor)
+        lighting = battle_lighting("lantern-wood", self.outdoor, objects)
+        effects = client_field(lighting)["terrainEffects"]
+        self.assertEqual(effects[1:], [
+            dict(moths, position=objects[1]["position"]),
+            dict(lights, position=objects[2]["position"]),
+        ])
+        self.assertEqual(self.outdoor, source)
+        self.assertNotIn("terrainEffects", battle_lighting("lantern-wood", source, objects[1:]))
+        single = battle_lighting("lantern-wood", source, objects[:1])
+        self.assertEqual(single["terrainEffects"], [effects[0], dict(moths, position=objects[0]["position"])])

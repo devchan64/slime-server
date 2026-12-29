@@ -1,4 +1,6 @@
 """야외 배치물에 연결된 조명을 해당 지역의 전장 배치물에 맞춘다."""
+from slime_engine.battlefield import BLOCKED_CELLS
+from slime_engine.geometry import grid_distance
 from slime_engine.field import OBJECTS, OBJECT_KIND, TEXTURE
 from slime_engine.billboard import POSITION
 
@@ -9,10 +11,40 @@ LIGHTING_KEYS = (AMBIENT_TINT, TERRAIN_EFFECTS)
 OBJECT_ID = "objectId"
 ID = "id"
 GLOW = "glow"
+FIREFLIES = "fireflies"
+MOTHS = "moths"
+VERSION = "version"
+SWARM_VERSION = 2
+
+
+def _battle_swarms(outdoor_effects: list[dict], scenery: list[dict], glows: list[dict]) -> list[dict]:
+    """작은 전장에는 종류별 한 무리만 둔다. 나방은 발광 버섯 곁에, 반딧불이는 먼 식생에 둔다."""
+    hosts = {effect[OBJECT_ID] for effect in glows}
+    plants = [obj for obj in scenery if obj.get(POSITION) and not obj.get(BLOCKED_CELLS)]
+    mushroom = next((obj for obj in plants if obj.get(ID) in hosts), None)
+    if not mushroom:
+        return []
+
+    center = mushroom[POSITION]
+    # 발광 갓에 작은 날개가 묻히지 않도록 가까운 비발광 식생을 우선한다.
+    nearby = [obj[POSITION] for obj in plants if obj.get(ID) not in hosts]
+    moth_position = min(nearby, key=lambda pos: grid_distance(center, pos), default=center)
+    anchors = {MOTHS: moth_position}
+    other_positions = [obj[POSITION] for obj in plants if obj[POSITION] != moth_position]
+    if other_positions:
+        anchors[FIREFLIES] = max(other_positions, key=lambda pos: grid_distance(anchors[MOTHS], pos))
+
+    swarms = []
+    for effect in outdoor_effects:
+        kind = effect.get(OBJECT_KIND)
+        if effect.get(VERSION) != SWARM_VERSION or kind not in anchors or effect.get(OBJECT_ID):
+            continue
+        swarms.append({**effect, POSITION: dict(anchors.pop(kind))})
+    return swarms
 
 
 def battle_lighting(map_id: str, outdoor: dict, scenery: list[dict]) -> dict:
-    """전투 생성 시 같은 질감의 야외 발광 설정만 복사한다. 야외 절대 좌표는 전장에서 무효다."""
+    """전투 생성 시 야외의 버섯 발광과 곤충 효과를 전장에 맞춘다. 야외 절대 좌표는 전장에서 무효다."""
     if map_id != LANTERN_WOOD:
         return {}
     lighting = {AMBIENT_TINT: outdoor[AMBIENT_TINT]} if AMBIENT_TINT in outdoor else {}
@@ -29,5 +61,6 @@ def battle_lighting(map_id: str, outdoor: dict, scenery: list[dict]) -> dict:
         if profile:
             effects.append({**profile, ID: f"{profile[ID]}-{obj[ID]}", OBJECT_ID: obj[ID]})
     if effects:
-        lighting[TERRAIN_EFFECTS] = effects
+        swarms = _battle_swarms(outdoor.get(TERRAIN_EFFECTS, []), scenery, effects)
+        lighting[TERRAIN_EFFECTS] = effects + swarms
     return lighting
