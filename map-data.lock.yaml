@@ -334,13 +334,13 @@ files:
 - path: assets/maps/terrain/battlefields/boar-ridge-field-6.yaml
   sha256: 89cb862e326d83bd22c66725e95402f8a1617daf3438b037b80d4a0761ba2c0b
 - path: assets/maps/terrain/battlefields/brine-bank-field-1.yaml
-  sha256: c9798aedaf798af26064c48d980aa937a0beb6ffefa7feb2cc89a6b930d453f3
+  sha256: b7ceb906d04891e44adfe460c195391cb8ee49bd8f808cb4ef34877adb99ec09
 - path: assets/maps/terrain/battlefields/brine-bank-field-13.yaml
-  sha256: 93bb58e879ba18b4c0339cda94fca08d1771d7ee389f3dc044be187968022d8f
+  sha256: df97cb784fd0ad559deb898e79bd20143735ff15647ee0397525100f200429fc
 - path: assets/maps/terrain/battlefields/brine-bank-field-2.yaml
-  sha256: 59ac5f5d06ea86bbaa99b67c40f3319194a1f37681d646917d72aa3c880ce6d9
+  sha256: bbfefe0fb970a3afefc259982429e20147cb34d8044836f7a7a765e52f67d70a
 - path: assets/maps/terrain/battlefields/brine-bank-field-8.yaml
-  sha256: 475f7af0ab9221f30d5eada1f0827f61ff93a4154416ec92ca907fbe55c68a39
+  sha256: 3e125a9f1f8daf0614aa5de61d8c3e9cc935b0f6df5604e980ac32c548562166
 - path: assets/maps/terrain/battlefields/broken-quarry-field-1.yaml
   sha256: 9a950ab665ff0012042b77574e9f220417ef24221187da0ab83f4a14c953d757
 - path: assets/maps/terrain/battlefields/broken-quarry-field-15.yaml
@@ -560,13 +560,13 @@ files:
 - path: assets/maps/terrain/battlefields/root-trail-field-6.yaml
   sha256: 205da47020ab27619f0d24f12369982dd49ed2be5509cba699b0a9f672f84006
 - path: assets/maps/terrain/battlefields/salt-flat-field-1.yaml
-  sha256: 2f0280c671960eb7733bfbea79a0caf5a4bb8f6a9643d11c55826473133c916f
+  sha256: 4c6fbc933aae3e004056b4a03ed3f30d818faf9e984a2ed12f714607421bac99
 - path: assets/maps/terrain/battlefields/salt-flat-field-2.yaml
-  sha256: 4c4f685180a845b36e1d1cfe5ceba2d4c5d11bc7964ad23488d9d24e482f52fc
+  sha256: 2e22fd07802873796f8a056549b6268d0c9e4c4a08ddbafb2da302dfd94b6dbe
 - path: assets/maps/terrain/battlefields/salt-flat-field-3.yaml
-  sha256: 07b9e8ea760f14a2baba7a9c0e98b03de23cf5fcb7662d7bc4f728e8d637a4be
+  sha256: b8217046db66eac889f3c70db5c2c23363f26a7cecba3d1092d655d63a415f88
 - path: assets/maps/terrain/battlefields/salt-flat-field-5.yaml
-  sha256: 182b35b96b9d26b6b23ff14f36c01681f902827af26d91ebf88e0efb5630982e
+  sha256: 399961385d1a344f6d6c7b0971a6adb2adcac45506c2fffcbab1d096d309cdf6
 - path: assets/maps/terrain/battlefields/silver-marsh-field-1.yaml
   sha256: db0b8fb210a4e78fce8c5789fb836b1d1da4fcc38e1e8d5ac036e2e9683370b8
 - path: assets/maps/terrain/battlefields/silver-marsh-field-2.yaml
