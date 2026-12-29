@@ -46,7 +46,7 @@ files:
 - path: assets/maps/field_tiles/granary-flats.yaml
   sha256: fdf4f092430b6e2c9ee849cf3c44f4ca59b9b923fdcdb20f28bad2def0313dd4
 - path: assets/maps/field_tiles/grove.yaml
-  sha256: 89cd8e1c4713b339107ece2139d34bcec20cc10ef868107ba4ecd90c4d3b563e
+  sha256: 634b11a8c4888867a175e02abcdcb141a56e6d906de9b22d5b2f3bbbcac645a7
 - path: assets/maps/field_tiles/index.yaml
   sha256: 735f8ab657ee008bf8189f247a9dfa62f04801de47eba90d10f19b47ac294dad
 - path: assets/maps/field_tiles/lantern-wood.yaml
