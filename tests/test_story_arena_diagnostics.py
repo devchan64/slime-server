@@ -50,3 +50,28 @@ class StoryArenaDiagnostics(unittest.TestCase):
             arena.assert_called_once_with(self.field, "yard", fixed=True)
             self.assertIs(story.story_battlefield(self.field, {}), arena.return_value)
             arena.assert_called_with(self.field, "yard")
+
+
+class ArenaSnapshotExit(unittest.TestCase):
+    def test_lock_replaced_during_read(self):
+        from app import map_asset_source as source
+
+        original = source.MAP_ASSET_LOCK_PATH.read_bytes()
+        field = dict(name="meadow", arenas=["yard"], lock=original)
+        with patch.object(source, "read_map_asset_lock_bytes", side_effect=[original, original + b"\n"]), \
+             patch.object(combat, "read_verified_map_source_document", return_value=dict(data={})), \
+             patch.object(combat, "surface") as surface, \
+             self.assertLogs(story.__name__, level="WARNING") as logs, \
+             self.assertRaises(combat.ArenaLockChanged) as caught:
+            story.story_battlefield(field, {})
+        surface.assert_not_called()
+        self.assertIsNone(source.CURRENT_MAP_READ_CONTEXT.get())
+        self.assertEqual(caught.exception.status, 409)
+        self.assertEqual(caught.exception.code, "WORLD_UNAVAILABLE")
+        self.assertIn("reason=lock_changed map=meadow battlefield=yard", logs.output[0])
+
+    def test_unrelated_read_error_is_not_a_lock_change(self):
+        with patch.object(combat, "open_verified_map_read_snapshot", return_value=nullcontext((None, "current"))), \
+             patch.object(combat, "read_verified_map_source_document", side_effect=ValueError("invalid source")), \
+             self.assertRaisesRegex(ValueError, "invalid source"):
+            combat.arena(dict(lock="current"), "yard")

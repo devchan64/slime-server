@@ -1,4 +1,5 @@
 """공개 원장으로 구성하는 1인 필드 전투. 실행 중인 전투는 시작 시점의 수치를 사용한다."""
+from contextlib import contextmanager
 from operator import itemgetter
 from typing import NamedTuple
 
@@ -39,7 +40,8 @@ from string import hexdigits
 from uuid import uuid4
 
 from app.battle_damage import DAMAGE_RANDOM, initialize_damage_random, physical_damage, roll_attack_damage
-from app.map_asset_source import open_verified_map_read_snapshot, read_verified_map_source_document
+from app.map_asset_source import (MapLockChangedDuringRead, open_verified_map_read_snapshot,
+                                  read_verified_map_source_document)
 from app.postgres_game_inventory import catalog
 from app.postgres_game_monsters import equip_monster, decide
 from app.postgres_game_tactics import (
@@ -204,12 +206,23 @@ class ArenaLockChanged(RuleError):
     """전장 조회 중 필드와 맵의 잠금 버전이 달라진 경우다."""
 
 
+@contextmanager
+def _arena_snapshot(expected_lock):
+    """전장 조회 전후의 잠금 변경만 동일한 규칙 오류로 전달한다."""
+    message = "맵 잠금이 변경되었습니다."
+    try:
+        with open_verified_map_read_snapshot() as snapshot:
+            if expected_lock != snapshot[1]:
+                raise ArenaLockChanged(WORLD_UNAVAILABLE, message)
+            yield
+    except MapLockChangedDuringRead as error:
+        raise ArenaLockChanged(WORLD_UNAVAILABLE, message) from error
+
+
 def arena(field, identifier, *, fixed=False):
     """지정 전장에서는 지형과 배치물 표시 속성을 같은 잠금 스냅샷에서 가져온다."""
     visuals = {}
-    with open_verified_map_read_snapshot() as snapshot:
-        if field[FIELD_LOCK] != snapshot[1]:
-            raise ArenaLockChanged(WORLD_UNAVAILABLE, "맵 잠금이 변경되었습니다.")
+    with _arena_snapshot(field[FIELD_LOCK]):
         raw = read_verified_map_source_document(BATTLEFIELD_PATH.format(identifier))["data"]
         _validate_arena_source(raw)
         if fixed:

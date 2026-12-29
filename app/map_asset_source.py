@@ -14,6 +14,10 @@ MAP_ASSET_LOCK_PATH = BACKEND_REPOSITORY_ROOT/'map-data.lock.yaml'
 CURRENT_MAP_READ_CONTEXT = ContextVar('map_asset_read_context', default=None)
 
 
+class MapLockChangedDuringRead(ValueError):
+    """조회 시작과 종료 시점의 맵 잠금 내용이 다르다."""
+
+
 class UniqueMapAssetLoader(yaml.SafeLoader):
     def construct_mapping(self, node, deep=False):
         current_mapping_value = {}
@@ -76,7 +80,7 @@ def open_verified_map_read_snapshot(current_lock_path=MAP_ASSET_LOCK_PATH):
     try:
         yield current_read_context
         if read_map_asset_lock_bytes(current_lock_path)!=current_lock_bytes:
-            raise ValueError('맵 에셋 잠금이 조회 중 변경됐습니다.')
+            raise MapLockChangedDuringRead('맵 에셋 잠금이 조회 중 변경됐습니다.')
     except OSError as current_lock_error:
         raise ValueError('맵 에셋 잠금을 확인할 수 없습니다.') from current_lock_error
     finally:
@@ -136,7 +140,7 @@ def read_verified_map_source_document(current_relative_name,map_source_root=MAP_
                 current_stat_identity=lambda current_stat_value:(current_stat_value.st_dev,current_stat_value.st_ino,current_stat_value.st_size,current_stat_value.st_mtime_ns,current_stat_value.st_ctime_ns)
                 if current_stat_identity(current_before_stat)!=current_stat_identity(current_after_stat) or current_stat_identity(current_after_stat)!=current_stat_identity(current_path_stat):raise ValueError('맵 에셋이 조회 중 변경됐습니다.')
         if hashlib.sha256(current_source_bytes).hexdigest()!=current_expected_hash:raise ValueError('맵 에셋 해시 불일치')
-        if read_map_asset_lock_bytes(map_lock_path)!=current_lock_bytes:raise ValueError('맵 에셋 잠금이 조회 중 변경됐습니다.')
+        if read_map_asset_lock_bytes(map_lock_path)!=current_lock_bytes:raise MapLockChangedDuringRead('맵 에셋 잠금이 조회 중 변경됐습니다.')
         return yaml.load(current_source_bytes,Loader=UniqueMapAssetLoader)
     except (OSError,yaml.YAMLError) as current_source_error:
         raise ValueError('맵 에셋 원본이나 잠금을 확인할 수 없습니다.') from current_source_error
