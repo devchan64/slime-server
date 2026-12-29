@@ -2,7 +2,7 @@ schema_version: 1
 repository: slime-assets
 files:
 - path: assets/maps/battlefield_encounters.yaml
-  sha256: 2b7652e6727a2a3569caf9596d6e2fce9b874908e46d5aa19fb1737b6d655ae9
+  sha256: d9c78641ce71e9bbb8f9b1614506bae7dfcf6e05bfa5b145fbd5293761c7c679
 - path: assets/maps/city_layouts/grainstead.yaml
   sha256: 1f99fcced09c8d3ac8328f058683cf1c0712918670f4415e5088dd295efe5a3b
 - path: assets/maps/city_layouts/index.yaml
@@ -66,7 +66,7 @@ files:
 - path: assets/maps/field_tiles/old-orchard.yaml
   sha256: 05014a2e005f282817c63596845b3abb103d435a0b0a19b40362c2e0d7d1d2b6
 - path: assets/maps/field_tiles/pebble-shore.yaml
-  sha256: ad9d1f6644079f5bf76bc9013b7888f510c3473184bb6af03f762729a6170e75
+  sha256: 5d98d12b92e7b1554791de40b435f716772caccf93bf20ced2583d12120aaa91
 - path: assets/maps/field_tiles/reed-crossing.yaml
   sha256: ea4401abc86eb747473317bf83c791390e964e9ca1f387df61d480c40a48de96
 - path: assets/maps/field_tiles/reed-knee.yaml
@@ -640,7 +640,7 @@ files:
 - path: assets/maps/terrain/maps/old-orchard.yaml
   sha256: 89e59279337e88c59ab799cd6b155d824d3c84ced4c01d802e6545cb16c3fceb
 - path: assets/maps/terrain/maps/pebble-shore.yaml
-  sha256: 4efb42399862687c39e0f7c35b02e6d30dcb0b1b6320fcfdab7c0a91bb8b5329
+  sha256: 0d3363335e4e91f049655f9ad81f3e0d44fdcef23ba238c8ef8e47836ce631af
 - path: assets/maps/terrain/maps/reed-crossing.yaml
   sha256: 4858b13a1ee02dec48cbf0c5c95901d64c4d45fc9280db0de682d83b6fe8e26a
 - path: assets/maps/terrain/maps/reed-knee.yaml
