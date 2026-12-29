@@ -540,13 +540,13 @@ files:
 - path: assets/maps/terrain/battlefields/pebble-shore-field-8.yaml
   sha256: 39eecbef515595997df9ef179aababe6710a8177856b4e2d745b3c5969a80129
 - path: assets/maps/terrain/battlefields/reed-crossing-field-1.yaml
-  sha256: 5c8872371401adf7a2a3bba7cd095ef0ba5ab83f9b54b43967493f242ad5e6b1
+  sha256: 287b9b007f892b3a78891257dbb0627729a93b7841590c931e40dac16a817a32
 - path: assets/maps/terrain/battlefields/reed-crossing-field-2.yaml
-  sha256: 34ef5b8b77eb596a07c1b01669806e20abc0aec893bbd03802fbb212590ba462
+  sha256: be00e19631d2ef22f54f0cf8782b08471e1691310c7733af6e34d0557ce0f51c
 - path: assets/maps/terrain/battlefields/reed-crossing-field-3.yaml
-  sha256: d138618b413bb549b24eb49a958cfcfdd512457ba46a20747d52e1c31ddfdaa3
+  sha256: 14892b29bca558b9292a82c70edb7e100434e1a0336d194d7a9c42f3c5008805
 - path: assets/maps/terrain/battlefields/reed-crossing-field-4.yaml
-  sha256: 129c605a9289a5b206e0f09a720e68d379d021ed7167cc6fd0e35c8b7996ad63
+  sha256: acdd41244775d5aea63f52b67308db575bd07a47c4259c8f31801b53cbc0a72f
 - path: assets/maps/terrain/battlefields/root-trail-field-1.yaml
   sha256: 1e93d350d5005e1d3053d4e9852c73fd20af6a1e64ad9793e89f9c804355bab7
 - path: assets/maps/terrain/battlefields/root-trail-field-2.yaml
@@ -568,17 +568,17 @@ files:
 - path: assets/maps/terrain/battlefields/salt-flat-field-5.yaml
   sha256: 399961385d1a344f6d6c7b0971a6adb2adcac45506c2fffcbab1d096d309cdf6
 - path: assets/maps/terrain/battlefields/silver-marsh-field-1.yaml
-  sha256: db0b8fb210a4e78fce8c5789fb836b1d1da4fcc38e1e8d5ac036e2e9683370b8
+  sha256: e9e34d12e8f71d772085ec2fd1d807f6df3a197c763c291a4308b98b0e780b4d
 - path: assets/maps/terrain/battlefields/silver-marsh-field-2.yaml
-  sha256: e09d941e1ffd27f7285fcf3cbfa4bb7a95a742d00b559ac0388d0b82d01dea35
+  sha256: 19cb0e83c0d2da5bc608185b68132d0fd3c00e97171d9a815e43390dab24dfdd
 - path: assets/maps/terrain/battlefields/silver-marsh-field-3.yaml
-  sha256: 47c0ec9becaae275e41e5024723d721bd2b97cfd1ae32f289b76bc2924d14527
+  sha256: 4801f60ad592be8e9d9744f02908a472be1049e80f3ba3e5b636122e7d85d2d1
 - path: assets/maps/terrain/battlefields/silver-marsh-field-4.yaml
-  sha256: 5493cdddf1766d8fec606baad1caa984e4ca63075a1c60f5aaf8dd3b94011963
+  sha256: ed3a9022e350907966bd268bff7fdb35ccc2154db71b27e01ebd7a6ce8b02c8f
 - path: assets/maps/terrain/battlefields/silver-marsh-field-5.yaml
-  sha256: 6e2018b771098a6fef819cc0f94b267bb527a342462171e74684eeef9a9bd1e1
+  sha256: 9e4522bb94797011231a47f3caa5a9141d142e0101974834a1b79217d29f4ee1
 - path: assets/maps/terrain/battlefields/silver-marsh-field-6.yaml
-  sha256: 09b2e194f282e6e3b8fca47cd17b5ec2990b5bf686ac38c030e09850cd0627d9
+  sha256: 0c8388bd9b645661e22250d17769f9a54191e23a5b68e042b1c6ee5a94235e6e
 - path: assets/maps/terrain/battlefields/wind-hills-field-1.yaml
   sha256: baf782d651218c99df527ab6b59b3d07d101001dfdcf495c9b7c09b3393b5f03
 - path: assets/maps/terrain/battlefields/wind-hills-field-2.yaml
