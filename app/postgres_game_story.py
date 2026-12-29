@@ -1,5 +1,8 @@
 """캐릭터 스토리 실행기 등록과 공통 전투 처리. 기존 조회·명령 호출 규약을 유지한다."""
 import logging
+import secrets
+from app.domain.encounter_arenas import FIELD_ARENAS, REGION_ARENAS, position_candidates
+from app.domain.battle_footprint import POSITION
 from enum import StrEnum
 
 from app import field_story, story_fields, arrival_payment, story_codes as codes, story_companions, trace_story, saenyeok_story
@@ -84,7 +87,6 @@ APPROVED = codes.EVENT_APPROVED
 EVIDENCE = "evidence"
 FINDINGS = "findings"
 logger = logging.getLogger(__name__)
-FIELD_ARENAS = "arenas"
 FIXED_BATTLEFIELD = "battlefieldId"
 ENTRY_LABEL = "entryLabel"
 ENTRY_REGION = "entryRegion"
@@ -456,8 +458,8 @@ def _log_arena_failure(reason: ArenaFailure, map_id, identifier):
     logger.warning("story_battlefield reason=%s map=%s battlefield=%s", reason, map_id, identifier)
 
 
-def story_battlefield(field, encounter):
-    """전장 지정이 없는 기존 조우만 첫 전장을 사용한다. 실패 시 기존 규칙 오류를 전달한다."""
+def story_battlefield(field, encounter, leader_position=None):
+    """고정 지정이 우선이며 영역이 있는 맵의 미지정 조우는 선두 위치를 따른다."""
     available = field.get(FIELD_ARENAS)
     map_id = field.get(FIELD_NAME)
     identifier = encounter.get(FIXED_BATTLEFIELD)
@@ -467,7 +469,12 @@ def story_battlefield(field, encounter):
 
     fixed = FIXED_BATTLEFIELD in encounter
     if not fixed:
-        identifier = available[0]
+        if REGION_ARENAS in field:
+            candidates = position_candidates(field, leader_position)
+            require(bool(candidates), WORLD_UNAVAILABLE, "선두 위치에 전투 영역이 없습니다.")
+            identifier = secrets.choice(candidates)
+        else:
+            identifier = available[0]
     elif encounter.get(MAP_ID) != field[FIELD_NAME] or identifier not in available:
         _log_arena_failure(ArenaFailure.UNREGISTERED, map_id, identifier)
         raise RuleError(WORLD_UNAVAILABLE, "스토리 지정 전장이 현재 맵에 등록되지 않았습니다.")
@@ -492,7 +499,7 @@ def begin_battle(db, player, field, scene, state, encounter, now, fields):
         rule_codes.INVALID_PARTICIPANT,
         "전투 가능한 1인 캐릭터가 필요합니다.",
     )
-    board = story_battlefield(field, encounter)
+    board = story_battlefield(field, encounter, data.get(POSITION))
     enemies = encounter.get("opponents") or [
         {"combatStats": encounter["monsterStats"], "battleActor": encounter.get(BATTLE_ACTOR, "slime")}
     ]

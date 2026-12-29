@@ -9,8 +9,8 @@ data:
     positions:
     - column: 6
       row: 3
-    - column: 10
-      row: 3
+    - column: 24
+      row: 26
     - column: 8
       row: 14
   respawnSeconds: 30

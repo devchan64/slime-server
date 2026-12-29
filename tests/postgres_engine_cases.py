@@ -53,6 +53,7 @@ class EngineCompatibility(TestCase):
             surface.assert_not_called()
             raw["groundOverrides"] = [tile]
             board = combat.arena(dict(lock="sample"), "shore")
+            self.assertEqual(board["groundOverrides"], [tile])
             self.assertEqual(board["allySpawns"], [cell(1, 0), cell(0, 0), cell(0, 1), cell(1, 1)])
 
     def test_arena_requires_one_obstacle_per_blocked_cell_before_rendering(self):
@@ -62,7 +63,7 @@ class EngineCompatibility(TestCase):
 
         raw = dict(columns=4, rows=3, terrain=["ggbg", "gggg", "gggg"], obstacleLayout="explicit",
                    allySpawns=[[1, 0], [0, 0], [0, 1], [1, 1]], enemySpawns=[[2, 2], [3, 2], [3, 1], [2, 1]])
-        rock = dict(position=cell(2, 0), role="obstacle", blockedCells=[[2, 0]])
+        rock = dict(position=cell(2, 0), role="obstacle", blockedCells=[[2, 0]], kind="decoration", textureKey="rock")
         with (
             patch.object(combat, "open_verified_map_read_snapshot") as snapshot,
             patch.object(combat, "read_verified_map_source_document", return_value=dict(data=raw)) as read,
@@ -77,9 +78,14 @@ class EngineCompatibility(TestCase):
                     self.assertEqual(failure.exception.code, combat.WORLD_UNAVAILABLE)
             surface.assert_not_called()
             raw["objects"] = [rock]
-            combat.arena(dict(lock="sample"), "shore")
+            read.side_effect = [dict(data=raw), dict(data={"rock": {"anchorY": 0.9}})]
+            board = combat.arena(dict(lock="sample", name="coast"), "shore")
             surface.assert_called_once_with(raw)
-            self.assertEqual(read.call_count, 4)
+            read.assert_called_with("sprite-display-properties.yaml")
+            self.assertEqual(board["objects"][0]["anchorY"], 0.9)
+            self.assertEqual(board["objects"][0]["blockedCells"], [[2, 0]])
+            self.assertEqual(board["sourceMapId"], "coast")
+            self.assertNotIn("selection", board)
 
     def test_arena_rejects_bad_heights_and_can_retry_on_flat_ground(self):
         from unittest.mock import patch

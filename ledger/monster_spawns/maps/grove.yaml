@@ -96,3 +96,19 @@ data:
     interval: 12
     radius: 3
   encounterId: beast-elder
+- id: southeast-slime
+  kind: passive
+  disposition: PASSIVE
+  aggroRange: 2
+  placement:
+    type: RANDOM
+    center:
+      column: 24
+      row: 24
+    radius: 2
+    count: 1
+  respawnSeconds: 30
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 3

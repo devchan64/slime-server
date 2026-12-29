@@ -1,0 +1,65 @@
+from unittest import TestCase
+from unittest.mock import patch
+
+from app import postgres_game_story as story
+from app.domain import encounter_arenas as arenas
+from app.rule_errors import RuleError
+
+
+class RegionSelection(TestCase):
+    def setUp(self):
+        self.regions = dict(rows=["ng.", "ssg"], regions={
+            "n": dict(battlefields=["n1", "n2"]),
+            "s": dict(battlefields=["s1", "s2"]),
+            "g": dict(battlefields=["g1", "g2"]),
+        })
+        self.keys = ["n1", "n2", "s1", "s2", "g1", "g2"]
+        self.field = dict(name="meadow", arenas=self.keys, region_arenas=self.load())
+
+    def load(self):
+        return arenas.region_candidates_for_map(arenas.MEADOW, dict(mapRegions=dict(meadow=self.regions)),
+                                        dict(columns=3, rows=2), self.keys, {(0, 0), (1, 0), (0, 1)})
+
+    def test_roaming_uses_current_monster_cell_across_border(self):
+        monster = dict(id="slime", movement=dict(origin=dict(column=0, row=0)))
+        for column, row, pair in [(0, 0, ("n1", "n2")), (1, 0, ("g1", "g2")), (1, 1, ("s1", "s2"))]:
+            monster.update(position=dict(column=column, row=row))
+            self.assertEqual(arenas.encounter_candidates(self.field, monster), pair)
+        self.assertEqual(arenas.encounter_candidates(dict(arenas=self.keys), monster), self.keys)
+
+    def test_grove_uses_its_own_regions_even_for_strong_monsters(self):
+        catalog = dict(mapRegions=dict(grove=self.regions, meadow={}))
+        cells = arenas.region_candidates_for_map(arenas.GROVE, catalog, dict(columns=3, rows=2),
+                                                self.keys, {(0, 0), (1, 0), (0, 1)})
+        field = dict(name="grove", region_arenas=cells)
+        for column, row, expected in [(0, 0, ("n1", "n2")), (1, 0, ("g1", "g2")), (0, 1, ("s1", "s2"))]:
+            monster = dict(id="grove-strong", position=dict(column=column, row=row))
+            self.assertEqual(arenas.encounter_candidates(field, monster), expected)
+
+    def test_fixed_monster_precedes_region(self):
+        monster = dict(id="meadow-strong", position=dict(column=1, row=0))
+        self.assertEqual(arenas.encounter_candidates(self.field, monster), ("meadow-guardian-ring",))
+
+    def test_bad_position_never_expands_to_map_pool(self):
+        for pos in (None, {}, dict(column=True, row=0), dict(column=2, row=0), dict(column=-1, row=0)):
+            self.assertEqual(arenas.encounter_candidates(self.field, dict(id="slime", position=pos)), ())
+
+    def test_invalid_region_tables_are_rejected(self):
+        for rows in (["ng."], ["ng.", "xsg"], ["ng.", ".sg"]):
+            self.regions["rows"] = rows
+            with self.assertRaises(ValueError):
+                self.load()
+        self.regions["rows"] = ["ng.", "ssg"]
+        for pair in (["n1"], ["n1", "n1"], ["n1", "other"]):
+            self.regions["regions"]["n"]["battlefields"] = pair
+            with self.assertRaises(ValueError):
+                self.load()
+
+    def test_story_uses_leader_only_without_fixed_arena(self):
+        with patch.object(story, "arena") as build:
+            story.story_battlefield(self.field, {}, dict(column=0, row=1))
+            self.assertIn(build.call_args.args[1], ("s1", "s2"))
+            story.story_battlefield(self.field, dict(mapId="meadow", battlefieldId="n2"), dict(column=0, row=1))
+            build.assert_called_with(self.field, "n2", fixed=True)
+            with self.assertRaises(RuleError):
+                story.story_battlefield(self.field, {})

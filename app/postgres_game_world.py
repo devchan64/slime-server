@@ -1,5 +1,5 @@
 """잠금 맵과 발행 대상 원장에서 기본 채널을 구성한다."""
-from app.domain import game_states
+from app.domain import game_states, encounter_arenas
 from app.domain.spawn_count import COUNT, PLACEMENT, PLACEMENT_RANDOM, PLACEMENT_TYPE, roll_spawn_count, spawn_bounds
 from app.domain.battle_footprint import SIZE
 from app.domain.field_terrain import (
@@ -32,6 +32,8 @@ from app.map_asset_source import open_verified_map_read_snapshot, read_verified_
 
 from app.terrain_costs import BATTLE_COSTS, field_cost_view, release_costs
 
+ENCOUNTER_MAP_PATH = "battlefield_encounters.yaml"
+MAP_BATTLEFIELDS = "mapBattlefields"
 BATTLEFIELD_PATH = "terrain/battlefields/{}.yaml"
 PARTY_POLICY = "party/eligibility.yaml"
 MAXIMUM_PARTY_MEMBERS = "maximumPartyMembers"
@@ -213,7 +215,8 @@ def load_worlds(fields_out=None):
         codes = asset(FIELD_TILE_CODES)
         costs = release_costs(files, field_tiles=codes.values())
         movement_costs = field_cost_view(costs)
-        arenas = asset("battlefield_encounters.yaml")["mapBattlefields"]
+        catalog = asset(ENCOUNTER_MAP_PATH)
+        arenas = catalog[MAP_BATTLEFIELDS]
         party_limit = ledger(PARTY_POLICY)[MAXIMUM_PARTY_MEMBERS]
         blocked_tiles = costs.blocked_tiles
         if fields_out is not None:
@@ -248,6 +251,11 @@ def load_worlds(fields_out=None):
                 spawn_cells = cells - {point(g) for g in connections} - protected
                 spawn = asset(f"map_spawns/{name}.yaml")
                 groups = ledger("monster_spawns/" + maps[name])
+                region_candidates = None
+                if name in encounter_arenas.REGIONAL_MAPS and encounter_arenas.MAP_REGIONS in catalog:
+                    region_candidates = encounter_arenas.region_candidates_for_map(name, catalog, terrain, arenas[name], cells)
+                    if name == encounter_arenas.MEADOW:
+                        asset(BATTLEFIELD_PATH.format(encounter_arenas.GUARDIAN_ARENA))
                 validate_field_encounters(arenas[name], groups, encounters, party_limit, asset, costs)
                 sizes, slots = {}, {}
                 monsters = create_monsters(name, groups, encounters, terrain, spawn, spawn_cells, sizes, slots)
@@ -264,6 +272,8 @@ def load_worlds(fields_out=None):
                                             arenas=arenas[name], species=species, drops=drops, lock=snapshot[1],
                                             costVersion=costs.version,
                                             costs=costs.fp)
+                    if region_candidates is not None:
+                        fields_out[name][encounter_arenas.REGION_ARENAS] = region_candidates
             worlds[name] = dict(mapDefinitionId=name, version=0, status=game_states.CHANNEL_OPEN, spawnVersion=index["version"],
                                 monsters=monsters, parties={}, invitations=[], reservations={}, messages=[])
         if fields_out is not None:

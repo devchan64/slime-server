@@ -4,6 +4,7 @@ from operator import itemgetter
 from typing import NamedTuple
 
 from app import story_duel
+from app.domain.encounter_arenas import GUARDIAN_ARENA, encounter_candidates
 from app.swordplay_ai import sword_choice
 from app.domain import swordplay as sword
 from app.battle_commands import Action
@@ -50,6 +51,7 @@ from app.postgres_game_tactics import (
     health_threshold, hit_target, meets_skill_requirements, recover_ap, release_broken_links, skill_choice,
 )
 from app.postgres_game_world import BATTLEFIELD_PATH, field_visuals
+from app.domain.map_obstacles import OBJECTS
 from app.domain.spawn_count import spawned_enemy_count
 from app import story_first_hunt
 from slime_engine.field_spawn import in_safe_zone
@@ -220,15 +222,16 @@ def _arena_snapshot(expected_lock):
 
 
 def arena(field, identifier, *, fixed=False):
-    """지정 전장에서는 지형과 배치물 표시 속성을 같은 잠금 스냅샷에서 가져온다."""
-    visuals = {}
+    """일반 조우와 지정 전장 모두 지형과 배치물 표시 속성을 같은 잠금에서 읽는다."""
     with _arena_snapshot(field[FIELD_LOCK]):
         raw = read_verified_map_source_document(BATTLEFIELD_PATH.format(identifier))["data"]
         _validate_arena_source(raw)
+        properties = read_verified_map_source_document(DISPLAY_PROPERTIES)["data"] if raw.get(OBJECTS) else {}
+        visuals = field_visuals({}, raw, properties)
+        if FIELD_NAME in field:
+            visuals.update(name=raw.get(FIELD_NAME, identifier), sourceMapId=field[FIELD_NAME])
         if fixed:
-            properties = read_verified_map_source_document(DISPLAY_PROPERTIES)["data"]
-            visuals = field_visuals({}, raw, properties)
-            visuals.update(name=raw.get("name", identifier), sourceMapId=field[FIELD_NAME], selection=FIXED_SELECTION)
+            visuals.update(selection=FIXED_SELECTION)
     try:
         terrain = surface(raw, table=field[BATTLE_COSTS]) if BATTLE_COSTS in field else surface(raw)
     except ElevationGridError as error:
@@ -268,7 +271,10 @@ def start(player, field, monster, now, *, party=False):
     encounter = slot["encounter"]
     species = encounter["speciesId"]
     stats = field["species"][species]
-    board = arena(field, secrets.choice(field["arenas"]))
+    candidates = encounter_candidates(field, monster)
+    require(bool(candidates), WORLD_UNAVAILABLE, "조우 위치에 전투 영역이 없습니다.")
+    identifier = secrets.choice(candidates)
+    board = arena(field, identifier, fixed=True) if identifier == GUARDIAN_ARENA else arena(field, identifier)
     enemy_hp = stats[HP]
     if party:
         count = spawned_enemy_count(monster, encounter)

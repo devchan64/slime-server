@@ -430,17 +430,17 @@ files:
 - path: assets/maps/terrain/battlefields/granary-flats-field-8.yaml
   sha256: 6b938c9bc959fc24b7285358a7f8ccfa649703c24593cad70f81c495781607f5
 - path: assets/maps/terrain/battlefields/grove-field-1.yaml
-  sha256: f6769cdcec90b43fc20e8d9acb177ab8d863b9b078327fde09404cd7d643eee8
+  sha256: 6968ab80b5b507237d45be9b490df59c86946ca835eb4b2b93c82144089e18d4
 - path: assets/maps/terrain/battlefields/grove-field-2.yaml
-  sha256: 2e3569134c3b24474587d28355b5db98602047a7c4901d76c63d2cad6141da25
+  sha256: c79f3c14f110cf418b8a74f816e2b9ae5be1d2dd1603f061ff1fe4c662997db2
 - path: assets/maps/terrain/battlefields/grove-field-3.yaml
-  sha256: a9c657df668d0878131b4e0cfbbfcf330f44d2a2202a7fbc20076e45c39ace22
+  sha256: 6dbdac63641c18fba517d0938d2345ada2ff65fd1f9264363d81739bf4260600
 - path: assets/maps/terrain/battlefields/grove-field-4.yaml
-  sha256: ff0aaffd0086c269efb31678e5ca03a76c8988790f9de684bdab02f4a8306e90
+  sha256: 28e03b199f5ab90cbff201d7d25b9d53aae22d450e6258040fd5dcde2f96e29b
 - path: assets/maps/terrain/battlefields/grove-field-6.yaml
-  sha256: 67f7d859c7758feb0f73b98f2b4a70a4a3d5ac4c3a586206b82c450cfc9adaed
+  sha256: 254d091208db96defd26a9af0f4a557dc2658ad5b30861d4f61654f38f27522a
 - path: assets/maps/terrain/battlefields/grove-field-8.yaml
-  sha256: ede26b8ce0fd351560c91cc8ca281339cf9caa5dc7a353701b8b14334d6ded61
+  sha256: b84cf1c9f743046c344601f0bf0279ac6c21383169d3eaf40a393915a152cf91
 - path: assets/maps/terrain/battlefields/lantern-wood-field-1.yaml
   sha256: f0c519a5e950b59838648df36e9580a3211fead0abe07fe2881b38ccaa9566f9
 - path: assets/maps/terrain/battlefields/lantern-wood-field-2.yaml
@@ -450,19 +450,19 @@ files:
 - path: assets/maps/terrain/battlefields/lantern-wood-field-4.yaml
   sha256: 0823ad6171bb16b6311cd974233f86a8c2a0dba9bf7805c4523ea3f3b7f36b7b
 - path: assets/maps/terrain/battlefields/meadow-field-1.yaml
-  sha256: 7603dc7cca5e9f0c945a8ad954f71a37f69793487964712e21cb87cf2311210d
+  sha256: 0c437ae51b42c66872dfab3e99b667ef714f526b07c5a4ed05bfc8661ea57111
 - path: assets/maps/terrain/battlefields/meadow-field-2.yaml
-  sha256: 39f495aec85c852ca8e9a05b468f4b87ef1b636ace33be3238017ff3deb0af23
+  sha256: 8fd5ff1a4376d2a327a679d753fb77b3662274d33f9bf5c172bd64c15bbd581a
 - path: assets/maps/terrain/battlefields/meadow-field-3.yaml
-  sha256: fff6b1e2aa94d07470eae800d78c16af8c63b182978a1bd0ec262225b69f88bf
+  sha256: 4367585ac167b83295a056d6fe7eb5756e646cb9c37ae4d23b8de3f77cb0076d
 - path: assets/maps/terrain/battlefields/meadow-field-4.yaml
-  sha256: 19326c8bd34866db8af6c88424da9d2209609d0c74077445f1935dcf95cd3a65
+  sha256: 88ec614c7a18753123a77fffcd800d9f4aba4935d545fb72eeceeba62e4710c5
 - path: assets/maps/terrain/battlefields/meadow-field-5.yaml
-  sha256: 1ced68b562b20e12004cd281b04fcd820f544a00680756217cb3909c3083605c
+  sha256: ff24f4f3fac9e33bb510abd1dc16a5bdd4b3768429eb2ba835c09a0b872d578d
 - path: assets/maps/terrain/battlefields/meadow-field-6.yaml
-  sha256: c2d40527dc2acf789c987f96adf88093b31b97efcf2db6b837a84caea39c5a2d
+  sha256: 84bc5e2318a4471c28fd0060f2a29ff39dc4d78ef7aa504b492fd911e92d3f6e
 - path: assets/maps/terrain/battlefields/meadow-guardian-ring.yaml
-  sha256: de8a62b37598b8735162286e6f21cad99fa9f064cf381d9d7f32d6f1ae5e0a8e
+  sha256: 565014d0346b7463d876310d8ff79064bf63813c63aa2ff31edeb358a0aaffeb
 - path: assets/maps/terrain/battlefields/mill-ridge-field-1.yaml
   sha256: b45a8098865e9829e87ab4800b0dacd43723c2ae72ba0e61447840f84c1e207b
 - path: assets/maps/terrain/battlefields/mill-ridge-field-2.yaml
