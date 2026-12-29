@@ -406,13 +406,13 @@ files:
 - path: assets/maps/terrain/battlefields/dawn-overlook-field-6.yaml
   sha256: 60df26e017f8aca102751f8915931fe2cee3e83e67a3bd89621700be9232bb39
 - path: assets/maps/terrain/battlefields/dry-creek-field-1.yaml
-  sha256: a215b61fd04014f9404b2ebcb7eabc9a83a8d299cd972f8d7e9436f2b639553c
+  sha256: 9b25e2d1de573775791b950037487865c4be6c1ef92a60f75d4b948496310f51
 - path: assets/maps/terrain/battlefields/dry-creek-field-2.yaml
-  sha256: 3c2da79fce0ef29150925a3ef37f5e8a506103f0e62858f3599288c409d83e44
+  sha256: 05eb9b1dc54f664549091f3a08e92d4410e232d13e704467ed100a62f74b9af0
 - path: assets/maps/terrain/battlefields/dry-creek-field-3.yaml
-  sha256: 3a66918a399e623d8c931a66f7f1971863966c006f5044817a91c5519dd6feab
+  sha256: 160fa3eb9111ad34a7a067210c534a6d6b7c0463391d81e8ac8ed2f99ea5b11e
 - path: assets/maps/terrain/battlefields/dry-creek-field-4.yaml
-  sha256: f08e8809481e188b1b0ab89e9986ff17d4e50060be35ab6cd3b82db8bd6c0434
+  sha256: 87cf95d1488ed9680314e6709f280be10234741e59efd4c5116bac05b6b4df79
 - path: assets/maps/terrain/battlefields/granary-flats-field-1.yaml
   sha256: 9de60b9b68c40ad433794487e8c1d6f2774e4ffd2730967f26549319885c24a5
 - path: assets/maps/terrain/battlefields/granary-flats-field-2.yaml
