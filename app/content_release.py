@@ -7,13 +7,14 @@ from tempfile import NamedTemporaryFile
 from zipfile import ZipFile, ZipInfo
 
 from app.config_documents import read_managed_yaml_document
+from app.map_asset_source import MAP_ASSET_LOCK_PATH, MAP_LOCK_NAME, BACKEND_REPOSITORY_ROOT
 from app.game_ledger import load_game_ledger
 from app.story_release import STORY_PATH, load_release, unique_object
 
 ROOT = Path(__file__).resolve().parents[1]
 LEGACY_STORY_PATH = "story/garam-main.json"
 EXTRAS = ("config/community-map.yaml", "config/community-world.yaml",
-          "config/community-encounter.yaml", STORY_PATH, "deploy/initial-player.json", "deploy/world-series.json", "map-data.lock.yaml")
+          "config/community-encounter.yaml", STORY_PATH, "deploy/initial-player.json", "deploy/world-series.json", MAP_LOCK_NAME)
 
 
 def approved_ledger(root):
@@ -34,11 +35,18 @@ def approved_ledger(root):
     return approved
 
 
+def release_source(name: str) -> Path:
+    """검수 중에는 설정 지문과 전투가 같은 잠금을 읽는다."""
+    if name == MAP_LOCK_NAME and MAP_ASSET_LOCK_PATH.parent != BACKEND_REPOSITORY_ROOT:
+        return MAP_ASSET_LOCK_PATH
+    return ROOT / name
+
+
 def collect():
     names = sorted([*approved_ledger(ROOT), *EXTRAS, "deploy/game-ledger.json"])
     files = {}
     for name in names:
-        path = ROOT / name
+        path = release_source(name)
         if path.is_symlink() or path.resolve() != path:
             raise ValueError(f"배포 경로 링크 {name}")
         files[name] = path.read_bytes()
@@ -48,7 +56,7 @@ def collect():
     load_release(ROOT / STORY_PATH)
     from app.game_config import load_world
     load_world()
-    if any((ROOT / name).read_bytes() != data for name, data in files.items()):
+    if any(release_source(name).read_bytes() != data for name, data in files.items()):
         raise ValueError("검사 도중 배포 파일이 변경되었습니다.")
     return files
 

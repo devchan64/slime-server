@@ -10,7 +10,18 @@ import yaml
 MAP_REPOSITORY = "slime-assets"
 BACKEND_REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 MAP_ASSET_ROOT_DIRECTORY = Path(os.environ.get('SLIME_MAP_ASSET_ROOT', str(BACKEND_REPOSITORY_ROOT.parent / MAP_REPOSITORY / 'assets/maps'))).resolve()
-MAP_ASSET_LOCK_PATH = BACKEND_REPOSITORY_ROOT/'map-data.lock.yaml'
+MAP_LOCK_NAME = "map-data.lock.yaml"
+MAP_DIRECTORY = Path("assets/maps")
+REVIEW_ENV = "SLIME_REVIEW_MAP_SNAPSHOT"
+MAP_ASSET_LOCK_PATH = BACKEND_REPOSITORY_ROOT / MAP_LOCK_NAME
+if REVIEW_ENV in os.environ:
+    review_root = Path(os.environ[REVIEW_ENV])
+    MAP_ASSET_ROOT_DIRECTORY = review_root / MAP_DIRECTORY
+    MAP_ASSET_LOCK_PATH = review_root / MAP_LOCK_NAME
+    if (not review_root.is_absolute() or MAP_ASSET_ROOT_DIRECTORY.resolve() != MAP_ASSET_ROOT_DIRECTORY
+            or MAP_ASSET_LOCK_PATH.is_symlink()
+            or hashlib.sha256(MAP_ASSET_LOCK_PATH.read_bytes()).hexdigest() != review_root.name):
+        raise ValueError("검수 맵 경로 또는 잠금 해시가 잘못됐습니다.")
 CURRENT_MAP_READ_CONTEXT = ContextVar('map_asset_read_context', default=None)
 
 
