@@ -8,6 +8,7 @@ MIST_LAKE = "mist-lake"
 FOG = "fog"
 FOG_VERSION = 2
 LANTERN_WOOD = "lantern-wood"
+MOSS_CLEARING = "moss-clearing"
 AMBIENT_TINT = "ambientTint"
 TERRAIN_EFFECTS = "terrainEffects"
 LIGHTING_KEYS = (AMBIENT_TINT, TERRAIN_EFFECTS)
@@ -65,10 +66,12 @@ def _battle_swarms(outdoor_effects: list[dict], scenery: list[dict], glows: list
 
 
 def battle_lighting(map_id: str, outdoor: dict, scenery: list[dict]) -> dict:
-    """전투 생성 시 야외의 버섯 발광과 곤충 효과를 전장에 맞춘다. 야외 절대 좌표는 전장에서 무효다."""
-    if map_id != LANTERN_WOOD:
+    """야외 조명을 전투 생성 시 고정한다. 등불 숲의 추가 효과만 전장 배치물에 맞춘다."""
+    if map_id not in (LANTERN_WOOD, MOSS_CLEARING):
         return {}
     lighting = {AMBIENT_TINT: outdoor[AMBIENT_TINT]} if AMBIENT_TINT in outdoor else {}
+    if map_id == MOSS_CLEARING:
+        return lighting
     textures = {obj[ID]: obj[TEXTURE] for obj in outdoor.get(OBJECTS, []) if TEXTURE in obj}
     profiles = {}
     for effect in outdoor.get(TERRAIN_EFFECTS, []):
