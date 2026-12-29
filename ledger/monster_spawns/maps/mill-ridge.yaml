@@ -1,2 +1,23 @@
 managementId: config.monster-spawns.maps.mill-ridge
-data: []
+data:
+- id: region-slimes
+  kind: passive
+  encounterId: passive
+  disposition: PASSIVE
+  aggroRange: 2
+  placement:
+    type: FIXED
+    positions:
+    - column: 16
+      row: 7
+    - column: 17
+      row: 9
+    - column: 16
+      row: 13
+    - column: 18
+      row: 23
+  respawnSeconds: 30
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 1

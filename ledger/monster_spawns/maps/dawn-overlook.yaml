@@ -9,7 +9,7 @@ data:
     type: FIXED
     positions:
     - column: 14
-      row: 11
+      row: 8
   respawnSeconds: 30
   movement:
     mode: ROAM

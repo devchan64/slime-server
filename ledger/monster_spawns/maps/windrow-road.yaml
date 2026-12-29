@@ -1,2 +1,19 @@
 managementId: config.monster-spawns.maps.windrow-road
-data: []
+data:
+- id: region-slimes
+  kind: passive
+  encounterId: passive
+  disposition: PASSIVE
+  aggroRange: 2
+  placement:
+    type: FIXED
+    positions:
+    - column: 14
+      row: 12
+    - column: 17
+      row: 12
+  respawnSeconds: 30
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 1

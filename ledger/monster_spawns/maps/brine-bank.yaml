@@ -1,2 +1,19 @@
 managementId: config.monster-spawns.maps.brine-bank
-data: []
+data:
+- id: region-slimes
+  kind: passive
+  encounterId: passive
+  disposition: PASSIVE
+  aggroRange: 2
+  placement:
+    type: FIXED
+    positions:
+    - column: 16
+      row: 16
+    - column: 7
+      row: 14
+  respawnSeconds: 30
+  movement:
+    mode: ROAM
+    interval: 12
+    radius: 1
