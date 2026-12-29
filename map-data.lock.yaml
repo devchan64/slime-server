@@ -2,7 +2,7 @@ schema_version: 1
 repository: slime-assets
 files:
 - path: assets/maps/battlefield_encounters.yaml
-  sha256: d9c78641ce71e9bbb8f9b1614506bae7dfcf6e05bfa5b145fbd5293761c7c679
+  sha256: 3722c954f66c979466aed32ced2518c540c35c4d9d5aeb08cceef5da315dd39a
 - path: assets/maps/city_layouts/grainstead.yaml
   sha256: 1f99fcced09c8d3ac8328f058683cf1c0712918670f4415e5088dd295efe5a3b
 - path: assets/maps/city_layouts/index.yaml
@@ -56,7 +56,7 @@ files:
 - path: assets/maps/field_tiles/mill-ridge.yaml
   sha256: 84b77483c9cbca9550750ef0fa3b589cfa0702c56d1bd0669e7497ceefbb038a
 - path: assets/maps/field_tiles/mist-lake.yaml
-  sha256: f1dda8bb9ee7bda1733b032a9498a9213b60c90804df35ee014e56db4a2c5ca3
+  sha256: e3b56ebb0a1a65cc8234d08b55d74b86c805973b31883a4b2c763c3f6813b3dc
 - path: assets/maps/field_tiles/moonstone-flat.yaml
   sha256: a0c9deb7095a0e6427fc299db431e1c38b532421d6f9ddd522861de670e88b46
 - path: assets/maps/field_tiles/moss-clearing.yaml
@@ -630,7 +630,7 @@ files:
 - path: assets/maps/terrain/maps/mill-ridge.yaml
   sha256: 975998428ad0b98369e478620b2dca44600ec1c6b13d39c6d32a644212a4a0dd
 - path: assets/maps/terrain/maps/mist-lake.yaml
-  sha256: 4018dd20544d3e204b2d33bfcb379d9198a831ad677e76bef407484db710ef98
+  sha256: a9d8f70ef5bd55c3da242aa41ccbc9de254e56ba04f6e1f05bb6db17a95cdd7f
 - path: assets/maps/terrain/maps/moonstone-flat.yaml
   sha256: 7190ed2dcb0900d35850cd5b0a2cfa482ef5a7ba028de13e8a1ed9edead56380
 - path: assets/maps/terrain/maps/moss-clearing.yaml
