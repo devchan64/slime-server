@@ -251,11 +251,11 @@ def load_worlds(fields_out=None):
                 spawn_cells = cells - {point(g) for g in connections} - protected
                 spawn = asset(f"map_spawns/{name}.yaml")
                 groups = ledger("monster_spawns/" + maps[name])
-                region_candidates = None
-                if name in encounter_arenas.REGIONAL_MAPS and encounter_arenas.MAP_REGIONS in catalog:
-                    region_candidates = encounter_arenas.region_candidates_for_map(name, catalog, terrain, arenas[name], cells)
-                    if name == encounter_arenas.MEADOW:
-                        asset(BATTLEFIELD_PATH.format(encounter_arenas.GUARDIAN_ARENA))
+                region_candidates = encounter_arenas.region_candidates_for_map(
+                    name, catalog, terrain, arenas[name], cells
+                )
+                if region_candidates is not None and name == encounter_arenas.MEADOW:
+                    asset(BATTLEFIELD_PATH.format(encounter_arenas.GUARDIAN_ARENA))
                 validate_field_encounters(arenas[name], groups, encounters, party_limit, asset, costs)
                 sizes, slots = {}, {}
                 monsters = create_monsters(name, groups, encounters, terrain, spawn, spawn_cells, sizes, slots)

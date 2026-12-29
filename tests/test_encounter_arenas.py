@@ -29,7 +29,7 @@ class RegionSelection(TestCase):
 
     def test_grove_uses_its_own_regions_even_for_strong_monsters(self):
         catalog = dict(mapRegions=dict(grove=self.regions, meadow={}))
-        cells = arenas.region_candidates_for_map(arenas.GROVE, catalog, dict(columns=3, rows=2),
+        cells = arenas.region_candidates_for_map("grove", catalog, dict(columns=3, rows=2),
                                                 self.keys, {(0, 0), (1, 0), (0, 1)})
         field = dict(name="grove", region_arenas=cells)
         for column, row, expected in [(0, 0, ("n1", "n2")), (1, 0, ("g1", "g2")), (0, 1, ("s1", "s2"))]:
@@ -37,7 +37,6 @@ class RegionSelection(TestCase):
             self.assertEqual(arenas.encounter_candidates(field, monster), expected)
 
     def test_lake_border_follows_roaming_and_excludes_water(self):
-        self.assertIn("mist-lake", arenas.REGIONAL_MAPS)
         regions = dict(rows=["wgs."], regions={
             "w": dict(battlefields=["wood-a", "wood-b"]),
             "g": dict(battlefields=["path-a", "path-b"]),
@@ -45,7 +44,7 @@ class RegionSelection(TestCase):
         })
         keys = ["wood-a", "wood-b", "path-a", "path-b", "shore-a", "shore-b"]
         catalog = dict(mapRegions={"mist-lake": regions})
-        cells = arenas.region_candidates_for_map(arenas.MIST_LAKE, catalog, dict(columns=4, rows=1),
+        cells = arenas.region_candidates_for_map("mist-lake", catalog, dict(columns=4, rows=1),
                                                 keys, {(0, 0), (1, 0), (2, 0)})
         field = dict(name="mist-lake", region_arenas=cells)
         monster = dict(id="crab", movement=dict(origin=dict(column=0, row=0)))
@@ -55,20 +54,30 @@ class RegionSelection(TestCase):
             self.assertEqual(arenas.encounter_candidates(field, monster), pair)
 
     def test_hills_roaming_crosses_the_roadside_boundary(self):
-        self.assertIn("wind-hills", arenas.REGIONAL_MAPS)
         regions = dict(rows=["gpp"], regions={
             "g": dict(battlefields=["hill-a", "hill-b"]),
             "p": dict(battlefields=["road-a", "road-b"]),
         })
         catalog = dict(mapRegions={"wind-hills": regions})
         cells = arenas.region_candidates_for_map(
-            arenas.WIND_HILLS, catalog, dict(columns=3, rows=1),
+            "wind-hills", catalog, dict(columns=3, rows=1),
             ["hill-a", "hill-b", "road-a", "road-b"], {(0, 0), (1, 0), (2, 0)})
         field = dict(name="wind-hills", region_arenas=cells)
         monster = dict(id="slime", movement=dict(origin=dict(column=1, row=0)))
         for x, pair in [(1, ("road-a", "road-b")), (0, ("hill-a", "hill-b")), (2, ("road-a", "road-b"))]:
             monster.update(position=dict(column=x, row=0))
             self.assertEqual(arenas.encounter_candidates(field, monster), pair)
+
+    def test_catalog_enables_new_maps_without_changing_unregistered_maps(self):
+        terrain = dict(columns=3, rows=2)
+        walkable = {(0, 0), (1, 0)}
+        for catalog in ({}, dict(mapRegions={}), dict(mapRegions=dict(other=self.regions))):
+            self.assertIsNone(arenas.region_candidates_for_map("sample", catalog, terrain, self.keys, walkable))
+        catalog = dict(mapRegions=dict(sample=self.regions))
+        cells = arenas.region_candidates_for_map("sample", catalog, terrain, self.keys, walkable)
+        self.assertEqual(cells[1, 0], ("g1", "g2"))
+        with self.assertRaises(ValueError):
+            arenas.region_candidates_for_map("sample", catalog, terrain, self.keys, {(2, 0)})
 
     def test_fixed_monster_precedes_region(self):
         monster = dict(id="meadow-strong", position=dict(column=1, row=0))

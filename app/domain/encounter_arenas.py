@@ -3,10 +3,6 @@ from slime_engine.geometry import COLUMN, COLUMNS, ROW, ROWS
 from app.domain.battle_footprint import ID, POSITION
 
 MEADOW = "meadow"
-GROVE = "grove"
-MIST_LAKE = "mist-lake"
-WIND_HILLS = "wind-hills"
-REGIONAL_MAPS = frozenset((MEADOW, GROVE, MIST_LAKE, WIND_HILLS))
 GUARDIAN = "meadow-strong"
 GUARDIAN_ARENA = "meadow-guardian-ring"
 FIELD_NAME = "name"
@@ -19,7 +15,9 @@ BLOCKED = "."
 
 
 def region_candidates_for_map(map_id, catalog, terrain, arenas, walkable):
-    """기동 시 영역과 일반 후보를 검증한다. 차단 칸은 후보를 만들지 않는다."""
+    """영역 미등록 지도만 기존 전체 후보를 쓴다. 등록된 영역의 검증 실패는 기동 시 드러낸다."""
+    if map_id not in catalog.get(MAP_REGIONS, {}):
+        return None
     region_map = catalog[MAP_REGIONS][map_id]
     rows = region_map[ROWS]
     regions = region_map[REGIONS]
