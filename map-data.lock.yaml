@@ -32,7 +32,7 @@ files:
 - path: assets/maps/field_tiles/cinder-path.yaml
   sha256: 6da8257054f74836c393e6b2938deaa0783c6e484e52baeb7801eec9c4356e32
 - path: assets/maps/field_tiles/clover-bank.yaml
-  sha256: cc9895a9e407cac3d323aa6ea2fa855510638703cc16473d7f8e82a9081a07e1
+  sha256: 26e6498188d21968fdd8597fbaa22dccf80f1cf8c8b6e81688ded14199ff6491
 - path: assets/maps/field_tiles/codes.yaml
   sha256: 22aa7aac5c6b1a72a8058cdb5cb3b81f656e93168046519a018b33aa5957d1c4
 - path: assets/maps/field_tiles/crystal-cut.yaml
