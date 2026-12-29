@@ -45617,18 +45617,18 @@
         "regions": {
           "entry": {
             "position": {
-              "mapId": "mill-ridge",
-              "column": 14,
-              "row": 15
+              "mapId": "grainstead",
+              "column": 13,
+              "row": 14
             },
             "label": "이동 · 곡온벌 반품 창구의 원본 인수표"
           }
         },
         "positions": {
           "move": {
-            "mapId": "mill-ridge",
-            "column": 16,
-            "row": 15
+            "mapId": "grainstead",
+            "column": 12,
+            "row": 14
           }
         }
       },
