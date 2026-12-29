@@ -52191,7 +52191,7 @@
             "position": {
               "mapId": "salt-flat",
               "column": 18,
-              "row": 18
+              "row": 16
             },
             "label": "이동 · 비탈 위 두 번째 인수 접점"
           }
@@ -52199,13 +52199,13 @@
         "positions": {
           "route": {
             "mapId": "salt-flat",
-            "column": 18,
-            "row": 16
+            "column": 16,
+            "row": 14
           },
           "deliver": {
             "mapId": "salt-flat",
-            "column": 18,
-            "row": 16
+            "column": 16,
+            "row": 14
           }
         }
       },
