@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 from app.domain import game_states
+from app.domain.encounter_arenas import FIELD_ARENAS
 from slime_engine.geometry import point
 
 ROOT = Path(__file__).resolve().parents[1] / ".local" / "story-fields"
@@ -12,7 +13,8 @@ MAP, COLUMN, ROW = "mapId", "column", "row"
 NAMES, CONNECTIONS, TARGET = "names", "connections", "target"
 TERRAIN, TILES, OBJECTS, ROWS = "terrain", "tiles", "objects", "rows"
 ARENA_SOURCE, VIEW, WORLD = "arenaSource", "view", "worldV2"
-SHARED = ("arenas","species","drops","lock","costVersion","costs","codes","spawnVersion",
+SCENE_ARENAS = "sceneArenas"
+SHARED = (FIELD_ARENAS,"species","drops","lock","costVersion","costs","codes","spawnVersion",
           "encounterCatalogVersion","spawn_encounters","policy")
 PACK_PATTERN = "*.json"
 THUMBNAIL_PREFIX = "image.ui.world-map."
@@ -61,6 +63,20 @@ def build(name, spec, base, properties):
     return field
 
 
+def bind_scene_arenas(field, spec, fields):
+    """원본 맵에 등록된 전장만 전용 지역에 추가한다. 기본 전장 순서와 원본 목록은 보존한다."""
+    bindings = spec.get(SCENE_ARENAS, {})
+    if not bindings:
+        return
+    available = {arena for source in fields.values() for arena in source.get(FIELD_ARENAS, ())}
+    if not isinstance(bindings, dict) or any(
+        not isinstance(value, str) or value not in available for value in bindings.values()
+    ):
+        raise ValueError("장면 전장이 원본 맵에 등록되지 않았습니다.")
+    field[FIELD_ARENAS] = list(dict.fromkeys([*field[FIELD_ARENAS], *bindings.values()]))
+    field[SCENE_ARENAS] = bindings.copy()
+
+
 def extend(worlds, fields, properties, costs):
     """게임 시작 시 전용 지역끼리만 연결한다. 공용 채널이나 다른 편의 이름을 덮어쓰지 않는다."""
     from app import postgres_game_world as world
@@ -75,6 +91,8 @@ def extend(worlds, fields, properties, costs):
         if fields is None:
             continue
         region = {name:build(name,spec,fields[spec[ARENA_SOURCE]],properties) for name,spec in specs.items()}
+        for name, field in region.items():
+            bind_scene_arenas(field, specs[name], fields)
         world.link_maps(region, {}, next(iter(region.values()))["policy"])
         for name, field in region.items():
             view = field[VIEW]

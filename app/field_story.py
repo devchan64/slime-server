@@ -104,7 +104,7 @@ def view(data):
 
 def act(db, player, field, body, now, fields):
     """목표 칸에서만 행동을 받는다. 전투 장면 진행은 전투 정산까지 보류한다."""
-    from app.postgres_game_story import begin_battle
+    from app.postgres_game_story import FIXED_BATTLEFIELD, begin_battle
     data = player["data"]
     book, progress, step, target, away = context(data)
     require(not away and target[MAP] == field["name"],rule_codes.UNREACHABLE,"목적지까지 이동하세요.")
@@ -118,6 +118,10 @@ def act(db, player, field, body, now, fields):
         require(stats, rule_codes.STORY_UNAVAILABLE, "스토리 전투 능력치를 확인하세요.")
         encounter = dict(battleActor=species,monsterStats=stats)
         encounter[companions.ROSTER] = step[companions.ROSTER]
+        bindings = field.get(story_fields.SCENE_ARENAS, {})
+        if step[SCENE_ID] in bindings:
+            encounter[MAP] = target[MAP]
+            encounter[FIXED_BATTLEFIELD] = bindings[step[SCENE_ID]]
         state = SimpleNamespace(current_request_id=step[story.REQUEST],step_id=step[SCENE_ID])
         return begin_battle(db,player,field,step[SCENE_ID],state,encounter,now,fields)
     story.resolve(book,progress,step[story.STAGE],ids.index(body.action))

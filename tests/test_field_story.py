@@ -52,6 +52,29 @@ class FieldStoryTest(TestCase):
             self.action("join")
         self.assertNotIn(field_story.PROGRESS,self.data)
 
+    def test_scene_battlefield_is_checked_against_arrival_map(self):
+        from app.postgres_game_story import story_battlefield
+
+        self.data["position"]["column"] = 2
+        self.action("join")
+        before = deepcopy(self.data)
+        self.field["arenas"] = ["plain", "brook"]
+        with patch("app.postgres_game_story.begin_battle") as begin:
+            self.action("battle")
+            self.assertNotIn("battlefieldId", begin.call_args.args[5])
+            self.field["sceneArenas"] = {"first": "brook"}
+            self.action("battle")
+            encounter = begin.call_args.args[5]
+            self.assertEqual(encounter["mapId"], "sample")
+            self.assertEqual(encounter["battlefieldId"], "brook")
+            with patch("app.postgres_game_story.arena") as arena:
+                story_battlefield(self.field, encounter)
+                arena.assert_called_once_with(self.field, "brook", fixed=True)
+            self.field["arenas"] = ["plain"]
+            with self.assertRaises(RuleError):
+                story_battlefield(self.field, encounter)
+        self.assertEqual(before, self.data)
+
     def test_battle_waits_for_matching_settlement_and_retries_after_loss(self):
         self.data["position"]["column"] = 2
         self.action("join")
@@ -167,3 +190,16 @@ class FieldStoryTest(TestCase):
         self.book["revision"]="other"
         self.assertEqual(field_story.view(self.data)["status"],"CHECKPOINT_MISMATCH")
         self.assertEqual(self.data,saved)
+
+class SceneArenaTest(TestCase):
+    def test_scene_arenas_keep_source_and_default_and_reject_unknown(self):
+        base = ["plain"]
+        field = {"arenas": base}
+        fields = {"town": {"arenas": base}, "bank": {"arenas": ["brook"]}}
+        story_fields.bind_scene_arenas(field, {"sceneArenas": {"first": "brook", "second": "brook"}}, fields)
+        self.assertEqual(field["arenas"], ["plain", "brook"])
+        self.assertEqual(base, ["plain"])
+        before = deepcopy(field)
+        with self.assertRaises(ValueError):
+            story_fields.bind_scene_arenas(field, {"sceneArenas": {"first": "unknown"}}, fields)
+        self.assertEqual(field, before)
