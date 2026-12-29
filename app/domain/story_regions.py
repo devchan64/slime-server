@@ -4,6 +4,8 @@ from slime_engine.layout import CONNECTIONS, TARGET
 GARAM = "garam"
 TRACE = "trace"
 SAENYEOK = "saenyeok"
+FEINN = "feinn"
+EXTRA_STORIES = (TRACE, SAENYEOK, FEINN)
 STORY_ID = "characterStoryId"
 REGION_REVIEW = "storyRegionReview"
 OPEN_WORLD = "openWorldOnly"

@@ -6,17 +6,36 @@ from types import SimpleNamespace
 
 from app import field_story_art, story_companions as companions
 from app import character_story as story, story_fields, rule_codes, story_codes
-from app import story_monsters
+from app import story_monsters, story_frames
 from app.domain import game_states, story_regions
-from app.story_engine.runtime import reached, validate_request
+from app.story_engine.runtime import owns_story, reached, validate_request
 from app.rule_errors import RuleError, require
 
 PROGRESS = "fieldStoryProgress"
-FILE = "{}-story.json"
+FILE = field_story_art.STORY_BOOK
 LAST_MAP, POSITION, BATTLE_ID = "lastMapId", "position", "battleId"
 SCENE_ID, STORY_SCENE, STORY_REQUEST = "sceneId", "storySceneId", "storyRequest"
 MAP, COLUMN, ROW = "mapId", "column", "row"
-ID, LABEL = "id", "label"
+ID, LABEL = story_frames.ID, story_frames.LABEL
+ILLUSTRATION = "illustration"
+
+
+def owns_feinn(data):
+    return owns_story(data, story_regions.FEINN)
+
+
+def available(name, fields):
+    """공개 샘플이나 불완전한 전용 대본을 선택하지 않도록 필드와 삽화 잠금까지 확인한다."""
+    pack = story_fields.packs().get(name)
+    if not pack or not fields or not pack[story_fields.FIELDS].keys() <= fields.keys():
+        return False
+    try:
+        book = release(name)
+        if not book[story.SCENES]:
+            return False
+        return field_story_art.ready(name, book)
+    except (OSError, KeyError, TypeError, ValueError):
+        return False
 
 
 def key(data):
@@ -64,10 +83,17 @@ def context(data):
     require(story.compatible_progress(book, progress), rule_codes.STORY_CHANGED, "저장 버전을 확인하세요.")
     _, _, scene, total = story.current(book, progress)
     place = scene.get(story.DESTINATION, progress[story.PLACE])
+    if story_frames.FRAMES in scene:
+        _, frame = story_frames.current(scene, progress)
+        place = frame.get(story.DESTINATION, place)
     progress[story.PLACE] = place
     target = pack[story_fields.PLACES][place]
     away = progress[story.INDEX] < total and not reached(data, data.get(LAST_MAP), target[MAP], target)
     step = story.project(book, progress, field=True)
+    if story_frames.ART in step:
+        step[ILLUSTRATION] = field_story_art.illustration(
+            name, step[SCENE_ID], step[story_frames.ALT], step[story_frames.ART]
+        )
     step[companions.ROSTER] = formation(book, pack, progress)
     return book, progress, step, target, away
 
@@ -84,8 +110,8 @@ def view(data):
     options = [] if away else step[story.OPTIONS]
     result = dict(sceneId=step[SCENE_ID],stepId=step[SCENE_ID],title=title, status=step["status"],
                   characterStory=key(data), traceChapter=step[story.CHAPTER],tracePlace=label,traceTravel=away,
-                  traceSamples=step[story.BAG],traceTrap=step.get(story.FEEDBACK),
-                  traceQuestion=step.get(story.PROMPT), traceLines=[] if away else [
+                  traceSamples=step[story.BAG],traceTrap=None if away else step.get(story.FEEDBACK),
+                  traceQuestion=None if away else step.get(story.PROMPT), traceLines=[] if away else [
                       dict(actor=line.get("speaker"),text=line["text"]) for line in step.get(story.LINES,[])],
                   traceJourney=dict(completed=step["completed"],total=step["total"],captures=step[story.VICTORIES],
                                     endingReached=step[story.STAGE]==story.END,choices=step[story.CHOICES]),
@@ -97,7 +123,7 @@ def view(data):
         names = story_fields.packs()[key(data)][story_fields.FIELDS][target[MAP]][story_fields.NAMES]
         result.update(region=dict(position=target,label=label,mapNameTranslations=names))
     else:
-        picture = field_story_art.illustration(key(data), step[SCENE_ID], title)
+        picture = step.get(ILLUSTRATION) or field_story_art.illustration(key(data), step[SCENE_ID], title)
         if picture:
             result.update(illustration=picture)
     return result
