@@ -40,7 +40,7 @@ files:
 - path: assets/maps/field_tiles/dawn-overlook.yaml
   sha256: b805fda8d8dc9e91d9d2da12e578239bf3f3f76f87d1ef5726995f0ec348b7c5
 - path: assets/maps/field_tiles/dry-creek.yaml
-  sha256: b27da6f22fcb3ec0cd7b6dd3bcc40da8bb38e2bd819cdad5df18e42e37f1e899
+  sha256: 518fdde4478fc505713ece5b6fda19a852d2d6bafbb330de118c4a36e6d11d7d
 - path: assets/maps/field_tiles/first-hearth.yaml
   sha256: 535c73f8cf59fc758600b5ee6647183594cf0f4ab5e497e29e90c5bb693d8352
 - path: assets/maps/field_tiles/granary-flats.yaml
