@@ -373,3 +373,52 @@ class SwordplayTests(TestCase):
         recover_ap(self.hero, self.battle)
         self.assertIsNone(sword_choice(self.battle, self.hero))
         self.assertTrue(player_tactics(self.battle, self.hero, 'hero', [], arrivals=[])['pointCells'])
+
+
+class ActionLoadoutTests(TestCase):
+    def setUp(self):
+        self.data = dict(mode='FIELD', version=1, attributes=dict(body=5, spirit=5), skills=dict(physical_activity=1, longsword_technique=16),
+                         battleSkillLoadout=['longsword_technique'])
+
+    def equip(self, actions):
+        from app.application.encounters import configure_skills
+        from app.battle_commands import Loadout
+        from app.domain.game_states import COMMAND_LOADOUT
+
+        command = Loadout(requestId=uuid4(), expectedVersion=1, skillIds=['longsword_technique'] if actions else [],
+                          actionIds=actions)
+        configure_skills(self.data, command, COMMAND_LOADOUT)
+
+    def available(self):
+        unit = dict(equipment=dict(slots={}))
+        capture_tactics(unit, self.data)
+        return set(unit['battleSkillActions'])
+
+    def test_legacy_then_selected_actions_and_clear(self):
+        self.assertIn('longsword_guard', self.available())
+        self.equip(['longsword_thrust', 'longsword_cut'])
+        self.assertEqual(self.data['battleActionLoadout'], ['longsword_thrust', 'longsword_cut'])
+        self.assertEqual(self.available(), {'physical_guard', 'longsword_thrust', 'longsword_cut'})
+        self.equip([])
+        self.assertEqual(self.available(), {'physical_guard'})
+
+    def test_invalid_slots_preserve_previous_selection(self):
+        self.equip(['longsword_cut'])
+        previous = deepcopy(self.data)
+        for actions in (['physical_guard'], ['unknown'], ['fire_bolt'], ['longsword_cut'] * 2):
+            with self.assertRaises(RuleError):
+                self.equip(actions)
+            self.assertEqual(self.data, previous)
+
+    def test_automatic_pattern_cannot_choose_unmounted_action(self):
+        from app.application.encounters import configure_skills
+        from app.battle_commands import Pattern
+        from app.domain.game_states import COMMAND_PATTERN
+
+        self.equip(['longsword_cut'])
+        command = Pattern(requestId=uuid4(), expectedVersion=1, pattern=dict(version=1,
+            rules=[dict(condition='ALWAYS', action='SKILL', actionId='longsword_thrust'),
+                   dict(condition='ALWAYS', action='END_TURN')]))
+        with self.assertRaises(RuleError):
+            configure_skills(self.data, command, COMMAND_PATTERN)
+        self.assertNotIn('automaticPattern', self.data)

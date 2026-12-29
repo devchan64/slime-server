@@ -72,5 +72,5 @@ def battle_command(body: Battle, request: Request, token=Depends(access_token)):
 
 @router.post("/v2/players/me/skill-loadout")
 def skill_loadout(body: SkillLoadout, request: Request, token=Depends(access_token)):
-    command = Loadout(requestId=body.requestId, expectedVersion=body.expectedVersion, skillIds=body.skills)
+    command = Loadout(requestId=body.requestId, expectedVersion=body.expectedVersion, skillIds=body.skills, actionIds=body.actionIds)
     return execute(command, request.app.state.fields, token, game_states.COMMAND_LOADOUT)

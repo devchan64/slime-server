@@ -1,5 +1,6 @@
 """현재 트랜잭션 안에서 조회용 사본을 조립한다. 저장 원본은 갱신하지 않는다."""
 
+from app.longsword_identifiers import BATTLE_ACTION_LOADOUT
 from app.domain import achievement_codes
 from app import arrival_payment, story_codes, trace_story
 from app import rule_codes
@@ -231,6 +232,12 @@ def snapshot(db, session, player):
     if data.get(MODE) == game_states.PLAYER_FIELD and SKILLS in data:
         skills = data[SKILLS]
         me.update(exploration=exploration_options(skills), scouting=scouting_options(skills))
+    from app.postgres_game_tactics import available_battle_actions
+    from app.domain.swordplay import BODY_GUARD
+
+    me.update(availableBattleActionIds=[key for key in available_battle_actions(data) if key != BODY_GUARD])
+    if BATTLE_ACTION_LOADOUT in data:
+        me[BATTLE_ACTION_LOADOUT] = data[BATTLE_ACTION_LOADOUT]
     definitions = skill_definitions()
     me.update(skillDefinitions={key: definitions[key] for key in me["skills"] if key in definitions})
     from app.postgres_game_economy import permit_payment_options

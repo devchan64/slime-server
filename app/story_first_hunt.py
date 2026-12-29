@@ -5,12 +5,13 @@ import json
 from pathlib import Path
 
 from app import rule_codes
+from app.domain import swordplay
 from app.domain.vitality import player_health
 from app.domain.spawn_count import spawned_enemy_count
 from app.field_monster_view import SPECIES_ID
 from app.domain.battle_stats import MAIN_HAND, LONGSWORD_TECHNIQUE as CUT, PHYSICAL_ACTIVITY as ATTACK, SLOTS
 from app.combat_stats import LOADOUT, SKILLS
-from app.longsword_identifiers import BATTLE_SKILL_LOADOUT
+from app.longsword_identifiers import BATTLE_ACTION_LOADOUT, BATTLE_SKILL_LOADOUT
 from app.postgres_game_progression import SKILL_BASELINES
 from app.postgres_game_inventory import STARTER_SOURCE, apply_healing, catalog, equip, refresh
 from app.domain import game_states
@@ -311,7 +312,11 @@ def confirm(data, projected, body) -> bool:
             health = player_health(data)
             apply_healing(data, health, health.maximum_hp)
             slots = data.setdefault(BATTLE_SKILL_LOADOUT, [])
-            if len(slots) < catalog()[SKILL_INDEX][LOADOUT_LIMIT]:
+            action_slots = data.get(BATTLE_ACTION_LOADOUT)
+            occupied = slots if action_slots is None else action_slots
+            if len(occupied) < catalog()[SKILL_INDEX][LOADOUT_LIMIT]:
+                if action_slots is not None:
+                    action_slots.append(swordplay.CUT)
                 slots.append(CUT)
                 learned_sword = True
         if following == Stop.PAYMENT:

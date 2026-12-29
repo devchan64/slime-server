@@ -4,6 +4,7 @@ import re
 
 LEGACY_BOOK_ACHIEVEMENT = "possess-two-hand-sword-book"
 ACHIEVEMENT_ID = "achievementId"
+BATTLE_ACTION_LOADOUT = "battleActionLoadout"
 BATTLE_SKILL_LOADOUT = "battleSkillLoadout"
 IDENTIFIER = "id"
 EVENT_ID = "eventId"

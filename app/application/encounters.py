@@ -11,12 +11,16 @@ from app.channel_jobs import database_time
 from app.db import connect
 from app.postgres_game_combat import BATTLE_GUIDANCE, BATTLE_REVIEW, compatible_battle
 from app.postgres_game_inventory import catalog
-from app.postgres_game_tactics import capture_tactics
+from app.postgres_game_tactics import available_battle_actions, capture_tactics
+from app.domain.battle_skills import SKILL_ID
+from app.domain.swordplay import BODY_GUARD
+from app.longsword_identifiers import BATTLE_ACTION_LOADOUT, BATTLE_SKILL_LOADOUT
 from app.domain.field_encounter import find_monster, in_engage_range
 from app.repositories.commands import record_command
 from app.rule_errors import require
 from app.domain import game_states
 
+ACTION_IDS = "actionIds"
 ACTION = "action"
 ACTION_DEFAULTS = (("actionId", None), ("endTurn", True), ("enabled", None))
 
@@ -24,6 +28,8 @@ ACTION_DEFAULTS = (("actionId", None), ("endTurn", True), ("enabled", None))
 def command_digest(body, kind: str) -> str:
     """행동력 도입 전 요청과 같은 해시가 되도록 기본 동작 필드만 제외한다."""
     exclude = {}
+    if kind == game_states.COMMAND_LOADOUT and body.actionIds is None:
+        exclude[ACTION_IDS] = True
     if kind == game_states.COMMAND_BATTLE:
         exclude[ACTION] = {key for key, value in ACTION_DEFAULTS if getattr(body.action, key) == value}
     return hashlib.sha256((kind + ":" + body.model_dump_json(exclude=exclude)).encode()).hexdigest()
@@ -60,7 +66,21 @@ def configure_skills(data, body, kind):
             rule_codes.INVALID_SKILL_LOADOUT,
             "보유 스킬만 슬롯 한도 내에서 중복 없이 지정하세요.",
         )
-        data["battleSkillLoadout"] = ids
+        if body.actionIds is not None:
+            selected = body.actionIds
+            available = available_battle_actions(data)
+            require(
+                len(set(selected)) == len(selected) <= index["loadoutLimit"]
+                and all(key != BODY_GUARD and key in available for key in selected)
+                and list(dict.fromkeys(available[key][SKILL_ID] for key in selected)) == ids,
+                rule_codes.INVALID_SKILL_LOADOUT,
+                "습득한 전투 액션을 슬롯 한도 내에서 중복 없이 지정하세요.",
+            )
+            data[BATTLE_ACTION_LOADOUT] = selected
+        else:
+            require(BATTLE_ACTION_LOADOUT not in data, rule_codes.INVALID_SKILL_LOADOUT,
+                    "액션을 장착한 캐릭터는 액션 목록으로 변경하세요.")
+        data[BATTLE_SKILL_LOADOUT] = ids
 
 
 def reserve_solo(db, player, field, world, body, now, fields):

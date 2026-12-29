@@ -446,7 +446,9 @@ docker compose -f compose.postgres.yaml -f compose.fields.yaml up --build -d
 
 위 필드 설정을 사용한다. 기존 설치에는 관리자가 `python -m app.game_roles --api sample_api --worker sample_worker`를 다시 적용한다. API에 채널 상태 갱신과 보상·사냥 원장 추가 권한이 필요하다. 기존 서버와 동시에 같은 DB를 사용하지 않는다.
 
-전투 전에 `POST /v1/game/battle/loadout`에 `requestId`, `expectedVersion`(`me.version`), `skillIds`를 보낸다. `me.skills`에서 보유한 스킬을 `me.battleSkillSlotLimit` 이내로 중복 없이 지정한다. 예를 들어 불 마법을 보유했다면 `["fire_magic"]`을 지정한다. 빈 배열은 장착을 해제한다. 저장 결과는 `me.battleSkillLoadout`에서 확인한다.
+`POST /v2/players/me/skill-loadout`에 기존 요청 ID와 버전, `skills`와 함께 순서가 있는 `actionIds`를 보낸다. 예를 들어 롱소드 베기만 장착하려면 `{"skills":["longsword_technique"],"actionIds":["longsword_cut"]}`를 요청에 포함한다. 두 목록을 모두 비우면 전체 해제한다. `skills`는 액션에 해당하는 스킬을 처음 등장하는 순서대로 중복 없이 나열한다. 캐릭터 조회의 `availableBattleActionIds`와 `battleSkillSlotLimit`을 따른다. 기본 공격과 신체활동 방어는 슬롯을 쓰지 않는다.
+
+`battleActionLoadout`이 없는 저장본은 기존 스킬 단위로 동작한다. 액션 목록을 저장한 뒤에는 액션 단위 요청만 허용한다. 기존 전투의 시작 시점 정보는 유지된다. 기존 `POST /v1/game/battle/loadout`에서는 `skills` 대신 `skillIds`를 사용한다. 요청마다 새 `requestId`와 현재 `expectedVersion`(`me.version`)을 전달한다.
 
 1. `GET /v1/game/state`에서 현재 플레이어 버전과 몬스터 ID를 확인한다. 안전구간 밖의 1인 캐릭터로 인접한 몬스터를 선택하고 `POST /v1/game/encounters/reserve`에 `requestId`(새 UUID), `expectedVersion`(`me.version`), `monsterId`를 보낸다. 이동 직후 공격적인 몬스터의 감지 범위에 들어오면 가장 가까운 대상부터 자동으로 조우한다.
 2. 1인 조우는 즉시 전투로 진입한다. 상태의 `battle`에 전투 맵, 유닛과 현재 턴이 들어 있다. `POST /v1/game/battle/commands`에는 새 `requestId`, `expectedVersion`(`battle.version`), `action`을 보낸다. 행동마다 `action.battleId`에 `battle.id`, `action.turnId`에 `battle.turnId`를 넣는다.

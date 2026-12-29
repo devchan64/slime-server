@@ -39,6 +39,7 @@ class Pattern(Command):
 class Loadout(Command):
     __module__ = COMMAND_SCHEMA_MODULE
     skillIds: list[str]
+    actionIds: list[str] | None = None
 
 
 class Action(BaseModel):
@@ -61,3 +62,4 @@ class Battle(Command):
 
 class SkillLoadout(Command):
     skills: list[str]
+    actionIds: list[str] | None = None

@@ -1,6 +1,6 @@
 """플레이어와 대여 동료의 전투 시작 AP와 장착 스킬을 고정한다."""
 from app.domain import game_states, swordplay as sword
-from app.longsword_identifiers import BATTLE_SKILL_LOADOUT
+from app.longsword_identifiers import BATTLE_ACTION_LOADOUT, BATTLE_SKILL_LOADOUT
 from slime_engine.battle_actions import clear_line, reacts_to_attack, reacts_to_entry
 from slime_engine.battlefield import permits_battle_step
 
@@ -172,6 +172,19 @@ def equipment_ap_summary(data: dict, slots: dict, rules: dict) -> dict:
                 minimumEffectiveAp=minimum)
 
 
+def available_battle_actions(data: dict) -> dict:
+    """슬롯 선택과 전투 시작에 같은 습득·해부 조건을 적용한다. 무기 장착은 전투에서 판정한다."""
+    skills = data.get(SKILLS, {})
+    return {
+        key: action for key, action in catalog()[ACTIONS].items()
+        if action[STATUS] == CONFIRMED_SKILL
+        and skills.get(action[SKILL_ID], 0) >= action[REQUIRED_LEVEL]
+        and action[SKILL_ID] in skills
+        and (action[EFFECT] in BATTLE_SKILL_EFFECTS or key in sword.FINISHERS)
+        and (not action[REQUIRES_FEEDING_ANATOMY] or data.get(FEEDING_ANATOMY) is True)
+    }
+
+
 def capture_tactics(unit: dict, data: dict) -> None:
     """전투 시작 시점의 AP와 스킬을 유닛에 고정한다. 영성이 없는 기록은 1점으로 본다."""
     rules = catalog()
@@ -179,15 +192,12 @@ def capture_tactics(unit: dict, data: dict) -> None:
     skills = data.get(SKILLS, {})
     maximum = equipment_ap_summary(data, unit[EQUIPMENT][SLOTS], rules)[EFFECTIVE_MAX_AP]
     loadout = data.get(BATTLE_SKILL_LOADOUT, [])
-    # 신체활동은 기본 공격과 마찬가지로 슬롯을 점유하지 않는다.
+    # 이전 저장본은 첫 편집까지 스킬 전체를 유지한다. 빈 액션 목록은 명시적인 전체 해제다.
+    selected = data.get(BATTLE_ACTION_LOADOUT)
     actions = {
         key: sword.trained(action, skills[action[SKILL_ID]])
-        for key, action in rules[ACTIONS].items()
-        if action[STATUS] == CONFIRMED_SKILL
-        and (key == sword.BODY_GUARD or action[SKILL_ID] in loadout)
-        and skills.get(action[SKILL_ID], 0) >= action[REQUIRED_LEVEL]
-        and (action[EFFECT] in BATTLE_SKILL_EFFECTS or key in sword.FINISHERS)
-        and (not action[REQUIRES_FEEDING_ANATOMY] or data.get(FEEDING_ANATOMY) is True)
+        for key, action in available_battle_actions(data).items()
+        if key == sword.BODY_GUARD or (key in selected if selected is not None else action[SKILL_ID] in loadout)
     }
     if FEEDING_ANATOMY in data:
         unit[FEEDING_ANATOMY] = data[FEEDING_ANATOMY]
