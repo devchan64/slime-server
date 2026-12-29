@@ -39,6 +39,23 @@ class GrainTransportTest(unittest.TestCase):
             self.assertGreater(len(g.path(town, start, end)), 1)
             start = end
 
+    def test_distribution_meeting_round_trip(self):
+        # 인계터에서 도시 배분소로 들어간 뒤 다시 외부 곡창 조사 지점에 닿아야 한다.
+        scenes = load_release()[0]["scenes"]
+        meeting = scenes["CS-GARAM-SC0126"]["bindings"]
+        desk = scenes["CS-GARAM-SC0123"]["bindings"]["positions"]["goods"]
+        self.assertEqual(meeting["regions"]["entry"]["position"], desk)
+        self.assertEqual(meeting["positions"]["depart"], desk)
+        start = scenes["CS-GARAM-SC0125"]["bindings"]["positions"]["handoff"]
+        end = scenes["CS-GARAM-SC0127"]["bindings"]["positions"]["stand"]
+        for source, target in ((start, desk), (desk, end)):
+            field = self.fields[source["mapId"]]
+            destination = self.fields[target["mapId"]]
+            gate = next(entry for entry in field[g.CONNECTIONS] if entry[g.TARGET] == target["mapId"])
+            arrival = g.waypoint_arrival(field[g.VIEW], gate, destination[g.VIEW])
+            self.assertTrue(g.path(field, g.point(source), g.point(gate)))
+            self.assertTrue(g.path(destination, g.point(arrival), g.point(target)))
+
     def test_arrival_and_reconnect(self):
         self.act(g.NOTE, 10, g.HANDOVER)
         self.act(g.END, 12, g.HANDOVER)

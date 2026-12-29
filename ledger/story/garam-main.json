@@ -40519,18 +40519,18 @@
         "regions": {
           "entry": {
             "position": {
-              "mapId": "granary-flats",
-              "column": 17,
-              "row": 13
+              "mapId": "grainstead",
+              "column": 12,
+              "row": 14
             },
             "label": "이동 · 곡온벌 배분소의 복구 협의 자리"
           }
         },
         "positions": {
           "depart": {
-            "mapId": "granary-flats",
-            "column": 17,
-            "row": 13
+            "mapId": "grainstead",
+            "column": 12,
+            "row": 14
           }
         }
       },
