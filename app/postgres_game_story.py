@@ -1,6 +1,7 @@
 """캐릭터 스토리 실행기 등록과 공통 전투 처리. 기존 조회·명령 호출 규약을 유지한다."""
 import logging
 import secrets
+from app.story_fields import STORY_LAYOUTS
 from app.domain.encounter_arenas import FIELD_ARENAS, REGION_ARENAS, position_candidates
 from app.domain.battle_footprint import POSITION
 from enum import StrEnum
@@ -475,7 +476,9 @@ def story_battlefield(field, encounter, leader_position=None):
             identifier = secrets.choice(candidates)
         else:
             identifier = available[0]
-    elif encounter.get(MAP_ID) != field[FIELD_NAME] or identifier not in available:
+    elif encounter.get(MAP_ID) != field[FIELD_NAME] or (
+        identifier not in available and (not isinstance(identifier, str) or identifier not in field.get(STORY_LAYOUTS, {}))
+    ):
         _log_arena_failure(ArenaFailure.UNREGISTERED, map_id, identifier)
         raise RuleError(WORLD_UNAVAILABLE, "스토리 지정 전장이 현재 맵에 등록되지 않았습니다.")
 

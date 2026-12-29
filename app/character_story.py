@@ -3,6 +3,7 @@ from app import story_codes, rule_codes
 from app.rule_errors import require
 
 REVISION = "revision"
+COMPATIBLE_REVISIONS = "compatibleProgressRevisions"
 ROUTES, CHOICES, SCENES, DECISIONS = "routes", "choices", "scenes", "decisions"
 LINES, VARIANTS, CHAPTER, TITLE = "lines", "variants", "chapter", "title"
 INQUIRY, PROMPT, OPTIONS, ANSWER, HINT = "inquiry", "prompt", "options", "answer", "hint"
@@ -23,6 +24,17 @@ ATLAS, PLACES, PLACE, DESTINATION, EXITS = "atlas", "places", "place", "destinat
 START, NAME, WALK = "start", "name", "walk"
 WALK_PREFIX = "walk:"
 MISMATCH = "CHECKPOINT_MISMATCH"
+
+
+def compatible_progress(book, progress):
+    """발행 시 진행 구조가 동일하다고 검증한 이전 판본만 추가로 허용한다."""
+    if not isinstance(progress, dict):
+        return False
+    saved = progress.get(REVISION)
+    if not isinstance(saved, str) or not saved:
+        return False
+    previous = book.get(COMPATIBLE_REVISIONS)
+    return saved == book[REVISION] or (isinstance(previous, list) and saved in previous)
 
 
 def initial(book):
@@ -93,7 +105,8 @@ def project(book, progress, *, field=False):
                   victories=progress[VICTORIES], defeats=progress[DEFEATS], feedback=progress.get(FEEDBACK))
     if progress[INDEX] == total:
         return dict(result, stage=END, options=[], lines=lines, status=story_codes.COMPLETED)
-    request = f"{REQUEST_PREFIX}{book[REVISION][:16]}:{key}:{progress[STEP]}"
+    # 이전 판본의 진행 중 전투도 정산 전까지 같은 요청 키를 사용한다.
+    request = f"{REQUEST_PREFIX}{progress[REVISION][:16]}:{key}:{progress[STEP]}"
     return dict(result, requestId=request, status=story_codes.WAIT_INPUT,
                 **stage_view(book, progress, key, scene, lines, field=field))
 

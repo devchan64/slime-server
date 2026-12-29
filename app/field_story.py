@@ -62,7 +62,7 @@ def context(data):
     book = release(name)
     saved = data.get(PROGRESS, {})
     progress = deepcopy(saved[name]) if name in saved else story.initial(book)
-    require(progress[story.REVISION] == book[story.REVISION], rule_codes.STORY_CHANGED, "저장 버전을 확인하세요.")
+    require(story.compatible_progress(book, progress), rule_codes.STORY_CHANGED, "저장 버전을 확인하세요.")
     _, _, scene, total = story.current(book, progress)
     place = scene.get(story.DESTINATION, progress[story.PLACE])
     progress[story.PLACE] = place
@@ -128,12 +128,13 @@ def act(db, player, field, body, now, fields):
     if step[story.STAGE] == story.JOIN:
         formation(book, story_fields.packs()[key(data)], progress)
     progress[story.STEP] += 1
+    progress[story.REVISION] = book[story.REVISION]
     data.setdefault(PROGRESS,{})[key(data)] = progress
     return {}
 
 
 def finish(data,battle,outcome):
-    _, progress, step, _, away = context(data)
+    book, progress, step, _, away = context(data)
     require(not away and step[story.STAGE]==story.BATTLE and step[SCENE_ID]==battle[STORY_SCENE]
             and step[story.REQUEST]==battle[STORY_REQUEST] and data.get(BATTLE_ID)==battle[ID],
             rule_codes.STORY_CHANGED,"전투와 장면이 일치하지 않습니다.")
@@ -143,5 +144,6 @@ def finish(data,battle,outcome):
     else:
         progress[story.DEFEATS]+=1
     progress[story.STEP]+=1
+    progress[story.REVISION] = book[story.REVISION]
     data.setdefault(PROGRESS,{})[key(data)] = progress
     return data[POSITION]

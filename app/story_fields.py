@@ -14,6 +14,7 @@ NAMES, CONNECTIONS, TARGET = "names", "connections", "target"
 TERRAIN, TILES, OBJECTS, ROWS = "terrain", "tiles", "objects", "rows"
 ARENA_SOURCE, VIEW, WORLD = "arenaSource", "view", "worldV2"
 SCENE_ARENAS = "sceneArenas"
+STORY_LAYOUTS = "storyBattlefields"
 SHARED = (FIELD_ARENAS,"species","drops","lock","costVersion","costs","codes","spawnVersion",
           "encounterCatalogVersion","spawn_encounters","policy")
 PACK_PATTERN = "*.json"
@@ -64,16 +65,28 @@ def build(name, spec, base, properties):
 
 
 def bind_scene_arenas(field, spec, fields):
-    """원본 맵에 등록된 전장만 전용 지역에 추가한다. 기본 전장 순서와 원본 목록은 보존한다."""
+    """전용 지형은 해당 필드의 고정 전투에만 허용한다. 공용 전장 ID는 덮어쓰지 않는다."""
     bindings = spec.get(SCENE_ARENAS, {})
-    if not bindings:
+    layouts = spec.get(STORY_LAYOUTS, {})
+    if not bindings and not layouts:
         return
     available = {arena for source in fields.values() for arena in source.get(FIELD_ARENAS, ())}
+    if not isinstance(layouts, dict) or any(
+        not isinstance(key, str) or not key or key in available or not isinstance(raw, dict)
+        for key, raw in layouts.items()
+    ):
+        raise ValueError("전용 지형이 잘못되었거나 공용 전장과 ID가 겹칩니다.")
+    available.update(layouts)
     if not isinstance(bindings, dict) or any(
         not isinstance(value, str) or value not in available for value in bindings.values()
     ):
         raise ValueError("장면 전장이 원본 맵에 등록되지 않았습니다.")
-    field[FIELD_ARENAS] = list(dict.fromkeys([*field[FIELD_ARENAS], *bindings.values()]))
+    if layouts.keys() - set(bindings.values()):
+        raise ValueError("장면에 연결되지 않은 전용 지형입니다.")
+    if layouts:
+        field[STORY_LAYOUTS] = layouts.copy()
+    shared = [key for key in bindings.values() if key not in layouts]
+    field[FIELD_ARENAS] = list(dict.fromkeys([*field[FIELD_ARENAS], *shared]))
     field[SCENE_ARENAS] = bindings.copy()
 
 

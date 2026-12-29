@@ -30,6 +30,25 @@ class FieldStoryTest(TestCase):
         body = SimpleNamespace(action=name,stepRequestId=step["requestId"])
         return field_story.act(None,dict(data=self.data),self.field,body,0,{})
 
+    def test_narration_update_preserves_request_until_success(self):
+        self.data["position"]["column"] = 2
+        self.data["fieldStoryProgress"] = {"sample-story": field_story.story.initial(self.book)}
+        before = deepcopy(self.data)
+        original = field_story.view(self.data)["requestId"]
+        self.book["revision"] = "next"
+        for invalid in (None, "test", ["other"], {"test": True}):
+            self.book["compatibleProgressRevisions"] = invalid
+            with self.assertRaises(RuleError):
+                field_story.context(self.data)
+        self.book["compatibleProgressRevisions"] = ["test"]
+        self.assertEqual(field_story.view(self.data)["requestId"], original)
+        with self.assertRaises(RuleError):
+            self.action("invalid")
+        self.assertEqual(self.data, before)
+        self.action("join")
+        self.assertEqual(self.data["fieldStoryProgress"]["sample-story"]["revision"], "next")
+        self.assertNotEqual(field_story.view(self.data)["requestId"], original)
+
     def test_art_is_scoped_to_story_and_arrival(self):
         lock = dict(assets={"picture": dict(sha256="abc")},
                     bindings={"sample-story": {"first": "picture"}})
@@ -203,3 +222,15 @@ class SceneArenaTest(TestCase):
         with self.assertRaises(ValueError):
             story_fields.bind_scene_arenas(field, {"sceneArenas": {"first": "unknown"}}, fields)
         self.assertEqual(field, before)
+
+    def test_private_arena_is_fixed_only_and_cannot_shadow_shared_maps(self):
+        fields = {"town": {"arenas": ["plain"]}}
+        field = deepcopy(fields["town"])
+        spec = {"sceneArenas": {"first": "bank"}, "storyBattlefields": {"bank": {"rows": 12}}}
+        story_fields.bind_scene_arenas(field, spec, fields)
+        self.assertEqual(field["arenas"], ["plain"])
+        self.assertEqual(field["storyBattlefields"], spec["storyBattlefields"])
+        for invalid in ("plain", "unused"):
+            with self.assertRaises(ValueError):
+                story_fields.bind_scene_arenas(field, dict(spec, storyBattlefields={invalid: {}}), fields)
+        self.assertNotIn("storyBattlefields", fields["town"])

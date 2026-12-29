@@ -10,7 +10,7 @@ from app.story_engine import runtime
 from app.rule_errors import require
 
 from app.character_story import (
-    MISMATCH, OPTIONS, REQUEST, REVISION, STAGE, STEP, initial, project, resolve,
+    MISMATCH, OPTIONS, REQUEST, REVISION, STAGE, STEP, compatible_progress, initial, project, resolve,
 )
 
 RELEASE = Path(__file__).resolve().parents[1] / ".local" / "saenyeok-story.json"
@@ -44,7 +44,7 @@ def view(data):
         return None
     try:
         progress = checkpoint(data, book)
-        if progress[REVISION] == book[REVISION]:
+        if compatible_progress(book, progress):
             return project(book, progress)
     except (IndexError, KeyError, TypeError, ValueError):
         pass
@@ -57,7 +57,7 @@ def act(data, body):
     require(book and owns_story(data), rule_codes.STORY_UNAVAILABLE, "새녘편 실행 입력을 확인하세요.")
     progress = deepcopy(checkpoint(data, book))
     try:
-        require(progress[REVISION] == book[REVISION], rule_codes.STORY_CHANGED, "저장한 대본 버전을 확인하세요.")
+        require(compatible_progress(book, progress), rule_codes.STORY_CHANGED, "저장한 대본 버전을 확인하세요.")
         step = project(book, progress)
     except (IndexError, KeyError, TypeError, ValueError):
         require(False, rule_codes.STORY_CHANGED, "새녘편 저장 기록을 확인하세요.")
@@ -66,6 +66,7 @@ def act(data, body):
     require(body.action in options, rule_codes.INVALID_ACTION, "현재 장면의 행동을 선택하세요.")
     resolve(book, progress, step[STAGE], options.index(body.action))
     progress[STEP] += 1
+    progress[REVISION] = book[REVISION]
     data[PROGRESS] = progress
     return {}
 

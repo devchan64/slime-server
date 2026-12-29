@@ -26,6 +26,15 @@ class SaenyeokStoryTest(TestCase):
         story.act(self.data, body)
         return body
 
+    def test_compatible_narration_keeps_request_until_action(self):
+        self.data[story.PROGRESS] = story.initial(self.book)
+        previous = story.view(self.data)["requestId"]
+        self.book.update(revision="next", compatibleProgressRevisions=["sample"])
+        self.assertEqual(story.view(self.data)["requestId"], previous)
+        self.assertEqual(self.data[story.PROGRESS]["revision"], "sample")
+        self.move()
+        self.assertEqual(self.data[story.PROGRESS]["revision"], "next")
+
     def test_walk_rejects_teleport_and_stale_input(self):
         self.scene["destination"] = 1
         step = story.view(self.data)

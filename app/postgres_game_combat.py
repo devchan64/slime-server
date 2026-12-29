@@ -4,6 +4,7 @@ from operator import itemgetter
 from typing import NamedTuple
 
 from app import story_duel
+from app.story_fields import STORY_LAYOUTS
 from app.domain.encounter_arenas import GUARDIAN_ARENA, encounter_candidates
 from app.swordplay_ai import sword_choice
 from app.domain import swordplay as sword
@@ -226,7 +227,13 @@ def _arena_snapshot(expected_lock):
 def arena(field, identifier, *, fixed=False):
     """일반 조우와 지정 전장 모두 지형과 배치물 표시 속성을 같은 잠금에서 읽는다."""
     with _arena_snapshot(field[FIELD_LOCK]):
-        raw = read_verified_map_source_document(BATTLEFIELD_PATH.format(identifier))["data"]
+        layouts = field.get(STORY_LAYOUTS, {})
+        if fixed and identifier in layouts:
+            raw = layouts[identifier]
+            if raw.get(OBSTACLE_LAYOUT) != EXPLICIT_LAYOUT:
+                raise RuleError(WORLD_UNAVAILABLE, "전용 지형의 장애물 배치가 누락되었습니다.")
+        else:
+            raw = read_verified_map_source_document(BATTLEFIELD_PATH.format(identifier))["data"]
         _validate_arena_source(raw)
         properties = read_verified_map_source_document(DISPLAY_PROPERTIES)["data"] if raw.get(OBJECTS) else {}
         visuals = field_visuals({}, raw, properties)
