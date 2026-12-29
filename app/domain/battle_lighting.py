@@ -1,9 +1,12 @@
 """야외 배치물에 연결된 조명을 해당 지역의 전장 배치물에 맞춘다."""
 from slime_engine.battlefield import BLOCKED_CELLS
-from slime_engine.geometry import grid_distance
+from slime_engine.geometry import COLUMN, COLUMNS, ROW, ROWS, grid_distance, point
 from slime_engine.field import OBJECTS, OBJECT_KIND, TEXTURE
 from slime_engine.billboard import POSITION
 
+MIST_LAKE = "mist-lake"
+FOG = "fog"
+FOG_VERSION = 2
 LANTERN_WOOD = "lantern-wood"
 AMBIENT_TINT = "ambientTint"
 TERRAIN_EFFECTS = "terrainEffects"
@@ -15,6 +18,24 @@ FIREFLIES = "fireflies"
 MOTHS = "moths"
 VERSION = "version"
 SWARM_VERSION = 2
+
+
+def battle_fog(outdoor: dict, board: dict, region_cells) -> dict:
+    """조우 영역의 무게중심 주변을 전장 크기로 잘라 안개 밀도와 시트 배율을 유지한다."""
+    cells = list(region_cells)
+    if not cells:
+        return {}
+    width, height = board[COLUMNS], board[ROWS]
+    left = sum(x for x, _ in cells) // len(cells) - width // 2
+    top = sum(y for _, y in cells) // len(cells) - height // 2
+    fog = []
+    for effect in outdoor.get(TERRAIN_EFFECTS, []):
+        if effect.get(OBJECT_KIND) != FOG or effect.get(VERSION) != FOG_VERSION:
+            continue
+        x, y = point(effect[POSITION])
+        if left <= x < left + width and top <= y < top + height:
+            fog.append({**effect, POSITION: {COLUMN: x - left, ROW: y - top}})
+    return {TERRAIN_EFFECTS: fog} if fog else {}
 
 
 def _battle_swarms(outdoor_effects: list[dict], scenery: list[dict], glows: list[dict]) -> list[dict]:

@@ -5,7 +5,7 @@ from typing import NamedTuple
 
 from app import story_duel
 from app.story_fields import STORY_LAYOUTS
-from app.domain.encounter_arenas import GUARDIAN_ARENA, encounter_candidates
+from app.domain.encounter_arenas import GUARDIAN_ARENA, REGION_ARENAS, encounter_candidates
 from app.swordplay_ai import sword_choice
 from app.domain import swordplay as sword
 from app.battle_commands import Action
@@ -52,7 +52,7 @@ from app.postgres_game_tactics import (
     health_threshold, hit_target, meets_skill_requirements, recover_ap, release_broken_links, skill_choice,
 )
 from app.postgres_game_world import BATTLEFIELD_PATH, field_visuals
-from app.domain.battle_lighting import battle_lighting
+from app.domain.battle_lighting import MIST_LAKE, battle_fog, battle_lighting
 from app.domain.map_obstacles import OBJECTS
 from app.domain.spawn_count import spawned_enemy_count
 from app import story_first_hunt
@@ -238,7 +238,11 @@ def arena(field, identifier, *, fixed=False):
         properties = read_verified_map_source_document(DISPLAY_PROPERTIES)["data"] if raw.get(OBJECTS) else {}
         visuals = field_visuals({}, raw, properties)
         if FIELD_NAME in field:
-            visuals.update(battle_lighting(field[FIELD_NAME], field.get(FIELD_VIEW, {}), visuals[OBJECTS]))
+            outdoor = field.get(FIELD_VIEW, {})
+            visuals.update(battle_lighting(field[FIELD_NAME], outdoor, visuals[OBJECTS]))
+            if field[FIELD_NAME] == MIST_LAKE:
+                cells = (pos for pos, pair in field.get(REGION_ARENAS, {}).items() if identifier in pair)
+                visuals.update(battle_fog(outdoor, raw, cells))
             visuals.update(name=raw.get(FIELD_NAME, identifier), sourceMapId=field[FIELD_NAME])
         if fixed:
             visuals.update(selection=FIXED_SELECTION)

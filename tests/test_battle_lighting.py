@@ -1,7 +1,7 @@
 from copy import deepcopy
 from unittest import TestCase
 
-from app.domain.battle_lighting import battle_lighting
+from app.domain.battle_lighting import battle_fog, battle_lighting
 from app.postgres_game_battle_view import client_field
 
 
@@ -62,3 +62,25 @@ class BattleLightingTests(TestCase):
         self.assertNotIn("terrainEffects", battle_lighting("lantern-wood", source, objects[1:]))
         single = battle_lighting("lantern-wood", source, objects[:1])
         self.assertEqual(single["terrainEffects"], [effects[0], dict(moths, position=objects[0]["position"])])
+
+    def test_fog_keeps_animation_and_clips_to_rectangular_region_window(self):
+        fog = dict(id="fog", kind="fog", version=2, seed=19, radius=8,
+                   intensity=0.38, periodMs=27200, position=dict(column=8, row=9))
+        source = dict(terrainEffects=[
+            fog,
+            dict(fog, id="corner", position=dict(column=11, row=10)),
+            dict(fog, id="east", position=dict(column=12, row=10)),
+            dict(fog, id="south", position=dict(column=8, row=11)),
+            dict(fog, id="other", kind="fireflies"),
+        ])
+        original = deepcopy(source)
+        board = dict(columns=4, rows=2)
+        cells = iter([(9, 9), (11, 11)])
+        result = client_field(battle_fog(source, board, cells))
+        self.assertEqual(result["terrainEffects"], [
+            dict(fog, position=dict(column=0, row=0)),
+            dict(fog, id="corner", position=dict(column=3, row=1)),
+        ])
+        self.assertEqual(source, original)
+        self.assertEqual(battle_fog(source, board, []), {})
+        self.assertEqual(battle_fog(source, board, [(25, 25)]), {})
