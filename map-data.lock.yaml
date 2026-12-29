@@ -370,21 +370,21 @@ files:
 - path: assets/maps/terrain/battlefields/cinder-path-field-8.yaml
   sha256: a079e6c1b847d2406b40a311469c5489fd678cd1670b5698372409f215be6b52
 - path: assets/maps/terrain/battlefields/clover-bank-field-1.yaml
-  sha256: b946138232eae330534d094bc12e1a6ed6a6e936f770d28b8731acde86f03fb6
+  sha256: f3a9c60ec4ee224dc88fc13d09709b662539833362585aa649092e793801c4d2
 - path: assets/maps/terrain/battlefields/clover-bank-field-2.yaml
-  sha256: 7ae80c41e1e3d37d253c9c4194ffde29a4d4a0a7a3a5147b4dea51b8aeb5efb5
+  sha256: 418159a6cdb19b23a0241cb64c72adf7a0242ce100a0512df6c9ad03526408f7
 - path: assets/maps/terrain/battlefields/clover-bank-field-3.yaml
-  sha256: 02fa195e08cef8a072a930bb638052a395c4945bcdb9390a54c1ea22a8888f72
+  sha256: 88f2623c3abcb18db659649a00fa595c49446f122e61712459bbc2329461c652
 - path: assets/maps/terrain/battlefields/clover-bank-field-4.yaml
-  sha256: cb8353fdddff393b28716eb4a53a818acaaeac09773553853fd29340fa6e0761
+  sha256: c42e9fd39e57e930a395af1df3399834ec780a2e16d5282e2fc11909b438b4c1
 - path: assets/maps/terrain/battlefields/clover-bank-field-5.yaml
-  sha256: 98c281350378e2aaa8971d204aca496c16b4f19c17c4055fb5c5eae423218d40
+  sha256: 973294198dc3c407dc3e816c99fe2c29ef951ae088e7d5f5f6d622a73c2dfb79
 - path: assets/maps/terrain/battlefields/clover-bank-field-6.yaml
-  sha256: 63971612ef0456d43a9857d2ca9bc9b7c41cc5269daf69b92e964c39224b8306
+  sha256: 5e018f1be602c2ebf8499f4b2e56dd5fc0af4f2e2c385487197c754a68091aa9
 - path: assets/maps/terrain/battlefields/clover-bank-field-7.yaml
-  sha256: d0400e6592b27f51d92200a28076bc8495efb1a570c8be91d6f72ce6c9a711b9
+  sha256: 3599ec5ca64762b19b32e9628b8d3de3764f2c7a052ecaad02b10007bb24ef61
 - path: assets/maps/terrain/battlefields/clover-bank-field-8.yaml
-  sha256: 64380d8bd81d7e5e0d58d4343c8c70e1e241a6127d1fd994ca1ec4a197ff3ff1
+  sha256: 14aece06501aea24cf073249b7124e49aa5470f3c5b200b8212755f053955eda
 - path: assets/maps/terrain/battlefields/crystal-cut-field-1.yaml
   sha256: 5f85856deafa6dca135eb7d95c61a3e0675cb2c828e3083664c65d3c996e715d
 - path: assets/maps/terrain/battlefields/crystal-cut-field-2.yaml
@@ -504,17 +504,17 @@ files:
 - path: assets/maps/terrain/battlefields/moss-clearing-field-6.yaml
   sha256: be14241d2a2580cab5828c8ce9c30391410a22f4782ef695e81d124146de8061
 - path: assets/maps/terrain/battlefields/old-boundary-gate-field-1.yaml
-  sha256: ba681abeb631e3b778e353f55c8adce17d0a0683c8fe296bbea7ad5df71339e3
+  sha256: 56a2dfa92e1160b1ef92adb5f0bbda78054c313d98ed16c03f0938264fddf6e4
 - path: assets/maps/terrain/battlefields/old-boundary-gate-field-2.yaml
-  sha256: 32bac34fa0bc9b3a2dc0da6f9c2e1759155bbf11f06f1dd15c42a8f79ed4cb04
+  sha256: 2946c727e79e00ad9f91bcf48a8773ad9bb9419cb1f77ad6b9d6c730eeff6972
 - path: assets/maps/terrain/battlefields/old-boundary-gate-field-3.yaml
-  sha256: fbf2b5fa740b181dbe9022e08c342b31a714c1d1d422eb323888395fe0ec66c8
+  sha256: 7c890b8c0668fde2e36d19c1feded704e936b6ccba6d1f288fb34379f5660589
 - path: assets/maps/terrain/battlefields/old-boundary-gate-field-4.yaml
-  sha256: 265c02621b4d0a710f2381bdf4deda0acfa64ad46fdec8aa569b9c097d085fd7
+  sha256: 76a05e23b25bc676ed46d526101d71644056b2f49ce6d4026f587a515cc1c2c4
 - path: assets/maps/terrain/battlefields/old-boundary-gate-field-5.yaml
-  sha256: 6d3357a3e2683113e6bedb9219604c7520e1d00f39f5b4d5489c6c9aba46a3e6
+  sha256: 1ac5dba4653c8a29d9d841c28b3dde3132d20c3d50e597c76df616b1161935a1
 - path: assets/maps/terrain/battlefields/old-boundary-gate-field-6.yaml
-  sha256: e356ea5d3cccbba7eaa4784b97953f6ef00e08c78013f1518f2a844e51697fc1
+  sha256: 4b92db1b91f9380a9fbf45785264a8f7bf4db0bcb162f12254154f288fc40ffd
 - path: assets/maps/terrain/battlefields/old-orchard-field-1.yaml
   sha256: 1855498ebdc33e1f4741f7d452529bddd5a47be9a8b3c1b00e324497a527f575
 - path: assets/maps/terrain/battlefields/old-orchard-field-2.yaml
