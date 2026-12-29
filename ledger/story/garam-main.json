@@ -49858,9 +49858,9 @@
         "regions": {
           "entry": {
             "position": {
-              "mapId": "brine-bank",
-              "column": 17,
-              "row": 23
+              "mapId": "grainstead",
+              "column": 13,
+              "row": 12
             },
             "label": "이동 · 곡온벌 배분대에서 소금여울 인계장까지"
           }
@@ -49870,9 +49870,9 @@
         },
         "positions": {
           "depart": {
-            "mapId": "brine-bank",
-            "column": 17,
-            "row": 23
+            "mapId": "saltford",
+            "column": 16,
+            "row": 14
           }
         }
       },
