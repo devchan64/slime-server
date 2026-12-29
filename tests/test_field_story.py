@@ -29,6 +29,17 @@ class FieldStoryTest(TestCase):
         body = SimpleNamespace(action=name,stepRequestId=step["requestId"])
         return field_story.act(None,dict(data=self.data),self.field,body,0,{})
 
+    def test_art_is_scoped_to_story_and_arrival(self):
+        lock = dict(assets={"picture": dict(sha256="abc")},
+                    bindings={"sample-story": {"first": "picture"}})
+        with patch.object(field_story.field_story_art, "current", return_value=lock):
+            self.assertNotIn("illustration", field_story.view(self.data))
+            self.data["position"]["column"] = 2
+            self.assertEqual(field_story.view(self.data)["illustration"],
+                             dict(url="/v1/game/story/illustrations/picture?sha256=abc", alt="장면"))
+            lock["bindings"] = {"other": {"first": "picture"}}
+            self.assertNotIn("illustration", field_story.view(self.data))
+
     def test_no_teleport_or_cross_story_access(self):
         self.assertTrue(story_regions.belongs_to_story(self.data,"sample"))
         self.assertFalse(story_regions.belongs_to_story(dict(openWorldOnly=True),"sample"))

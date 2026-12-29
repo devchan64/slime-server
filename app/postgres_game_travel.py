@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from app import postgres_game_story as story
-from app import world_commands
+from app import field_story_art, world_commands
 from app.domain import story_regions
 from app.application.sessions import lock_roster
 from app.application.travel import admitted as admitted
@@ -85,8 +85,10 @@ def prologue(body: Story, request: Request, token: Token):
 
 @router.get("/v1/game/story/illustrations/{asset}")
 def illustration(asset: str, sha256: str | None = None):
-    doc = story.release()[0]
+    doc = field_story_art.current()
     root = story_root()
+    if asset not in doc["assets"]:
+        doc = story.release()[0]
     if asset not in doc["assets"]:
         doc = {"assets": portraits(root)}
     record = doc["assets"].get(asset)

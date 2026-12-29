@@ -4,7 +4,7 @@ from functools import lru_cache
 import json
 from types import SimpleNamespace
 
-from app import story_companions as companions
+from app import field_story_art, story_companions as companions
 from app import character_story as story, story_fields, rule_codes, story_codes
 from app.domain import game_states, story_regions
 from app.story_engine.runtime import reached, validate_request
@@ -95,6 +95,10 @@ def view(data):
     if away:
         names = story_fields.packs()[key(data)][story_fields.FIELDS][target[MAP]][story_fields.NAMES]
         result.update(region=dict(position=target,label=label,mapNameTranslations=names))
+    else:
+        picture = field_story_art.illustration(key(data), step[SCENE_ID], title)
+        if picture:
+            result.update(illustration=picture)
     return result
 
 
