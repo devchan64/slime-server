@@ -20,11 +20,11 @@ files:
 - path: assets/maps/city_layouts/waterknot.yaml
   sha256: eb0219e0a48ca4bf91265da26ec88384d0d979e319971d2aa9a51e1d472346da
 - path: assets/maps/field_tiles/ash-edge.yaml
-  sha256: 3b115064396abf3bf37cb347a878d9da365a1c152fe7c9a240770b2b910788bf
+  sha256: f7a45291603b3cc917f89fa33371ab518fa00e8129b256140c74766519336577
 - path: assets/maps/field_tiles/basket-road.yaml
   sha256: 7cb5308ca6afc7e6b04182b2d439dd7a2af67878f22544fdd2393475594423cf
 - path: assets/maps/field_tiles/boar-ridge.yaml
-  sha256: fd1f6cc40af937d07a1b8522d111b354b040242ecc6fc71c86903c3181cad280
+  sha256: ed0cf2d179508b7fc048b40edd68c1e1cdf894399f1004ca86e608c15088b2b0
 - path: assets/maps/field_tiles/brine-bank.yaml
   sha256: 1fbd9ebc64825f19cc9780b83256b8c6d4e68c739780e44ae8a03da4e76bdf5a
 - path: assets/maps/field_tiles/broken-quarry.yaml
@@ -32,19 +32,19 @@ files:
 - path: assets/maps/field_tiles/cinder-path.yaml
   sha256: 6da8257054f74836c393e6b2938deaa0783c6e484e52baeb7801eec9c4356e32
 - path: assets/maps/field_tiles/clover-bank.yaml
-  sha256: c5055b7a8b566c0e4ba19c7e24c334198de0e370c6c0604b11f7c32a7fb29458
+  sha256: cc9895a9e407cac3d323aa6ea2fa855510638703cc16473d7f8e82a9081a07e1
 - path: assets/maps/field_tiles/codes.yaml
   sha256: 22aa7aac5c6b1a72a8058cdb5cb3b81f656e93168046519a018b33aa5957d1c4
 - path: assets/maps/field_tiles/crystal-cut.yaml
   sha256: d3fdc8157f6ed5aaa7a9e6ad45ee42133eb996b3741d6651084a944389020e8b
 - path: assets/maps/field_tiles/dawn-overlook.yaml
-  sha256: 964fda56e8fdcfd7681b74e2f1a023bef6d7a4bb4abea9ced696cd1a3dd5d0f3
+  sha256: 4e978943bb16c6283ba48c0d96da589ef9a271e5f560073ea133bcf4fd98ebd0
 - path: assets/maps/field_tiles/dry-creek.yaml
   sha256: b27da6f22fcb3ec0cd7b6dd3bcc40da8bb38e2bd819cdad5df18e42e37f1e899
 - path: assets/maps/field_tiles/first-hearth.yaml
   sha256: 535c73f8cf59fc758600b5ee6647183594cf0f4ab5e497e29e90c5bb693d8352
 - path: assets/maps/field_tiles/granary-flats.yaml
-  sha256: 0fc97b6dbb912c54176dfaff514442e5aa8b0d8ddcbd2a58111ec9d6a095d380
+  sha256: 0bef6b8a0bb8630fc3603cdf034aa160acb0f1a06e0cada519e6c58a9af8e3d7
 - path: assets/maps/field_tiles/grove.yaml
   sha256: 783fecba3f7c64bbc1e063747488fe5ecfa25649edcef5e6fae804de79e5551e
 - path: assets/maps/field_tiles/index.yaml
@@ -62,9 +62,9 @@ files:
 - path: assets/maps/field_tiles/moss-clearing.yaml
   sha256: 34c1601e5bbc08b144ab21fa1bc0ccd9d9c22014f9a166a8a2a12b59db2d3686
 - path: assets/maps/field_tiles/old-boundary-gate.yaml
-  sha256: 0e339eafa0a4a8e00ad43ecc6ec767e0dc9cf7ea48248415275ec65969ae4b4f
+  sha256: 8b8614ae3163edbb1f4bb76b73bf995e430079e0943a534ae9f22c7fc20607fe
 - path: assets/maps/field_tiles/old-orchard.yaml
-  sha256: 16f70a045f214958487d2e9d4943e7bf7f5e81e6a23a71a227a3a17167023ac1
+  sha256: e55f4315a86d9b96aef565cd6cecda31cb01e6b01c8495371782a4a464f22fce
 - path: assets/maps/field_tiles/pebble-shore.yaml
   sha256: ad9d1f6644079f5bf76bc9013b7888f510c3473184bb6af03f762729a6170e75
 - path: assets/maps/field_tiles/reed-crossing.yaml
@@ -86,9 +86,9 @@ files:
 - path: assets/maps/field_tiles/white-ledge.yaml
   sha256: 50981399e270154b55321588ee433aaac603671d09c72d75199547c7e278be3d
 - path: assets/maps/field_tiles/wind-hills.yaml
-  sha256: 7f34d9823dd444ae34b7e8eae3ae4db0180722290136c22e1cf6721bec4a5b67
+  sha256: 1a20bbfce16eff2d61f8a65686b608d6965fd206904ab7d1d84830369eebb066
 - path: assets/maps/field_tiles/windrow-road.yaml
-  sha256: 846708f70a5e247f9f5f28a457d1e00ba07685e4943fdc9a594949471c508d63
+  sha256: dffd792ba8084b3dd1f4cc68f0fdcca686fe9b537e29cb33685268fb053afe24
 - path: assets/maps/field_waypoints/ash-edge.yaml
   sha256: fdc2e5c708937158709ba9a8e0c2048635f513147ec650b378ac1e72bf9aa98a
 - path: assets/maps/field_waypoints/basket-road.yaml
