@@ -51,6 +51,7 @@ from app.postgres_game_tactics import (
     health_threshold, hit_target, meets_skill_requirements, recover_ap, release_broken_links, skill_choice,
 )
 from app.postgres_game_world import BATTLEFIELD_PATH, field_visuals
+from app.domain.battle_lighting import battle_lighting
 from app.domain.map_obstacles import OBJECTS
 from app.domain.spawn_count import spawned_enemy_count
 from app import story_first_hunt
@@ -98,6 +99,7 @@ STORY_PREFIX = "story:"
 
 
 FIELD_NAME = "name"
+FIELD_VIEW = "view"
 FIELD_LOCK = "lock"
 
 
@@ -229,6 +231,7 @@ def arena(field, identifier, *, fixed=False):
         properties = read_verified_map_source_document(DISPLAY_PROPERTIES)["data"] if raw.get(OBJECTS) else {}
         visuals = field_visuals({}, raw, properties)
         if FIELD_NAME in field:
+            visuals.update(battle_lighting(field[FIELD_NAME], field.get(FIELD_VIEW, {}), visuals[OBJECTS]))
             visuals.update(name=raw.get(FIELD_NAME, identifier), sourceMapId=field[FIELD_NAME])
         if fixed:
             visuals.update(selection=FIXED_SELECTION)

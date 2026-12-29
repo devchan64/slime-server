@@ -1,4 +1,5 @@
 """저장 전투를 변경하지 않고 참가자의 전장과 행동 선택지를 구성한다."""
+from app.domain.battle_lighting import LIGHTING_KEYS
 from app.domain.field_terrain import MOVEMENT_VERSION
 from app.domain.battle_stats import ATTACK_VALUE, BASIC_ATTACK_AVAILABLE, DEFENSE_VALUE, hit_damage
 from app.domain.battle_stats import HEALING, effective_healing, healing_power
@@ -83,7 +84,7 @@ def client_field(board):
         "id", "name", "columns", "rows", "elevations", MOVEMENT_VERSION,
         *SPAWNS.values(), "blocked", "environment", CELLS, "ramps",
         "objects", "groundDecals", "cliffOverrides", "cliffTextureKey", "groundOverrides",
-        "sourceMapId", "selection",
+        "sourceMapId", "selection", *LIGHTING_KEYS,
     ) if key in board}
     field.update(version=str(board.get("version", board.get("costVersion", 1))),
                  renderKind="battle", obstacleLayout=EXPLICIT_LAYOUT)
