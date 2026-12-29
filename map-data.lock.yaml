@@ -308,7 +308,7 @@ files:
 - path: assets/maps/map_spawns/windrow-road.yaml
   sha256: ede8eda07cb6fb1be0f68be97ab6a4abd867597e40b84a38a3508f1482c0a8d8
 - path: assets/maps/sprite-display-properties.yaml
-  sha256: 587fb90b6f461a56e12a7e77ddf3132fd6629fcb4e87cdcaffed35ddb82bb9df
+  sha256: c4a8e21f20f3cf8deb4107d461049f296d1251cb4e86bc22cceb02098e733eab
 - path: assets/maps/terrain/battlefields/ash-edge-field-1.yaml
   sha256: 404d2b6dd26b5c82beae4af452d92128a59d34f847bc2f311b99e67e7f4332ca
 - path: assets/maps/terrain/battlefields/ash-edge-field-2.yaml
