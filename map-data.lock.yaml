@@ -492,17 +492,17 @@ files:
 - path: assets/maps/terrain/battlefields/mist-lake-field-8.yaml
   sha256: cb3e8973c69d06058c4e9c9d24a544e36d1dfbe1286b3671d8ef53c7bd7e6e45
 - path: assets/maps/terrain/battlefields/moss-clearing-field-1.yaml
-  sha256: acf8eb2e5090871de56f38349074f211164100a3d9a260933806488abebfb714
+  sha256: 2bd9916667f36f80266bee83c9feac4171fa20553885f0716d45670b17568a7c
 - path: assets/maps/terrain/battlefields/moss-clearing-field-2.yaml
-  sha256: 3712296ba6738df4f43b487e1001a3969600724f15544e6345d5971450821846
+  sha256: d65addabd1b5304802ad0f42b9d56576355d6f7b719ab2df38b7978e5c33db02
 - path: assets/maps/terrain/battlefields/moss-clearing-field-3.yaml
-  sha256: c38eaebceb7ecae5caf30df47af24cbc36df543b9e076f208bc9aa9c85253527
+  sha256: d22531f6512e80edeeace4a60c6453e3a52eff39c2569f7502c93be5e019ad14
 - path: assets/maps/terrain/battlefields/moss-clearing-field-4.yaml
-  sha256: 7ac7ff3ed68d6d6857ab931bd4ab74b66a8dc73ed76775714005ac6f7ac97616
+  sha256: a3021fe5bbd2947cb5bc9f327497fec9633b961615d0c73f40181e0a51ee614d
 - path: assets/maps/terrain/battlefields/moss-clearing-field-5.yaml
-  sha256: 106fbd25347aff80a51f65032f2ee565e3ab4fcd6f0c8d426a314a902125f18e
+  sha256: 7d93328b6856e7dc4f25e7546c4b2c03725e52a77df64ecb14e946c1259df6c1
 - path: assets/maps/terrain/battlefields/moss-clearing-field-6.yaml
-  sha256: be14241d2a2580cab5828c8ce9c30391410a22f4782ef695e81d124146de8061
+  sha256: 381c77a91897cbf266f8be54b3a6a4ed932c163db545df21e38281e45b8e351a
 - path: assets/maps/terrain/battlefields/old-boundary-gate-field-1.yaml
   sha256: 56a2dfa92e1160b1ef92adb5f0bbda78054c313d98ed16c03f0938264fddf6e4
 - path: assets/maps/terrain/battlefields/old-boundary-gate-field-2.yaml
@@ -548,17 +548,17 @@ files:
 - path: assets/maps/terrain/battlefields/reed-crossing-field-4.yaml
   sha256: 42fc2cc328d3eb502253bc15a3a8b7afe30f9d41cbd56212d7e7cb1b3c344385
 - path: assets/maps/terrain/battlefields/root-trail-field-1.yaml
-  sha256: 1e93d350d5005e1d3053d4e9852c73fd20af6a1e64ad9793e89f9c804355bab7
+  sha256: 4a0e03f4eab661d828bf115fb3c3e71b43f5a5867b8d0e9bbc96ba4cd0a60c9d
 - path: assets/maps/terrain/battlefields/root-trail-field-2.yaml
-  sha256: d540fb3058669002a5e4c811c9f84d63308906015cec71cabc9cddefafa9eb1f
+  sha256: d009955c57ad4e0a4fb97a8f62967543ccbce5f1193f701a95b5a69b13c53f52
 - path: assets/maps/terrain/battlefields/root-trail-field-3.yaml
-  sha256: 66a1f8081c90b4400f9f402487039cf006a60fc5600610fa7ca0bf303d5a1674
+  sha256: eab27c019ffdacbafbdb47defdb2d1d4c12da02e62ff23aea5d5c65cc2c16219
 - path: assets/maps/terrain/battlefields/root-trail-field-4.yaml
-  sha256: 38cc9774c4eda4922ca2203c7ba1ba3ca0121138c50105b70dfb0b97c63b20a5
+  sha256: 75ce614c87c0e88f1846fbdfbee9afa2b5f2a51ed6fcc1722bad8fdded845d14
 - path: assets/maps/terrain/battlefields/root-trail-field-5.yaml
-  sha256: d0bece6024829d102935f7e7c2fc05e79ba56087e8a78d2bfa41ba107d32fdea
+  sha256: 9ea971b87b9ae8b6ba37cb48427bf435158c9f8a589023772fcf23da5ee09f92
 - path: assets/maps/terrain/battlefields/root-trail-field-6.yaml
-  sha256: 205da47020ab27619f0d24f12369982dd49ed2be5509cba699b0a9f672f84006
+  sha256: 6d71cd6dc14f5bdbdbce10d14c181651b7afeb608f829e46838be36521533dc6
 - path: assets/maps/terrain/battlefields/salt-flat-field-1.yaml
   sha256: 4c6fbc933aae3e004056b4a03ed3f30d818faf9e984a2ed12f714607421bac99
 - path: assets/maps/terrain/battlefields/salt-flat-field-2.yaml
