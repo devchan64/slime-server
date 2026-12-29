@@ -234,3 +234,35 @@ class SceneArenaTest(TestCase):
             with self.assertRaises(ValueError):
                 story_fields.bind_scene_arenas(field, dict(spec, storyBattlefields={invalid: {}}), fields)
         self.assertNotIn("storyBattlefields", fields["town"])
+
+
+class MonsterLedgerTest(TestCase):
+    def test_edit_changes_next_battle_only(self):
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        from app import story_monsters as monsters
+        pack = dict(opponentLedger=True, battleStats={"a": dict(hp=5), "b": dict(hp=7)})
+        field = dict(species={"a": {}, "b": {}})
+        step = dict(sceneId="first", options=[{}])
+        with TemporaryDirectory() as directory, patch.object(monsters, "ROOT", Path(directory)):
+            path = Path(directory) / "sample-opponents-main.json"
+
+            def publish(ids):
+                path.write_text(json.dumps(dict(names={"a": "A", "b": "B"}, scenes={"first": ids})))
+
+            publish(["a", "a"])
+            monsters.label(pack, "sample", step)
+            self.assertEqual(step["options"][0]["label"], "A ×2 전투 시작")
+            previous = monsters.battle_enemies(monsters.encounter(pack, "sample", step, field))
+            publish(["b", "a"])
+            current = monsters.battle_enemies(monsters.encounter(pack, "sample", step, field))
+            self.assertEqual([unit["battleActor"] for unit in previous], ["a", "a"])
+            self.assertEqual([unit["battleActor"] for unit in current], ["b", "a"])
+            self.assertIsNot(previous[0]["combatStats"], previous[1]["combatStats"])
+            for bad in ([], ["unknown"], "a", [None]):
+                publish(bad)
+                with self.assertRaises(RuleError):
+                    monsters.encounter(pack, "sample", step, field)
+            publish(["b"])
+            with self.assertRaises(RuleError):
+                monsters.encounter(pack, "sample", step, dict(species={"a": {}}))

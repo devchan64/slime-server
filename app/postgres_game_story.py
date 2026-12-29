@@ -2,6 +2,7 @@
 import logging
 import secrets
 from app.story_fields import STORY_LAYOUTS
+from app import story_monsters
 from app.domain.encounter_arenas import FIELD_ARENAS, REGION_ARENAS, position_candidates
 from app.domain.battle_footprint import POSITION
 from enum import StrEnum
@@ -503,10 +504,11 @@ def begin_battle(db, player, field, scene, state, encounter, now, fields):
         "전투 가능한 1인 캐릭터가 필요합니다.",
     )
     board = story_battlefield(field, encounter, data.get(POSITION))
-    enemies = encounter.get("opponents") or [
-        {"combatStats": encounter["monsterStats"], "battleActor": encounter.get(BATTLE_ACTOR, "slime")}
-    ]
-    positions = select_battle_positions(board, 1, len(enemies))
+    enemies = story_monsters.battle_enemies(encounter)
+    try:
+        positions = select_battle_positions(board, 1, len(enemies))
+    except ValueError as error:
+        raise RuleError(WORLD_UNAVAILABLE, "전투 시작 칸과 편성 인원을 확인하세요.") from error
     attack, defense = player_stats(data)
     units = [
         {
@@ -533,7 +535,7 @@ def begin_battle(db, player, field, scene, state, encounter, now, fields):
         opponent = units[-1]
         story_duel.configure(opponent, enemy)
         opponent.setdefault("maxHp", opponent["hp"])
-        if not encounter.get("opponents"):
+        if not encounter.get(story_monsters.OPPONENTS):
             from app.postgres_game_monsters import equip_monster
             equip_monster(opponent, enemy["battleActor"])
         else:

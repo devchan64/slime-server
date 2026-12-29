@@ -6,6 +6,7 @@ from types import SimpleNamespace
 
 from app import field_story_art, story_companions as companions
 from app import character_story as story, story_fields, rule_codes, story_codes
+from app import story_monsters
 from app.domain import game_states, story_regions
 from app.story_engine.runtime import reached, validate_request
 from app.rule_errors import RuleError, require
@@ -15,9 +16,7 @@ FILE = "{}-story.json"
 LAST_MAP, POSITION, BATTLE_ID = "lastMapId", "position", "battleId"
 SCENE_ID, STORY_SCENE, STORY_REQUEST = "sceneId", "storySceneId", "storyRequest"
 MAP, COLUMN, ROW = "mapId", "column", "row"
-SPECIES, HP = "species", "hp"
 ID, LABEL = "id", "label"
-BATTLE_STATS = "battleStats"
 
 
 def key(data):
@@ -76,6 +75,8 @@ def context(data):
 def view(data):
     try:
         _, _, step, target, away = context(data)
+        if not away and step[story.STAGE] == story.BATTLE:
+            story_monsters.label(story_fields.packs()[key(data)], key(data), step)
     except (KeyError, ValueError, IndexError, TypeError, OSError, RuleError):
         return dict(status=story.MISMATCH, traceLines=[], traceTrap="저장된 이야기 버전을 확인하세요.")
     title = step[story.TITLE]
@@ -112,11 +113,9 @@ def act(db, player, field, body, now, fields):
     ids = [option[ID] for option in step[story.OPTIONS]]
     require(body.action in ids,rule_codes.INVALID_ACTION,"현재 선택지를 확인하세요.")
     if step[story.STAGE] == story.BATTLE:
-        species = step[SPECIES]
-        require(progress[story.PARTY] and species in field[SPECIES], rule_codes.STORY_UNAVAILABLE,"전투 편성을 확인하세요.")
-        stats = story_fields.packs()[key(data)][BATTLE_STATS].get(species)
-        require(stats, rule_codes.STORY_UNAVAILABLE, "스토리 전투 능력치를 확인하세요.")
-        encounter = dict(battleActor=species,monsterStats=stats)
+        require(progress[story.PARTY], rule_codes.STORY_UNAVAILABLE, "전투 편성을 확인하세요.")
+        name = key(data)
+        encounter = story_monsters.encounter(story_fields.packs()[name], name, step, field)
         encounter[companions.ROSTER] = step[companions.ROSTER]
         bindings = field.get(story_fields.SCENE_ARENAS, {})
         if step[SCENE_ID] in bindings:
