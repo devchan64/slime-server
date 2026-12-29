@@ -446,7 +446,7 @@ files:
 - path: assets/maps/terrain/battlefields/lantern-wood-field-2.yaml
   sha256: faa1fcc3d0eedc75f793832479c786d0ff075f1db29b9f5e1f95fb7114b55417
 - path: assets/maps/terrain/battlefields/lantern-wood-field-3.yaml
-  sha256: b5f8dfe2f25b3a6780f34fee9c8d5f4f7ef60f43ce2ba334f7343b69e36a2fc6
+  sha256: 70982fd733217942d6db3d8baafaf0fb03b41e4f093db622fa1a857f0e501ab3
 - path: assets/maps/terrain/battlefields/lantern-wood-field-4.yaml
   sha256: 605189b193018ce522100acaf7f8b6467b2f9c0ebdc1721a018eabdb0adeb7a1
 - path: assets/maps/terrain/battlefields/meadow-field-1.yaml
