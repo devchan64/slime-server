@@ -26,7 +26,7 @@ files:
 - path: assets/maps/field_tiles/boar-ridge.yaml
   sha256: fd1f6cc40af937d07a1b8522d111b354b040242ecc6fc71c86903c3181cad280
 - path: assets/maps/field_tiles/brine-bank.yaml
-  sha256: a8ec3512f4b0631e737151115e43150648a3267dddb1795174c44d87e0b425c4
+  sha256: 5a35a7a8f0da3e52f720c11bb16d56db5d2f4b9178afe09ca88fe625dd38a0b5
 - path: assets/maps/field_tiles/broken-quarry.yaml
   sha256: 8dce6052394f0ee7d2af8170e4c8c8dfa560d6617007202cc66d015035f360ef
 - path: assets/maps/field_tiles/cinder-path.yaml
