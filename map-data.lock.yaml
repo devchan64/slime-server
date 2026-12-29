@@ -20,7 +20,7 @@ files:
 - path: assets/maps/city_layouts/waterknot.yaml
   sha256: eb0219e0a48ca4bf91265da26ec88384d0d979e319971d2aa9a51e1d472346da
 - path: assets/maps/field_tiles/ash-edge.yaml
-  sha256: f7a45291603b3cc917f89fa33371ab518fa00e8129b256140c74766519336577
+  sha256: 4db93ecc17d536d30cefdf7b076253f8ce350c1f7f545b7f5c3201f2b4f8acb3
 - path: assets/maps/field_tiles/basket-road.yaml
   sha256: 08b24c29d8ee01913f2b93dc5d683280866f9289d9d6e353ba86c688f463b1b6
 - path: assets/maps/field_tiles/boar-ridge.yaml
