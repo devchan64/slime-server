@@ -80,7 +80,7 @@ files:
 - path: assets/maps/field_tiles/silver-marsh.yaml
   sha256: b9635991704e77f10ad64714fd880a3daf180259f9ed093c2b962ea2449007a5
 - path: assets/maps/field_tiles/stone-slope.yaml
-  sha256: 51c8645b0b6c424f04baf0bbc06e18baf7c5e1d5824bdd228abe8f7698cf0fc9
+  sha256: 3ef0a0ead2e067b7ee2ee8b8431b20cd3e9f0703514681bf3f3af419859dd4c3
 - path: assets/maps/field_tiles/upper-valley.yaml
   sha256: 0b6e5f3640123c3dec351f2c00113e19737aca230bf367fabfb23c2ec31423ea
 - path: assets/maps/field_tiles/white-ledge.yaml
@@ -654,7 +654,7 @@ files:
 - path: assets/maps/terrain/maps/silver-marsh.yaml
   sha256: fae5c51152a9fec74a10e279d90d86d9fc5ae8ec544ad389099a7db0349a768f
 - path: assets/maps/terrain/maps/stone-slope.yaml
-  sha256: 7ca0f3ddb239ce1fb9f60738f689d45909fd8147765d898b66a4d4426c65edb3
+  sha256: 860756285b7f885b039b0eb1638c66c7841453912539cc9725296dc4ba43623c
 - path: assets/maps/terrain/maps/upper-valley.yaml
   sha256: d6dbafb50da53ced3f9e7dddc268d8e19e80f46ed8d80e3cc05570de550b5266
 - path: assets/maps/terrain/maps/white-ledge.yaml
