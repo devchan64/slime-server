@@ -414,21 +414,21 @@ files:
 - path: assets/maps/terrain/battlefields/dry-creek-field-4.yaml
   sha256: 87cf95d1488ed9680314e6709f280be10234741e59efd4c5116bac05b6b4df79
 - path: assets/maps/terrain/battlefields/granary-flats-field-1.yaml
-  sha256: 9de60b9b68c40ad433794487e8c1d6f2774e4ffd2730967f26549319885c24a5
+  sha256: 28b0c15edecfcb1ea3e7f93d183229f3c2e6316fbfdb61e27efa20d688b3b0df
 - path: assets/maps/terrain/battlefields/granary-flats-field-2.yaml
-  sha256: e2aee05b196a5e8d1f35aa7cc2bb4e9958073563f2ae9fad3bc8d063714ea093
+  sha256: 11230196f3ad320b5447b980c266d3c15894fa8afb1de43f082e24b51d8471dc
 - path: assets/maps/terrain/battlefields/granary-flats-field-3.yaml
-  sha256: 3f3aabe6e588b41e4f76c9672420deb51f7fdc9f2b00a59555c1becab79bb29b
+  sha256: fa7e041352948d96c132dc6c80d270a158c4abefda0527b66e3437cb2e66374f
 - path: assets/maps/terrain/battlefields/granary-flats-field-4.yaml
-  sha256: 61c7438baee98efe09f3005f4f90a8115cf671f020a62e68602a39285601ca43
+  sha256: cb99e72f839d1b69cc0d41a5c10b77f3571ba242273c4eadf959d61b26becc54
 - path: assets/maps/terrain/battlefields/granary-flats-field-5.yaml
-  sha256: a234eed96f634ecb2672cc1c33e68d564ee3aeb50e2947d959f07c2c0cbc71b4
+  sha256: 0c1cde479a0dd078e1139cecd98b1c007af0532631a99a1ef5f87ba7bb76aa28
 - path: assets/maps/terrain/battlefields/granary-flats-field-6.yaml
-  sha256: 26b686b968ea01b18a843027792225c47a3fd5f7fe0dce56f0cacdac4572cf65
+  sha256: e434af786f4ee67ff3094638f5e3e95a514124ad715b80102c3a6707f2863237
 - path: assets/maps/terrain/battlefields/granary-flats-field-7.yaml
-  sha256: 72b9257d41f0480e7123f2365be676394b44b790e3c16b6ce0ded8cd8ef41667
+  sha256: 2469507818af144cfcf3101ccd968164823b8ef3edc9e6b4bc79de4b466aaa3f
 - path: assets/maps/terrain/battlefields/granary-flats-field-8.yaml
-  sha256: 6b938c9bc959fc24b7285358a7f8ccfa649703c24593cad70f81c495781607f5
+  sha256: 63867f3d03f49e1d53070001992c9fbe1349f60ea75c3885c8362b836584dc76
 - path: assets/maps/terrain/battlefields/grove-field-1.yaml
   sha256: 6968ab80b5b507237d45be9b490df59c86946ca835eb4b2b93c82144089e18d4
 - path: assets/maps/terrain/battlefields/grove-field-2.yaml
@@ -516,21 +516,21 @@ files:
 - path: assets/maps/terrain/battlefields/old-boundary-gate-field-6.yaml
   sha256: 4b92db1b91f9380a9fbf45785264a8f7bf4db0bcb162f12254154f288fc40ffd
 - path: assets/maps/terrain/battlefields/old-orchard-field-1.yaml
-  sha256: 1855498ebdc33e1f4741f7d452529bddd5a47be9a8b3c1b00e324497a527f575
+  sha256: 90e4c541babd835d7b6d46f2be6f99a30801beb58560c802df040cea913afab3
 - path: assets/maps/terrain/battlefields/old-orchard-field-2.yaml
-  sha256: bd123aa174c467a372834e6bfc424091610eccc8f28425ee34c2dcd12255390c
+  sha256: 2da66069d9b924e2bbb60695bed571876487d10da7baa08d386181e723477c6b
 - path: assets/maps/terrain/battlefields/old-orchard-field-3.yaml
-  sha256: 91364f83e51cc0d938e015807c71d95b3b265c7f6f8031429b0f10a3c4698e98
+  sha256: 3fb8717c2f348333bb339b6fa728c5dd9f498172a8a67eb4e5a51584dcd903df
 - path: assets/maps/terrain/battlefields/old-orchard-field-4.yaml
-  sha256: 6d79fda7b4665236b6e124c1d962a05301ca60ebf2c8097a83c053634288e524
+  sha256: 2b55a242a146757ab68c4fbcdf705f869c3a5c91679e16a5bd5c9aefe12b6db8
 - path: assets/maps/terrain/battlefields/old-orchard-field-5.yaml
-  sha256: 695359b2840261d046618a80933dd65092bce04d53a7b5e445ba3904ad239a71
+  sha256: f63bab4308b026a93710b848809392f60c74c5b37f6f0947c1f9cc5dc9817a7d
 - path: assets/maps/terrain/battlefields/old-orchard-field-6.yaml
-  sha256: 27ffa243b298e5ef9a8ca692135bba190aa3239f9b1bc39f9e114b292d985b38
+  sha256: 6977330676fbd30965d661499cf75cb5ea18bab15162893a3a6348c144370627
 - path: assets/maps/terrain/battlefields/old-orchard-field-7.yaml
-  sha256: cc7bbdfe8c65c998eae30cd6dc468bbf1a6e5b14b76570730d36d473ca905efa
+  sha256: 8f460ca14af82fcd09658669172bff729a269cd06271bbf2e1296e70f222066d
 - path: assets/maps/terrain/battlefields/old-orchard-field-8.yaml
-  sha256: 5566961babb518eb32f04ef1a32b8cf76fb19cae8a12351710f900cf518549f6
+  sha256: c36e65a01e608e101eb7100f871a2655c0b4bdc237e34b63c3b080760ba6686c
 - path: assets/maps/terrain/battlefields/pebble-shore-field-1.yaml
   sha256: e01f69a7b6a8d71d27338a419b5765cf4a408fdf24431d2d922edba4f5cf5c8c
 - path: assets/maps/terrain/battlefields/pebble-shore-field-14.yaml
