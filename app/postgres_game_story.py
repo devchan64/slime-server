@@ -1,6 +1,9 @@
 """캐릭터 스토리 실행기 등록과 공통 전투 처리. 기존 조회·명령 호출 규약을 유지한다."""
+import logging
+from enum import StrEnum
+
 from app import field_story, story_fields, arrival_payment, story_codes as codes, story_companions, trace_story, saenyeok_story
-from app.story_engine.runtime import (BATTLE_ACTOR, BATTLE_SCENE, STORY_POSITION, Context, Program,
+from app.story_engine.runtime import (MAP_ID, BATTLE_ACTOR, BATTLE_SCENE, STORY_POSITION, Context, Program,
                                       StoryEngine, Venue, require_region, validate_request)
 from app.story_playback import (
     release as release,
@@ -25,10 +28,11 @@ from psycopg.types.json import Jsonb
 from app.postgres_game_battle_view import attach_final_action, story_opponent_appearance
 
 from app.battle_damage import initialize_damage_random
-from app.postgres_game_combat import FORMAT, WORLD_UNAVAILABLE, arena, player_stats
+from app.postgres_game_combat import (ArenaLockChanged, FIELD_NAME, FORMAT, WORLD_UNAVAILABLE,
+                                      arena, player_stats)
 from app.postgres_game_inventory import catalog
 from app.postgres_game_support import deploy
-from app.rule_errors import require
+from app.rule_errors import RuleError, require
 from app import story_journey, dev_story, story_depot, story_confirmations, story_first_hunt
 from app.story_engine import (
     advance_story_playback,
@@ -79,6 +83,8 @@ INVALID_TARGET = rule_codes.INVALID_TARGET
 APPROVED = codes.EVENT_APPROVED
 EVIDENCE = "evidence"
 FINDINGS = "findings"
+logger = logging.getLogger(__name__)
+FIELD_ARENAS = "arenas"
 FIXED_BATTLEFIELD = "battlefieldId"
 ENTRY_LABEL = "entryLabel"
 ENTRY_REGION = "entryRegion"
@@ -438,16 +444,45 @@ def advance(data, event, value=None, *, now=None):
     saved.update(sceneId=scene, checkpoint=state.save_story_checkpoint(), findings={})
 
 
+class ArenaFailure(StrEnum):
+    NO_ARENAS = "no_arenas"
+    UNREGISTERED = "unregistered"
+    LOCK_CHANGED = "lock_changed"
+    VALIDATION_FAILED = "validation_failed"
+
+
+def _log_arena_failure(reason: ArenaFailure, map_id, identifier):
+    """요청 본문과 원본 예외 메시지는 서버 진단 로그에서 제외한다."""
+    logger.warning("story_battlefield reason=%s map=%s battlefield=%s", reason, map_id, identifier)
+
+
 def story_battlefield(field, encounter):
-    """전장 지정이 없는 기존 조우만 첫 전장을 사용한다. 잘못된 지정은 전투 생성 전에 거절한다."""
-    available = field.get("arenas")
-    require(available, WORLD_UNAVAILABLE, "현재 맵에 전장이 없습니다.")
-    if FIXED_BATTLEFIELD not in encounter:
-        return arena(field, available[0])
-    identifier = encounter[FIXED_BATTLEFIELD]
-    require(encounter.get("mapId") == field["name"] and identifier in available,
-            WORLD_UNAVAILABLE, "스토리 지정 전장이 현재 맵에 등록되지 않았습니다.")
-    return arena(field, identifier, fixed=True)
+    """전장 지정이 없는 기존 조우만 첫 전장을 사용한다. 실패 시 기존 규칙 오류를 전달한다."""
+    available = field.get(FIELD_ARENAS)
+    map_id = field.get(FIELD_NAME)
+    identifier = encounter.get(FIXED_BATTLEFIELD)
+    if not available:
+        _log_arena_failure(ArenaFailure.NO_ARENAS, map_id, identifier)
+        raise RuleError(WORLD_UNAVAILABLE, "현재 맵에 전장이 없습니다.")
+
+    fixed = FIXED_BATTLEFIELD in encounter
+    if not fixed:
+        identifier = available[0]
+    elif encounter.get(MAP_ID) != field[FIELD_NAME] or identifier not in available:
+        _log_arena_failure(ArenaFailure.UNREGISTERED, map_id, identifier)
+        raise RuleError(WORLD_UNAVAILABLE, "스토리 지정 전장이 현재 맵에 등록되지 않았습니다.")
+
+    try:
+        if fixed:
+            return arena(field, identifier, fixed=True)
+        return arena(field, identifier)
+    except ArenaLockChanged:
+        _log_arena_failure(ArenaFailure.LOCK_CHANGED, map_id, identifier)
+        raise
+    except RuleError as error:
+        if error.code == WORLD_UNAVAILABLE:
+            _log_arena_failure(ArenaFailure.VALIDATION_FAILED, map_id, identifier)
+        raise
 
 
 def begin_battle(db, player, field, scene, state, encounter, now, fields):

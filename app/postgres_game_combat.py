@@ -94,6 +94,7 @@ STORY_PREFIX = "story:"
 
 
 FIELD_NAME = "name"
+FIELD_LOCK = "lock"
 
 
 def valid_random(state):
@@ -199,11 +200,16 @@ def _validate_arena_source(raw: dict) -> None:
         raise RuleError(WORLD_UNAVAILABLE, str(error)) from error
 
 
+class ArenaLockChanged(RuleError):
+    """전장 조회 중 필드와 맵의 잠금 버전이 달라진 경우다."""
+
+
 def arena(field, identifier, *, fixed=False):
     """지정 전장에서는 지형과 배치물 표시 속성을 같은 잠금 스냅샷에서 가져온다."""
     visuals = {}
     with open_verified_map_read_snapshot() as snapshot:
-        require(field["lock"] == snapshot[1], WORLD_UNAVAILABLE, "맵 잠금이 변경되었습니다.")
+        if field[FIELD_LOCK] != snapshot[1]:
+            raise ArenaLockChanged(WORLD_UNAVAILABLE, "맵 잠금이 변경되었습니다.")
         raw = read_verified_map_source_document(BATTLEFIELD_PATH.format(identifier))["data"]
         _validate_arena_source(raw)
         if fixed:
