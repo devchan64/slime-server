@@ -56,7 +56,7 @@ files:
 - path: assets/maps/field_tiles/mill-ridge.yaml
   sha256: 5fe06f29a70b8da5c7ad801339e51f80a3b13180a2a8adec163b35579bfffb66
 - path: assets/maps/field_tiles/mist-lake.yaml
-  sha256: d3cf197d2deb39d193a04454a80c6c599feda2b1abceefa1fbd29427eec71ee0
+  sha256: 8216485f30c3a3df2433deed849e898507c6b6c35ffc3f00620b75daadcd15b4
 - path: assets/maps/field_tiles/moonstone-flat.yaml
   sha256: 1231b847b75ee803cc8afd608d579d3be8ed879fcfb1a678c6d3af00f4a5c4b0
 - path: assets/maps/field_tiles/moss-clearing.yaml
@@ -630,7 +630,7 @@ files:
 - path: assets/maps/terrain/maps/mill-ridge.yaml
   sha256: 975998428ad0b98369e478620b2dca44600ec1c6b13d39c6d32a644212a4a0dd
 - path: assets/maps/terrain/maps/mist-lake.yaml
-  sha256: 07195757b85f461e93464338c66f00e038b5c3476f7c5cd63b5214ff4add5d16
+  sha256: 4018dd20544d3e204b2d33bfcb379d9198a831ad677e76bef407484db710ef98
 - path: assets/maps/terrain/maps/moonstone-flat.yaml
   sha256: 7190ed2dcb0900d35850cd5b0a2cfa482ef5a7ba028de13e8a1ed9edead56380
 - path: assets/maps/terrain/maps/moss-clearing.yaml
