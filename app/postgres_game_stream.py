@@ -5,8 +5,10 @@ import os
 import secrets
 
 from fastapi import APIRouter, Depends, Response, WebSocket, WebSocketDisconnect
+from psycopg.errors import LockNotAvailable
 from starlette.concurrency import run_in_threadpool
 
+from app import rule_codes
 from app.application import stream_tickets
 from app.application.stream import consume as consume
 from app.application.stream import delivery as delivery
@@ -28,8 +30,12 @@ router = APIRouter()
 @router.post("/v1/realtime/tickets")
 def ticket(response: Response, token=Depends(access_token)):
     secret = secrets.token_urlsafe(32)
-    with connect() as db:
-        stream_tickets.issue_ticket(db, token, secret)
+    try:
+        with connect() as db:
+            stream_tickets.issue_ticket(db, token, secret)
+    except LockNotAvailable:
+        # 기존 티켓 교체가 롤백된 뒤 클라이언트가 새 요청으로 다시 인증한다.
+        raise RuleError(rule_codes.STATE_CHANGED, "접속 정보를 갱신 중입니다. 다시 시도하세요.") from None
     response.headers["Cache-Control"] = "no-store"
     return dict(ticket=secret, resumeSupported=True, ackSupported=False)
 
