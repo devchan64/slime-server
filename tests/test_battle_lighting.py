@@ -84,3 +84,12 @@ class BattleLightingTests(TestCase):
         self.assertEqual(source, original)
         self.assertEqual(battle_fog(source, board, []), {})
         self.assertEqual(battle_fog(source, board, [(25, 25)]), {})
+
+    def test_moss_clearing_snapshots_only_outdoor_tint(self):
+        self.outdoor["ambientTint"] = "#d0e0d2"
+        lighting = battle_lighting("moss-clearing", self.outdoor, self.outdoor["objects"])
+        self.assertEqual(lighting, {"ambientTint": "#d0e0d2"})
+        self.outdoor["ambientTint"] = "#abcdef"
+        self.assertEqual(client_field(lighting)["ambientTint"], "#d0e0d2")
+        self.assertEqual(battle_lighting("moss-clearing", self.outdoor, []), {"ambientTint": "#abcdef"})
+        self.assertEqual(battle_lighting("moss-clearing", {}, []), {})
