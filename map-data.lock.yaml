@@ -540,13 +540,13 @@ files:
 - path: assets/maps/terrain/battlefields/pebble-shore-field-8.yaml
   sha256: 39eecbef515595997df9ef179aababe6710a8177856b4e2d745b3c5969a80129
 - path: assets/maps/terrain/battlefields/reed-crossing-field-1.yaml
-  sha256: 287b9b007f892b3a78891257dbb0627729a93b7841590c931e40dac16a817a32
+  sha256: 8ef98076135e74a78bfb94e8bccf54e2bce2d77aefd1e3dbad6643b4241cd11e
 - path: assets/maps/terrain/battlefields/reed-crossing-field-2.yaml
-  sha256: be00e19631d2ef22f54f0cf8782b08471e1691310c7733af6e34d0557ce0f51c
+  sha256: 2961e500637ea40fa00c434cf4fbe850ace62ca742400ab6ea07cb00526f1d22
 - path: assets/maps/terrain/battlefields/reed-crossing-field-3.yaml
-  sha256: 14892b29bca558b9292a82c70edb7e100434e1a0336d194d7a9c42f3c5008805
+  sha256: 929a621e4fd56cebe5c56fe3d44a5bde4f2f1e53c7c120ef7d094c3f168d335d
 - path: assets/maps/terrain/battlefields/reed-crossing-field-4.yaml
-  sha256: acdd41244775d5aea63f52b67308db575bd07a47c4259c8f31801b53cbc0a72f
+  sha256: 42fc2cc328d3eb502253bc15a3a8b7afe30f9d41cbd56212d7e7cb1b3c344385
 - path: assets/maps/terrain/battlefields/root-trail-field-1.yaml
   sha256: 1e93d350d5005e1d3053d4e9852c73fd20af6a1e64ad9793e89f9c804355bab7
 - path: assets/maps/terrain/battlefields/root-trail-field-2.yaml
