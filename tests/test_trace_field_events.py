@@ -126,3 +126,13 @@ class TraceEvents(TestCase):
         data["traceProgress"] = finished.copy()
         with self.assertRaises(RuleError):
             story.act(data, body, 10, field=town)
+
+
+class TraceReadingTests(TestCase):
+    def test_choice_narration_is_private_to_this_run(self):
+        common = dict(actor="안내인", text="어서 와요.")
+        scene = dict(lines=[common, dict(requiresChoice="07.01", text="왼쪽 길"),
+                           dict(requiresChoice="08.01", text="오른쪽 길")])
+        for target, expected in (("07.01", "왼쪽 길"), ("08.01", "오른쪽 길")):
+            self.assertEqual(story.reading_lines(scene, dict(choices=[target])), [common, dict(text=expected)])
+        self.assertEqual(story.reading_lines(scene, {}), [common])

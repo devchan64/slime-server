@@ -17,6 +17,7 @@ PROGRESS = story_regions.TRACE_PROGRESS
 SCENE = story_regions.TRACE_SCENE
 CHOICES = "choices"
 LINES = "lines"
+REQUIRES_CHOICE = "requiresChoice"
 TITLE = "title"
 CHAPTER = "chapter"
 CARD_REWARDS = {"01.11": "monster-lore-card", "02.07": "scouting-card"}
@@ -252,6 +253,18 @@ def start_next_run(data, current, body, field):
     return dict(sceneId=finished[ENDING], nextSceneId=START)
 
 
+def reading_lines(scene, progress):
+    """현재 회차에서 선택한 지문과 공통 대사만 보낸다. 실행본 캐시는 변경하지 않는다."""
+    choices = progress.get(CHOICES, ())
+    result = []
+    for line in scene.get(LINES, ()):
+        if REQUIRES_CHOICE not in line:
+            result.append(line)
+        elif line[REQUIRES_CHOICE] in choices:
+            result.append({key: value for key, value in line.items() if key != REQUIRES_CHOICE})
+    return result
+
+
 def view(data):
     if not owns_story(data):
         return None
@@ -263,7 +276,7 @@ def view(data):
         last = progress[ENDING]
         ending = release().get(last, {})
         return dict(status=story_codes.COMPLETED, title=STORY_TITLE, sceneId=last,
-                    stepId=story_codes.COMPLETED, traceLines=ending.get(LINES, []),
+                    stepId=story_codes.COMPLETED, traceLines=reading_lines(ending, progress),
                     traceChapter=ending.get(CHAPTER), traceJourney=record, traceReview=review,
                     traceSamples=list(progress.get(SAMPLES, {}).values()), traceTrap=STAGE_TEXT.get(progress.get(TRAP_STATE))) | replay_offer(data, record)
     scene = release().get(key)
@@ -272,7 +285,7 @@ def view(data):
     choices = scene.get(OPTIONS, {})
     pending = [row[SNAPSHOT]["name"] for row in data.get(CARDS, {}).values() if row.get(SOURCE) == CARD_SOURCE]
     return dict(sceneId=key, stepId=key, title=scene[TITLE], traceChapter=scene[CHAPTER],
-                traceLines=scene[LINES], traceJourney=record, traceReview=review, traceCards=pending, status=story_codes.WAIT_INPUT,
+                traceLines=reading_lines(scene, progress), traceJourney=record, traceReview=review, traceCards=pending, status=story_codes.WAIT_INPUT,
                 requestId=CHOICE_PREFIX + key, op=story_codes.CHOICE if choices else story_codes.SAY,
                 options=[dict(id=CHOICE_PREFIX + target, label=label) for target, label in choices.items()],
                 action=None if choices else story_codes.ACTION_CONTINUE) | objective(data, key, scene) | challenge(scene)
