@@ -44,7 +44,7 @@ files:
 - path: assets/maps/field_tiles/first-hearth.yaml
   sha256: 5a22541bb7159ea9e2ff6d5855b1776db15c154add6e92da2337419fe90ed3cf
 - path: assets/maps/field_tiles/granary-flats.yaml
-  sha256: 52a8f3454d8a589ce2bb3579e3b4b6a2fc95b0d7ce95f5c9ecbccb82aa49bcc2
+  sha256: 0fc97b6dbb912c54176dfaff514442e5aa8b0d8ddcbd2a58111ec9d6a095d380
 - path: assets/maps/field_tiles/grove.yaml
   sha256: 783fecba3f7c64bbc1e063747488fe5ecfa25649edcef5e6fae804de79e5551e
 - path: assets/maps/field_tiles/index.yaml
