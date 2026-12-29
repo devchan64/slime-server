@@ -2,6 +2,7 @@
 from app.domain import game_states, encounter_arenas
 from app.domain.spawn_count import COUNT, PLACEMENT, PLACEMENT_RANDOM, PLACEMENT_TYPE, roll_spawn_count, spawn_bounds
 from app.domain.battle_footprint import SIZE
+from app.domain.battle_lighting import LIGHTING_KEYS
 from app.domain.field_terrain import (
     MOVEMENT_VERSION, SPAWN_CELLS, TERRAIN, field_terrain_for_movement,
     large_spawn_cells, overlaps_safe_zone, road_buffer,
@@ -169,7 +170,7 @@ def refresh_spawn_version(world: dict, field: dict, now: float) -> bool:
 def field_visuals(terrain, tiles, properties):
     """이동 판정과 같은 잠금 원장에서 공개 필드의 표시 정보를 구성한다."""
     view = {key: terrain[key] for key in (
-        MOVEMENT_VERSION, ELEVATIONS, BRIDGES, RAMPS, "ambientTint", "terrainEffects",
+        MOVEMENT_VERSION, ELEVATIONS, BRIDGES, RAMPS, *LIGHTING_KEYS,
     ) if key in terrain}
     view.update({key: tiles[key] for key in (
         "cliffTextureKey", "cliffOverrides", "groundOverrides", "groundDecals",
