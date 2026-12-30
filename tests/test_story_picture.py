@@ -17,7 +17,7 @@ class PictureTests(TestCase):
         self.root = Path(tmp.name)
         self.path = self.root / "story.json"
         doc = json.loads(RELEASE.read_bytes())
-        self.base = "cs-garam-ep01-art-006"
+        self.base = "cs-garam-ep01-art-002"
         old = self.base + "-v1"
         self.target = self.base + "-main"
         key = next(k for k in doc["assets"] if k.startswith(self.base + "-"))

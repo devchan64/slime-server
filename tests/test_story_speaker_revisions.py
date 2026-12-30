@@ -125,7 +125,7 @@ class SpeakerRevisionTests(TestCase):
             state = StoryPlaybackState(scene, old, "s12", sequence=11)
             data = dict(achievementSeasonId=story.story_confirmations.INITIAL_SEASON,
                         garamPlayback=dict(sceneId=scene, checkpoint=state.save_story_checkpoint()))
-            for number, art in enumerate((384, 384, 384, 384, 385, 385, 386), start=12):
+            for number, art in enumerate((383, 383, 383, 383, 385, 385, 385), start=12):
                 before = deepcopy(data)
                 line = story.view(data)
                 self.assertEqual(before, data)
@@ -135,7 +135,8 @@ class SpeakerRevisionTests(TestCase):
                     self.assertEqual((line["actor"], line["text"]), ("라온", "그럼. 이만큼이면 돼?"))
                 if number == 18:
                     self.assertIn("바위를 짚었다", line["text"])
-                    self.assertIn("나란히 앉아", line["illustration"]["alt"])
+                    self.assertIn("나란히 앉아", line["text"])
+                    self.assertIn("돌이 풀섶으로", line["illustration"]["alt"])
                 story.advance(data, story.codes.EVENT_CONTINUE)
                 checkpoint = data["garamPlayback"]["checkpoint"]
                 self.assertEqual(checkpoint["graph_hash"], graph.digest)
