@@ -334,9 +334,8 @@ class GameTests(TestCase):
                 self.assertEqual(deleted.json()["user_id"], self.player)
                 self.assertEqual(story_data(), original)
 
-    def test_zz_world_character_lifecycle(self):
-        """일회용 DB에서만 개방 설정과 완주 기록을 주입해 전용 채널과 시즌 경계를 확인한다."""
-        from psycopg.types.json import Jsonb
+    def open_world_fixture(self, world):
+        """실제 지도에서 시험 월드와 기본 캐릭터를 준비한다. 개방 설정은 검사 종료 시 해제한다."""
         from app.application import costumes
         from app.map_asset_source import MAP_ASSET_ROOT_DIRECTORY
         from app.postgres_game_world import initialize, load_worlds
@@ -353,7 +352,7 @@ class GameTests(TestCase):
 
         today = datetime.now(world_season.SEOUL)
         monday = (today - timedelta(days=today.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
-        series = dict(series, serviceStatus="OPEN", worldId="sample", worldSeasonId="first",
+        series = dict(series, serviceStatus="OPEN", worldId=world, worldSeasonId="first",
                       worldSeasonStartsAt=int(monday.timestamp()), worldSeasonPolicyVersion=1)
         for module in ("app.costume_policy", "app.application.costumes"):
             self.enterContext(patch(module + ".policy", return_value=(series, outfits)))
@@ -365,6 +364,70 @@ class GameTests(TestCase):
         roster = "/v2/players/me/story-characters"
         selection = dict(fromPlayerId=self.player, generation=self.client.get(roster).json()["generation"],
                          seasonId="initial", mode="WORLD_STORY", nickname="wanderer")
+        return fields, worlds, series, monday, roster, selection
+
+    def test_zz_world_shop_recreation(self):
+        from app.application import wardrobe
+        from app.domain.world_season import DURATION
+        from app.repositories.world_seasons import register
+
+        _, _, series, monday, roster, selection = self.open_world_fixture("replacement")
+        self.enable_world_staff()
+        start = int(monday.timestamp())
+        with connect() as db:
+            register(db, dict(series, worldSeasonId="second", worldSeasonStartsAt=start+DURATION))
+            db.execute("""INSERT INTO game.world_season_awards
+                (world_id,season_id,owner_id,points,statement,awarded_at)
+                VALUES ('replacement','first',%s,100,'{"total":100}',%s)""", (self.player, start+DURATION))
+        from app import costume_policy
+        from app.postgres_game_world import initialize
+        rules = costume_policy.policy()[1]
+        default = rules["costumes"][rules["defaultCostumeId"]]
+        sale = dict(rules, costumes=dict(rules["costumes"], trial=default))
+        now = start + DURATION
+        with (patch.dict(series, worldSeasonId="second", worldSeasonStartsAt=now,
+                         seasonShopCostumes={"second":["trial"]}),
+              patch.object(costume_policy, "policy", return_value=(series, sale)),
+              patch.object(wardrobe, "policy", return_value=(series, sale)),
+              patch("app.postgres_game_players.database_time", return_value=now),
+              patch("app.application.characters.database_time", return_value=now),
+              patch("app.application.season_shop.database_time", return_value=now)):
+            with connect() as db:
+                initialize(db, dict(iseulon=dict(mapDefinitionId="iseulon", version=0, status="OPEN", monsters=[])))
+            first = self.client.post(roster, json=selection)
+            self.assertEqual(first.status_code, 200, first.text[:300])
+            target = first.json()["user_id"]
+            path = "/v1/world/season-shop"
+            for index in (0, 0, 1):
+                quote = self.client.get(path).json()
+                offer = quote.pop("offers")[index]
+                order = dict(quote, requestId=str(uuid4()), costumeId=offer["costumeId"],
+                             productVersion=offer["version"], price=offer["price"])
+                result = self.client.post(path, json=order)
+                self.assertEqual(result.status_code, 200, result.text[:300])
+            deleted = self.client.post(roster + "/open-world/delete", json=dict(
+                fromPlayerId=target, characterId=target, generation=first.json()["generation"],
+                confirmation=selection["nickname"]))
+            self.assertEqual(deleted.status_code, 200, deleted.text[:300])
+            replacement = self.client.post(roster, json=dict(selection, seasonId="trace",
+                                            generation=self.client.get(roster).json()["generation"]))
+            self.assertEqual(replacement.status_code, 200, replacement.text[:300])
+            self.assertNotEqual(replacement.json()["user_id"], target)
+            self.assertEqual(self.client.post(path, json=order).status_code, 409)
+            shop = self.client.get(path).json()
+            coins, costume = shop["offers"]
+            self.assertEqual((shop["balance"], coins["used"], costume["used"], costume["available"]), (10,2,1,False))
+            owned = self.client.get("/v2/players/me/costumes").json()["entries"]
+            self.assertEqual([entry["costumeId"] for entry in owned], ["trial"])
+            with connect() as db:
+                saved = db.execute("SELECT data FROM game.players WHERE id=%s", (shop["characterId"],)).fetchone()
+                self.assertEqual(saved["data"]["coins"], 0)
+
+    def test_zz_world_character_lifecycle(self):
+        """일회용 DB에서만 개방 설정과 완주 기록을 주입해 전용 채널과 시즌 경계를 확인한다."""
+        from psycopg.types.json import Jsonb
+        from app.application import costumes
+        fields, worlds, series, monday, roster, selection = self.open_world_fixture("sample")
         with patch("app.application.world_equipment.catalog", return_value={}):
             blocked = self.client.get(roster).json()
             self.assertEqual(blocked["worldCreation"], dict(seasonActive=True, equipmentReady=False))
@@ -783,6 +846,7 @@ class GameTests(TestCase):
                 skip = dict(characterId=pid, instanceIds=[], sourceSeasonId="second", targetSeasonId="third",
                             expectedVersion=me["version"], requestId=str(uuid4()), skip=True)
                 self.assertEqual(self.client.post(path, json=skip).status_code, 200)
+            self.check_shop_after_rollover(series, later, pid)
             self.check_later_parcel(pid, parcel, later, body, receipt)
         return parcel, body
 
@@ -943,6 +1007,25 @@ class GameTests(TestCase):
         with connect() as db:
             self.assertEqual(db.execute("SELECT count(*) AS n FROM game.account_costumes WHERE owner_id=%s",
                                         (self.player,)).fetchone()["n"],2)
+
+    def check_shop_after_rollover(self, series, now, pid):
+        from app import costume_policy
+        from app.application import season_shop
+
+        rules = costume_policy.policy()[1]
+        default = rules["costumes"][rules["defaultCostumeId"]]
+        sale = dict(rules, costumes=dict(rules["costumes"], trial=default))
+        with (patch.dict(series, seasonShopCostumes={"third":["trial"]}),
+              patch.object(costume_policy, "policy", return_value=(series, sale)),
+              patch.object(season_shop, "database_time", return_value=now)):
+            response = self.client.get("/v1/world/season-shop")
+            self.assertEqual(response.status_code, 200, response.text[:300])
+            shop = response.json()
+            coins, costume = shop["offers"]
+            self.assertEqual((shop["balance"], coins["used"], costume["used"], costume["available"]), (10,0,0,False))
+            with connect() as db:
+                data = db.execute("SELECT data FROM game.players WHERE id=%s", (pid,)).fetchone()["data"]
+                self.assertEqual(data["coins"], 0)
 
     def check_season_shop(self, pid, series, now):
         from app import costume_policy
