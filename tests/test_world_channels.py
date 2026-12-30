@@ -35,3 +35,17 @@ class ChannelIsolation(TestCase):
     def test_delimiter_cannot_change_scope(self):
         with self.assertRaises(ValueError):
             channels.scope(dict(self.series, worldId="sample:s1"))
+
+    def test_default_transition_preserves_existing_receipt(self):
+        from hashlib import sha256
+        from app import world_commands
+        from app.application.travel import travel_digest
+        from app.postgres_game_travel import Transition
+
+        kind = world_commands.TRANSITION
+        raw = '{"requestId":"00000000-0000-0000-0000-000000000001","expectedVersion":2,"connectionId":"exit"}'
+        command = Transition.model_validate_json(raw)
+        previous = sha256(f"{kind}:None:{raw}".encode()).hexdigest()
+        self.assertEqual(travel_digest(kind, None, command), previous)
+        alternate = command.model_copy(update=dict(destinationChannelId="ow:sample:first:town-2"))
+        self.assertNotEqual(travel_digest(kind, None, alternate), previous)

@@ -914,20 +914,58 @@ class GameTests(TestCase):
             self.assertNotIn(cell, variant["large_spawn_cells"])
             self.assertIn(cell, variant["cells"])
         self.assertIn((31, 15), fields[ridge][world_fields.VARIANT]["road_buffer"])
+        before = self.client.get("/v1/game/state").json()["me"]
+        choice = dict(requestId=str(uuid4()), expectedVersion=before["version"], mapId=ridge,
+                      expectedRevision=before["worldDestination"]["revision"])
+        selected = self.client.post("/v1/maps/destination", json=choice)
+        self.assertEqual(selected.status_code, 200, selected.text[:300])
+        self.assertEqual(selected.json()["state"]["me"]["worldDestination"]["mapId"], ridge)
         for destination, x, y in ((ridge, 31, 15), (clearing, 0, 16)):
             current = self.client.get("/v1/maps/current").json()
             gate = next(g for g in current["connections"] if g["target"] == destination)
             player = self.client.get("/v1/game/state").json()["me"]
             command = dict(requestId=str(uuid4()), expectedVersion=player["version"], connectionId=gate["id"])
+            expected_channel = "ow:sample:first:" + destination
+            if destination == ridge:
+                expected_channel = self.check_gate_channels(player, command, expected_channel, ridge)
+                command["destinationChannelId"] = expected_channel
             response = self.client.post("/v1/maps/transitions", json=command)
             self.assertEqual(response.status_code, 200, response.text[:300])
             state = response.json()["state"]
-            self.assertEqual(state["channel"]["id"], "ow:sample:first:" + destination)
+            self.assertEqual(state["channel"]["id"], expected_channel)
+            self.assertEqual(state["me"]["worldDestination"], dict(mapId=None, revision=choice["expectedRevision"]+2))
+            if destination == ridge:
+                self.assertEqual(self.client.post("/v1/maps/transitions", json=command).json(), response.json())
+                changed = dict(command, destinationChannelId="ow:sample:first:" + destination)
+                self.assertEqual(self.client.post("/v1/maps/transitions", json=changed).status_code, 409)
             self.assertEqual(state["me"]["position"], dict(column=x, row=y))
             if destination == ridge:
                 view = state["map"]
                 self.assertEqual(view["terrainCodes"][view["terrainRows"][y][x]], "dirt-road")
                 self.assertNotIn(state["me"]["position"], view["blocked"])
+
+    def check_gate_channels(self, player, command, default, destination):
+        path = "/v1/maps/transitions"
+        alternative = default + "-second"
+        with connect() as db:
+            db.execute("INSERT INTO game.channels(id,data) SELECT %s,data FROM game.channels WHERE id=%s",
+                       (alternative, default))
+            db.execute("INSERT INTO game.channel_directory(channel_id,map_definition_id,address) VALUES (%s,%s,'gate22')",
+                       (alternative, destination))
+            db.execute("""UPDATE game.channels SET data=data||'{"status":"CLOSED"}' WHERE id=%s""", (default,))
+        listed = self.client.get("/v1/channels").json()
+        self.assertIn(alternative, [row["id"] for row in listed if row["status"] == "OPEN"])
+        for channel in (None, destination, "ow:sample:other:"+destination, "ow:sample:first:iseulon"):
+            body = dict(command, destinationChannelId=channel) if channel else command
+            blocked = self.client.post(path, json=body)
+            self.assertEqual(blocked.status_code, 409, blocked.text[:300])
+        with patch("app.postgres_game_population.CAPACITY", 0):
+            refused = self.client.post(path, json=dict(command, destinationChannelId=alternative))
+            self.assertEqual(refused.json()["code"], "CHANNEL_FULL")
+        after = self.client.get("/v1/game/state").json()["me"]
+        for key in ("version","position","fp","worldDestination"):
+            self.assertEqual(after[key], player[key])
+        return alternative
 
     def test_delete_world_character(self):
         target = self.legacy_player()

@@ -27,6 +27,7 @@ Token = Annotated[str, Depends(access_token)]
 
 class Transition(Command):
     connectionId: str = Field(min_length=1, max_length=80)
+    destinationChannelId: str | None = Field(default=None, min_length=1, max_length=100)
 
 
 class WorldDestination(Command):

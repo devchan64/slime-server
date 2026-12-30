@@ -149,9 +149,21 @@ def issue(player, field, maps, guard, body, now):
     return {"permit": permit, "receipt": receipt}
 
 
+DESTINATION_CHANNEL = "destinationChannelId"
+
+
+def travel_digest(kind, guard, body):
+    """기본 출구의 기존 영수증은 유지하고 직접 선택한 도착 채널만 요청에 포함한다."""
+    if kind == world_commands.TRANSITION and body.destinationChannelId is None:
+        payload = body.model_dump_json(exclude={DESTINATION_CHANNEL})
+    else:
+        payload = body.model_dump_json()
+    return digest256(f"{kind}:{guard}:{payload}".encode()).hexdigest()
+
+
 def execute(token, maps, body, kind, guard=None):
     rid = str(body.requestId)
-    digest = digest256(f"{kind}:{guard}:{body.model_dump_json()}".encode()).hexdigest()
+    digest = travel_digest(kind, guard, body)
     with connect() as db:
         session, player, roster = lock_roster(db, token)
         pid, data = player["id"], player["data"]
@@ -209,6 +221,11 @@ def execute(token, maps, body, kind, guard=None):
             )
             departure = world_navigation.current(data)
             destination_channel = world_channels.channel_for(data, dest)
+            if body.destinationChannelId is not None:
+                require(story_regions.is_world_player(data) and world_channels.accepts(data, body.destinationChannelId)
+                        and body.destinationChannelId != player["channel"],
+                        rule_codes.INVALID_CONNECTION, "같은 월드와 시즌의 도착 채널을 선택하세요.")
+                destination_channel = body.destinationChannelId
             channels[destination_channel] = dest
         elif escort:
             dest = story_escort.DESTINATION
@@ -228,6 +245,8 @@ def execute(token, maps, body, kind, guard=None):
             and all(
                 r["data"].get("status") == game_states.CHANNEL_OPEN
                 and r["data"].get("mapDefinitionId") == r["map_definition_id"] == channels[r["id"]]
+                and (not story_regions.is_world_player(data) or all(
+                    r["data"].get(key) == data[key] for key in (world_channels.WORLD, world_channels.SEASON)))
                 for r in rows
             ),
             rule_codes.CHANNEL_CLOSED,
