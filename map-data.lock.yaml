@@ -98,7 +98,7 @@ files:
 - path: assets/maps/field_tiles/white-ledge.yaml
   sha256: 3b82b2adbc846cc05e9e99a4bff4f4977f64b47f9cb74d246c35d2a482a7127c
 - path: assets/maps/field_tiles/whiteridge-pass.yaml
-  sha256: 04d50953883dfdfec9cd517c43857e0b8bce6db61a29154ce05ce0b54357bc4a
+  sha256: 84ca7aa37f52dce801bfb4912ea642ec279154aa0f4d09d66854537ddd8b0197
 - path: assets/maps/field_tiles/wind-hills.yaml
   sha256: 37b3f5500a276f05f107b00c3725fbdfa1017bdc25accaeeb502ff7a9a336052
 - path: assets/maps/field_tiles/windknot-road.yaml
