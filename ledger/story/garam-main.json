@@ -82966,43 +82966,43 @@
         "regions": {
           "entry": {
             "position": {
-              "mapId": "stonewarm",
-              "column": 15,
-              "row": 14
+              "mapId": "jaeul-road",
+              "column": 29,
+              "row": 16
             },
             "label": "이동 · 재울 밖 · 지상 접근로와 높은 쉼터"
           }
         },
         "positions": {
           "start": {
-            "mapId": "stonewarm",
-            "column": 15,
-            "row": 14
+            "mapId": "jaeul-road",
+            "column": 29,
+            "row": 16
           },
           "path": {
-            "mapId": "stonewarm",
-            "column": 13,
+            "mapId": "jaeul-road",
+            "column": 26,
             "row": 15
           },
           "walk": {
-            "mapId": "stonewarm",
-            "column": 13,
-            "row": 16
+            "mapId": "jaeul-road",
+            "column": 24,
+            "row": 14
           },
           "clear": {
-            "mapId": "stonewarm",
-            "column": 13,
-            "row": 16
+            "mapId": "jaeul-road",
+            "column": 24,
+            "row": 14
           },
           "rest": {
-            "mapId": "stonewarm",
-            "column": 13,
-            "row": 16
+            "mapId": "jaeul-road",
+            "column": 23,
+            "row": 12
           },
           "match": {
-            "mapId": "stonewarm",
-            "column": 13,
-            "row": 18
+            "mapId": "jaeul-road",
+            "column": 22,
+            "row": 12
           }
         },
         "inspections": {

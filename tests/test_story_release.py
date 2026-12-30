@@ -33,6 +33,18 @@ class StoryReleaseTests(TestCase):
         for action in ("scope", "prepare"):
             self.assertEqual(bindings["positions"][action], room)
 
+    def test_jaeul_archive_and_outdoor_approach(self):
+        for number in range(275, 279):
+            bindings = self.doc["scenes"][f"CS-GARAM-SC{number:04d}"]["bindings"]
+            positions = bindings["positions"]
+            entry = bindings["regions"]["entry"]["position"]
+            expected = "jaeul" if number < 278 else "jaeul-road"
+            self.assertEqual(entry["mapId"], expected)
+            self.assertIn(entry, positions.values())
+            self.assertEqual({p["mapId"] for p in positions.values()}, {expected})
+        self.assertNotEqual(positions["clear"], positions["rest"])
+        self.assertEqual(positions["walk"], positions["clear"])
+
     def test_slope_handoff_requires_return_to_cargo_after_victory(self):
         scene = "CS-GARAM-SC0240"
         bindings = self.doc["scenes"][scene]["bindings"]
