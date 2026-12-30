@@ -449,7 +449,9 @@ class GameTests(TestCase):
         with connect() as db:
             channels = db.execute("""SELECT id,data->>'mapDefinitionId' AS map FROM game.channels
                 WHERE id LIKE 'ow:sample:first:%' AND data->>'status'='OPEN' ORDER BY id""").fetchall()
-            town = next(r for r in channels if r["map"] != "iseulon" and fields[r["map"]].get("town"))
+            town = next(r for r in channels if r["map"] != "iseulon" and fields[r["map"]].get("town")
+                        and any(f.get("facilityId") == r["map"] + "-workshop"
+                                for f in fields[r["map"]].get("facilities", [])))
             field = fields[town["map"]]
             start = field["spawn"]["startPoint"]
             cells = (dict(column=x, row=y) for x,y in sorted(field["cells"]))
@@ -465,6 +467,41 @@ class GameTests(TestCase):
         self.assertEqual(state["channel"]["id"], town["id"])
         self.assertEqual(state["me"]["position"], saved)
         self.assertEqual((state["me"]["cp"], state["me"]["sp"]), (4, 4))
+
+        self.check_world_workshop(pid, field, town["map"])
+
+    def check_world_workshop(self, pid, field, city):
+        """복귀한 비시민은 견적을 볼 수 있지만 계약 접수로 자원을 소비할 수 없다."""
+        from psycopg.types.json import Jsonb
+
+        facility = city + "-workshop"
+        entrance = next(f["entrance"] for f in field["facilities"] if f.get("facilityId") == facility)
+        shop = f"/v1/game/workshops/{facility}/"
+        resources = dict(position=entrance, coins=100, materials=dict(hide=6),
+                         refinedMaterials={"tanned-leather-low": 4}, citizenships=[])
+        with connect() as db:
+            before = db.execute("UPDATE game.players SET data=data||%s WHERE id=%s RETURNING data",
+                                (Jsonb(resources), pid)).fetchone()["data"]
+
+        refine = dict(collectionId="hide", quantity=2, grade="low")
+        craft = dict(kind="craft", targetId="leather-vest", quantity=1,
+                     materialInputs=[dict(materialId="tanned-leather-low", quantity=4)])
+        for endpoint, args, quote in (
+            ("refining-contracts", refine, self.client.get(shop+"refining-quote", params=refine)),
+            ("contracts", craft, self.client.post(shop+"production-quote", json=craft)),
+        ):
+            self.assertEqual(quote.status_code, 200, quote.text[:300])
+            order = dict(args, expectedVersion=before["version"], requestId=str(uuid4()),
+                         quoteToken=quote.json()["quoteToken"])
+            denied = self.client.post(shop+endpoint, json=order)
+            self.assertEqual(denied.status_code, 403, denied.text[:300])
+            self.assertEqual(denied.json()["code"], "FACILITY_ACCESS_REQUIRED")
+            with connect() as db:
+                after = db.execute("SELECT data FROM game.players WHERE id=%s", (pid,)).fetchone()["data"]
+                self.assertEqual(after, before)
+                self.assertFalse(db.execute("""SELECT 1 FROM game.refining_contracts WHERE owner_player_id=%s
+                    UNION ALL SELECT 1 FROM game.equipment_craft_contracts WHERE owner_player_id=%s""",
+                    (pid, pid)).fetchall())
 
     def check_equipment_preview(self, pid):
         from app.postgres_game_inventory import catalog
