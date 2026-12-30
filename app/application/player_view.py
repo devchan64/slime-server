@@ -221,11 +221,12 @@ def snapshot(db, session, player):
     now = database_time(db)
     fields = world_fields.for_player(runtime_fields(), data)
     if story_regions.is_world_player(data):
-        from app.application import tracking
+        from app.application import tracking, world_research_uses
         from app.domain import world_guild, world_research, world_guild_benefits
         from app.domain import world_delivery, world_hunt_fields
         materials = catalog()[world_hunt_fields.MATERIALS]
         notes = world_research.notebook(data, fields=fields, materials=materials)
+        world_research_uses.add_processing(notes, fields)
         delivery = world_delivery.overview(data, player["id"], now, materials)
         me[world_guild.PUBLIC] = dict(world_guild.overview(data, now), research=notes, delivery=delivery,
                                       regions=world_guild.region_notebook(data, fields),

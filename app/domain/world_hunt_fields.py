@@ -2,6 +2,8 @@
 FINISHES = "worldFinishes"
 DROPS = "drops"
 MATERIALS = "materials"
+MATERIAL = "materialId"
+SAMPLE_MATERIALS = "sampleMaterials"
 CHANCE = "chanceBasisPoints"
 EVIDENCE = "worldResearchEvidence"
 ENGAGEMENT = "engagement"

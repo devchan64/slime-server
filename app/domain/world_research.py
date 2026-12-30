@@ -67,6 +67,16 @@ def translated_name(definition, fallback):
     return dict(ko=ko, en=definition.get(ENGLISH) or ko)
 
 
+def sample_materials(record):
+    """이전 저장본은 최초 표본과 무손상 기록으로 증명되는 원물만 인정한다."""
+    keys = {key for key, row in record.get(LOOT, {}).items() if row.get(drops.SAMPLE)}
+    for kind in (drops.SAMPLE, drops.UNDAMAGED):
+        key = record.get(kind, {}).get(drops.MATERIAL)
+        if key:
+            keys.add(key)
+    return sorted(keys)
+
+
 def notebook(data, *, fields=None, materials=None):
     entries = []
     for species, record in sorted(data.get(drops.EVIDENCE, {}).items()):
@@ -74,7 +84,9 @@ def notebook(data, *, fields=None, materials=None):
         region = record.get(OBSERVATION, {}).get(REGION)
         field = (fields or {}).get(region, {})
         names = record.get(NAMES) or translated_name(field.get(SPECIES, {}).get(species, {}), species)
-        labels = {key: translated_name((materials or {}).get(key, {}), key) for key in record.get(LOOT, {})}
+        samples = sample_materials(record)
+        labels = {key: translated_name((materials or {}).get(key, {}), key)
+                  for key in sorted(set(samples).union(record.get(LOOT, {})))}
         entries.append(dict(speciesId=species, nameTranslations=names, materialNames=labels,
                             observedActions=sorted(record.get(SEEN, {})),
                             mapNames=field.get(MAP_VIEW, {}).get(NAMES),
@@ -82,6 +94,6 @@ def notebook(data, *, fields=None, materials=None):
                             confirmed=[key for key in required if record.get(key)],
                             complete=complete(record), reportedAt=record.get(REPORTED),
                             undamaged=bool(record.get(drops.UNDAMAGED)),
-                            materials=sorted(record.get(LOOT, {})),
+                            sampleMaterials=samples, materials=sorted(record.get(LOOT, {})),
                             mutations=sorted(record.get(MUTATIONS, {})), effects=sorted(record.get(EFFECTS, {}))))
     return entries

@@ -7,7 +7,7 @@ from app.domain import encounter_arenas, game_states, raw_stock
 from app.domain.battle_footprint import APPEARANCE, ID
 from app.domain.battle_stats import HP
 from app.domain.world_hunt_fields import (
-    FINISHES, DROPS, MATERIALS, CHANCE, EVIDENCE, ENGAGEMENT, KILL, SAMPLE, UNDAMAGED,
+    FINISHES, DROPS, MATERIAL, MATERIALS, CHANCE, EVIDENCE, ENGAGEMENT, KILL, SAMPLE, UNDAMAGED,
 )
 from app.domain.battle_skills import SKILL_ID
 
@@ -94,7 +94,6 @@ def condition(battle, target):
 
 
 ROLLS = "lootRolls"
-MATERIAL = "materialId"
 UNIT = "unitId"
 SPECIES = "speciesId"
 ACTORS = "worldBattleActors"
@@ -180,6 +179,7 @@ def grant(data, battle, pid, materials, now):
             evidence[species].setdefault(world_research.LOOT, {}).setdefault(key, dict(origin, unitId=roll[UNIT]))
         if direct and quality in (raw_stock.NORMAL, raw_stock.INTACT):
             sample = dict(origin, unitId=roll[UNIT], materialId=key, itemSequence=numbers[0], preservation=quality)
+            evidence[species][world_research.LOOT][key].setdefault(SAMPLE, sample)
             evidence[species].setdefault(SAMPLE, sample)
             if quality == raw_stock.INTACT:
                 evidence[species].setdefault(UNDAMAGED, sample)

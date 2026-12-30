@@ -121,3 +121,34 @@ class WorldDrops(TestCase):
         self.assertTrue(original[1]["lostMaterials"])
         self.assertTrue(original[2])
         self.assertEqual(attempt(), original)
+
+    def test_distinct_samples_keep_their_uses_after_material_consumption(self):
+        from app.domain import world_research
+
+        for key, quality in (("bristle", "damaged"), ("hide", "normal"), ("fur", "intact"), ("fang", "normal")):
+            self.battle["lootRolls"].append(dict(unitId="x", speciesId="wolf", materialId=key,
+                                                quantity=1, preservation=quality))
+        materials = [dict(materialId=row["materialId"], quantity=1) for row in self.battle["lootRolls"]]
+        drops.grant(self.data, self.battle, "hero", materials, 42)
+        raw_stock.consume(self.data, "fang", 1)
+        note, = world_research.notebook(self.data)
+        self.assertEqual(note["sampleMaterials"], ["fang", "fur", "hide"])
+        self.assertIn("bristle", note["materials"])
+        self.assertNotIn("battleId", str(note))
+
+    def test_previous_samples_and_city_grade_limits(self):
+        from app.application.world_research_uses import add_processing
+        from app.domain import world_research
+
+        record = dict(sample=dict(materialId="moth-dust"), undamaged=dict(materialId="protein-jelly"),
+                      receivedMaterials={"rabbit-fiber": dict(unitId="x")})
+        notes = world_research.notebook(dict(worldResearchEvidence=dict(wolf=record)))
+        fields = {city: dict(facilities=[dict(facilityId=city+"-workshop")])
+                  for city in ("iseulon", "reedhaven")}
+        add_processing(notes, fields)
+        self.assertEqual(notes[0]["sampleMaterials"], ["moth-dust", "protein-jelly"])
+        uses = notes[0]["processing"]
+        self.assertEqual(len(uses), 3)
+        medium, = [row for row in uses if row["inputQuantity"] == 5]
+        self.assertEqual(medium["cities"], [dict(ko="reedhaven", en="reedhaven")])
+        self.assertNotIn("processing", record)

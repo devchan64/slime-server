@@ -2069,6 +2069,9 @@ class GameTests(TestCase):
     def test_world_research_report(self):
         from psycopg.types.json import Jsonb
         self.world_guild_fixture()
+        self.client.app.state.fields["iseulon"]["facilities"].append(
+            dict(facilityId="iseulon-workshop", entrance=dict(column=14, row=13)))
+        self.enterContext(patch("app.runtime_fields.runtime_fields", return_value=self.client.app.state.fields))
         path = "/v1/world/research-reports"
         body = dict(facilityId="iseulon-guild", speciesId="slime", requestId=str(uuid4()), expectedVersion=0)
         self.assertEqual(self.client.post(path, json=body).status_code, 409)
@@ -2084,6 +2087,10 @@ class GameTests(TestCase):
         guild = response.json()["state"]["me"]["worldGuild"]
         self.assertEqual(guild["points"], 1)
         self.assertTrue(guild["research"][0]["reportedAt"])
+        use, = guild["research"][0]["processing"]
+        self.assertEqual((use["materialId"], use["inputQuantity"]), ("protein-jelly", 2))
+        self.assertEqual(use["outputNames"]["en"], "Low-grade Refined Gelatin")
+        self.assertEqual(use["cities"], [dict(ko="이슬론", en="Iseulon")])
         self.assertNotIn("private", str(guild))
         duplicate = dict(body, requestId=str(uuid4()), expectedVersion=1)
         self.assertEqual(self.client.post(path, json=duplicate).status_code, 409)
