@@ -705,7 +705,44 @@ class GameTests(TestCase):
         self.assertEqual(state["me"]["position"], saved)
         self.assertEqual((state["me"]["cp"], state["me"]["sp"]), (4, 4))
 
-        return town, state["me"]
+        returned = self.check_world_position_recovery(field, pid, state, path)
+        return town, returned
+
+    def check_world_position_recovery(self, field, pid, state, path):
+        """저장 칸이 사라지거나 고립된 경우 같은 도시에서만 복구하고 실패한 요청은 재시도한다."""
+        from app.application import world_entry
+        from psycopg.types.json import Jsonb
+
+        me = state["me"]
+        saved = me["position"]
+        x, y = saved["column"], saved["row"]
+        start = field["spawn"]["startPoint"]
+        walls = {frozenset(((x, y), (x + dx, y + dy))) for dx, dy in world_entry.NEIGHBORS}
+        for terrain in (dict(cells=field["cells"] - {(x, y)}), dict(edges=field["edges"] | walls)):
+            lobby = dict(mode="LOBBY", position=start, lastPosition=saved)
+            with connect() as db:
+                before = db.execute("UPDATE game.players SET data=data||%s WHERE id=%s RETURNING data",
+                                    (Jsonb(lobby), pid)).fetchone()["data"]
+            command = dict(expectedVersion=me["version"], requestId=str(uuid4()))
+            with patch.dict(field, **terrain):
+                self.assertFalse(world_entry.can_resume(field, saved))
+                with patch.dict(field, cells={(start["column"], start["row"])}):
+                    blocked = self.client.post(path, json=command)
+                    self.assertEqual(blocked.status_code, 409, blocked.text[:300])
+                    self.assertEqual(blocked.json()["code"], "WORLD_UNAVAILABLE")
+                with connect() as db:
+                    after = db.execute("SELECT data FROM game.players WHERE id=%s", (pid,)).fetchone()["data"]
+                self.assertEqual(after, before)
+                recovered = self.client.post(path, json=command)
+                self.assertEqual(recovered.status_code, 200, recovered.text[:300])
+                result = recovered.json()
+                self.assertIs(result["worldPositionRecovered"], True)
+                self.assertEqual(result["state"]["channel"]["id"], state["channel"]["id"])
+                me = result["state"]["me"]
+                self.assertEqual(me["position"], start)
+                self.assertEqual((me["cp"], me["sp"]), (4, 4))
+                self.assertEqual(self.client.post(path, json=command).json(), result)
+        return me
 
     def check_world_city_travel(self, fields, pid, town, me):
         """인접 지역 출구에서 출발해 도시 안에서는 실제 이동 요청만 사용한다."""
