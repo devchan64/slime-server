@@ -74747,12 +74747,12 @@
           "signHigh": {
             "mapId": "broken-quarry",
             "column": 12,
-            "row": 16
+            "row": 15
           },
           "signLow": {
             "mapId": "broken-quarry",
-            "column": 12,
-            "row": 18
+            "column": 14,
+            "row": 20
           },
           "meetup": {
             "mapId": "broken-quarry",
