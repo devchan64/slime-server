@@ -3,6 +3,8 @@ from datetime import datetime, timedelta, timezone
 
 from app.domain import story_regions
 
+BATTLE_HOLD = "worldBattleHold"
+END = "worldSeasonEndsAt"
 START = "worldSeasonStartsAt"
 VERSION = "worldSeasonPolicyVersion"
 PUBLIC = "worldSeason"

@@ -52,3 +52,15 @@ class WorldSeasonTests(TestCase):
             draw.assert_not_called()
         self.assertEqual(db.execute.call_count, 2)
         self.assertNotIn("randomEventOccurrences", self.data)
+
+    def test_unresolved_battle_review_keeps_original_cutoff(self):
+        from app.application.season_battles import hold
+
+        for elapsed, next_day in ((599, 1), (600, 1), (86399, 1), (86400, 2), (259201, 4)):
+            with self.subTest(elapsed=elapsed):
+                hold(self.data, "sample", self.end, self.end + elapsed, "BATTLE_RECORD_MISMATCH")
+                record = self.data["worldBattleHold"]
+                self.assertEqual(record["since"], self.end)
+                self.assertEqual(record["operatorReviewAt"], self.end + 600)
+                self.assertEqual(record["nextReviewAt"], self.end + next_day * 86400)
+                self.assertNotIn("result", record)

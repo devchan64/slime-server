@@ -14,6 +14,7 @@ from app.application.worker_jobs import tick_active_fields as tick_active_fields
 from app.db import connect
 from app.postgres_game import channel_id, load_world
 from app.postgres_game_auto import tick_auto
+from app.application import season_battles
 from app.runtime_fields import runtime_fields
 from app.worker_release_status import record_worker_release_status
 
@@ -36,6 +37,7 @@ def run():
                 next_report = monotonic() + 2
                 tick_active_fields(session, fields)
             if fields:
+                season_battles.tick(session, fields)
                 tick_auto(session, fields)
             if not tick(session, channel):
                 stop.wait(0.5)

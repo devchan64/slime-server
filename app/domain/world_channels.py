@@ -1,6 +1,6 @@
 """채널 디렉터리의 맵 ID와 별개로 월드·시즌마다 독립된 실행 채널을 둔다."""
 from copy import deepcopy
-from app.domain import game_states, story_regions
+from app.domain import game_states, story_regions, world_season
 
 PREFIX = "ow:"
 WORLD = "worldId"
@@ -41,10 +41,13 @@ def initial_channels(worlds, series):
     if series["serviceStatus"] != game_states.SERIES_OPEN:
         return worlds
     identifiers = scope(series)
+    timing = {}
+    if world_season.START in series:
+        timing[world_season.END] = world_season.schedule(series)["endsAt"]
     result = dict(worlds)
     for map_id, template in worlds.items():
         channel = channel_prefix(identifiers) + map_id
         if channel in result or len(channel) > 100 or map_id.startswith(PREFIX):
             raise ValueError("월드 채널 식별자가 충돌하거나 너무 깁니다.")
-        result[channel] = deepcopy(template) | identifiers
+        result[channel] = deepcopy(template) | identifiers | timing
     return result

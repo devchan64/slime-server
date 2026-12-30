@@ -200,6 +200,8 @@ def snapshot(db, session, player):
     me = public_player_fields(data)
     if story_regions.is_world_player(data):
         me[world_season.PUBLIC] = world_season.schedule(data)
+        if world_season.BATTLE_HOLD in data:
+            me[world_season.PUBLIC]["battleHold"] = data[world_season.BATTLE_HOLD]
         me[world_navigation.DESTINATION] = world_navigation.current(data)
     from app.application.costumes import STORY_MODE, world_qualification
     if data.get("achievementSeasonId"):

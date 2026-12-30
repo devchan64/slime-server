@@ -2,7 +2,7 @@
 from app.repositories.players import save_progress
 from app.domain.player import advance_version
 from app import rule_codes
-from app.domain import game_states
+from app.domain import game_states, world_season
 from uuid import uuid4
 
 from psycopg.types.json import Jsonb
@@ -158,15 +158,16 @@ def expire(db):
     now = database_time(db)
     rows = db.execute("""SELECT id,data FROM game.channels c WHERE
         EXISTS (SELECT FROM jsonb_each(c.data->'reservations') r WHERE r.value ? 'instance'
-            AND (r.value->>'deadline')::float8<=%s)
+            AND least((r.value->>'deadline')::float8,(c.data->>'worldSeasonEndsAt')::float8)<=%s)
         OR EXISTS (SELECT FROM game.battles b WHERE b.channel=c.id AND b.data->>'format'=%s
-            AND b.data->>'status'='PREPARING' AND (b.data->>'preparationDeadline')::float8<=%s)
+            AND b.data->>'status'='PREPARING' AND least((b.data->>'preparationDeadline')::float8,(c.data->>'worldSeasonEndsAt')::float8)<=%s)
         LIMIT 32 FOR UPDATE SKIP LOCKED""",(now,FORMAT,now)).fetchall()
     for row in rows:
         channel,world = row["id"],row["data"]
         changed = False
+        closing = world_season.END in world and now >= world[world_season.END]
         for res in list(world.get("reservations",{}).values()):
-            if "instance" not in res or now<res["deadline"]:
+            if "instance" not in res or (not closing and now < res["deadline"]):
                 continue
             players = lock_members(db,channel,res["members"],res["partyId"],cleanup=True)
             if not players:
@@ -175,8 +176,8 @@ def expire(db):
             cancel(world,res,players)
             save_others(db,players)
         for rec in db.execute("""SELECT data FROM game.battles WHERE channel=%s AND data->>'format'=%s
-                AND data->>'status'='PREPARING' AND (data->>'preparationDeadline')::float8<=%s
-                FOR UPDATE SKIP LOCKED""",(channel,FORMAT,now)).fetchall():
+                AND data->>'status'='PREPARING' AND (%s OR (data->>'preparationDeadline')::float8<=%s)
+                FOR UPDATE SKIP LOCKED""",(channel,FORMAT,closing,now)).fetchall():
             battle=rec["data"]
             players=lock_members(db,channel,battle["participants"],battle["partyId"],cleanup=True)
             if not players:
@@ -227,7 +228,7 @@ def settle_party(db, players, field, world, battle, outcome, now):
     save_world(db,battle["channel"],world)
 
 
-def command(db, player, field, world, battle, action, now):
+def command(db, player, field, world, battle, action, now, *, locked_players=None):
     from app.application.battle_turn import charge_leader_turn, perform
     from app.postgres_game_tactics import exact_hp
     from app.domain.health_precision import write_health_hundredths
@@ -236,7 +237,7 @@ def command(db, player, field, world, battle, action, now):
     require(action.turnId==battle["turnId"],rule_codes.STALE_TURN,"현재 턴을 확인하세요.")
     require(action.type!=game_states.ACTION_AUTO_PLAY and action.enabled is None,
             rule_codes.INVALID_ACTION,"파티 전투에서는 한 턴 자동 행동을 사용하세요.")
-    players = lock_members(db,player["channel"],ids,battle["partyId"],player)
+    players = locked_players or lock_members(db,player["channel"],ids,battle["partyId"],player)
     require(all(r["data"].get("battleId")==battle["id"] and r["data"]["mode"]==game_states.PLAYER_IN_BATTLE
                 for r in players.values()),rule_codes.INVALID_PARTICIPANT,"파티 전투 상태를 확인하세요.")
     if battle["status"]==game_states.BATTLE_PREPARING:

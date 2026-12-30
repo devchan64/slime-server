@@ -1,6 +1,6 @@
 """실시간 연결이 유지된 전투만 한 번에 한 행동씩 진행한다."""
 from app import world_fields
-from app.domain import game_states
+from app.domain import game_states, world_season, story_regions
 import logging
 
 from app.rule_errors import RuleError
@@ -38,6 +38,13 @@ def advance(db, fields, row, *, cancel=False):
         return False
     auto = battle.get("autoPlay")
     now = database_time(db)
+    if story_regions.is_world_player(player["data"]):
+        try:
+            if not world_season.active(player["data"], now):
+                return False
+        except ValueError:
+            logging.exception("시즌 일정 확인 필요 battle=%s", row["id"])
+            return False
     if (not isinstance(auto, dict) or not isinstance(auto.get("nextAt"), (int, float))
             or not isinstance(auto.get("connection"), str) or type(auto.get("generation")) is not int
             or auto["nextAt"] > now or battle["version"] != row["version"]

@@ -1567,6 +1567,63 @@ class GameTests(TestCase):
             with self.assertRaises(psycopg.errors.InsufficientPrivilege):
                 db.execute("DELETE FROM game.story_reward_payments WHERE false")
 
+    def test_season_battle_rolls_back_and_resumes_without_connection(self):
+        from app.application import season_battles
+        from app.postgres_game_world import initialize
+        from psycopg.types.json import Jsonb
+
+        _, bid = self.open_borrowed_combat(mage=True, auto=True)
+        fields = self.client.app.state.fields
+        scope = dict(worldId="sample", worldSeasonId="first", worldSeasonStartsAt=313200,
+                     worldSeasonPolicyVersion=1, openWorldOnly=True, playMode="WORLD_STORY")
+        with connect() as db:
+            original = db.execute("SELECT channel FROM game.players WHERE id=%s", (self.player,)).fetchone()["channel"]
+            world = db.execute("SELECT data FROM game.channels WHERE id=%s", (original,)).fetchone()["data"]
+            channel = "ow:sample:first:" + original
+            initialize(db, {channel: world})
+            db.execute("UPDATE game.players SET channel=%s,data=data||%s WHERE id=%s",
+                       (channel, Jsonb(scope), self.player))
+            db.execute("UPDATE game.battles SET channel=%s,data=data||%s WHERE id=%s",
+                       (channel, Jsonb(dict(channel=channel)), bid))
+        def read_battle():
+            with connect() as db:
+                return db.execute("SELECT data FROM game.battles WHERE id=%s", (bid,)).fetchone()["data"]
+
+        before = read_battle()
+        self.assertNotIn("autoPlay", before)
+        with worker_connection() as db:
+            row = next(r for r in season_battles.pending(db, 20000000) if r["id"] == bid)
+            with patch.object(season_battles, "save_progress", side_effect=RuntimeError("rollback")), \
+                    self.assertRaises(RuntimeError), db.transaction():
+                season_battles.advance(db, fields, row)
+            self.assertEqual(read_battle(), before)
+            # 필드가 누락된 한 전투만 보류하고 새 연결에서 원래 턴을 다시 처리한다.
+            with self.assertLogs(level="ERROR"), db.transaction():
+                self.assertFalse(season_battles.advance(db, {}, row))
+            self.assertEqual(read_battle(), before)
+            with connect() as admin:
+                data = admin.execute("SELECT data FROM game.players WHERE id=%s", (self.player,)).fetchone()["data"]
+                hold = data["worldBattleHold"]
+                self.assertEqual(hold["battleId"], bid)
+                self.assertEqual(hold["operatorReviewAt"], hold["since"] + 600)
+                self.assertGreater(hold["nextReviewAt"], hold["checkedAt"])
+            with db.transaction():
+                self.assertFalse(season_battles.advance(db, fields, row))
+        with worker_connection() as db, patch.object(season_battles, "database_time", return_value=hold["retryAt"]):
+            with patch("app.postgres_game_tactics.roll_attack_damage", return_value=10):
+                with db.transaction():
+                    self.assertTrue(season_battles.advance(db, fields, row))
+                with db.transaction():
+                    self.assertFalse(season_battles.advance(db, fields, row))
+        saved = read_battle()
+        self.assertEqual(saved["result"], "WIN")
+        self.assertEqual(len(saved["worldClosingActions"]), 1)
+        with connect() as db:
+            self.assertEqual(db.execute("SELECT count(*) AS n FROM game.rewards WHERE battle=%s",
+                                        (bid,)).fetchone()["n"], 1)
+            data = db.execute("SELECT data FROM game.players WHERE id=%s", (self.player,)).fetchone()["data"]
+            self.assertNotIn("worldBattleHold", data)
+
     def test_worker_auto(self):
         from app.postgres_game_auto import tick_auto
         grant,bid=self.enable_auto()
@@ -2404,6 +2461,56 @@ class GameTests(TestCase):
         self.assertEqual(peer.post("/v1/game/encounters/ready",json=ready).status_code,409)
         delivery(consume(self.client.post("/v1/realtime/tickets").json()["ticket"]),None,None)
         self.assertEqual(peer.post("/v1/game/encounters/ready",json=ready).status_code,200)
+
+    def test_season_party_finishes_with_next_actor_and_single_reward(self):
+        from app.application import season_battles
+        from app.postgres_game_world import initialize
+        from psycopg.types.json import Jsonb
+
+        peer, original = self.coop_pair()
+        rid = self.coop_request(self.client, "encounters/reserve", monsterId="m")["reservationId"]
+        bid = self.coop_request(peer, "encounters/ready", reservationId=rid)["battleId"]
+        for client in (self.client, peer):
+            self.coop_request(client, "battle/commands", action=dict(type="READY", battleId=bid, turnId=1))
+        self.coop_request(self.client, "battle/commands", action=dict(type="END_TURN", battleId=bid, turnId=1))
+        channel = "ow:sample:first:" + original
+        scope = dict(worldId="sample", worldSeasonId="first", worldSeasonStartsAt=313200,
+                     worldSeasonPolicyVersion=1, openWorldOnly=True, playMode="WORLD_STORY")
+        with connect() as db:
+            world = db.execute("SELECT data FROM game.channels WHERE id=%s", (original,)).fetchone()["data"]
+            initialize(db, {channel: world})
+            db.execute("UPDATE game.players SET channel=%s,data=data||%s WHERE channel=%s",
+                       (channel, Jsonb(scope), original))
+            db.execute("UPDATE game.battles SET channel=%s,data=data||%s WHERE id=%s",
+                       (channel, Jsonb(dict(channel=channel)), bid))
+        with worker_connection() as db, patch("app.postgres_game_combat.roll_attack_damage", return_value=5):
+            self.assertEqual(season_battles.tick(db, self.client.app.state.fields), 1)
+            self.assertEqual(season_battles.tick(db, self.client.app.state.fields), 0)
+        with connect() as db:
+            rows = db.execute("SELECT coins FROM game.rewards WHERE battle=%s ORDER BY coins", (bid,)).fetchall()
+            self.assertEqual([row["coins"] for row in rows], [1, 2])
+
+    def test_season_cancels_pending_encounters_before_normal_deadline(self):
+        from app.postgres_game_coop import expire
+        peer, channel = self.coop_pair()
+        for prepare in (False, True):
+            rid = self.coop_request(self.client, "encounters/reserve", monsterId="m")["reservationId"]
+            if prepare:
+                bid = self.coop_request(peer, "encounters/ready", reservationId=rid)["battleId"]
+            with connect() as db:
+                db.execute("UPDATE game.channels SET data=jsonb_set(data,'{worldSeasonEndsAt}','1') WHERE id=%s",
+                           (channel,))
+            with worker_connection() as db, db.transaction():
+                expire(db)
+                expire(db)
+            with connect() as db:
+                world = db.execute("SELECT data FROM game.channels WHERE id=%s", (channel,)).fetchone()["data"]
+                self.assertFalse(world["reservations"])
+                self.assertEqual(world["monsters"][0]["state"], "AVAILABLE")
+                if prepare:
+                    battle = db.execute("SELECT data FROM game.battles WHERE id=%s", (bid,)).fetchone()["data"]
+                    self.assertEqual(battle["result"], "PREPARATION_FAILED")
+                    self.assertIsNone(db.execute("SELECT 1 FROM game.rewards WHERE battle=%s", (bid,)).fetchone())
 
     def test_coop_cancel_and_expiry(self):
         from app.postgres_game_coop import expire
