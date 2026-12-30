@@ -14,7 +14,7 @@ files:
 - path: assets/maps/city_layouts/potpass.yaml
   sha256: 8a217da9b9383b51771d9b7f484048db9c1d06fd4b12467d6074bc03b2506611
 - path: assets/maps/city_layouts/reedhaven.yaml
-  sha256: 383cdc7895c003c3b563b5cdbdbfc5ecd7d6591f170c6eb501fe31c00eabb02e
+  sha256: 67a0053da7c76261656f5c8ac7b8f6434ab1cb797a5eb3044eae69afd6dc8387
 - path: assets/maps/city_layouts/saltford.yaml
   sha256: 4058150af459caddd4423c4252d721063c993f3828fa3c51012424e37fc8c428
 - path: assets/maps/city_layouts/starwell.yaml
