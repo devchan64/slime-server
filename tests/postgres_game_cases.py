@@ -286,6 +286,11 @@ class GameTests(TestCase):
         self.assertEqual(self.client.get("/v1/auth/me").json()["user_id"], owner)
 
     def enable_world_staff(self):
+        from app.application import world_equipment
+
+        # 등록 검수본에서는 실제 지급 정의를 사용한다. 미등록 공개 샘플만 시험 정의로 보완한다.
+        if world_equipment.definition() is not None:
+            return
         staff = dict(name="연습용 스태프", englishName="Training staff", description="훈련용",
                      slot="main_hand", category="staff", version=1, weightG=500, maxDurability=20,
                      referencePriceP=0, statBonus=dict(attackFlat=0, defenseFlat=0))
@@ -1489,9 +1494,20 @@ class GameTests(TestCase):
             self.assertEqual(response.status_code, 200, response.text[:300])
             state = response.json()["state"]
             self.assertEqual(state["channel"]["id"], expected_channel)
-            self.assertEqual(state["me"]["worldDestination"], dict(mapId=None, revision=choice["expectedRevision"]+2))
+            arrival_revision = choice["expectedRevision"] + (2 if destination == ridge else 4)
+            self.assertEqual(state["me"]["worldDestination"], dict(mapId=None, revision=arrival_revision))
             if destination == ridge:
+                # 반대편으로 돌아갈 목적지를 지정한 뒤 직전 도착 영수증을 재요청한다.
+                next_choice = dict(requestId=str(uuid4()), expectedVersion=state["me"]["version"],
+                                   mapId=clearing, expectedRevision=arrival_revision)
+                updated = self.client.post("/v1/maps/destination", json=next_choice)
+                self.assertEqual(updated.status_code, 200, updated.text[:300])
+                committed = updated.json()["state"]["me"]
+                self.assertEqual(committed["worldDestination"], dict(mapId=clearing, revision=arrival_revision+1))
                 self.assertEqual(self.client.post("/v1/maps/transitions", json=command).json(), response.json())
+                latest = self.client.get("/v1/game/state").json()["me"]
+                for key in ("version", "worldDestination", "position", "fp"):
+                    self.assertEqual(latest[key], committed[key])
                 changed = dict(command, destinationChannelId="ow:sample:first:" + destination)
                 self.assertEqual(self.client.post("/v1/maps/transitions", json=changed).status_code, 409)
             self.assertEqual(state["me"]["position"], dict(column=x, row=y))
