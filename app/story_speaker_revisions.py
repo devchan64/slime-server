@@ -525,10 +525,6 @@ SPEAKER_REVISIONS = {
         "ce6615ba215f04e7ddc98363c3e97f404c5aca1de6ab31950d0d28708803fde7",
         "67e27082e4d236068e24de3c49e415cc03ff14f9087fac20a6730388b98efc63",
     ),
-    "CS-GARAM-SC0261": (
-        "80fcd2bf7d8eecc50e6cdf422375e6662ab10a39ddab95f1daa236c61d310c88",
-        "eac097811da00829353e5f04bf9fedf8d9122de100eff7eab1ae1dfaf905d2c9",
-    ),
     "CS-GARAM-SC0273": (
         "c3d24702e9e626d7dcd9db47eca8f46508b6281eb35bc3772c06fd8a239884bd",
         "87a7dda4024af10253434816e5749dae5f5ac87c7f8b1a7e56d4bdb5e3a15e26",

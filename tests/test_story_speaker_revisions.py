@@ -140,3 +140,21 @@ class SpeakerRevisionTests(TestCase):
                 checkpoint = data["garamPlayback"]["checkpoint"]
                 self.assertEqual(checkpoint["graph_hash"], graph.digest)
                 self.assertEqual(checkpoint["sequence"], number)
+
+    def test_observation_route_preserves_old_positions_but_rejects_new_visits_in_old_saves(self):
+        from app.story_continuation import OBSERVATION_PREVIOUS
+
+        doc, graphs = release()
+        scene = "CS-GARAM-SC0261"
+        graph = graphs[scene]
+        for digest in OBSERVATION_PREVIOUS:
+            for step in ("s02", "order", "s10", "s14", "toHigh", "toLow", "end"):
+                state = StoryPlaybackState(scene, digest, step, sequence=9, completed=step == "end")
+                saved = dict(sceneId=scene, checkpoint=state.save_story_checkpoint())
+                resumed = restore_progress(saved, graph, (doc, graphs))
+                self.assertEqual(resumed.save_story_checkpoint(), dict(saved["checkpoint"], graph_hash=graph.digest))
+                self.assertEqual(saved["checkpoint"]["graph_hash"], digest)
+            for step in ("visitLow", "visitHigh"):
+                checkpoint = StoryPlaybackState(scene, digest, step).save_story_checkpoint()
+                with self.assertRaises(ValueError):
+                    restore_progress(dict(sceneId=scene, checkpoint=checkpoint), graph, (doc, graphs))

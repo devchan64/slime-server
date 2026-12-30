@@ -8,6 +8,16 @@ GRAPH_HASH = "graph_hash"
 SCENE_ID = "sceneId"
 EXECUTION_ID = "execution_id"
 
+# 관측 순서 선택 직후 두 방문 단계가 추가됐다. 기존 대사까지 진행한 저장은 되감지 않는다.
+OBSERVATION_SCENE = "CS-GARAM-SC0261"
+OBSERVATION_PREVIOUS = (
+    "80fcd2bf7d8eecc50e6cdf422375e6662ab10a39ddab95f1daa236c61d310c88",
+    "eac097811da00829353e5f04bf9fedf8d9122de100eff7eab1ae1dfaf905d2c9",
+)
+OBSERVATION_GRAPH = "27b9e893c04f7dd13a9cd6cf6c797e98cdc73532cb59dd78e4c0ad351d68cfd5"
+NEW_VISITS = ("visitLow", "visitHigh")
+STEP_ID = "step_id"
+
 EPISODE_END = "CS-GARAM-SC0033"
 NEXT_SCENE = "CS-GARAM-SC0034"
 # 공개 7슬롯 대본의 컴파일 해시. 삽화 교체는 이 값에 영향을 주지 않는다.
@@ -37,6 +47,10 @@ def restore_progress(saved, graph, snapshot):
     checkpoint = saved["checkpoint"]
     # 해당 장면의 화자 변경 이력에 등록된 구판 저장만 허용한다. 원래 위치 검사는 유지하고 조회 시 저장본은 수정하지 않는다.
     scene = saved[SCENE_ID]
+    if (scene == OBSERVATION_SCENE and graph.digest == OBSERVATION_GRAPH
+            and checkpoint[EXECUTION_ID] == scene and checkpoint[GRAPH_HASH] in OBSERVATION_PREVIOUS
+            and checkpoint[STEP_ID] not in NEW_VISITS):
+        return StoryPlaybackState.restore_story_checkpoint(graph, dict(checkpoint, graph_hash=graph.digest))
     revisions = SPEAKER_REVISIONS.get(scene)
     if (revisions and graph.digest == revisions[-1] and checkpoint[GRAPH_HASH] in revisions[:-1]
             and checkpoint[EXECUTION_ID] == scene):
