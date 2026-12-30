@@ -428,7 +428,7 @@ files:
 - path: assets/maps/terrain/battlefields/granary-flats-field-7.yaml
   sha256: 2469507818af144cfcf3101ccd968164823b8ef3edc9e6b4bc79de4b466aaa3f
 - path: assets/maps/terrain/battlefields/granary-flats-field-8.yaml
-  sha256: 38fb66a1fe74c385a300a9980a8df7d393f7c525a667f941c38e27b5189a16ba
+  sha256: 2ebc021bceb810b113d65344456f8d0c95ed36166b30a4c41e2fcbd7bbe74a46
 - path: assets/maps/terrain/battlefields/grove-field-1.yaml
   sha256: 6968ab80b5b507237d45be9b490df59c86946ca835eb4b2b93c82144089e18d4
 - path: assets/maps/terrain/battlefields/grove-field-2.yaml
@@ -554,15 +554,15 @@ files:
 - path: assets/maps/terrain/battlefields/root-trail-field-3.yaml
   sha256: eab27c019ffdacbafbdb47defdb2d1d4c12da02e62ff23aea5d5c65cc2c16219
 - path: assets/maps/terrain/battlefields/root-trail-field-4.yaml
-  sha256: 75ce614c87c0e88f1846fbdfbee9afa2b5f2a51ed6fcc1722bad8fdded845d14
+  sha256: b9d792097c56bf4845f0a21e5623fb77b2b083c27fdd47f6f93129d957376ce3
 - path: assets/maps/terrain/battlefields/root-trail-field-5.yaml
-  sha256: 9ea971b87b9ae8b6ba37cb48427bf435158c9f8a589023772fcf23da5ee09f92
+  sha256: 2fa9d736bd4ec947fc39484e91d323ac97a66c6447c7cabb477589cdbe59ac70
 - path: assets/maps/terrain/battlefields/root-trail-field-6.yaml
   sha256: 6d71cd6dc14f5bdbdbce10d14c181651b7afeb608f829e46838be36521533dc6
 - path: assets/maps/terrain/battlefields/salt-flat-field-1.yaml
   sha256: 4c6fbc933aae3e004056b4a03ed3f30d818faf9e984a2ed12f714607421bac99
 - path: assets/maps/terrain/battlefields/salt-flat-field-2.yaml
-  sha256: 2e22fd07802873796f8a056549b6268d0c9e4c4a08ddbafb2da302dfd94b6dbe
+  sha256: 9f4927af2107ecbfc8d595f435ea6b4fdea745992e91496b2c11b5812a5bea51
 - path: assets/maps/terrain/battlefields/salt-flat-field-3.yaml
   sha256: b8217046db66eac889f3c70db5c2c23363f26a7cecba3d1092d655d63a415f88
 - path: assets/maps/terrain/battlefields/salt-flat-field-5.yaml
@@ -590,11 +590,11 @@ files:
 - path: assets/maps/terrain/battlefields/windrow-road-field-1.yaml
   sha256: 247c741eb33ec25b076c0e2bc0cf47cba91217a38ae7fb505665d5b0ed31af51
 - path: assets/maps/terrain/battlefields/windrow-road-field-2.yaml
-  sha256: a9d8776dd2c208b182b1e07ddd016ed7f195bbc0529ce2c96b58b0fb0a6b7784
+  sha256: 6a2b729d0e922150b7ec14d1f68bc749f64bfc7bf90a85bf685865a36fe316ce
 - path: assets/maps/terrain/battlefields/windrow-road-field-3.yaml
-  sha256: d94274026f898e8277fc534cb0de89b3f1a86d10b49b6172334e81141f5b9287
+  sha256: 65cdaa0de939509e0036ec7b2abfdb3eb00ddaaba312ca5d6415d21e618d4fb2
 - path: assets/maps/terrain/battlefields/windrow-road-field-4.yaml
-  sha256: 7031abae8f4277028bce3144142ea32fc110c9af2aaa0df784e7025d8731b9be
+  sha256: b4acc61a7652ab9056ad341eb9b56be28c6424a168911ac310f419a3600b356a
 - path: assets/maps/terrain/index.yaml
   sha256: d56bae1fac3a8aa110c617e64dcfd86cd67818abca31f25c492068457ed5e997
 - path: assets/maps/terrain/maps/ash-edge.yaml
