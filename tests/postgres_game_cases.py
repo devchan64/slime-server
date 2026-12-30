@@ -607,6 +607,11 @@ class GameTests(TestCase):
         from psycopg.types.json import Jsonb
         from app.application import costumes
         fields, worlds, series, monday, roster, selection = self.open_world_fixture("sample")
+        from app.domain import world_season
+        schedule = self.client.get(roster).json()["worldSeason"]
+        self.assertEqual(schedule, dict(world_season.schedule(series), startYear=monday.year, annualNumber=1))
+        with patch.dict(series, serviceStatus="PREPARING"):
+            self.assertIsNone(self.client.get(roster).json()["worldSeason"])
         with patch("app.application.world_equipment.catalog", return_value={}):
             blocked = self.client.get(roster).json()
             self.assertEqual(blocked["worldCreation"], dict(seasonActive=True, equipmentReady=False))

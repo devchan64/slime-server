@@ -86,6 +86,24 @@ def world_creation_status(db, current):
     return dict(seasonActive=active, equipmentReady=active and world_equipment.definition() is not None)
 
 
+def roster_world_season(db):
+    """캐릭터 생성 전에도 공개된 시즌 일정을 보여 준다. 준비 중인 일정은 노출하지 않는다."""
+    from app.application.costumes import policy
+    from app.domain import world_season
+    from app.repositories import world_seasons
+
+    series = policy()[0]
+    if series["serviceStatus"] != game_states.SERIES_OPEN:
+        return None
+    try:
+        schedule = world_season.schedule(series)
+        identity = {**series, **world_channels.scope(series)}
+    except ValueError:
+        return None
+    schedule.update(world_seasons.public_number(db, identity))
+    return schedule
+
+
 @router.get("/v2/players/me/story-characters")
 def roster(token=Depends(access_token)):
     with connect() as db:
@@ -94,6 +112,7 @@ def roster(token=Depends(access_token)):
             playerId=current["id"],
             generation=session["generation"],
             worldCreation=world_creation_status(db, current),
+            worldSeason=roster_world_season(db),
             unplayedWorldCharacters=[
                 dict(seasonId=season, created=False, name=None,
                      worldSeries=world_qualification(dict(data=dict(achievementSeasonId=season))))
