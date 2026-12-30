@@ -1,4 +1,5 @@
 """기간 의뢰의 수령·납품 전이. 호출자가 인증·잠금·시설 접근·저장을 담당한다."""
+from app.domain import world_season
 from . import event_actions
 from app.domain.player import advance_version
 from app.domain.rewards import COINS, apply_currency_reward
@@ -29,6 +30,9 @@ def process_timed_event_action(current_player_data, current_player_identifier, c
         raise ValueError('지정된 수령·전달 NPC가 아닙니다.')
     if current_progress_record and (current_action_name == ACCEPT_EVENT or current_progress_record.completedAt is not None):
         return current_progress_record.model_dump()
+    random_offer = current_action_name == ACCEPT_EVENT and current_event_definition.type == event_actions.RANDOM_EVENT
+    if not world_season.allows(current_player_data, current_validated_timestamp, random_offer=random_offer):
+        raise ValueError("월드 시즌의 의뢰 접수 기한이 지났습니다.")
     if current_action_name == COMPLETE_EVENT and current_progress_record is None:
         raise ValueError('먼저 의뢰를 수령하세요.')
     if current_action_name == ACCEPT_EVENT:

@@ -6,6 +6,7 @@ from app import rule_codes
 from app.application.party import operation, public_receipt, save_player
 from app.application.player_view import snapshot
 from app.application.sessions import lock_roster
+from app.application.world_access import require_season_action
 from app.channel_jobs import database_time
 from app.rule_errors import require
 from app.domain import game_states
@@ -42,8 +43,9 @@ def remove(db, body, token, loan, request):
             rule_codes.PARTY_CANDIDATE_UNAVAILABLE,
             "편성된 대여 파티원이 아닙니다.",
         )
-        ids.remove(loan)
         now = database_time(db)
+        require_season_action(player, now)
+        ids.remove(loan)
         data["lastUserActivityAt"] = now
         save_player(db, player)
         receipt = dict(

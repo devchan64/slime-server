@@ -14,7 +14,7 @@ from app import rule_codes, world_commands, field_story, saenyeok_story, trace_s
 from app.story_engine.runtime import Context, Venue
 from app.application import account_field_points
 from app.application.player_view import snapshot
-from app.application.world_access import replay_state
+from app.application.world_access import require_season_action, replay_state
 from app.application.receipts import RESULT, previous_command
 from app.application.sessions import lock_roster
 from app.channel_jobs import database_time
@@ -180,9 +180,11 @@ def execute(token, maps, body, kind, guard=None):
             target = body.mapId
             require(target is None or (target in maps and target != field["name"] and unlocked_destination(data, target)),
                     rule_codes.INVALID_CONNECTION, "이동 가능한 다른 지역을 선택하세요.")
+            now = database_time(db)
+            require_season_action(player, now)
             destination = world_navigation.replace(data, target, body.expectedRevision)
             return save_story_or_travel(db, session, player, kind, dict(worldDestination=destination),
-                                        rid, digest, database_time(db))
+                                        rid, digest, now)
         channels = {player["channel"]: field["name"]}
         if kind == world_commands.TRANSITION:
             require(not data.get("partyId"), rule_codes.PARTY_LEAVE_REQUIRED, "파티를 먼저 탈퇴하세요.")
@@ -221,6 +223,7 @@ def execute(token, maps, body, kind, guard=None):
             "출발 또는 도착 채널을 확인하세요.",
         )
         now = database_time(db)
+        require_season_action(player, now)
         from app.postgres_game_recovery import settle, sync_town
 
         settle(player, maps, now)

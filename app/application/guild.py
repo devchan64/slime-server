@@ -6,7 +6,7 @@ from psycopg.errors import LockNotAvailable
 from psycopg.types.json import Jsonb
 
 from app import rule_codes
-from app.application.world_access import require_current_channel
+from app.application.world_access import require_current_channel, require_season_action
 from app.longsword_identifiers import BATTLE_ACTION_LOADOUT
 from app.account_ownership import account_owner
 from app.application.party import operation, public_receipt, save_player
@@ -221,6 +221,7 @@ def registrations(db, token):
 def register(db, facility, body, fields, token):
     _, p, _ = lock_roster(db, token)
     now = database_time(db)
+    require_season_action(p, now)
     city = city_for(db, fields, p, facility, now, register=True, withdraw=not body.registered)
     if body.registered:
         changed = db.execute(
@@ -355,6 +356,8 @@ def add(db, facility, body, fields, token, payload):
     now = database_time(db)
     city = city_for(db, fields, p, facility, now)
     src = lock_candidate(db, p, body.playerId)
+    now = database_time(db)
+    require_season_action(p, now)
     if src is not None:
         require(
             db.execute(

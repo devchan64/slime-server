@@ -8,7 +8,7 @@ from app import arrival_payment, story_codes, trace_story
 from app import rule_codes
 from app.application.world_access import require_current_channel
 from app import field_story
-from app.domain import story_regions, world_channels
+from app.domain import story_regions, world_channels, world_season
 from app.application import world_navigation
 from app.field_monster_view import project_field_monster
 from app.postgres_game_battle_view import restore_result
@@ -199,6 +199,7 @@ def snapshot(db, session, player):
     world = row["data"]
     me = public_player_fields(data)
     if story_regions.is_world_player(data):
+        me[world_season.PUBLIC] = world_season.schedule(data)
         me[world_navigation.DESTINATION] = world_navigation.current(data)
     from app.application.costumes import STORY_MODE, world_qualification
     if data.get("achievementSeasonId"):

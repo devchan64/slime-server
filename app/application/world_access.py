@@ -45,3 +45,20 @@ def replay_state(player, result):
         require(isinstance(channel, str) and world_channels.accepts(data, channel),
                 rule_codes.STALE_STATE, "다른 월드 또는 시즌의 요청입니다. 현재 상태를 확인하세요.", 409)
     return result
+
+
+def require_season_action(player, now):
+    """명단과 필요한 대상 행의 잠금 및 기존 영수증 조회 뒤, 새 행동의 승인 시각을 검사한다."""
+    if not player["data"].get(story_regions.OPEN_WORLD):
+        return
+    from app.costume_policy import policy
+    from app.domain import world_season
+
+    require_current_world(player)
+    data = player["data"]
+    try:
+        valid = (world_season.schedule(data) == world_season.schedule(policy()[0])
+                 and world_season.active(data, now))
+    except ValueError:
+        valid = False
+    require(valid, rule_codes.WORLD_SEASON_CLOSED, "현재 시즌의 신규 행동 접수가 종료되었습니다.", 409)

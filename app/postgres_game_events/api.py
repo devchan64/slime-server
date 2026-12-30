@@ -1,5 +1,7 @@
 """방문한 NPC, 플레이어 소유권과 저장 버전을 한 트랜잭션에서 검사한다."""
+from app.application.world_access import require_season_action
 from app.domain import game_states
+from app.domain import world_season
 from . import event_actions
 from app import rule_codes
 from contextlib import contextmanager
@@ -124,12 +126,14 @@ def timed_list(npc: str, request: Request, token: Token, offset: int = Query(0, 
         summary = None
         if npc:
             spec = npc_visit(db, fields, player, npc)
-            persist_current_timed_offers(db, player, npc, now)
+            if world_season.allows(player["data"], now):
+                persist_current_timed_offers(db, player, npc, now)
             now = database_time(db)
             summary = dict(id=npc, name=spec.name, cityId=spec.cityId, facilityId=spec.facilityId)
         data, pid = player["data"], player["id"]
         offers, progress = read_timed_event_records(data, pid)
-        rows = [o for key, o in offers.items() if (key in progress or npc and o.startsAt <= now < o.endsAt)
+        rows = [o for key, o in offers.items() if (key in progress or npc and o.startsAt <= now < o.endsAt
+                and world_season.allows(data, now, random_offer=o.definitionSnapshot.type == event_actions.RANDOM_EVENT))
                 and (npc is None or npc in (o.definitionSnapshot.giverNpcId, o.definitionSnapshot.receiverNpcId))]
         rows.sort(key=lambda o: (o.startsAt, o.offerId), reverse=True)
         end = offset + 50
@@ -158,6 +162,7 @@ def update(key, action, body, token, fields, timed=False, language="ko"):
                 process_main_event(data, pid, key, body.npcId, citizens, now, complete_event_requested=action == COMPLETE_EVENT)
             entry = next(r for r in project_event_journal(data, pid) if r["eventId"] == key)
         if data["version"] != before:
+            require_season_action(player, now)
             require(body.expectedVersion == before, rule_codes.STATE_CHANGED, "플레이어 버전을 확인하세요.")
             data.update(version=before, lastUserActivityAt=now)
             publish(db, session, player, now)
@@ -203,6 +208,7 @@ def cancel(rid: UUID, body: Version, token: Token):
         if row["status"] != event_actions.MISSION_CANCELLED:
             require(row["status"] == event_actions.MISSION_ACTIVE and now >= row["acceptedAt"], rule_codes.QUEST_ACTION_REJECTED, "진행 중인 임무를 확인하세요.")
             require(body.expectedVersion == data["version"], rule_codes.STATE_CHANGED, "플레이어 버전을 확인하세요.")
+            require_season_action(player, now)
             row.update(status=event_actions.MISSION_CANCELLED, cancelledAt=now)
             data["lastUserActivityAt"] = now
             publish(db, session, player, now)

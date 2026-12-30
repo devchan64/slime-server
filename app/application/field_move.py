@@ -7,7 +7,7 @@ from app import channel_jobs, rule_codes
 from app.application import account_field_points
 from app.application.battle_turn import aggro
 from app.application.player_view import snapshot
-from app.application.world_access import replay_state
+from app.application.world_access import require_season_action, replay_state
 from app.application.receipts import RESULT, previous_command
 from app.application.sessions import lock_roster
 from app.db import connect
@@ -54,6 +54,7 @@ def move_player(body, fields, token):
         field = row and fields.get(row["name"])
         require(field, rule_codes.WORLD_UNAVAILABLE, "필드 이동 원장이 준비되지 않았습니다.")
         now = channel_jobs.database_time(db)
+        require_season_action(player, now)
         require(
             now - data.get("movedAt", 0) >= 0.25, rule_codes.MOVE_TOO_FAST, "이동 간격이 너무 짧습니다.", 429
         )

@@ -61,6 +61,7 @@ class WorldQualificationTests(TestCase):
         from app.rule_errors import RuleError
 
         self.series["serviceStatus"] = "OPEN"
+        self.series.update(worldSeasonStartsAt=313200, worldSeasonPolicyVersion=1)
         self.player.update(active=False, open_world_player_id=None)
         db = Mock()
         db.execute.return_value.rowcount = 1
@@ -71,7 +72,7 @@ class WorldQualificationTests(TestCase):
         target = dict(id="new", data=dict(openWorldOnly=True), active=False)
         args = db, session, self.player, [self.player], body, request
         with patch.object(costumes, "policy", return_value=(self.series, {})), \
-                patch.object(players, "database_time", return_value=100), \
+                patch.object(players, "database_time", return_value=313200), \
                 patch.object(world_entry, "create", return_value=target) as create:
             self.data["garamPlayback"]["completedScenes"].pop()
             with self.assertRaises(RuleError):

@@ -1,7 +1,7 @@
 """캐릭터 생성·월드 전이와 접속 회복을 플레이어 잠금 아래 처리한다."""
 from app import world_fields
 
-from app.domain import world_channels
+from app.domain import world_channels, world_season
 from app.domain.battle_stats import MAIN_HAND, LONGSWORD_TECHNIQUE
 from app.domain import story_regions
 from app.domain.battle_stats import PHYSICAL_ACTIVITY
@@ -19,7 +19,7 @@ from psycopg.types.json import Jsonb
 from app import rule_codes, world_commands
 from app.application import account_field_points
 from app.application.player_events import publish
-from app.application.world_access import replay_state, require_current_channel
+from app.application.world_access import require_season_action, replay_state, require_current_channel
 from app.application.story_equipment import grant_trace_starter
 from app.application.receipts import RESULT, previous_command
 from app.application.sessions import lock_session, selected_roster
@@ -164,6 +164,7 @@ def create(db, pid, body, fields, now, *, trace=False, saenyeok=False, field_boo
         ],
     )
     if dedicated:
+        data.update({key: policy()[0][key] for key in (world_season.START, world_season.VERSION)})
         # 시작 CP는 일반 잔고에만 반영한다. 길드의 누적 업적 CP와 일일 지급 기록에서는 제외한다.
         data.update(**scope, openWorldOnly=True, playMode=game_states.WORLD_STORY, storyProloguePending=False)
     if trace:
@@ -397,6 +398,8 @@ def execute(token, fields, body, kind):
         if prior:
             return prior[RESULT] if player is None else replay_state(player, prior[RESULT])
         now = database_time(db)
+        if player is not None:
+            require_season_action(player, now)
         details = None
         if kind == world_commands.PLAYER:
             player = create(db, pid, body, fields, now)

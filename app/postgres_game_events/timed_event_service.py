@@ -1,4 +1,5 @@
 """플레이어 잠금 안의 기간 의뢰 노출·조회·명령과 상태 저장."""
+from app.domain import world_season
 from . import event_actions
 from psycopg.types.json import Jsonb
 from app.rule_errors import require, RuleError
@@ -28,11 +29,12 @@ def read_timed_event_timestamp(current_database_connection):
 def persist_current_timed_offers(current_database_connection, current_player_record, current_npc_identifier, current_server_timestamp):
     current_random_definition = TIMED_EVENT_DEFINITION_CATALOG.events[RANDOM_EVENT_CONTENT_ID]
     current_available_windows = list_scheduled_event_windows(current_server_timestamp)
-    if current_npc_identifier in (current_random_definition.giverNpcId, current_random_definition.receiverNpcId):
+    if (current_npc_identifier in (current_random_definition.giverNpcId, current_random_definition.receiverNpcId)
+            and world_season.allows(current_player_record["data"], current_server_timestamp, random_offer=True)):
         current_random_record = store_random_event_occurrence(current_database_connection, current_player_record['id'])
         current_player_record['data'] = current_database_connection.execute(
             'SELECT data FROM game.players WHERE id=%s', (current_player_record['id'],)).fetchone()['data']
-        if current_random_record['eventId'] is not None:
+        if current_random_record and current_random_record['eventId'] is not None:
             current_available_windows.append(dict(periodId=current_random_record['periodDate'], eventId=current_random_record['eventId'],
                 startsAt=current_random_record['generatedAt'], endsAt=current_random_record['periodEndsAt']))
     current_offer_records, _ = read_timed_event_records(current_player_record['data'], current_player_record['id'])

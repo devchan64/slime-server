@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo
 import secrets
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, model_validator
+from app.domain import world_season
 from psycopg.types.json import Jsonb
 from .content import read_catalog as read_yaml
 from .facility_access import CITIZENSHIP_TIME_ADAPTER
@@ -115,6 +116,8 @@ def store_random_event_occurrence(current_database_connection, current_player_id
     current_period_date, _, _ = calculate_random_event_window(current_server_timestamp)
     if current_period_date in current_occurrence_records:
         return current_occurrence_records[current_period_date].model_dump()
+    if not world_season.allows(current_player_data, current_server_timestamp, random_offer=True):
+        return None
     current_created_occurrence = create_random_event_occurrence(current_player_identifier, current_server_timestamp)
     current_player_data.setdefault('randomEventOccurrences', {})[current_period_date] = current_created_occurrence.model_dump()
     current_database_connection.execute('UPDATE game.players SET data=%s WHERE id=%s',

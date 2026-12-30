@@ -109,6 +109,7 @@ def select_world_character(db, session, current, rows, body, request):
     """명단 잠금 안에서 소유와 자격을 재검사한다. 생성·계정 연결·선택은 함께 롤백된다."""
     from app.application.world_entry import create
     from app.application.costumes import policy
+    from app.domain import world_season
 
     require(policy()[0]["serviceStatus"] == game_states.SERIES_OPEN,
             rule_codes.WORLD_SERIES_PREPARING, "오픈월드는 준비 중입니다.", 403)
@@ -130,7 +131,13 @@ def select_world_character(db, session, current, rows, body, request):
         require(body.nickname and body.nickname.strip() and body.nickname.isprintable(),
                 rule_codes.PLAYER_REQUIRED, "전용 캐릭터 이름을 입력하세요.")
         creation = SimpleNamespace(nickname=body.nickname.strip(), expectedVersion=0)
-        target = create(db, str(uuid4()), creation, request.app.state.fields, database_time(db),
+        now = database_time(db)
+        try:
+            active = world_season.active(policy()[0], now)
+        except ValueError:
+            active = False
+        require(active, rule_codes.WORLD_SEASON_CLOSED, "전용 캐릭터를 생성할 수 있는 시즌이 아닙니다.", 409)
+        target = create(db, str(uuid4()), creation, request.app.state.fields, now,
                         account_primary=False, dedicated=True)
         characters.bind_world_character(db, owner, target)
     if target["id"] != current["id"]:

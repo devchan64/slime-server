@@ -298,7 +298,13 @@ class GameTests(TestCase):
         self.client.app.state.fields = fields
         self.enterContext(patch("app.runtime_fields.runtime_fields", return_value=fields))
         series, outfits = costumes.policy()
-        series = dict(series, serviceStatus="OPEN", worldId="sample", worldSeasonId="first")
+        from datetime import datetime, timedelta
+        from app.domain import world_season
+
+        today = datetime.now(world_season.SEOUL)
+        monday = (today - timedelta(days=today.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
+        series = dict(series, serviceStatus="OPEN", worldId="sample", worldSeasonId="first",
+                      worldSeasonStartsAt=int(monday.timestamp()), worldSeasonPolicyVersion=1)
         for module in ("app.costume_policy", "app.application.costumes"):
             self.enterContext(patch(module + ".policy", return_value=(series, outfits)))
         with connect() as db:
@@ -346,6 +352,16 @@ class GameTests(TestCase):
         if world_fields.CONNECTED.issubset(fields):
             self.check_world_extension(chosen.json()["user_id"], fields)
         self.assertEqual(self.client.post("/v1/chat/tickets").status_code, 200)
+        schedule = me["worldSeason"]
+        self.assertEqual(schedule["endsAt"] - schedule["startsAt"], 112 * 86400)
+        current = self.client.get("/v1/game/state").json()["me"]
+        with patch("app.application.world_entry.database_time", return_value=schedule["endsAt"]):
+            self.assertEqual(self.client.post("/v1/world/enter", json=enter).json(), result.json())
+            fresh = dict(requestId=str(uuid4()), expectedVersion=current["version"])
+            refused = self.client.post("/v1/world/enter", json=fresh)
+            self.assertEqual(refused.status_code, 409, refused.text[:300])
+            self.assertEqual(refused.json()["code"], "WORLD_SEASON_CLOSED")
+            self.assertEqual(self.client.get("/v1/game/state").json()["me"]["version"], current["version"])
         with patch.dict(series, worldSeasonId="second"):
             self.assertEqual(self.client.post("/v1/chat/tickets").status_code, 403)
             self.assertEqual(self.client.post("/v1/world/enter", json=enter).status_code, 403)

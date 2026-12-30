@@ -6,7 +6,7 @@ from app import postgres_game_economy as economy
 from app import postgres_game_workshop as workshop
 from app import rule_codes
 from app.application.player_view import snapshot
-from app.application.world_access import replay_state, require_current_world
+from app.application.world_access import require_season_action, replay_state, require_current_world
 from app.application.receipts import RESULT, previous_command
 from app.application import account_field_points
 from app.application.sessions import lock_roster
@@ -85,6 +85,7 @@ def execute(token, body, operation, cid=None, facility=None, fields=None, card=N
             "채널 상태를 확인하세요.",
         )
         now = database_time(db)
+        require_season_action(player, now)
         result = {}
         visited_city = None
         if facility:

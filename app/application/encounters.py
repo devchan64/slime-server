@@ -7,7 +7,7 @@ from app import rule_codes
 from app.application import account_field_points
 from app.application.battle_turn import engage, perform, persist_battle, toggle_auto
 from app.application.player_events import publish
-from app.application.world_access import replay_state
+from app.application.world_access import require_season_action, replay_state
 from app.application.receipts import RESULT, previous_command
 from app.application.sessions import lock_roster
 from app.channel_jobs import database_time
@@ -176,6 +176,7 @@ def execute(body, fields, token, kind):
         )
         world = row["data"]
         now = database_time(db)
+        require_season_action(player, now)
         if kind in (game_states.COMMAND_RESERVE, game_states.COMMAND_READY):
             account_field_points.require_field_action(db, player, now)
         battle = reservation_id = None
