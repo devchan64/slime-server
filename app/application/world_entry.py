@@ -323,13 +323,18 @@ def transition(db, player, kind, body, fields, now, *, track_world=None):
         from app.application import world_delivery
 
         return world_delivery.command(db, player, fields, body, now, kind)
-    if kind == world_commands.RESEARCH_REPORT:
+    if kind in (world_commands.RESEARCH_REPORT, world_commands.REGION_REPORT):
         from app.application import guild
         from app.application.world_access import require_current_world
         from app.domain import world_guild
 
         require_current_world(player)
         guild.city_for(db, fields, player, body.facilityId, now)
+        if kind == world_commands.REGION_REPORT:
+            earned = world_guild.report_region(data, body.mapId, now)
+            require(earned, rule_codes.INVALID_STATE, "이번 시즌 정밀 추적과 지역 최초 보고 여부를 확인하세요.")
+            season_goals.record_guild_threshold(db, player, earned, now)
+            return dict(regionReport=dict(mapId=body.mapId, guildPointsEarned=earned, reportedAt=now))
         earned = world_guild.report_research(data, body.speciesId, now)
         require(earned, rule_codes.INVALID_STATE, "연구 완료와 최초 보고 여부를 확인하세요.")
         season_goals.record_guild_threshold(db, player, earned, now)

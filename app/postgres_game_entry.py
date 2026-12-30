@@ -334,6 +334,19 @@ def delivery_submit(body: DeliverySubmit, request: Request, token=Depends(access
     return execute(token, request.app.state.fields, body, world_commands.DELIVERY_SUBMIT)
 
 
+REGION_REPORT_PATH = "/v1/world/region-reports"
+
+
+class RegionReport(Command):
+    facilityId: str = Field(min_length=1, max_length=100)
+    mapId: str = Field(min_length=1, max_length=100)
+
+
+@router.post(REGION_REPORT_PATH)
+def report_region(body: RegionReport, request: Request, token=Depends(access_token)):
+    return execute(token, request.app.state.fields, body, world_commands.REGION_REPORT)
+
+
 RESEARCH_REPORT_PATH = "/v1/world/research-reports"
 
 

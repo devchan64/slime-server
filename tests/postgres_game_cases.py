@@ -975,6 +975,9 @@ class GameTests(TestCase):
             self.assertEqual("speciesId" in receipt, precise)
             self.assertNotIn("state", response.json())
             me = current()
+            regions = me["worldGuild"]["regions"]
+            self.assertEqual([r["mapId"] for r in regions], [world["mapDefinitionId"]] if precise else [])
+            self.assertTrue(all(r["reportedAt"] is None for r in regions))
         self.assertEqual(me["fp"], start-4)
         self.assertTrue(any(entry["speciesId"] == receipt["speciesId"] and "observation" in entry["confirmed"]
                             for entry in me["worldGuild"]["research"]))
@@ -2003,6 +2006,29 @@ class GameTests(TestCase):
         self.assertEqual(sum(saved["materials"].values()), 3)
         self.assertEqual(saved["coins"], data["coins"])
         self.assertEqual(len(saved["worldGuildLedger"]["awards"]), 1)
+
+    def test_world_region_report(self):
+        from psycopg.types.json import Jsonb
+        from app.domain import world_guild
+        from app.channel_jobs import database_time
+
+        self.world_guild_fixture()
+        path = "/v1/world/region-reports"
+        body = dict(facilityId="iseulon-guild", mapId="lake", requestId=str(uuid4()), expectedVersion=0)
+        self.assertEqual(self.client.post(path, json=body).status_code, 409)
+        with connect() as db:
+            data = db.execute("SELECT data FROM game.players WHERE id=%s FOR UPDATE", (self.player,)).fetchone()["data"]
+            world_guild.record_survey(data, database_time(db), "private-request", "lake")
+            db.execute("UPDATE game.players SET data=%s WHERE id=%s", (Jsonb(data), self.player))
+        response = self.client.post(path, json=body)
+        self.assertEqual(response.status_code, 200, response.text[:300])
+        self.assert_equivalent_response(response.json(), self.client.post(path, json=body).json())
+        guild = response.json()["state"]["me"]["worldGuild"]
+        self.assertEqual(guild["points"], 1)
+        self.assertTrue(guild["regions"][0]["reportedAt"])
+        self.assertNotIn("private-request", str(guild))
+        duplicate = dict(body, requestId=str(uuid4()), expectedVersion=1)
+        self.assertEqual(self.client.post(path, json=duplicate).status_code, 409)
 
     def test_world_research_report(self):
         from psycopg.types.json import Jsonb

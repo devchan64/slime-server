@@ -227,7 +227,8 @@ def snapshot(db, session, player):
         materials = catalog()[world_hunt_fields.MATERIALS]
         notes = world_research.notebook(data, fields=fields, materials=materials)
         delivery = world_delivery.overview(data, player["id"], now, materials)
-        me[world_guild.PUBLIC] = dict(world_guild.overview(data, now), research=notes, delivery=delivery)
+        me[world_guild.PUBLIC] = dict(world_guild.overview(data, now), research=notes, delivery=delivery,
+                                      regions=world_guild.region_notebook(data, fields))
         me[tracking.PUBLIC] = list(tracking.offers(data, world, now))
     map_id = row["map_definition_id"]
     field = fields.get(map_id, {})

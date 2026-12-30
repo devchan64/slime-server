@@ -5,6 +5,11 @@ from app.domain import story_regions, world_channels, world_season
 
 LEDGER = "worldGuildLedger"
 PUBLIC = "worldGuild"
+REGIONS = "surveyRegions"
+REPORTS = "worldRegionReports"
+REGION_REPORT = "regionReport"
+MAP = "mapId"
+OBSERVED = "observedAt"
 DAYS = "surveyDays"
 AWARDS = "awards"
 POINTS = "points"
@@ -59,6 +64,8 @@ def record_survey(data, now, request_id, field_id):
     week, day, _ = weekly_window(now)
     ledger = current_ledger(data)
     data[LEDGER] = ledger
+    # 주간 횟수를 이미 채웠거나 같은 날 다른 지역을 조사해도 최초 보고 근거는 남긴다.
+    ledger.setdefault(REGIONS, {}).setdefault(field_id, dict(requestId=request_id, observedAt=now))
     days = ledger[DAYS].setdefault(week, {})
     if day in days or len(days) >= REQUIRED_DAYS:
         return 0
@@ -103,4 +110,40 @@ def report_research(data, species, now):
     ledger[AWARDS][key] = dict(activity=RESEARCH_REPORT, points=1, sourceId=species, earnedAt=now)
     data[LEDGER] = ledger
     entry[world_research.REPORTED] = now
+    return 1
+
+
+def survey_evidence(ledger):
+    """기존 주간 기록에서 확인되는 정밀 추적도 제출할 수 있다."""
+    evidence = {}
+    for days in ledger[DAYS].values():
+        for record in days.values():
+            evidence.setdefault(record[MAP], record)
+    for region, record in ledger.get(REGIONS, {}).items():
+        evidence.setdefault(region, record)
+    return evidence
+
+
+def region_notebook(data, fields):
+    from app.domain import world_research
+
+    reports = data.get(REPORTS, {})
+    evidence = survey_evidence(current_ledger(data))
+    return [dict(mapId=region, reportedAt=reports.get(region),
+                 mapNames=fields.get(region, {}).get(world_research.MAP_VIEW, {}).get(world_research.NAMES))
+            for region in sorted(reports.keys() | evidence.keys())]
+
+
+def report_region(data, region, now):
+    """최초 보고일만 시즌을 넘겨 보존한다. 미제출 근거와 공적은 해당 시즌에 귀속한다."""
+    if not story_regions.is_world_player(data) or not world_season.active(data, now):
+        return 0
+    ledger = current_ledger(data)
+    key = f"{REGION_REPORT}:{region}"
+    record = survey_evidence(ledger).get(region)
+    if not record or record[OBSERVED] > now or region in data.get(REPORTS, {}) or key in ledger[AWARDS]:
+        return 0
+    ledger[AWARDS][key] = dict(activity=REGION_REPORT, points=1, sourceId=region, earnedAt=now)
+    data[LEDGER] = ledger
+    data.setdefault(REPORTS, {})[region] = now
     return 1

@@ -11,6 +11,23 @@ class WorldGuildTests(TestCase):
         self.data = dict(worldId="sample", worldSeasonId="first", worldSeasonStartsAt=MONDAY,
                          worldSeasonPolicyVersion=1)
 
+    def test_region_reports_are_independent_of_weekly_caps_and_survive_renewal(self):
+        self.data.update(playMode="WORLD_STORY", openWorldOnly=True)
+        for index, region in enumerate(("lake", "forest", "hill", "mine")):
+            now = MONDAY + (index // 2)*DAY
+            guild.record_survey(self.data, now, str(index), region)
+        self.assertEqual(guild.overview(self.data, now)["points"], 1)
+        self.assertEqual(guild.report_region(self.data, "unknown", now), 0)
+        for region in ("lake", "forest", "hill", "mine"):
+            self.assertEqual(guild.report_region(self.data, region, now), 1)
+            self.assertEqual(guild.report_region(self.data, region, now), 0)
+        self.assertEqual(guild.overview(self.data, now)["points"], 5)
+        end = MONDAY + world_season.DURATION
+        self.data.update(worldSeasonId="next", worldSeasonStartsAt=end)
+        guild.record_survey(self.data, end, "new", "lake")
+        self.assertEqual(guild.report_region(self.data, "lake", end), 0)
+        self.assertEqual(guild.overview(self.data, end)["points"], 0)
+
     def test_korean_midnight_and_weekly_reset(self):
         for index, (elapsed, earned) in enumerate(((0, 0), (DAY-1, 0), (DAY, 1), (DAY*7-1, 0), (DAY*7, 0))):
             self.assertEqual(guild.record_survey(self.data, MONDAY+elapsed, str(index), "lake"), earned)
