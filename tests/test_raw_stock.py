@@ -80,3 +80,20 @@ class RawStockTests(TestCase):
         sale = Sale(requestId="11111111-1111-4111-8111-111111111111", expectedVersion=0,
                     materialId="hide", quantity=1, unitPriceP=1, policyVersion=1)
         self.assertNotIn("rawBatch", sale.model_dump_json())
+
+    def test_substitute_preservation_uses_effective_level_and_survives_split(self):
+        from app.postgres_game_hunting import dissection_level
+        policy = dict(skillId="monster_dissection")
+        for level, locked, expected in ((None,False,"damaged"),(0,False,"damaged"),(1,False,"normal"),
+                                        (3,False,"normal"),(4,False,"intact"),(6,True,"damaged")):
+            with self.subTest(level=level, locked=locked):
+                data = dict(openWorldOnly=True, skills={} if level is None else dict(monster_dissection=level),
+                            skillUseLocks=dict(monster_dissection=locked))
+                effective = dissection_level(data, policy)
+                raw_stock.credit(data, "hide", 2, raw_stock.SUBSTITUTE, "hunt",
+                                 preservation=raw_stock.ordinary_preservation(effective))
+                row, = raw_stock.batches(data, "hide")
+                raw_stock.set_protection(data, "hide", row["batchId"], 1, 1, True)
+                self.assertEqual([(r["source"], r["preservation"]) for r in raw_stock.batches(data, "hide")],
+                                 [("substituteHunt", expected)] * 2)
+                self.assertEqual(data["skills"].get("monster_dissection"), level)

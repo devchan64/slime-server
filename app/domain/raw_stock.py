@@ -17,6 +17,18 @@ BATTLE = "battle"
 SUBSTITUTE = "substituteHunt"
 PARCEL = "parcel"
 SUPPORT = "supportReward"
+PRESERVATION = "preservation"
+UNKNOWN = "unrecorded"
+DAMAGED = "damaged"
+NORMAL = "normal"
+INTACT = "intact"
+
+
+def ordinary_preservation(level):
+    """일반 기본 공격과 대체 사냥에 적용할 원물 상태다. 정제 품질과 별개다."""
+    if type(level) is not int or level < 1:
+        return DAMAGED
+    return INTACT if level >= 4 else NORMAL
 
 
 def _batch(quantity, source, source_id):
@@ -64,7 +76,7 @@ def available(data, key, group=item_codes.RAW_STOCK):
     return data.get(group, {}).get(key, 0)
 
 
-def credit(data, key, quantity, source, source_id):
+def credit(data, key, quantity, source, source_id, *, preservation=UNKNOWN):
     """출처 없는 기존 수량과 신규 지급량을 합쳐 전투 획득으로 기록하지 않는다."""
     rows = _checked(data, key)
     count = data.get(item_codes.RAW_STOCK, {}).get(key, 0)
@@ -74,7 +86,7 @@ def credit(data, key, quantity, source, source_id):
         if rows is None:
             rows = [_batch(count, LEGACY, None)] if count else []
             data.setdefault(BATCHES, {})[key] = rows
-        rows.append(_batch(quantity, source, source_id))
+        rows.append(dict(_batch(quantity, source, source_id), preservation=preservation))
     data.setdefault(item_codes.RAW_STOCK, {})[key] = count + quantity
 
 
@@ -109,7 +121,7 @@ def batches(data, key):
                      protected=False, reservedQuantity=0)] if count else []
     return [dict(batchId=row[BATCH_ID], version=row[VERSION], quantity=row[QUANTITY],
                  source=row[SOURCE], protected=row[PROTECTED], reservedQuantity=row[RESERVED],
-                 availableQuantity=_free(row)) for row in rows]
+                 preservation=row.get(PRESERVATION, UNKNOWN), availableQuantity=_free(row)) for row in rows]
 
 
 def set_protection(data, key, batch_id, version, quantity, protected):

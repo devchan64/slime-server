@@ -3517,6 +3517,33 @@ class GameTests(TestCase):
 
         return peer, name, channel
 
+    def test_world_substitute_quality(self):
+        from app.postgres_game_achievements import settle_battle
+        from psycopg.types.json import Jsonb
+
+        self.world_encounter_pair()
+        with connect() as db:
+            row = db.execute("""SELECT p.id,p.data FROM game.players p JOIN game.story_characters s
+                ON s.player_id=p.id WHERE s.owner_id=%s AND selected""", (self.player,)).fetchone()
+            data = row["data"]
+            first = dict(id=str(uuid4()), units=[dict(side="enemy", appearance="slime", hp=0)], skillUses={})
+            settle_battle(data, row["id"], first, channel_jobs.database_time(db))
+            data["skills"]["monster_dissection"] = 4
+            db.execute("UPDATE game.players SET data=%s WHERE id=%s", (Jsonb(data), row["id"]))
+        path = "/v1/game/substitute-hunts"
+        body = dict(requestId=str(uuid4()), expectedVersion=data["version"], encounterId="passive")
+        with patch("app.postgres_game_combat.loot", return_value=dict(materials=[dict(materialId="hide", quantity=2)])) as loot:
+            response = self.client.post(path, json=body)
+            self.assertEqual(response.status_code, 200, response.text[:300])
+            self.assertEqual(self.client.post(path, json=body).json(), response.json())
+            loot.assert_called_once()
+        bag = self.client.get("/v1/game/equipment").json()["bag"]
+        item = next(entry for entry in bag["items"] if entry["id"] == "hide")
+        legacy, hunted = item["rawBatches"]
+        self.assertEqual(legacy["preservation"], "unrecorded")
+        self.assertEqual((hunted["source"], hunted["preservation"], hunted["quantity"]),
+                         ("substituteHunt", "intact", 2))
+
     def test_world_material_race(self):
         """같은 가죽 전량을 매각·정제에 동시에 요청해 한 거래만 잔고에 반영하는지 확인한다."""
         from threading import Barrier
