@@ -14,7 +14,7 @@ from app.application.worker_jobs import tick_active_fields as tick_active_fields
 from app.db import connect
 from app.postgres_game import channel_id, load_world
 from app.postgres_game_auto import tick_auto
-from app.application import season_battles
+from app.application import season_battles, season_points
 from app.runtime_fields import runtime_fields
 from app.worker_release_status import record_worker_release_status
 
@@ -31,6 +31,7 @@ def run():
         while not stop.is_set():
             if monotonic() >= next_cleanup:
                 cleanup(session, fields)
+                season_points.tick(session)
                 next_cleanup = monotonic() + 60
             if monotonic() >= next_report:
                 record_worker_release_status(session)

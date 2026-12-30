@@ -316,3 +316,14 @@ class Track(Command):
 @router.post(tracking.ROUTE)
 def track(body: Track, request: Request, token=Depends(access_token)):
     return execute(token, request.app.state.fields, body, world_commands.TRACK)
+
+SEASON_POINTS_PATH = "/v1/world/season-points"
+
+
+@router.get(SEASON_POINTS_PATH)
+def account_season_points(token=Depends(access_token)):
+    from app.application import season_points
+
+    with connect() as db:
+        owner = lock_session(db, token)["user_id"]
+        return season_points.history(db, owner)

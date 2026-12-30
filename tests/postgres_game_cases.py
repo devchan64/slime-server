@@ -1082,6 +1082,56 @@ class GameTests(TestCase):
         self.assertEqual(offers.status_code,200,offers.text)
         return root
 
+    def test_account_season_award(self):
+        from psycopg.types.json import Jsonb
+        from app.application import season_points
+        from app.repositories import world_seasons
+        from app.domain import world_season
+
+        owner = self.player
+        old, current = str(uuid4()), str(uuid4())
+        data = dict(worldId="award", worldSeasonId="one", worldSeasonStartsAt=313200,
+                    worldSeasonPolicyVersion=1, playMode="WORLD_STORY")
+        end = data["worldSeasonStartsAt"] + world_season.DURATION
+        path = "/v1/world/season-points"
+        with connect() as db:
+            world_seasons.register(db, data)
+            db.execute("INSERT INTO game.players(id,data) VALUES (%s,'{}')", (owner,))
+            for pid, slot, extra in ((old,"@deleted:"+old,dict(deletedAt=end-10)),
+                                     (current,"@world",dict(openWorldOnly=True,battleId="unfinished"))):
+                db.execute("INSERT INTO game.players(id,data) VALUES (%s,%s)", (pid,Jsonb(data|extra)))
+                db.execute("INSERT INTO game.story_characters(owner_id,season_id,player_id) VALUES (%s,%s,%s)",
+                           (owner,slot,pid))
+                for city in ("start",pid):
+                    db.execute("""INSERT INTO game.world_season_evidence VALUES
+                        ('award','one',%s,%s,'cities',%s,%s)""", (owner,pid,city,end-20))
+            db.execute("""INSERT INTO game.world_season_evidence
+                SELECT 'award','one',%s,%s,'victories',i::text,%s FROM generate_series(1,10) i""",
+                (owner,old,end-20))
+        with worker_connection() as worker, patch.object(season_points,"database_time",return_value=end):
+            self.assertEqual(season_points.tick(worker), 0)
+            with connect() as db:
+                db.execute("UPDATE game.players SET data=data-'battleId' WHERE id=%s", (current,))
+                self.assertEqual(season_points.tick(worker), 0)
+            with patch.object(season_points,"database_time",return_value=end-1):
+                self.assertEqual(season_points.tick(worker), 0)
+            with self.assertRaises(RuntimeError), worker.transaction():
+                season_points.award(worker,dict(world_id="award",season_id="one",owner_id=owner))
+                raise RuntimeError("rollback")
+            self.assertEqual(self.client.get(path).json(), dict(balance=0, awards=[]))
+            self.assertEqual(season_points.tick(worker), 1)
+        with worker_connection() as worker:
+            self.assertEqual(season_points.tick(worker), 0)
+        result = self.client.get(path).json()
+        self.assertEqual(result["balance"], 50)
+        award, = result["awards"]
+        self.assertEqual(award["total"], 50)
+        self.assertEqual(award["goals"]["cities"]["count"], 3)
+        self.assertEqual(len(award["evidence"]), 14)
+        with api_connection() as db:
+            with self.assertRaises(psycopg.errors.InsufficientPrivilege), db.transaction():
+                db.execute("UPDATE game.world_season_awards SET points=100")
+
     def test_annual_world_season_numbers(self):
         from datetime import datetime
         from app.domain import world_season
