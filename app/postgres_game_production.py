@@ -1,4 +1,5 @@
 """도시 공방의 품질 계산, 부족 재료 견적, 배치 소비와 생산 이력."""
+from app.domain import raw_stock
 from app.domain import item_codes
 from app.production_catalog import (
     PRODUCTION_RESULT, PRODUCT_ID, USAGE,
@@ -92,7 +93,7 @@ def options(data, kind, key, spec):
         for item in part.get("allowedMaterialIds", [default]):
             record = catalog()[group(item)][item]
             slot["choices"].append(dict(materialId=item, grade=record.get("grade"),
-                nameTranslations=names(record), ownedQuantity=data.get(group(item), {}).get(item, 0)))
+                nameTranslations=names(record), ownedQuantity=raw_stock.available(data, item, group(item))))
         choices.append(slot)
     entry = dict(id=key, name=spec["name"], englishName=spec["englishName"])
     if batches:
@@ -193,7 +194,7 @@ def price(q, data):
     value, allocation = 0, []
     for part in q["requiredMaterials"]:
         key = part["materialId"]
-        owned = data.get(group(key), {}).get(key, 0)
+        owned = raw_stock.available(data, key, group(key))
         used = min(part["quantity"], owned)
         missing = part["quantity"] - used
         if key in refined["prices"]:

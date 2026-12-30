@@ -1,4 +1,5 @@
 """시즌 첫 처치 후 FP를 쓰는 대체 사냥. 실제 전투와 처치 기록은 생성하지 않는다."""
+from app.domain import raw_stock
 from app.hunt_drops import (
     release as release,
     adjusted as adjusted,
@@ -62,9 +63,7 @@ def hunt(data, key, now, rid):
     materials = loot(context, game_states.BATTLE_WIN)["materials"]
     data["fp"] -= q["fpCost"]
     data["lastUserActivityAt"] = now
-    stock = data.setdefault("materials", {})
     for item in materials:
-        name = item["materialId"]
-        stock[name] = stock.get(name, 0) + item["quantity"]
+        raw_stock.credit(data, item["materialId"], item["quantity"], raw_stock.SUBSTITUTE, rid)
     return dict(substituteHunt=dict(q, dropCatalogVersion=version, dissectionPolicyVersion=policy["version"],
                 materials=materials, fpConsumed=q["fpCost"], fpRemaining=data["fp"], playerVersion=data["version"]+1))

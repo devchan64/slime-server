@@ -1,4 +1,5 @@
 """도시 시설 방문 검증과 도시별 정제 계약."""
+from app.domain import raw_stock
 from app.domain.rewards import COINS, pay_cost
 from app import rule_codes
 from app.domain import game_states
@@ -75,7 +76,7 @@ def refining_quote(player, facility, key, grade, quantity):
     data = player["data"]
     q = recipe(key, grade, quantity)
     q.update(cityId=policy["cityId"], citySize=policy["citySize"], cityPolicyVersion=policy["cityPolicyVersion"],
-             facilityId=facility, ownerId=player["id"], ownedQuantity=data.get("materials", {}).get(key, 0))
+             facilityId=facility, ownerId=player["id"], ownedQuantity=raw_stock.available(data, key))
     token = sha256(json.dumps(q, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
     return dict(quote=q, quoteToken=token, playerVersion=data["version"], ownedCoins=data["coins"])
 

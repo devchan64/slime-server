@@ -1,5 +1,6 @@
 """계정 소포의 첨부 지급과 만료 처리."""
 
+from app.domain import raw_stock
 from app.domain import item_codes
 from uuid import uuid4
 
@@ -90,7 +91,9 @@ def grant(db, player, parcel, item, now):
         "첨부 품목과 수량을 확인하세요.",
     )
     key, category = item["itemId"], item["category"]
-    if category in STOCK:
+    if STOCK.get(category) == item_codes.RAW_STOCK:
+        raw_stock.credit(data, key, quantity, raw_stock.PARCEL, str(parcel))
+    elif category in STOCK:
         stock = data.setdefault(STOCK[category], {})
         stock[key] = stock.get(key, 0) + quantity
     elif category == item_codes.SKILL_CARD:

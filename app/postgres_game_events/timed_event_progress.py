@@ -1,4 +1,5 @@
 """기간 의뢰의 수령·납품 전이. 호출자가 인증·잠금·시설 접근·저장을 담당한다."""
+from app.domain import raw_stock
 from app.domain import world_season
 from . import event_actions
 from app.domain.player import advance_version
@@ -57,11 +58,7 @@ def process_timed_event_action(current_player_data, current_player_identifier, c
             current_owned_quantity = current_material_inventory.get(current_material_identifier, 0)
             if type(current_owned_quantity) is not int or current_owned_quantity < current_required_quantity:
                 raise ValueError('전달할 재료가 부족합니다.')
-            current_remaining_quantity = current_owned_quantity - current_required_quantity
-            if current_remaining_quantity:
-                current_material_inventory[current_material_identifier] = current_remaining_quantity
-            else:
-                del current_material_inventory[current_material_identifier]
+            raw_stock.consume(current_updated_player, current_material_identifier, current_required_quantity)
         current_updated_player[COINS] = apply_currency_reward(current_updated_player[COINS], current_event_definition.reward.moneyP)
         current_progress_record = TimedEventProgress.model_validate(current_progress_record.model_dump() | dict(
             completedAt=current_validated_timestamp, consumedMaterials=current_required_materials, coinsGranted=current_event_definition.reward.moneyP))

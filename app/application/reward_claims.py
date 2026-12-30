@@ -3,6 +3,7 @@
 from collections import Counter
 
 from app import rule_codes
+from app.domain import raw_stock
 from app.application.party import save_player
 from app.application.sessions import lock_roster
 from app.channel_jobs import database_time
@@ -41,9 +42,9 @@ def claim(token, rid=None):
             for item in row["materials"]:
                 totals[item["materialId"]] += item["quantity"]
         if rows:
-            bag = p["data"].setdefault("materials", {})
-            for key, value in totals.items():
-                bag[key] = bag.get(key, 0) + value
+            for row in rows:
+                for item in row["materials"]:
+                    raw_stock.credit(p["data"], item["materialId"], item["quantity"], raw_stock.SUPPORT, row["id"])
             db.execute(
                 "UPDATE game.account_rewards SET status='CLAIMED',materials=NULL,claimed_at=%s WHERE id=ANY(%s)",
                 (now, [r["id"] for r in rows]),

@@ -18,7 +18,7 @@ from app.repositories.commands import record_command
 from app.repositories.players import append_state, save_progress
 from app.rule_errors import require
 from app.postgres_game_documents import citizenship_summary, VALID
-from app.domain import facility_codes, game_states, story_regions
+from app.domain import facility_codes, game_states, raw_stock, story_regions
 from app.domain.player import advance_player
 
 
@@ -111,6 +111,13 @@ def execute(token, body, operation, cid=None, facility=None, fields=None, card=N
             result = city.claim_refining(db, player, facility, cid, now)
         elif operation == orders.LOADOUT:
             equip(db, player, body, now)
+        elif operation == orders.RAW_PROTECTION:
+            require_current_world(player)
+            try:
+                raw_stock.set_protection(data, body.materialId, body.batchId, body.batchVersion,
+                                         body.quantity, body.protected)
+            except ValueError:
+                require(False, rule_codes.STATE_CHANGED, "원물 배치와 보호 수량을 다시 확인하세요.")
         elif operation == orders.CONSUME:
             account_field_points.require_field_action(db, player, now)
             consume(data, body.itemId, player["channel"], now, rid)

@@ -1,4 +1,5 @@
 """해부 입문 수업의 서버 내부 전이. 호출자는 인증·현지 NPC 접근과 잠금·저장을 책임진다."""
+from app.domain import raw_stock
 from app.postgres_game_events.training_records import (
     GuildTrainingDefinition as GuildTrainingDefinition,
     GuildTrainingProgress as GuildTrainingProgress,
@@ -87,11 +88,7 @@ def process_guild_training(current_player_data, current_player_identifier, curre
         current_player_coins = updated_player_record['coins']
         if type(current_player_coins) is not int or current_player_coins < 0:
             raise ValueError('화폐 잔고가 올바르지 않습니다.')
-        current_remaining_quantity = current_material_quantity-current_training_definition.quantity
-        if current_remaining_quantity:
-            current_material_inventory[current_training_definition.materialId] = current_remaining_quantity
-        else:
-            del current_material_inventory[current_training_definition.materialId]
+        raw_stock.consume(updated_player_record, current_training_definition.materialId, current_training_definition.quantity)
         updated_player_record[COINS] = apply_currency_reward(updated_player_record[COINS], current_training_definition.moneyP)
         current_training_progress = GuildTrainingProgress(eventId=current_training_definition.eventId,
             definitionSnapshot=current_training_definition,acceptedAt=current_training_progress.acceptedAt,completedAt=current_validated_timestamp,

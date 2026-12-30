@@ -1,4 +1,5 @@
 """플레이어 잠금 안의 기간 의뢰 노출·조회·명령과 상태 저장."""
+from app.domain import raw_stock
 from app.domain import world_season
 from . import event_actions
 from psycopg.types.json import Jsonb
@@ -65,7 +66,7 @@ def project_timed_event_entry(fields, current_player_data, current_player_identi
     current_item_entries = []
     for current_item_requirement in current_event_definition.objective.items:
         current_material_definition = MATERIAL_DEFINITION_CATALOG.materials[current_item_requirement.itemId]
-        current_owned_quantity = current_player_data.get('materials', {}).get(current_item_requirement.itemId, 0)
+        current_owned_quantity = raw_stock.available(current_player_data, current_item_requirement.itemId)
         if type(current_owned_quantity) is not int or current_owned_quantity < 0:
             raise ValueError('기간 의뢰 재료 보유량이 올바르지 않습니다.')
         current_item_entries.append(dict(itemId=current_item_requirement.itemId, required=current_item_requirement.quantity,

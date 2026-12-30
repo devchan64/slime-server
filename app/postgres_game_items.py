@@ -78,6 +78,11 @@ def loadout(body: Loadout, token: Token):
     return execute(token, body, orders.LOADOUT)
 
 
+@router.post(orders.RAW_PROTECTION_PATH)
+def protect_material(body: orders.RawProtection, token: Token):
+    return execute(token, body, orders.RAW_PROTECTION)
+
+
 @router.post("/consumables/use")
 def use(body: Use, token: Token):
     return execute(token, body, orders.CONSUME)

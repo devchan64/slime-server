@@ -1,4 +1,5 @@
 """교역 메인 의뢰의 플레이어별 일회 수령·완료 전이. 저장·인증은 호출자 책임이다."""
+from app.domain import raw_stock
 from app.postgres_game_events.main_records import (
     TRADE_MAIN_STORY_ID as TRADE_MAIN_STORY_ID,
     MainEventProgress as MainEventProgress,
@@ -66,11 +67,7 @@ def process_main_event(current_player_data,current_player_identifier,current_eve
         if type(updated_player_record['coins']) is not int or updated_player_record['coins'] < 0:
             raise ValueError('화폐 잔고가 올바르지 않습니다.')
         for current_material_identifier,current_consumed_quantity in consumed_material_quantities.items():
-            current_remaining_quantity = current_material_inventory[current_material_identifier]-current_consumed_quantity
-            if current_remaining_quantity:
-                current_material_inventory[current_material_identifier] = current_remaining_quantity
-            else:
-                del current_material_inventory[current_material_identifier]
+            raw_stock.consume(updated_player_record, current_material_identifier, current_consumed_quantity)
         updated_player_record[COINS] = apply_currency_reward(updated_player_record[COINS], current_event_definition.reward.moneyP)
         current_event_progress = MainEventProgress(**(current_event_progress.model_dump() | dict(
             completedAt=current_validated_timestamp,consumedMaterials=consumed_material_quantities,coinsGranted=current_event_definition.reward.moneyP)))

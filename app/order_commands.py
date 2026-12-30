@@ -26,6 +26,18 @@ class Command(Version):
     requestId: UUID
 
 
+RAW_PROTECTION = "raw_material_protection"
+RAW_PROTECTION_PATH = "/materials/protection"
+
+
+class RawProtection(Command):
+    materialId: str = Field(min_length=1, max_length=100)
+    batchId: str = Field(min_length=1, max_length=100)
+    batchVersion: int = Field(strict=True, ge=1)
+    quantity: int = Field(strict=True, ge=1)
+    protected: bool = Field(strict=True)
+
+
 class Order(Command):
     quantity: int = Field(default=1, strict=True, ge=1, le=1000)
     quoteToken: str = Field(pattern=r"^[0-9a-f]{64}$")

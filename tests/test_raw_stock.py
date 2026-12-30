@@ -1,0 +1,61 @@
+from copy import deepcopy
+from unittest import TestCase
+
+from app.domain import raw_stock
+from app.rule_errors import RuleError
+from app.stock import debit
+
+
+class RawStockTests(TestCase):
+    def test_world_credits_keep_old_origin_unknown(self):
+        data = dict(openWorldOnly=True, materials=dict(hide=2))
+        raw_stock.credit(data, "hide", 3, raw_stock.BATTLE, "fight")
+        raw_stock.credit(data, "hide", 1, raw_stock.SUPPORT, "reward")
+        rows = data["rawMaterialBatches"]["hide"]
+        self.assertEqual([(r["source"], r["sourceId"], r["quantity"]) for r in rows],
+                         [("legacy", None, 2), ("battle", "fight", 3), ("supportReward", "reward", 1)])
+        self.assertEqual(len({r["batchId"] for r in rows}), 3)
+        rows[0]["protected"] = True
+        rows[1]["reservedQuantity"] = 1
+        self.assertEqual(raw_stock.available(data, "hide"), 3)
+        before = deepcopy(data)
+        with self.assertRaises(RuleError):
+            debit(data, "materials", "hide", 4)
+        self.assertEqual(data, before)
+        debit(data, "materials", "hide", 3)
+        self.assertEqual(data["materials"], dict(hide=3))
+        self.assertEqual(rows, [before["rawMaterialBatches"]["hide"][0],
+                                dict(before["rawMaterialBatches"]["hide"][1], version=2, quantity=1)])
+
+    def test_corrupt_counts_cannot_fall_back_to_unprotected_total(self):
+        data = dict(openWorldOnly=True)
+        raw_stock.credit(data, "hide", 2, raw_stock.SUBSTITUTE, "hunt")
+        for changes in (dict(quantity=1), dict(protected=0), dict(reservedQuantity=3), dict(version=False)):
+            broken = deepcopy(data)
+            broken["rawMaterialBatches"]["hide"][0].update(changes)
+            before = deepcopy(broken)
+            with self.assertRaises(RuleError):
+                debit(broken, "materials", "hide", 1)
+            self.assertEqual(broken, before)
+
+    def test_story_stock_and_refined_stock_remain_independent(self):
+        data = dict(refinedMaterials=dict(hide=3))
+        raw_stock.credit(data, "hide", 2, raw_stock.PARCEL, "gift")
+        debit(data, "materials", "hide", 2)
+        self.assertEqual(data, dict(materials={}, refinedMaterials=dict(hide=3)))
+
+    def test_partial_unprotect_preserves_source_and_reservation(self):
+        data = dict(openWorldOnly=True, materials=dict(hide=5))
+        raw_stock.set_protection(data, "hide", "legacy", 1, 3, True)
+        first, protected = data["rawMaterialBatches"]["hide"]
+        self.assertEqual((first["quantity"], protected["quantity"]), (2,3))
+        protected["reservedQuantity"] = 1
+        before = deepcopy(data)
+        with self.assertRaises(ValueError):
+            raw_stock.set_protection(data, "hide", protected["batchId"], 1, 3, False)
+        self.assertEqual(data, before)
+        raw_stock.set_protection(data, "hide", protected["batchId"], 1, 2, False)
+        self.assertEqual(raw_stock.available(data, "hide"), 4)
+        self.assertEqual(protected["reservedQuantity"], 1)
+        self.assertEqual(data["rawMaterialBatches"]["hide"][-1]["source"], "legacy")
+        self.assertEqual(data["materials"]["hide"], 5)

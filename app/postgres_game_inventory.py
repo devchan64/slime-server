@@ -1,4 +1,5 @@
 """기존 플레이어의 수량형 가방, 장비 개체와 전투용 장착 사본."""
+from app.domain import raw_stock, story_regions
 from app.domain import item_codes
 from app.domain.equipment_slots import ITEM_SLOT, LOADOUT_SLOTS, compatible_slots
 from app.item_catalog import (
@@ -94,6 +95,9 @@ def bag(data, include_refining=False):
                 item.update(grade=spec.get("grade"), processingStage="processed")
             elif group == item_codes.RAW_STOCK:
                 item["processingStage"] = spec.get("processingStage")
+                if data.get(story_regions.OPEN_WORLD):
+                    item.update(rawBatches=raw_stock.batches(data, key),
+                                availableQuantity=raw_stock.available(data, key))
             else:
                 set_action(item, spec)
             entries.append(item)

@@ -1,6 +1,7 @@
 """본인 수령 의뢰의 읽기 전용 기록. 재료 충족과 완료 권한은 구분한다."""
 from . import event_actions
 import time
+from app.domain import raw_stock
 from app.rule_errors import require
 from .main_event_progress import MAIN_PROGRESS_RECORD_ADAPTER
 from .guild_training import GuildTrainingProgress
@@ -36,7 +37,7 @@ def project_event_journal(current_player_data,current_player_identifier):
             moneyP=current_training_definition.moneyP,items=[dict(itemId=current_training_definition.materialId,required=current_training_definition.quantity)]))
     for current_journal_entry in current_journal_entries:
         for current_item_requirement in current_journal_entry['items']:
-            current_owned_quantity = current_material_inventory.get(current_item_requirement['itemId'],0)
+            current_owned_quantity = raw_stock.available(current_player_data, current_item_requirement['itemId'])
             if type(current_owned_quantity) is not int or current_owned_quantity < 0:
                 raise ValueError('의뢰 재료의 현재 수량이 올바르지 않습니다.')
             current_item_requirement['owned'] = current_owned_quantity

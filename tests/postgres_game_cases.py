@@ -1969,6 +1969,20 @@ class GameTests(TestCase):
         command = dict(npcId="iseulon-grocer", expectedVersion=1)
         stale = self.client.post(path+"complete", json=dict(command, expectedVersion=0))
         self.assertEqual(stale.status_code, 409)
+        from app.domain import raw_stock
+        bag = dict(openWorldOnly=True)
+        raw_stock.credit(bag, "protein-jelly", 2, raw_stock.PARCEL, "gift")
+        batch = bag["rawMaterialBatches"]["protein-jelly"][0]
+        batch["protected"] = True
+        with connect() as db:
+            db.execute("UPDATE game.players SET data=data||%s WHERE id=%s", (Jsonb(bag), self.player))
+        refused = self.client.post(path+"complete", json=command)
+        self.assertEqual(refused.json()["code"], "QUEST_ACTION_REJECTED", refused.text[:250])
+        with connect() as db:
+            saved = db.execute("SELECT data FROM game.players WHERE id=%s", (self.player,)).fetchone()["data"]
+            self.assertEqual((saved["version"], saved["coins"], saved["materials"]), (1, 400, bag["materials"]))
+            raw_stock.credit(bag, "protein-jelly", 2, raw_stock.BATTLE, "hunt")
+            db.execute("UPDATE game.players SET data=data||%s WHERE id=%s", (Jsonb(bag), self.player))
         for _ in range(2):
             result = self.client.post(path+"complete", json=command)
             self.assertEqual(result.status_code, 200, result.text[:300])
@@ -1976,6 +1990,10 @@ class GameTests(TestCase):
             self.assertEqual(guild["points"], 2)
             self.assertEqual(len(guild["awards"]), 1)
             self.assertEqual(guild["awards"][0]["activity"], "guildQuest")
+
+        with connect() as db:
+            saved = db.execute("SELECT data FROM game.players WHERE id=%s", (self.player,)).fetchone()["data"]
+            self.assertEqual(saved["rawMaterialBatches"]["protein-jelly"][0], batch)
 
     def test_zz_city_quests(self):
         root = self.quest_fixture()
@@ -3517,9 +3535,31 @@ class GameTests(TestCase):
             pid = db.execute("SELECT player_id FROM game.story_characters WHERE owner_id=%s AND selected",
                              (self.player,)).fetchone()["player_id"]
             citizen = dict(playerId=pid, cityId="iseulon", source="initial", startsAt=0, expiresAt=4102444800)
-            stock = dict(position=entrance, citizenships=[citizen], materials=dict(hide=4), coins=100)
+            from app.domain import raw_stock
+            stock = dict(position=entrance, citizenships=[citizen], openWorldOnly=True, coins=100)
+            raw_stock.credit(stock, "hide", 2, raw_stock.PARCEL, "gift")
+            raw_stock.credit(stock, "hide", 5, raw_stock.BATTLE, "hunt")
+            protected, reserved = stock["rawMaterialBatches"]["hide"]
+            protected["protected"] = True
+            reserved["reservedQuantity"] = 1
             before = db.execute("UPDATE game.players SET channel=%s,data=data||%s WHERE id=%s RETURNING data",
                                 ("ow:race:first:iseulon", Jsonb(stock), pid)).fetchone()["data"]
+        protection = "/v1/game/materials/protection"
+        for flag in (False, True):
+            inventory = self.client.get("/v1/game/equipment").json()
+            hide = next(item for item in inventory["bag"]["items"] if item["id"] == "hide")
+            batch = next(row for row in hide["rawBatches"] if row["batchId"] == protected["batchId"])
+            self.assertNotIn("sourceId", batch)
+            change = dict(requestId=str(uuid4()), expectedVersion=inventory["playerVersion"], materialId="hide",
+                          batchId=batch["batchId"], batchVersion=batch["version"], quantity=2, protected=flag)
+            applied = self.client.post(protection, json=change)
+            self.assertEqual(applied.status_code, 200, applied.text[:250])
+            self.assertEqual(self.client.post(protection, json=change).json(), applied.json())
+            stale = dict(change, requestId=str(uuid4()), expectedVersion=applied.json()["version"], protected=not flag)
+            self.assertEqual(self.client.post(protection, json=stale).status_code, 409)
+        with connect() as db:
+            before = db.execute("SELECT data FROM game.players WHERE id=%s", (pid,)).fetchone()["data"]
+        protected["version"] += 2
         guild = "/v1/game/guilds/iseulon-guild/"
         workshop = "/v1/game/workshops/iseulon-workshop/"
         # 세션이 살아 있어도 다른 시즌으로 교체되면 시설 조회에서 이전 재고를 보내지 않는다.
@@ -3536,6 +3576,8 @@ class GameTests(TestCase):
         refine = dict(collectionId="hide", grade="low", quantity=2)
         estimate = self.client.get(workshop+"refining-quote", params=refine).json()
         self.assertEqual(estimate["quote"]["inputQuantity"], 4)
+        self.assertEqual(estimate["quote"]["ownedQuantity"], 4)
+        self.assertEqual(self.client.get(guild+"materials").json()["items"][0]["quantity"], 4)
         refine["quoteToken"] = estimate["quoteToken"]
         gate = Barrier(2)
 
@@ -3563,7 +3605,9 @@ class GameTests(TestCase):
             orders = db.execute("SELECT id FROM game.refining_contracts WHERE owner_player_id=%s", (pid,)).fetchall()
         self.assertEqual((len(sales), len(orders)), (1,0) if sold else (0,1))
         self.assertEqual(after["version"], before["version"]+1)
-        self.assertNotIn("hide", after["materials"])
+        self.assertEqual(after["materials"]["hide"], 3)
+        self.assertEqual(after["rawMaterialBatches"]["hide"], [protected, dict(reserved, quantity=1, version=2)])
+        self.assertEqual(raw_stock.available(after, "hide"), 0)
         delta = quote["totalPriceP"] if sold else -estimate["quote"]["costP"]
         self.assertEqual(after["coins"], before["coins"]+delta)
 

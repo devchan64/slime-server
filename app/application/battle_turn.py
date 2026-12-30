@@ -1,5 +1,6 @@
 """전투 시작·행동·정산 절차. 호출자가 플레이어와 채널 잠금 및 커밋을 책임진다."""
 
+from app.domain import raw_stock
 from app.combat_stats import LONGSWORD_TECHNIQUE
 import random
 import secrets
@@ -141,9 +142,7 @@ def grant_result(db, player, field, monster, battle, outcome, result, now):
     settle_battle(data, pid, battle, now)
     data[COINS] = apply_currency_reward(data[COINS], result["coins"])
     for item in result["materials"]:
-        inventory = data.setdefault("materials", {})
-        key = item["materialId"]
-        inventory[key] = inventory.get(key, 0) + item["quantity"]
+        raw_stock.credit(data, item["materialId"], item["quantity"], raw_stock.BATTLE, battle["id"])
     if (
         outcome == game_states.BATTLE_SURRENDER
         and read_health_hundredths(data) > HEALTH_POINT_FRACTION_SCALE

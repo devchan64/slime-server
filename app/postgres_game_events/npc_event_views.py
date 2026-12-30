@@ -1,5 +1,6 @@
 """현지 NPC의 의뢰 조건·대사 조회. 조회는 수령이나 보상 지급을 실행하지 않는다."""
 import time
+from app.domain import raw_stock
 from app.rule_errors import require
 from .event_actions import (
     ACCEPT_EVENT, COMPLETE_EVENT, EVENT_AVAILABLE, EVENT_LOCKED, EVENT_ACCEPTED, EVENT_COMPLETED,
@@ -49,7 +50,7 @@ def project_npc_main_events(current_player_data,current_player_identifier,curren
             current_item_entries = []
             for current_item_requirement in current_event_definition.objective.items:
                 current_material_definition = MATERIAL_DEFINITION_CATALOG.materials[current_item_requirement.itemId]
-                current_owned_quantity = current_player_data.get('materials',{}).get(current_item_requirement.itemId,0)
+                current_owned_quantity = raw_stock.available(current_player_data, current_item_requirement.itemId)
                 if type(current_owned_quantity) is not int or current_owned_quantity<0:
                     raise ValueError('의뢰 재료의 현재 수량이 올바르지 않습니다.')
                 current_item_entries.append(dict(itemId=current_item_requirement.itemId,required=current_item_requirement.quantity,

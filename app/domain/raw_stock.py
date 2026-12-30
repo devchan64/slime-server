@@ -1,0 +1,139 @@
+"""원물 배치는 소유 캐릭터 행 잠금 안에서 수량형 재고와 함께 변경한다."""
+from uuid import uuid4
+
+from app.domain import item_codes, story_regions
+from app.domain.rewards import can_consume
+
+BATCHES = "rawMaterialBatches"
+BATCH_ID = "batchId"
+QUANTITY = "quantity"
+VERSION = "version"
+PROTECTED = "protected"
+RESERVED = "reservedQuantity"
+SOURCE = "source"
+SOURCE_ID = "sourceId"
+LEGACY = "legacy"
+BATTLE = "battle"
+SUBSTITUTE = "substituteHunt"
+PARCEL = "parcel"
+SUPPORT = "supportReward"
+
+
+def _batch(quantity, source, source_id):
+    return dict(batchId=str(uuid4()), version=1, quantity=quantity, source=source,
+                sourceId=source_id, protected=False, reservedQuantity=0)
+
+
+def _checked(data, key):
+    """이전 저장본은 배치가 없다. 기록을 시작한 품목의 불일치는 자동 복구하지 않는다."""
+    groups = data.get(BATCHES, {})
+    if not isinstance(groups, dict):
+        raise ValueError("원물 배치 목록을 확인하세요.")
+    if key not in groups:
+        return None
+    rows = groups[key]
+    if not isinstance(rows, list):
+        raise ValueError("원물 배치 형식을 확인하세요.")
+    seen = set()
+    total = 0
+    for row in rows:
+        if (not isinstance(row, dict) or not isinstance(row.get(BATCH_ID), str)
+                or not row[BATCH_ID] or row[BATCH_ID] in seen
+                or type(row.get(VERSION)) is not int or row[VERSION] < 1
+                or type(row.get(PROTECTED)) is not bool
+                or type(row.get(QUANTITY)) is not int or row[QUANTITY] < 1
+                or type(row.get(RESERVED)) is not int or not 0 <= row[RESERVED] <= row[QUANTITY]):
+            raise ValueError("원물 배치 상태를 확인하세요.")
+        seen.add(row[BATCH_ID])
+        total += row[QUANTITY]
+    count = data.get(item_codes.RAW_STOCK, {}).get(key, 0)
+    if type(count) is not int or count != total:
+        raise ValueError("원물 배치와 보유량이 일치하지 않습니다.")
+    return rows
+
+
+def _free(row):
+    return 0 if row[PROTECTED] else row[QUANTITY] - row[RESERVED]
+
+
+def available(data, key, group=item_codes.RAW_STOCK):
+    if group == item_codes.RAW_STOCK:
+        rows = _checked(data, key)
+        if rows is not None:
+            return sum(_free(row) for row in rows)
+    return data.get(group, {}).get(key, 0)
+
+
+def credit(data, key, quantity, source, source_id):
+    """출처 없는 기존 수량과 신규 지급량을 합쳐 전투 획득으로 기록하지 않는다."""
+    rows = _checked(data, key)
+    count = data.get(item_codes.RAW_STOCK, {}).get(key, 0)
+    if type(count) is not int or count < 0 or type(quantity) is not int or quantity <= 0:
+        raise ValueError("원물 지급 수량을 확인하세요.")
+    if rows is not None or data.get(story_regions.OPEN_WORLD):
+        if rows is None:
+            rows = [_batch(count, LEGACY, None)] if count else []
+            data.setdefault(BATCHES, {})[key] = rows
+        rows.append(_batch(quantity, source, source_id))
+    data.setdefault(item_codes.RAW_STOCK, {})[key] = count + quantity
+
+
+def consume(data, key, quantity):
+    """자동 차감은 먼저 들어온 미보호·미예약분부터 사용한다. 부족하면 그대로 둔다."""
+    rows = _checked(data, key)
+    if not can_consume(available(data, key), quantity):
+        raise ValueError("사용 가능한 원물이 부족합니다.")
+    if rows is not None:
+        remaining = quantity
+        for row in rows:
+            used = min(remaining, _free(row))
+            if used:
+                row[QUANTITY] -= used
+                row[VERSION] += 1
+                remaining -= used
+            if not remaining:
+                break
+        rows[:] = [row for row in rows if row[QUANTITY]]
+    stock = data[item_codes.RAW_STOCK]
+    stock[key] -= quantity
+    if not stock[key]:
+        del stock[key]
+
+
+def batches(data, key):
+    """기존 수량은 최초 보호 변경 전까지 읽기 전용 식별자로 표시한다."""
+    rows = _checked(data, key)
+    if rows is None:
+        count = available(data, key)
+        rows = [dict(batchId=LEGACY, version=1, quantity=count, source=LEGACY,
+                     protected=False, reservedQuantity=0)] if count else []
+    return [dict(batchId=row[BATCH_ID], version=row[VERSION], quantity=row[QUANTITY],
+                 source=row[SOURCE], protected=row[PROTECTED], reservedQuantity=row[RESERVED],
+                 availableQuantity=_free(row)) for row in rows]
+
+
+def set_protection(data, key, batch_id, version, quantity, protected):
+    """원본의 미예약분만 분할한다. 이미 다른 표시가 적용된 요청은 대체 배치 없이 거절한다."""
+    rows = _checked(data, key)
+    legacy = rows is None
+    if legacy:
+        count = available(data, key)
+        if batch_id != LEGACY or not can_consume(count, quantity):
+            raise ValueError("기존 보유량이 변경됐습니다.")
+        rows = [_batch(count, LEGACY, None)]
+        row = rows[0]
+    else:
+        row = next((entry for entry in rows if entry[BATCH_ID] == batch_id), None)
+    if (not row or type(version) is not int or version != row[VERSION]
+            or type(protected) is not bool or protected == row[PROTECTED]
+            or not can_consume(row[QUANTITY] - row[RESERVED], quantity)):
+        raise ValueError("배치 수량과 보호 상태를 다시 확인하세요.")
+    if quantity == row[QUANTITY]:
+        row[PROTECTED] = protected
+    else:
+        row[QUANTITY] -= quantity
+        rows.append(dict(row, batchId=str(uuid4()), version=1, quantity=quantity,
+                         protected=protected, reservedQuantity=0))
+    row[VERSION] += 1
+    if legacy:
+        data.setdefault(BATCHES, {})[key] = rows

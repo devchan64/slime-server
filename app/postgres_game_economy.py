@@ -1,4 +1,5 @@
 """도시별 시민권 가격과 길드 매입. 가격 기준은 한국 시각 매일 04시다."""
+from app.domain import raw_stock
 from app.domain import item_codes
 from app.domain import facility_codes
 from app.domain.rewards import COINS, apply_currency_reward, pay_cost
@@ -134,7 +135,8 @@ def materials(data):
     policy = policies()["guild-material-prices"]
     items = []
     for stock in ("materials", "refinedMaterials"):
-        for key, count in data.get(stock, {}).items():
+        for key in data.get(stock, {}):
+            count = raw_stock.available(data, key, stock)
             if count > 0 and key in catalog()[stock]:
                 items.append(dict(materialId=key, quantity=count, nameTranslations=names(catalog()[stock][key]),
                                   unitPriceP=sale_quote(key, 1)["unitPriceP"]))
@@ -187,7 +189,8 @@ def permit_payment_options(field, data):
         return None
     materials = []
     for stock in (RAW_STOCK, REFINED_STOCK):
-        for key, count in sorted(data.get(stock, {}).items()):
+        for key in sorted(data.get(stock, {})):
+            count = raw_stock.available(data, key, stock)
             if count <= 0 or group(key) != stock:
                 continue
             value = permit_unit_value(key)
@@ -202,7 +205,7 @@ def barter(data, payment, price):
     total = payment.cashP
     for key, count in payment.materials.items():
         value = permit_unit_value(key)
-        require(value is not None and data.get(group(key), {}).get(key, 0) >= count,
+        require(value is not None and raw_stock.available(data, key, group(key)) >= count,
                 INSUFFICIENT_MATERIALS, "납부 재료를 확인하세요.")
         total += value * count
     require(total >= price, INSUFFICIENT_PERMIT_VALUE, "현금과 재료의 합산 가치가 부족합니다.")
