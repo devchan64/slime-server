@@ -29,6 +29,23 @@ class StoryArenaDiagnostics(unittest.TestCase):
         self.field["arenas"] = ["other"]
         self.check_failure("unregistered", "스토리 지정 전장이 현재 맵에 등록되지 않았습니다.")
 
+    def test_fixed_scene_does_not_expand_normal_encounters(self):
+        with patch.dict(story._FIXED_SCENE_ARENAS, {"episode": ("meadow", "tower")}), \
+             patch.object(story, "arena") as arena:
+            encounter = dict(mapId="meadow", battlefieldId="tower")
+            story.story_battlefield(self.field, encounter, scene_id="episode")
+            arena.assert_called_once_with(self.field, "tower", fixed=True)
+            story.story_battlefield(self.field, {}, scene_id="episode")
+            arena.assert_called_with(self.field, "yard")
+            self.assertEqual(self.field["arenas"], ["yard"])
+            with self.assertLogs(story.__name__, level="WARNING"):
+                for scene, target in [(None, encounter), ("other", encounter),
+                                      ("episode", dict(encounter, mapId="other")),
+                                      ("episode", dict(encounter, battlefieldId="unknown"))]:
+                    with self.assertRaises(RuleError):
+                        story.story_battlefield(self.field, target, scene_id=scene)
+            self.assertEqual(arena.call_count, 2)
+
     def test_empty_list(self):
         self.field["arenas"] = []
         self.check_failure("no_arenas", "현재 맵에 전장이 없습니다.")

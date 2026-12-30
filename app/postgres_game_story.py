@@ -461,7 +461,25 @@ def _log_arena_failure(reason: ArenaFailure, map_id, identifier):
     logger.warning("story_battlefield reason=%s map=%s battlefield=%s", reason, map_id, identifier)
 
 
-def story_battlefield(field, encounter, leader_position=None):
+# 일반 조우 영역에서 제외된 산길 감시대는 지정된 두 장면에서만 사용한다.
+_DRY_CREEK_WATCH = ("dry-creek", "dry-creek-field-5")
+_FIXED_SCENE_ARENAS = {
+    "CS-GARAM-SC0245": _DRY_CREEK_WATCH,
+    "CS-GARAM-SC0248": _DRY_CREEK_WATCH,
+}
+
+
+def _registered_story_arena(field, identifier, scene_id):
+    if not isinstance(identifier, str):
+        return False
+    return (
+        identifier in field[FIELD_ARENAS]
+        or identifier in field.get(STORY_LAYOUTS, {})
+        or _FIXED_SCENE_ARENAS.get(scene_id) == (field[FIELD_NAME], identifier)
+    )
+
+
+def story_battlefield(field, encounter, leader_position=None, *, scene_id=None):
     """고정 지정이 우선이며 영역이 있는 맵의 미지정 조우는 선두 위치를 따른다."""
     available = field.get(FIELD_ARENAS)
     map_id = field.get(FIELD_NAME)
@@ -478,9 +496,7 @@ def story_battlefield(field, encounter, leader_position=None):
             identifier = secrets.choice(candidates)
         else:
             identifier = available[0]
-    elif encounter.get(MAP_ID) != field[FIELD_NAME] or (
-        identifier not in available and (not isinstance(identifier, str) or identifier not in field.get(STORY_LAYOUTS, {}))
-    ):
+    elif encounter.get(MAP_ID) != field[FIELD_NAME] or not _registered_story_arena(field, identifier, scene_id):
         _log_arena_failure(ArenaFailure.UNREGISTERED, map_id, identifier)
         raise RuleError(WORLD_UNAVAILABLE, "스토리 지정 전장이 현재 맵에 등록되지 않았습니다.")
 
@@ -504,7 +520,7 @@ def begin_battle(db, player, field, scene, state, encounter, now, fields):
         rule_codes.INVALID_PARTICIPANT,
         "전투 가능한 1인 캐릭터가 필요합니다.",
     )
-    board = story_battlefield(field, encounter, data.get(POSITION))
+    board = story_battlefield(field, encounter, data.get(POSITION), scene_id=scene)
     enemies = story_monsters.battle_enemies(encounter)
     try:
         positions = select_battle_positions(board, 1, len(enemies))
