@@ -4,7 +4,7 @@ files:
 - path: assets/maps/battlefield_encounters.yaml
   sha256: 0024395e07d002b53c3f4423d4dd613ecdee816ecbf29c8ab56a75b4a65fe982
 - path: assets/maps/city_layouts/grainstead.yaml
-  sha256: f19c9e63d7363d336995639cd08f97d7598dd0a91c2c07ba3d0aad70e0cba5b7
+  sha256: a5f35ae249b84fa1a486fd6e7e39a1cfec12705706d74141eb4e8e78b27ec8d2
 - path: assets/maps/city_layouts/index.yaml
   sha256: 7e9c60482a68b9b149be858198ac7d3cbcb0af5ce714a262583dcead8057c92a
 - path: assets/maps/city_layouts/iseulon.yaml
