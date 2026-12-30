@@ -166,7 +166,7 @@ def guild_quest_award(db, player, key, row, timed, now):
         giver = main.definitionSnapshot.giverNpcId
     facility = resolve_city_facility(NPC_DEFINITION_CATALOG.npcs[giver].facilityId)
     if facility.kind == facility_codes.GUILD:
-        earned = world_guild.record_quest(player["data"], now, instance, seasonal=seasonal)
+        earned = world_guild.record_quest(player["data"], now, instance, seasonal=seasonal, city_id=facility.cityId)
         season_goals.record_guild_threshold(db, player, earned, now)
 
 

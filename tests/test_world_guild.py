@@ -110,3 +110,39 @@ class WorldGuildTests(TestCase):
         entry = self.data["worldResearchEvidence"]["bird"]
         entry.update(engagement=dict(battleId="a"), kill=dict(battleId="a"))
         self.assertTrue(research.complete(entry))
+
+    def test_benefits_capacity_title_and_reset(self):
+        from app.domain import world_guild_benefits as benefits
+
+        self.data.update(playMode="WORLD_STORY", openWorldOnly=True)
+        ledger = guild.current_ledger(self.data)
+        self.data[guild.LEDGER] = ledger
+        for points, limit in ((9, 0), (10, 1), (29, 1), (30, 3), (69, 3), (70, 3), (149, 3), (150, 3)):
+            ledger["awards"]["prior"] = dict(points=points, earnedAt=MONDAY)
+            view = benefits.overview(self.data, MONDAY, {})
+            self.assertEqual(view["limit"], limit)
+            self.assertEqual(view["regions"] is not None, points >= 70)
+            self.assertEqual(benefits.configure(self.data, MONDAY, ["ready"], True), points >= 150)
+            self.assertEqual(benefits.configure(self.data, MONDAY, ["local"], False), limit >= 1)
+            self.assertEqual(benefits.configure(self.data, MONDAY, ["ready", "season"], False), limit >= 2)
+        self.assertTrue(benefits.configure(self.data, MONDAY, ["local"], True))
+        for invalid in (["fake"], ["ready", "ready"], ["main", "season", "random", "local"]):
+            self.assertFalse(benefits.configure(self.data, MONDAY, invalid, False))
+        self.assertEqual(benefits.overview(self.data, MONDAY, {})["preferences"], ["local"])
+        end = MONDAY + world_season.DURATION
+        self.assertFalse(benefits.overview(self.data, end, {})["showTitle"])
+        self.data.update(worldSeasonId="new", worldSeasonStartsAt=end)
+        self.assertEqual(benefits.overview(self.data, end, {})["preferences"], [])
+
+    def test_region_totals_count_only_unique_guild_quests(self):
+        from app.domain import world_guild_benefits as benefits
+
+        self.data.update(playMode="WORLD_STORY", openWorldOnly=True)
+        for index, city in enumerate(("lake", "lake", "hill", None)):
+            for _ in range(2):
+                guild.record_quest(self.data, MONDAY, str(index), seasonal=index == 1, city_id=city)
+        ledger = guild.current_ledger(self.data)
+        ledger["awards"]["extra"] = dict(activity="weeklySurvey", points=70, earnedAt=MONDAY)
+        rows = benefits.overview(self.data, MONDAY, {})["regions"]
+        self.assertEqual([(r["mapId"], r["completed"], r["points"]) for r in rows],
+                         [(None, 1, 2), ("hill", 1, 2), ("lake", 2, 7)])

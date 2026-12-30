@@ -2007,6 +2007,30 @@ class GameTests(TestCase):
         self.assertEqual(saved["coins"], data["coins"])
         self.assertEqual(len(saved["worldGuildLedger"]["awards"]), 1)
 
+    def test_world_guild_settings(self):
+        from app.domain import world_guild
+        from psycopg.types.json import Jsonb
+
+        self.world_guild_fixture()
+        path = "/v1/world/guild-settings"
+        body = dict(facilityId="iseulon-guild", preferences=["ready", "local", "season"],
+                    showTitle=True, requestId=str(uuid4()), expectedVersion=0)
+        self.assertEqual(self.client.post(path, json=body).status_code, 409)
+        with connect() as db:
+            data = db.execute("SELECT data FROM game.players WHERE id=%s FOR UPDATE", (self.player,)).fetchone()["data"]
+            ledger = world_guild.current_ledger(data)
+            ledger["awards"]["prior"] = dict(activity="weeklySurvey", sourceId="prior", points=150, earnedAt=1)
+            data["worldGuildLedger"] = ledger
+            db.execute("UPDATE game.players SET data=%s WHERE id=%s", (Jsonb(data), self.player))
+        response = self.client.post(path, json=body)
+        self.assertEqual(response.status_code, 200, response.text[:300])
+        self.assert_equivalent_response(response.json(), self.client.post(path, json=body).json())
+        benefits = self.client.get("/v1/game/state").json()["me"]["worldGuild"]["benefits"]
+        self.assertTrue(benefits["showTitle"])
+        self.assertEqual(benefits["preferences"], body["preferences"])
+        invalid = dict(body, preferences=["ready", "ready"], requestId=str(uuid4()), expectedVersion=1)
+        self.assertEqual(self.client.post(path, json=invalid).status_code, 409)
+
     def test_world_region_report(self):
         from psycopg.types.json import Jsonb
         from app.domain import world_guild
@@ -2086,6 +2110,7 @@ class GameTests(TestCase):
             self.assertEqual(guild["points"], 2)
             self.assertEqual(len(guild["awards"]), 1)
             self.assertEqual(guild["awards"][0]["activity"], "guildQuest")
+            self.assertEqual(guild["awards"][0]["mapId"], "iseulon")
 
         with connect() as db:
             saved = db.execute("SELECT data FROM game.players WHERE id=%s", (self.player,)).fetchone()["data"]

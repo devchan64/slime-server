@@ -334,6 +334,20 @@ def delivery_submit(body: DeliverySubmit, request: Request, token=Depends(access
     return execute(token, request.app.state.fields, body, world_commands.DELIVERY_SUBMIT)
 
 
+GUILD_SETTINGS_PATH = "/v1/world/guild-settings"
+
+
+class GuildSettings(Command):
+    facilityId: str = Field(min_length=1, max_length=100)
+    preferences: list[str] = Field(max_length=3)
+    showTitle: bool = Field(strict=True)
+
+
+@router.post(GUILD_SETTINGS_PATH)
+def guild_settings(body: GuildSettings, request: Request, token=Depends(access_token)):
+    return execute(token, request.app.state.fields, body, world_commands.GUILD_SETTINGS)
+
+
 REGION_REPORT_PATH = "/v1/world/region-reports"
 
 

@@ -40,7 +40,7 @@ def total(ledger):
     return sum(entry[POINTS] for entry in ledger[AWARDS].values())
 
 
-def record_quest(data, now, instance_id, *, seasonal):
+def record_quest(data, now, instance_id, *, seasonal, city_id=None):
     """일반·시즌 분류가 겹쳐도 같은 의뢰 인스턴스에는 하나의 지급 키만 사용한다."""
     if not story_regions.is_world_player(data):
         return 0
@@ -52,7 +52,7 @@ def record_quest(data, now, instance_id, *, seasonal):
         return 0
     points = 5 if seasonal else 2
     ledger[AWARDS][key] = dict(activity=SEASON_QUEST if seasonal else QUEST, points=points,
-                               earnedAt=now, sourceId=instance_id)
+                               earnedAt=now, sourceId=instance_id, mapId=city_id)
     data[LEDGER] = ledger
     return points
 
