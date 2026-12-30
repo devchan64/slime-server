@@ -1,6 +1,6 @@
 managementId: config.monster-spawns.index
 data:
-  version: 26
+  version: 27
   includes:
     maps:
       meadow: maps/meadow.yaml
@@ -38,4 +38,5 @@ data:
       basket-road: maps/basket-road.yaml
       whiteridge-pass: maps/whiteridge-pass.yaml
       windknot-road: maps/windknot-road.yaml
+      jaeul-road: maps/jaeul-road.yaml
   deferredMaps: []

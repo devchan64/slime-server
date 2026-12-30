@@ -12,6 +12,7 @@ data:
       potpass: cities/potpass.yaml
       windknot: cities/windknot.yaml
       whiteridge: cities/whiteridge.yaml
+      jaeul: cities/jaeul.yaml
     facilities:
       iseulon-guild: facilities/iseulon-guild.yaml
       iseulon-bookshop: facilities/iseulon-bookshop.yaml
@@ -50,3 +51,8 @@ data:
       whiteridge-inn: facilities/whiteridge-inn.yaml
       whiteridge-workshop: facilities/whiteridge-workshop.yaml
       whiteridge-market: facilities/whiteridge-market.yaml
+      jaeul-guild: facilities/jaeul-guild.yaml
+      jaeul-bookshop: facilities/jaeul-bookshop.yaml
+      jaeul-inn: facilities/jaeul-inn.yaml
+      jaeul-workshop: facilities/jaeul-workshop.yaml
+      jaeul-market: facilities/jaeul-market.yaml

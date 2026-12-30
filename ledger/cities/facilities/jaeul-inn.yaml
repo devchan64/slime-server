@@ -1,0 +1,6 @@
+managementId: config.facilities.jaeul-inn
+data:
+  version: 1
+  name: 여관
+  cityId: jaeul
+  kind: inn
