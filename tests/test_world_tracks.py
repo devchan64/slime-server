@@ -103,3 +103,33 @@ class TrackTests(TestCase):
         second, = offers(reader, self.world, start+180)
         self.assertNotEqual(first["trackId"], second["trackId"])
         self.assertEqual(second["preciseCost"], 4)
+
+    def test_replaced_trace_only_guides_to_visible_successors_before_expiry(self):
+        from types import SimpleNamespace
+        from app.application import tracking
+        from app.rule_errors import RuleError
+
+        start = 313200
+        self.world.update(worldSeasonEndsAt=start+500, mapDefinitionId="lake")
+        data = dict(worldId="sample", worldSeasonId="first", worldSeasonStartsAt=start,
+                    worldSeasonPolicyVersion=1, mode="FIELD", position=pos(2,2), fp=20)
+        self.unit.update(movement=dict(mode="ROAM", interval=12), position=pos(5,5))
+        for index in range(11):
+            origin = pos(2,2) if not index else pos(3,2) if index == 7 else pos(4,4)
+            tracks.refresh(self.world, self.field, self.unit, origin, start+12*index)
+            if not index:
+                first, = tracking.offers(data, self.world, start)
+        body = SimpleNamespace(trackId=first["trackId"], precise=True)
+        with self.assertRaises(RuleError) as caught:
+            tracking.inspect_track(None, dict(data=data), self.world, {}, body, start+120)
+        self.assertIn("(3, 2)", caught.exception.messages["en"])
+        self.assertNotIn("(5, 5)", str(caught.exception))
+        self.assertEqual(data["fp"], 20)
+        self.assertNotIn(tracking.READS, data)
+        for position, now in ((pos(1,2), start+120), (pos(2,2), start+180)):
+            error = tracking.stale_track_error(dict(data, position=position), self.world, body.trackId, now)
+            self.assertNotIn("(", error.messages["en"])
+        self.unit["monsterInstanceId"] = "other"
+        self.assertNotIn("(", tracking.stale_track_error(data, self.world, body.trackId, start+120).messages["en"])
+        tracks.refresh(self.world, self.field, self.unit, pos(2,2), start+180)
+        self.assertNotIn("replacedTraces", self.unit["worldTracks"])

@@ -2,7 +2,8 @@
 
 
 class RuleError(Exception):
-    def __init__(self, code, message, status=409):
+    def __init__(self, code, message, status=409, *, messages=None):
+        self.messages = messages
         self.code, self.message, self.status = code, message, status
         super().__init__(message)
 

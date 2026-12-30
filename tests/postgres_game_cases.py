@@ -992,6 +992,18 @@ class GameTests(TestCase):
             owner = db.execute("SELECT data FROM game.players WHERE id=%s", (self.player,)).fetchone()
             self.assertEqual(owner["data"]["fp"], start-4)
 
+        replacement = dict(trace, sequence=2)
+        unit["worldTracks"].update(sequence=2, traces=[replacement], replacedTraces=[trace])
+        with connect() as db:
+            db.execute("UPDATE game.channels SET data=%s WHERE id=%s", (Jsonb(world), row["id"]))
+        stale = self.client.post(route, json=dict(body, expectedVersion=me["version"], requestId=str(uuid4())))
+        self.assertEqual(stale.status_code, 409)
+        self.assertIn("같은 개체", stale.json()["messages"]["ko"])
+        self.assertIn("No FP spent", stale.json()["messages"]["en"])
+        after = current()
+        self.assertEqual((after["fp"], after["version"]), (me["fp"], me["version"]))
+        self.assertEqual(after["nearbyTracks"][0]["preciseCost"], 4)
+        unit["worldTracks"].update(traces=[trace], replacedTraces=[])
         self.assertEqual(me["worldGuild"]["remainingDays"], 1)
         self.assertEqual(me["worldGuild"]["points"], 0)
         # 다음 주의 서로 다른 두 날짜에 새 흔적을 정밀 확인한다. 다른 활동 29점은 사전 조건이다.

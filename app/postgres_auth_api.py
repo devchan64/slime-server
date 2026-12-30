@@ -28,7 +28,10 @@ def create_auth_api(*, lifespan=None):
 
     @api.exception_handler(RuleError)
     async def error(request, exc):
-        return JSONResponse({"code": exc.code, "detail": exc.message}, status_code=exc.status)
+        payload = dict(code=exc.code, detail=exc.message)
+        if exc.messages:
+            payload.update(messages=exc.messages)
+        return JSONResponse(payload, status_code=exc.status)
 
     @api.post("/v1/auth/community/login")
     def login(credentials: LoginCredentials, response: Response):

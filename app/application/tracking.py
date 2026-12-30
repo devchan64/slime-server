@@ -1,7 +1,7 @@
 """추적 단계는 캐릭터별로 보관하고 비용은 호출자가 연결한 계정 FP에서 차감한다."""
 from hashlib import sha256
 
-from slime_engine.geometry import grid_distance
+from slime_engine.geometry import grid_distance, point
 from app import rule_codes, world_tracks
 from app.combat_stats import LOADOUT, SLOTS, DURABILITY
 from app.domain.equipment_slots import ACCESSORY_SLOTS, TOOL, ITEM_SLOT
@@ -13,7 +13,7 @@ from app.domain.field_encounter import INSTANCE_ID, MONSTERS
 from app.domain.season_goals import Goal
 from app.field_monster_view import SPECIES_ID, FIELD_SPECIES, NAME, ENGLISH_NAME
 from app.repositories import season_goals
-from app.rule_errors import require
+from app.rule_errors import RuleError, require
 
 ROUTE = "/v1/world/tracks"
 PUBLIC = "nearbyTracks"
@@ -81,6 +81,37 @@ def lock_channel(db, player):
     return world
 
 
+def track_id(data, world, monster, trace):
+    identity = (data[world_channels.WORLD], data[world_channels.SEASON], world[MAP],
+                monster[INSTANCE_ID], str(trace[world_tracks.SEQUENCE]))
+    return sha256(":".join(identity).encode()).hexdigest()
+
+
+def stale_track_error(data, world, requested, now):
+    """후속 안내는 같은 생성 개체의 현재 열람 가능한 흔적에 한정한다."""
+    messages = dict(ko="주변에서 유효한 흔적을 다시 찾아보세요.", en="Search nearby for a fresh trace.")
+    if data["mode"] == game_states.PLAYER_FIELD and world_season.active(data, now):
+        for monster in world[MONSTERS]:
+            active = world_tracks.active_traces(monster, now)
+            if not active:
+                continue
+            replaced = monster[world_tracks.HISTORY].get(world_tracks.REPLACED, [])
+            old = next((row for row in replaced if row[world_tracks.EXPIRES] > now
+                        and grid_distance(data[POSITION], row[POSITION]) <= 1
+                        and track_id(data, world, monster, row) == requested), None)
+            if not old:
+                continue
+            successor = next((row for row in reversed(active)
+                              if row[world_tracks.SEQUENCE] > old[world_tracks.SEQUENCE]
+                              and grid_distance(data[POSITION], row[POSITION]) <= 1), None)
+            if successor:
+                x, y = point(successor[POSITION])
+                messages = dict(ko=f"흔적이 교체됐습니다. 같은 개체가 남긴 ({x}, {y})의 새 흔적을 확인하세요. FP는 차감되지 않았습니다.",
+                                en=f"Trace replaced. Check the newer trace from the same creature at ({x}, {y}). No FP spent.")
+            break
+    return RuleError(rule_codes.STALE_STATE, messages["ko"], messages=messages)
+
+
 def nearby(data, world, now):
     """현재 칸과 인접 칸만 공개한다. 개체 ID와 내부 순번은 불투명한 식별자로 바꾼다."""
     if data["mode"] != game_states.PLAYER_FIELD or not world_season.active(data, now):
@@ -89,9 +120,7 @@ def nearby(data, world, now):
         for trace in world_tracks.active_traces(monster, now):
             if grid_distance(data[POSITION], trace[POSITION]) > 1:
                 continue
-            identity = (data[world_channels.WORLD], data[world_channels.SEASON], world[MAP],
-                        monster[INSTANCE_ID], str(trace[world_tracks.SEQUENCE]))
-            yield sha256(":".join(identity).encode()).hexdigest(), trace
+            yield track_id(data, world, monster, trace), trace
 
 
 def offers(data, world, now):
@@ -113,7 +142,8 @@ def inspect_track(db, player, world, fields, body, now):
     data = player["data"]
     require(not data.get("fieldRestStartedAt"), rule_codes.INVALID_STATE, "휴식을 종료하세요.")
     trace = next((item for key, item in nearby(data, world, now) if key == body.trackId), None)
-    require(trace, rule_codes.STALE_STATE, "주변에서 유효한 흔적을 다시 찾아보세요.")
+    if not trace:
+        raise stale_track_error(data, world, body.trackId, now)
     reads = {key: entry for key, entry in data.get(READS, {}).items() if entry[world_tracks.EXPIRES] > now}
     paid = reads.get(body.trackId, {}).get(PAID, 0)
     total = max(paid, PRECISE if body.precise else QUICK)

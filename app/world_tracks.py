@@ -17,6 +17,7 @@ FOOTPRINT = "footprint"
 TRACE_KINDS = {spore_snail.SPECIES: "slime", monster_species.FIELD_RABBIT: "grass"}
 HISTORY = "worldTracks"
 TRACES = "traces"
+REPLACED = "replacedTraces"
 SEQUENCE = "sequence"
 REFRESH = "refreshAt"
 EXPIRES = "expiresAt"
@@ -83,6 +84,12 @@ def refresh(world, field, monster, origin, now):
     if not previous or previous[INSTANCE_ID] != instance:
         previous = None
     history = dict(previous or {INSTANCE_ID: instance, SEQUENCE: 0}, traces=active_traces(monster, now))
+    # 한도에서 밀려난 흔적은 원래 만료 시각까지만 무료 안내용으로 대조한다.
+    replaced = [row for row in history.get(REPLACED, []) if row[EXPIRES] > now]
+    if replaced:
+        history[REPLACED] = replaced
+    else:
+        history.pop(REPLACED, None)
     movement = monster.get(MOVEMENT, {})
     fixed = movement.get(MOVEMENT_MODE) != ROAM
     cell = None
@@ -99,7 +106,10 @@ def refresh(world, field, monster, origin, now):
                      traceKind=TRACE_KINDS.get(kind, FOOTPRINT),
                      groupMinimum=group_minimum(world, field, cell, kind))
         limit = 1 if fixed else retention(movement[INTERVAL])
-        history[TRACES] = (history[TRACES] + [trace])[-limit:]
+        updated = history[TRACES] + [trace]
+        for old in updated[:-limit]:
+            history.setdefault(REPLACED, []).append({key: old[key] for key in (SEQUENCE, POSITION, EXPIRES)})
+        history[TRACES] = updated[-limit:]
     if history == previous:
         return False
     monster[HISTORY] = history
