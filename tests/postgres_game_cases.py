@@ -2261,6 +2261,95 @@ class GameTests(TestCase):
         self.assertEqual(data["skills"], dict(literacy=2, scouting=1))
         self.assertEqual((data["sp"], data["coins"], data["skillCards"]), (0, 0, {}))
 
+    def test_world_delivery_material_race(self):
+        """같은 사냥 배치의 가용 원물 둘을 납품·정제·판매 중 한 곳에만 사용한다."""
+        from contextlib import contextmanager
+        from threading import Barrier
+        from psycopg.types.json import Jsonb
+        from app.domain import raw_stock, world_drops, world_season
+
+        self.world_guild_fixture()
+        fields = self.client.app.state.fields
+        fields["iseulon"]["facilities"].append(dict(facilityId="iseulon-workshop", entrance=dict(column=12,row=13)))
+        key = "protein-jelly"
+        fields["moss-clearing"] = dict(slots=dict(m=dict(encounter=dict(speciesId="slime"))),
+            drops=dict(slime=dict(materials=[dict(materialId=k, chanceBasisPoints=7000) for k in (key,"moss-shell")])))
+        with connect() as db:
+            data = db.execute("SELECT data FROM game.players WHERE id=%s", (self.player,)).fetchone()["data"]
+            battle = dict(id=str(uuid4()), units=[dict(id="x", side="enemy", appearance="slime")],
+                          worldBattleActors=[self.player], participants=[self.player], worldFinishes=dict(x={}),
+                          lootRolls=[dict(unitId="x", speciesId="slime", materialId=key, quantity=3, preservation="normal")])
+            world_drops.grant(data, battle, self.player, [dict(materialId=key, quantity=3)], 1)
+            protected, batch = data["rawMaterialBatches"][key]
+            protected["protected"] = True
+            batch["reservedQuantity"] = 1
+            db.execute("UPDATE game.players SET data=%s WHERE id=%s", (Jsonb(data), self.player))
+
+        delivery = "/v1/world/deliveries/"
+        guild = "/v1/game/guilds/iseulon-guild/"
+        workshop = "/v1/game/workshops/iseulon-workshop/"
+        opened = self.client.post(delivery+"open", json=dict(facilityId="iseulon-guild", requestId=str(uuid4()), expectedVersion=0))
+        self.assertEqual(opened.status_code, 200, opened.text[:200])
+        board = opened.json()["state"]["me"]["worldGuild"]["delivery"]
+        self.assertIn(key, [entry["materialId"] for entry in board["choices"]])
+        submit = dict(facilityId="iseulon-guild", worldId="sample", worldSeasonId="first",
+                      day=board["day"], materialId=key, preservation="normal")
+        quote = self.client.get(guild+"material-quote", params=dict(materialId=key, quantity=2))
+        self.assertEqual(quote.status_code, 200, quote.text[:250])
+        sale = {k:quote.json()[k] for k in ("materialId","quantity","policyVersion","unitPriceP")}
+        sale["rawBatch"] = {k:batch[k] for k in ("batchId","version","source")}
+        refine = dict(collectionId=key, grade="low", quantity=1)
+        estimate = self.client.get(workshop+"refining-quote", params=refine)
+        self.assertEqual(estimate.status_code, 200, estimate.text[:250])
+        self.assertEqual(estimate.json()["quote"]["inputQuantity"], 2)
+        refine["quoteToken"] = estimate.json()["quoteToken"]
+        orders = [(delivery+"submit",submit), (guild+"material-sales",sale), (workshop+"refining-contracts",refine)]
+        # 세 명령이 모두 단독으로는 승인되는지 같은 시작 상태에서 검증한다.
+        @contextmanager
+        def rollback_command():
+            with api_connection() as db, db.transaction(force_rollback=True):
+                yield db
+
+        with (patch("app.application.world_entry.connect", rollback_command),
+              patch("app.application.item_operations.connect", rollback_command)):
+            for path, values in orders:
+                probe = self.client.post(path, json=dict(values, requestId=str(uuid4()), expectedVersion=1))
+                self.assertEqual(probe.status_code, 200, (path, probe.text[:250]))
+
+        gate = Barrier(len(orders))
+
+        def send(entry):
+            path, values = entry
+            body = dict(values, requestId=str(uuid4()), expectedVersion=1)
+            gate.wait(timeout=10)
+            return path, body, self.client.post(path, json=body)
+
+        with ThreadPoolExecutor(3) as pool:
+            results = list(pool.map(send, orders))
+        self.assertCountEqual([r.status_code for _,_,r in results], [200,409,409], [r.text[:180] for _,_,r in results])
+        end = world_season.schedule(data)["endsAt"]
+        with (patch("app.application.item_operations.database_time", return_value=end),
+              patch("app.application.world_entry.database_time", return_value=end)):
+            for path, body, response in results:
+                replay = self.client.post(path, json=body)
+                if response.status_code == 200:
+                    self.assertEqual(replay.json(), response.json())
+                else:
+                    self.assertEqual(replay.status_code, 409)
+                new = dict(body, requestId=str(uuid4()), expectedVersion=2)
+                self.assertEqual(self.client.post(path, json=new).json()["code"], "WORLD_SEASON_CLOSED")
+        with connect() as db:
+            saved = db.execute("SELECT data FROM game.players WHERE id=%s", (self.player,)).fetchone()["data"]
+            sales = db.execute("SELECT id FROM game.guild_material_sales WHERE owner_player_id=%s", (self.player,)).fetchall()
+            contracts = db.execute("SELECT id FROM game.refining_contracts WHERE owner_player_id=%s", (self.player,)).fetchall()
+        won = [int(response.status_code == 200) for _,_,response in results]
+        self.assertEqual([len(saved["worldGuildLedger"]["awards"]), len(sales), len(contracts)], won)
+        self.assertEqual((saved["version"], saved["materials"][key], raw_stock.available(saved,key)), (2,3,0))
+        expected_batch = dict(batch, version=2, quantity=1, itemSequences=batch["itemSequences"][:1])
+        self.assertEqual(saved["rawMaterialBatches"][key], [protected,expected_batch])
+        delta = won[1]*quote.json()["totalPriceP"] - won[2]*estimate.json()["quote"]["costP"]
+        self.assertEqual(saved["coins"], data["coins"]+delta)
+
     def test_world_delivery(self):
         from psycopg.types.json import Jsonb
         from app.domain import world_drops
