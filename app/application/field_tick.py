@@ -50,7 +50,7 @@ def tick_field(session, channel, field, *, refresh_only=False):
             if world.get("status") == game_states.CHANNEL_OPEN and world["version"] == job.version:
                 now = channel_jobs.database_time(db)
                 if not refresh_only:
-                    changed = recover_defeated(db, channel, now)
+                    changed = recover_defeated(db, channel, now, field)
                 changed = refresh_channel_spawn(db, channel, world, field, now) or changed
                 if not refresh_only:
                     changed = respawn(world, field, now) or changed

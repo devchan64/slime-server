@@ -4,7 +4,7 @@ from app import rule_codes
 from app.domain import game_states
 from psycopg.types.json import Jsonb
 
-from app.player_rest import rested, settle as settle
+from app.player_rest import MAP_ID, rested, settle as settle, start_field_recovery
 from app.postgres_game_inventory import RESTORATION_HP, apply_healing, catalog, debit, require_healing_room
 from app.rule_errors import require
 
@@ -18,7 +18,7 @@ def rest(db, player, fields, now, start):
                          (player["channel"],)).fetchone()
         require(row and row["status"] == game_states.CHANNEL_OPEN, rule_codes.CHANNEL_CLOSED, "열린 채널을 확인하세요.")
         require(data.get("lastMapId") in fields, rule_codes.WORLD_UNAVAILABLE, "휴식 맵을 확인하세요.")
-        data.setdefault("fieldRestSettledAt", now)
+        start_field_recovery(data, fields[data[MAP_ID]], now)
         data.setdefault("fieldRestStartedAt", now)
     else:
         data.pop("fieldRestStartedAt", None)
@@ -84,5 +84,5 @@ def sync_town(data, fields, now):
         data.pop("fieldRestSettledAt", None)
     if town:
         data["townRecoveryMapId"] = town
-        data.setdefault("fieldRestSettledAt", now)
+        start_field_recovery(data, fields[data[MAP_ID]], now)
     return True

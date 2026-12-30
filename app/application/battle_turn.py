@@ -46,6 +46,7 @@ from app.domain.health_precision import HEALTH_POINT_FRACTION_SCALE, read_health
 from app.domain.player import DATA, advance_version
 from slime_engine.recovery import recovery_window
 from app.domain.rewards import COINS, apply_currency_reward
+from app.player_rest import MAP_ID, SETTLED_AT, settle as settle_field_rest
 from app.domain.vitality import SOLO_RECOVERY_AT, SPAWN, recover_offline_health
 
 
@@ -335,10 +336,10 @@ def respawn(world, field, now):
     return changed
 
 
-def recover_defeated(db, channel, now):
+def recover_defeated(db, channel, now, field=None):
     """이번 서버에서 패배한 플레이어만 회복한다. 명령이 잠근 행은 다음 주기에 처리한다."""
     rows = db.execute(
-        """SELECT id,data FROM game.players WHERE channel=%s AND NOT active
+        """SELECT id,data,seen FROM game.players WHERE channel=%s AND NOT active
         AND data->>'mode'='FIELD' AND data ? 'soloRecoveryAt'
         AND data->'healthRecoveryPending'='true'::jsonb FOR UPDATE SKIP LOCKED""",
         (channel,),
@@ -346,13 +347,20 @@ def recover_defeated(db, channel, now):
     changed = False
     for row in rows:
         data = row[DATA]
-        window = recovery_window(data[SOLO_RECOVERY_AT], now)
-        if not window.minutes:
+        # 같은 분을 두 번 지급하지 않는다. 휴식 만료 뒤에는 남은 시간만 자동 정산한다.
+        rested = False
+        if field is not None and SETTLED_AT in data:
+            rested = settle_field_rest(row, {data[MAP_ID]: field}, now)
+        if SETTLED_AT not in data and SOLO_RECOVERY_AT in data:
+            window = recovery_window(data[SOLO_RECOVERY_AT], now)
+            if window.minutes:
+                rested = True
+                if recover_offline_health(data, window.minutes):
+                    del data[SOLO_RECOVERY_AT]
+                else:
+                    data[SOLO_RECOVERY_AT] = window.settled_at
+        if not rested:
             continue
-        if recover_offline_health(data, window.minutes):
-            del data[SOLO_RECOVERY_AT]
-        else:
-            data[SOLO_RECOVERY_AT] = window.settled_at
         advance_version(data)
         db.execute("UPDATE game.players SET data=%s WHERE id=%s", (Jsonb(data), row["id"]))
         changed = True
