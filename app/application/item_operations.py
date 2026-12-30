@@ -16,7 +16,8 @@ from app.postgres_game_inventory import consume, equip
 from app.repositories.commands import record_command
 from app.repositories.players import append_state, save_progress
 from app.rule_errors import require
-from app.domain import game_states, story_regions, world_channels
+from app.postgres_game_documents import citizenship_summary, VALID
+from app.domain import facility_codes, game_states, story_regions, world_channels
 from app.domain.player import advance_player
 
 
@@ -27,17 +28,41 @@ SKILLS = "skills"
 BASELINES = "skillGrowthBaselines"
 
 
-def first_lesson(player, facility):
-    """시설 입구와 세션을 확인한 뒤 최초 한 번만 습득한다. 기존 성장 기준과 자원은 유지한다."""
+WORKSHOP_CREATION = frozenset((workshop.ORDER, workshop.CITY_ORDER, workshop.REFINE))
+WORKSHOP_CLAIMS = frozenset((orders.CLAIM, orders.CLAIM_REFINED, orders.CITY_CLAIM))
+
+
+def require_current_world(player):
     from app.costume_policy import policy
 
     data = player["data"]
     series = policy()[0]
-    require(facility == LESSON_FACILITY and story_regions.is_world_player(data)
+    require(story_regions.is_world_player(data)
             and series["serviceStatus"] == game_states.SERIES_OPEN
             and world_channels.accepts(data, player["channel"])
             and all(data.get(key) == value for key, value in world_channels.scope(series).items()),
-            rule_codes.INVALID_STATE, "오픈월드 이슬온 서점에서만 수업을 받을 수 있습니다.", 403)
+            rule_codes.WORLD_UNAVAILABLE, "현재 오픈월드와 시즌을 확인하세요.", 403)
+
+
+def check_workshop_access(player, operation, visited_city, now):
+    """현장 확인을 거친 도시에서만 접수한다. 기존 계약 수령에는 시민권 갱신이 필요 없다."""
+    if not player["data"].get(story_regions.OPEN_WORLD):
+        return
+    if operation not in WORKSHOP_CREATION and operation not in WORKSHOP_CLAIMS:
+        return
+    require_current_world(player)
+    require(visited_city, rule_codes.FACILITY_ACCESS_REQUIRED, "도시 공방 입구를 방문하세요.", 403)
+    if operation in WORKSHOP_CREATION:
+        records = citizenship_summary(player, {}, now)["records"]
+        require(any(row["cityId"] == visited_city and row["status"] == VALID for row in records),
+                rule_codes.FACILITY_ACCESS_REQUIRED, "신규 계약에는 해당 도시의 시민권이 필요합니다.", 403)
+
+
+def first_lesson(player, facility):
+    """시설 입구와 세션을 확인한 뒤 최초 한 번만 습득한다. 기존 성장 기준과 자원은 유지한다."""
+    data = player["data"]
+    require_current_world(player)
+    require(facility == LESSON_FACILITY, rule_codes.INVALID_STATE, "이슬온 서점에서만 수업을 받을 수 있습니다.", 403)
     learned = LITERACY not in data[SKILLS]
     if learned:
         data[SKILLS][LITERACY] = 0
@@ -72,11 +97,14 @@ def execute(token, body, operation, cid=None, facility=None, fields=None, card=N
         )
         now = database_time(db)
         result = {}
+        visited_city = None
         if facility:
-            service = "guild" if operation in (orders.MATERIAL_SALE, orders.CITIZENSHIP) else "workshop"
+            service = facility_codes.GUILD if operation in (orders.MATERIAL_SALE, orders.CITIZENSHIP) else facility_codes.WORKSHOP
             if operation in (orders.BUY_CARD, orders.FIRST_LESSON):
                 service = BOOKSHOP
-            city.visit(db, fields, player, facility, service)
+            visited_city = city.visit(db, fields, player, facility, service)
+        check_workshop_access(player, operation, visited_city, now)
+        if facility:
             data["lastUserActivityAt"] = now
         if operation == orders.FIRST_LESSON:
             result = first_lesson(player, facility)
