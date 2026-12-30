@@ -44288,8 +44288,8 @@
             "s16": "art-524",
             "s17": "art-524",
             "s18": "art-524",
-            "s19": "art-525",
-            "s20": "art-525",
+            "s19": "text-only",
+            "s20": "text-only",
             "s21": "art-526",
             "s22": "art-526",
             "s23": "art-526",
@@ -44522,11 +44522,6 @@
           "kind": "scene",
           "alt": "손가락 두 개를 편 테사가 하나를 접는다.",
           "asset": "cs-garam-ep03-art-524-main"
-        },
-        "art-525": {
-          "kind": "scene",
-          "alt": "미레가 기록을 당겨 들고 어깨 쪽으로 고개를 기울인다.",
-          "asset": "cs-garam-ep03-art-525-main"
         },
         "art-526": {
           "kind": "scene",
@@ -61172,9 +61167,9 @@
             "s09": "art-190",
             "s10": "art-190",
             "s11": "art-190",
-            "s12": "art-191",
-            "s13": "art-191",
-            "s14": "art-191",
+            "s12": "art-190",
+            "s13": "art-190",
+            "s14": "art-190",
             "s15": "art-192",
             "s16": "art-192",
             "s17": "art-192",
@@ -61257,11 +61252,6 @@
           "kind": "scene",
           "alt": "라온이 걸음을 늦추고 가람이 옆으로 따라붙는다.",
           "asset": "cs-garam-ep04-art-190-main"
-        },
-        "art-191": {
-          "kind": "scene",
-          "alt": "길을 묻는 라온이 가람 쪽을 바라본다.",
-          "asset": "cs-garam-ep04-art-191-main"
         },
         "art-192": {
           "kind": "scene",
@@ -63290,7 +63280,7 @@
             "s25": "art-240",
             "s26": "art-240",
             "s27": "art-240",
-            "s28": "art-241",
+            "s28": "art-240",
             "s29": "art-242",
             "s30": "art-242",
             "s31": "art-242",
@@ -63393,11 +63383,6 @@
           "kind": "scene",
           "alt": "옛 동료가 짧은 탁자 다리를 발끝으로 밀어 받친다.",
           "asset": "cs-garam-ep04-art-240-main"
-        },
-        "art-241": {
-          "kind": "scene",
-          "alt": "두 접근 공통으로 “그럼 발 뺄까?” 직후 탁자 아래 받친 발끝과 위의 팔꿈치를 한 구도에 둔다.",
-          "asset": "cs-garam-ep04-art-241-main"
         },
         "art-242": {
           "kind": "scene",
@@ -68717,10 +68702,10 @@
             "s13": "art-372",
             "s14": "art-372",
             "s15": "art-372",
-            "s16": "art-373",
-            "s17": "art-373",
-            "s18": "art-373",
-            "s19": "art-373",
+            "s16": "art-372",
+            "s17": "art-372",
+            "s18": "art-372",
+            "s19": "art-372",
             "s20": "art-374",
             "s21": "art-374",
             "give": "art-371",
@@ -68799,11 +68784,6 @@
           "kind": "scene",
           "alt": "니카가 열어 준 문 안쪽에서 한 사람이 신발 밑창을 고치고 있다.",
           "asset": "cs-garam-ep04-art-372-main"
-        },
-        "art-373": {
-          "kind": "scene",
-          "alt": "가람이 종이를 뒤집으려는 동안 니카가 신을 고치는 빈센트를 바라본다.",
-          "asset": "cs-garam-ep04-art-373-main"
         },
         "art-374": {
           "kind": "scene",
@@ -73443,9 +73423,9 @@
             "s13": "art-486",
             "s14": "art-486",
             "s15": "art-486",
-            "s16": "art-487",
-            "s17": "art-487",
-            "s18": "art-487",
+            "s16": "text-only",
+            "s17": "text-only",
+            "s18": "text-only",
             "s19": "art-488",
             "s20": "art-488",
             "s21": "art-488",
@@ -73531,11 +73511,6 @@
           "kind": "scene",
           "alt": "미레의 답을 확인한 라온이 계단에서 눈을 떼고 둘과 걸음을 옮긴다.",
           "asset": "cs-garam-ep04-art-486-main"
-        },
-        "art-487": {
-          "kind": "scene",
-          "alt": "수첩을 접은 미레가 라온과 가람의 발밑을 내려다본다.",
-          "asset": "cs-garam-ep04-art-487-main"
         },
         "art-488": {
           "kind": "scene",
@@ -119936,10 +119911,10 @@
           "screens": {
             "s01": "art-160",
             "s03": "art-160",
-            "s04": "art-161",
-            "s05": "art-161",
-            "s06": "art-161",
-            "s07": "art-161",
+            "s04": "art-160",
+            "s05": "art-160",
+            "s06": "art-160",
+            "s07": "art-160",
             "s08": "art-160",
             "s09": "art-162",
             "s10": "art-162",
@@ -120000,11 +119975,6 @@
           "kind": "scene",
           "alt": "가람 앞에 답변용 종이가 놓여 있다.",
           "asset": "cs-garam-ep06-art-160-main"
-        },
-        "art-161": {
-          "kind": "scene",
-          "alt": "가람의 손톱이 탁자 가장자리를 훑는다.",
-          "asset": "cs-garam-ep06-art-161-main"
         },
         "art-162": {
           "kind": "scene",
@@ -137002,10 +136972,6 @@
       "path": "assets/story/illustrations/garam/ep03-survivors/cs-garam-ep03-art-524-main.webp",
       "sha256": "5dcdf434f2d7c6b0e50956d674f231f96543f44dfc48adee5ce4baf1982db6a7"
     },
-    "cs-garam-ep03-art-525-main": {
-      "path": "assets/story/illustrations/garam/ep03-survivors/cs-garam-ep03-art-525-main.webp",
-      "sha256": "4b8e95612198a1a3cb07fcee2d0811f82de3282a35e384705c6b10cf554e1e8b"
-    },
     "cs-garam-ep03-art-526-main": {
       "path": "assets/story/illustrations/garam/ep03-survivors/cs-garam-ep03-art-526-main.webp",
       "sha256": "db3194f2ae8bf3b9a2ad5b81481bfb4a8492c453266d67897d0e8cfabcf2feac"
@@ -138538,10 +138504,6 @@
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-190-main.webp",
       "sha256": "d7b9448fc07949540f4bffe54bda8039eb565cf2a55b897530bf5e7bcde1c84a"
     },
-    "cs-garam-ep04-art-191-main": {
-      "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-191-main.webp",
-      "sha256": "c6499804aafcfa75b01b57aa7851055be88e95d93937c8e4d3ce4ba8a6e8e309"
-    },
     "cs-garam-ep04-art-192-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-192-main.webp",
       "sha256": "64c6910a4f43683ada6e75b72569bdf7c9952a9018c684db35d111931fb8a23a"
@@ -138729,10 +138691,6 @@
     "cs-garam-ep04-art-240-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-240-main.webp",
       "sha256": "5e4aa9aef725550897f845c59543a2154bc9721ee97d536e867c738a82315fee"
-    },
-    "cs-garam-ep04-art-241-main": {
-      "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-241-main.webp",
-      "sha256": "9173996d37b86ca9c562bf2a4953086ca005ee3149d345abc96da4c6604831b5"
     },
     "cs-garam-ep04-art-242-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-242-main.webp",
@@ -139250,10 +139208,6 @@
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-372-main.webp",
       "sha256": "74db770f7c4a243164b9d9b41f795d4a561f3e97cb6394d421d372bb28a48119"
     },
-    "cs-garam-ep04-art-373-main": {
-      "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-373-main.webp",
-      "sha256": "492baea909ea1a842ca15b20d0e6bf289b75aefd91afa794a1619d5fc34c9bf7"
-    },
     "cs-garam-ep04-art-374-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-374-main.webp",
       "sha256": "76445fa57e58c97ad5039e170a807150f07d99e1f38ee648e9e7fac50125227a"
@@ -139709,10 +139663,6 @@
     "cs-garam-ep04-art-486-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-486-main.webp",
       "sha256": "d1954ac0728ea9608d06ea569f9c36abc8ba2974753a7457e78f42434fa53a53"
-    },
-    "cs-garam-ep04-art-487-main": {
-      "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-487-main.webp",
-      "sha256": "d65cbc8a3383a5b9852dba307dd69e54ebf3ad3c2efb362fdf76a698e7bdf854"
     },
     "cs-garam-ep04-art-488-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-488-main.webp",
@@ -143457,10 +143407,6 @@
     "cs-garam-ep06-art-160-main": {
       "path": "assets/story/illustrations/garam/ep06-return/cs-garam-ep06-art-160-main.webp",
       "sha256": "a0f5409bc0bc1508ff79ab7085a043ae0ff546610ca6cc0286f1201983218fce"
-    },
-    "cs-garam-ep06-art-161-main": {
-      "path": "assets/story/illustrations/garam/ep06-return/cs-garam-ep06-art-161-main.webp",
-      "sha256": "15ef19a44a979ba8d89be4688ad52d58c208e97425252abd76ac5de43ddcde5e"
     },
     "cs-garam-ep06-art-162-main": {
       "path": "assets/story/illustrations/garam/ep06-return/cs-garam-ep06-art-162-main.webp",
