@@ -104,6 +104,10 @@ SPEAKERS = {
     "미레": "mire", "브루노": "mugyeom", "로엔": "roen", "세르크": "serk",
     "다미": "dami", "이든": "eden", "포로1": "prisoner",
     "시루": "siru", "마엘": "mael", "토빈": "damho", "세온": "seon", "테사": "tesa",
+    "바르덴": "barden", "드렌": "dren", "에드란": "edran", "키란": "eungyeol",
+    "볼커": "goram", "하제": "haje", "이레크": "irek", "이솔": "isol",
+    "베라": "jiseo", "줄리안": "jiwan", "나린": "narin", "오르센": "orsen",
+    "로미": "romi", "사벨": "sabel", "니카": "suan", "샛별": "yeonsu",
 }
 
 
