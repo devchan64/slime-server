@@ -4526,6 +4526,12 @@ class GameTests(TestCase):
         winner, loser = sorted(results, key=lambda result: result[2].status_code)
         self.assertEqual(loser[2].json()["code"], "STALE_STATE")
         path, body, accepted = winner
+        remaining = self.client.get(guild+"materials").json()
+        self.assertNotIn("hide", [row["materialId"] for row in remaining["items"]])
+        blocked, = remaining["unavailableMaterials"]
+        self.assertEqual((blocked["materialId"], blocked["quantity"], blocked["totalQuantity"]), ("hide", 0, 3))
+        self.assertNotIn("unitPriceP", blocked)
+        self.assertEqual(sum(row["reservedQuantity"] for row in blocked["rawBatches"]), 1)
         sold = path == guild+"material-sales"
         end = world_season.schedule(before)["endsAt"]
         with patch("app.application.item_operations.database_time", return_value=end):

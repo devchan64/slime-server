@@ -134,16 +134,27 @@ def sale_quote(key, count):
 def materials(data):
     policy = policies()["guild-material-prices"]
     items = []
-    for stock in ("materials", "refinedMaterials"):
-        for key, count_in_bag in data.get(stock, {}).items():
+    unavailable = []
+    for stock in (item_codes.RAW_STOCK, item_codes.REFINED_STOCK):
+        definitions = catalog()[stock]
+        for key, count_in_bag in sorted(data.get(stock, {}).items()):
+            if count_in_bag <= 0 or key not in definitions:
+                continue
             count = raw_stock.available(data, key, stock)
-            if count > 0 and key in catalog()[stock]:
-                items.append(dict(materialId=key, quantity=count, nameTranslations=names(catalog()[stock][key]),
-                                  unitPriceP=sale_quote(key, 1)["unitPriceP"]))
-                if stock == item_codes.RAW_STOCK and story_regions.is_world_player(data):
-                    items[-1].update(rawBatches=raw_stock.batches(data, key), totalQuantity=count_in_bag)
-    return dict(playerVersion=data["version"], policyVersion=policy[POLICY_VERSION],
-                maximumQuantity=policy["maximumQuantity"], items=sorted(items, key=lambda r: r["materialId"]))
+            entry = dict(materialId=key, quantity=count, nameTranslations=names(definitions[key]))
+            if stock == item_codes.RAW_STOCK and story_regions.is_world_player(data):
+                entry.update(rawBatches=raw_stock.batches(data, key), totalQuantity=count_in_bag)
+                if count == 0:
+                    unavailable.append(entry)
+                    continue
+            if count > 0:
+                entry.update(unitPriceP=sale_quote(key, 1)["unitPriceP"])
+                items.append(entry)
+    result = dict(playerVersion=data["version"], policyVersion=policy[POLICY_VERSION],
+                  maximumQuantity=policy["maximumQuantity"], items=sorted(items, key=lambda r: r["materialId"]))
+    if unavailable:
+        result.update(unavailableMaterials=unavailable)
+    return result
 
 
 def sell(db, player, facility, body, now, digest):
