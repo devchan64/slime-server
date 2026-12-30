@@ -81241,8 +81241,8 @@
           "entry": {
             "position": {
               "mapId": "dry-creek",
-              "column": 15,
-              "row": 10
+              "column": 17,
+              "row": 13
             },
             "label": "이동 · 막다른 길 · 마지막 인계 지점"
           }
@@ -81250,13 +81250,13 @@
         "positions": {
           "arrive": {
             "mapId": "dry-creek",
-            "column": 15,
-            "row": 10
+            "column": 17,
+            "row": 13
           },
           "handoff": {
             "mapId": "dry-creek",
-            "column": 15,
-            "row": 12
+            "column": 22,
+            "row": 13
           }
         },
         "encounters": {
@@ -81264,12 +81264,12 @@
             "label": "마지막 인계 지점의 호위를 제압한다",
             "mapId": "dry-creek",
             "encounterPosition": {
-              "column": 15,
-              "row": 12
+              "column": 22,
+              "row": 13
             },
             "returnPosition": {
-              "column": 15,
-              "row": 12
+              "column": 22,
+              "row": 13
             },
             "battlefieldId": "dry-creek-field-3",
             "opponents": [
