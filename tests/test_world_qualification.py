@@ -29,6 +29,30 @@ class WorldQualificationTests(TestCase):
             rules["craft"]["training-staff"] = staff
             self.assertIsNone(world_equipment.definition())
 
+    def test_staff_candidate_check_never_changes_published_rules(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        import yaml
+        from app.check_world_staff import check_registration
+
+        rules = dict(craft={}, worldStarterEquipment={})
+        staff = dict(name="연습용 스태프", englishName="Training staff", description="훈련용",
+                     slot="main_hand", category="staff", version=1, weightG=500, maxDurability=20,
+                     referencePriceP=0, statBonus=dict(attackFlat=0, defenseFlat=0))
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "candidate.yaml"
+            candidate = yaml.safe_dump({"training-staff": staff})
+            path.write_text(candidate, encoding="utf-8")
+            self.assertEqual(check_registration(rules, path), staff)
+            self.assertEqual(rules["worldStarterEquipment"], {})
+            with self.assertRaises(ValueError):
+                check_registration(rules)
+            with self.assertRaises(ValueError):
+                check_registration(dict(rules, traceStarterEquipment={"training-staff": staff}), path)
+            path.write_text(candidate + candidate, encoding="utf-8")
+            with self.assertRaises(ValueError):
+                check_registration(rules, path)
+
     def view(self):
         with patch.object(costumes, "policy", return_value=(self.series, {})):
             return costumes.world_qualification(self.player)
