@@ -136,17 +136,24 @@ def pattern(token=Depends(access_token)):
 STORY_SCENES = "scenes"
 SCENE_BINDINGS = "bindings"
 VISIT_BINDINGS = ("regions", "positions", "encounters")
+# 장면 좌표가 없는 통과 지역은 양쪽 방문지가 모두 있는 실행본에서만 노출한다.
+GARAM_TRANSIT_MAPS = {
+    ("windknot", "salt-flat"): ("windknot-road", "whiteridge-pass"),
+}
 
 
 def garam_visit_maps():
-    """현재 실행본에서 이동·인계·조우 위치만 수집한다. 연출 배경은 방문지가 아니다."""
+    """이동·인계·조우 위치와 그 사이의 필수 경유지를 수집한다. 연출 배경은 제외한다."""
     document, _ = garam_release()
-    return {
+    visits = {
         destination
         for scene in document[STORY_SCENES].values()
         for kind in VISIT_BINDINGS
         for destination in map_ids(scene.get(SCENE_BINDINGS, {}).get(kind))
     }
+    transit = {key for endpoints, path in GARAM_TRANSIT_MAPS.items()
+               if visits.issuperset(endpoints) for key in path}
+    return visits | transit
 
 
 def world_map_nodes(data, fields, version):
