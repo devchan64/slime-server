@@ -17,3 +17,17 @@ class SeasonGoalsTests(TestCase):
     def test_unknown_goal_cannot_silently_reduce_settlement(self):
         with self.assertRaises(ValueError):
             statement([dict(goal="unknown", source_id="1")])
+
+    def test_only_accepted_combat_actions_mark_a_world_actor_once(self):
+        from app.application.battle_turn import remember_world_actor
+
+        data = dict(openWorldOnly=True, playMode="WORLD_STORY")
+        battle = {}
+        for kind in ("READY", "AUTO_PLAY", "END_TURN", "SURRENDER"):
+            remember_world_actor(data, battle, "idle", kind)
+        remember_world_actor({}, battle, "story", "ATTACK")
+        self.assertEqual(battle, {})
+        for kind in ("GUARD", "ATTACK", "MOVE", "SKILL"):
+            remember_world_actor(data, battle, kind, kind)
+            remember_world_actor(data, battle, kind, kind)
+        self.assertEqual(battle["worldBattleActors"], ["GUARD", "ATTACK", "MOVE", "SKILL"])

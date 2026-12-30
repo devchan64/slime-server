@@ -1593,6 +1593,8 @@ class GameTests(TestCase):
             initialize(db, {channel: world})
             db.execute("UPDATE game.players SET channel=%s,data=data||%s WHERE id=%s",
                        (channel, Jsonb(scope), self.player))
+            db.execute("""INSERT INTO game.story_characters(owner_id,season_id,player_id)
+                          SELECT id,'@world',id FROM game.players WHERE channel=%s""", (channel,))
             db.execute("UPDATE game.battles SET channel=%s,data=data||%s WHERE id=%s",
                        (channel, Jsonb(dict(channel=channel)), bid))
         def read_battle():
@@ -1632,6 +1634,10 @@ class GameTests(TestCase):
             self.assertEqual(db.execute("SELECT count(*) AS n FROM game.rewards WHERE battle=%s",
                                         (bid,)).fetchone()["n"], 1)
             data = db.execute("SELECT data FROM game.players WHERE id=%s", (self.player,)).fetchone()["data"]
+            evidence = db.execute(
+                "SELECT player_id FROM game.world_season_evidence WHERE goal='victories' AND source_id=%s",
+                (bid,)).fetchall()
+            self.assertEqual(evidence, [dict(player_id=self.player)])
             self.assertNotIn("worldBattleHold", data)
 
     def test_worker_auto(self):
@@ -2491,6 +2497,8 @@ class GameTests(TestCase):
             initialize(db, {channel: world})
             db.execute("UPDATE game.players SET channel=%s,data=data||%s WHERE channel=%s",
                        (channel, Jsonb(scope), original))
+            db.execute("""INSERT INTO game.story_characters(owner_id,season_id,player_id)
+                          SELECT id,'@world',id FROM game.players WHERE channel=%s""", (channel,))
             db.execute("UPDATE game.battles SET channel=%s,data=data||%s WHERE id=%s",
                        (channel, Jsonb(dict(channel=channel)), bid))
         with worker_connection() as db, patch("app.postgres_game_combat.roll_attack_damage", return_value=5):
@@ -2499,6 +2507,13 @@ class GameTests(TestCase):
         with connect() as db:
             rows = db.execute("SELECT coins FROM game.rewards WHERE battle=%s ORDER BY coins", (bid,)).fetchall()
             self.assertEqual([row["coins"] for row in rows], [1, 2])
+
+            evidence = db.execute(
+                "SELECT player_id FROM game.world_season_evidence WHERE goal='victories' AND source_id=%s",
+                (bid,)).fetchall()
+            other = db.execute("SELECT id FROM game.players WHERE channel=%s AND id<>%s",
+                               (channel, self.player)).fetchone()
+            self.assertEqual(evidence, [dict(player_id=other["id"])])
 
     def test_season_cancels_pending_encounters_before_normal_deadline(self):
         from app.postgres_game_coop import expire

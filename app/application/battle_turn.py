@@ -7,7 +7,7 @@ from uuid import uuid4
 
 from psycopg.types.json import Jsonb
 
-from app import rule_codes, story_first_hunt
+from app import escort_ai, rule_codes, story_first_hunt
 from app.application import account_field_points
 from app.battle_commands import Action
 from app.postgres_game_battle_view import attach_final_action
@@ -32,7 +32,9 @@ from slime_engine.geometry import point
 from app.domain.field_encounter import FIELD_SLOTS, aggressive_monster, can_engage
 from app.rule_errors import require
 from app.domain import swordplay as sword
-from app.domain import game_states
+from app.domain import game_states, story_regions
+from app.repositories import season_goals
+from app.domain.season_goals import Goal
 from app.domain.spawn_count import roll_spawn_count
 from app.domain.battle_footprint import POSITION, SIZE
 from app.domain.field_terrain import TERRAIN, ROAD_BUFFER, monster_spawn_cells
@@ -43,6 +45,19 @@ from app.domain.player import DATA, advance_version
 from slime_engine.recovery import recovery_window
 from app.domain.rewards import COINS, apply_currency_reward
 from app.domain.vitality import SOLO_RECOVERY_AT, SPAWN, recover_offline_health
+
+
+WORLD_ACTORS = "worldBattleActors"
+DIRECT_ACTIONS = frozenset((game_states.ACTION_ATTACK, game_states.ACTION_MOVE, game_states.ACTION_SKILL, escort_ai.GUARD))
+
+
+def remember_world_actor(data, battle, pid, action_type):
+    """서버가 수행한 이동·공격·방어·스킬만 인정한다. 준비, 턴 넘김과 대여 동료의 행동은 제외한다."""
+    if action_type not in DIRECT_ACTIONS or not story_regions.is_world_player(data):
+        return
+    actors = battle.setdefault(WORLD_ACTORS, [])
+    if pid not in actors:
+        actors.append(pid)
 
 
 def save_world(db, channel, world):
@@ -116,6 +131,8 @@ def grant_result(db, player, field, monster, battle, outcome, result, now):
     from app.postgres_game_achievements import settle_battle
 
     if outcome == game_states.BATTLE_WIN:
+        if pid in battle.get(WORLD_ACTORS, ()):
+            season_goals.record(db, player, Goal.VICTORIES, battle["id"], now)
         story_first_hunt.ensure_practice_fiber(data, defeated_species, result["materials"])
     settle_battle(data, pid, battle, now)
     data[COINS] = apply_currency_reward(data[COINS], result["coins"])
@@ -196,6 +213,7 @@ def perform(db, player, field, world, battle, action, now, *, leader=None):
             )
         hero = battle["units"][battle.get("actorIndex", 0)]
         outcome = turn(battle, action, data)
+        remember_world_actor(data, battle, player["id"], action.type)
         if action.type == game_states.ACTION_ATTACK or (
             action.type == game_states.ACTION_SKILL
             and action.actionId not in sword.GUARDS
