@@ -96715,8 +96715,8 @@
                 }
               },
               {
-                "ko": "지휘조",
-                "en": "Command unit",
+                "ko": "추적조장",
+                "en": "Pursuit leader",
                 "battleActor": "pursuer",
                 "combatStats": {
                   "hp": 100,
