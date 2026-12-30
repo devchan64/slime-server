@@ -503,7 +503,7 @@ class GameTests(TestCase):
 
         start = series["worldSeasonStartsAt"]
         end = start + DURATION
-        for prepared in (start, end-2*DAY, None):
+        for prepared in (start, end-2*DAY, None, start+1):
             with connect() as db, db.transaction(force_rollback=True):
                 with patch.dict(series, worldSeasonId="third", worldSeasonStartsAt=end):
                     initialize(db, worlds)
@@ -514,6 +514,8 @@ class GameTests(TestCase):
                             season_start,"policy",return_value=(series,{})):
                         season_points.tick(db)
                         self.assertGreaterEqual(season_start.tick(db,fields),1)
+                if prepared == start+1:
+                    self.check_choice_outage(db,pid,series,end,fields)
                 with patch.dict(series,worldSeasonId="third",worldSeasonStartsAt=end), patch.object(
                         season_points,"database_time",return_value=end), patch.object(
                         season_start,"database_time",return_value=end), patch.object(
@@ -530,7 +532,7 @@ class GameTests(TestCase):
                         self.assertEqual(preview["candidates"],[])
                         self.assertEqual(preview["sourceSeasonId"],"second")
                         continue
-                    deadline = end + (7 if prepared is None else 5)*DAY
+                    deadline = end + (7 if prepared is None else 6 if prepared == start+1 else 5)*DAY
                     self.assertEqual(preview["choiceEndsAt"],deadline)
                     self.assertEqual(preview["sourceSeasonId"],"first")
                     self.assertEqual(preview["candidates"][0]["instanceId"],used)
@@ -546,6 +548,61 @@ class GameTests(TestCase):
                         self.assertEqual(inheritance_choice.confirm(db,self.player,player,body),saved)
                     self.assertEqual(db.execute("SELECT current_durability FROM game.equipment_instances WHERE id=%s AND retired_at IS NULL",
                                                 (used,)).fetchone()["current_durability"],12)
+
+    def check_choice_outage(self, db, pid, series, end, fields):
+        from app import choice_outage_admin as admin
+        from app.application import season_equipment, season_start, season_points, inheritance_choice
+        from app.domain.world_season import DAY
+        from app.postgres_game_entry import InheritanceChoice
+        from app.rule_errors import RuleError
+
+        key = ("sample","second",self.player,"test-incident")
+        since = end-3*DAY
+        with self.assertRaises(psycopg.errors.InsufficientPrivilege), db.transaction():
+            db.execute("DELETE FROM game.world_choice_outages")
+        db.execute("RESET ROLE")
+        with patch.object(admin,"database_time",return_value=since+60):
+            opened = admin.change(db,"open",*key,since)
+            self.assertEqual(admin.change(db,"open",*key,since),opened)
+            with self.assertRaises(ValueError):
+                admin.change(db,"open",*key,since+1)
+        db.execute("SET LOCAL ROLE sample_api")
+        with self.assertRaises(psycopg.errors.InsufficientPrivilege), db.transaction():
+            db.execute("UPDATE game.world_choice_outages SET restored_at=NULL")
+        player = db.execute("SELECT * FROM game.players WHERE id=%s FOR UPDATE",(pid,)).fetchone()
+        self.assertTrue(season_equipment.preview(db,player,[],now=since+100)["choiceSuspended"])
+        body = InheritanceChoice(characterId=pid,instanceIds=[],sourceSeasonId="first",targetSeasonId="second",
+                                 expectedVersion=player["data"]["version"],requestId=str(uuid4()),skip=True)
+        with patch.object(inheritance_choice,"database_time",return_value=since+100), patch.object(
+                inheritance_choice,"policy",return_value=(series,{})), self.assertRaises(RuleError):
+            inheritance_choice.confirm(db,self.player,player,body)
+        with db.transaction(force_rollback=True), patch.dict(series,worldSeasonId="third",worldSeasonStartsAt=end), patch.object(
+                season_points,"database_time",return_value=end), patch.object(
+                season_start,"database_time",return_value=end), patch.object(season_start,"policy",return_value=(series,{})):
+            db.execute("SET LOCAL ROLE sample_worker")
+            season_points.tick(db)
+            season_start.tick(db,fields)
+            self.assertEqual(db.execute("SELECT data FROM game.players WHERE id=%s",(pid,)).fetchone()["data"]["worldSeasonId"],"second")
+        db.execute("RESET ROLE")
+        with db.transaction(force_rollback=True), patch.object(admin,"database_time",return_value=end+DAY):
+            from app.repositories.choice_outages import effective_window
+            from app.domain.world_season import choice_window
+            admin.change(db,"restore",*key)
+            original = effective_window(db, pid, player["data"])
+            following = choice_window("second", end, end+DAY, original)
+            self.assertEqual(following["choiceEndsAt"], end+8*DAY)
+            with self.assertRaises(ValueError):
+                admin.change(db,"open",*key[:3],"overlap",since+100)
+        with patch.object(admin,"database_time",return_value=end-DAY):
+            restored = admin.change(db,"restore",*key)
+            self.assertEqual(restored["restored_at"],end-DAY)
+        with patch.object(admin,"database_time",return_value=end-1):
+            self.assertEqual(admin.change(db,"restore",*key),restored)
+        db.execute("SET LOCAL ROLE sample_api")
+        latest = db.execute("SELECT * FROM game.players WHERE id=%s",(pid,)).fetchone()
+        self.assertEqual(latest["data"]["version"],player["data"]["version"]+1)
+        self.assertEqual(season_equipment.preview(db,latest,[],now=end-1)["choiceEndsAt"],end+6*DAY)
+        db.execute("SET LOCAL ROLE sample_worker")
 
     def check_parcel_transition(self, pid, parcel, now):
         from app.application import costumes, parcels, mailbox

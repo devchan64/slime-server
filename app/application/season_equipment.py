@@ -8,6 +8,7 @@ from app.domain.battle_stats import EQUIPMENT, SLOTS
 from app.postgres_game_inventory import INSTANCE_ID, DEFINITION_ID, STATE_VERSION, ROW_ID
 
 from app import rule_codes
+from app.repositories.choice_outages import effective_window
 from app.rule_errors import require
 from app.domain.equipment_slots import ITEM_SLOT, compatible_slots
 from app.postgres_game_inventory import bag, catalog, entry, KNOWN_WEIGHT
@@ -126,6 +127,10 @@ def preview(db, player, selected, *, now=None):
     """시즌 마감 이후에는 정산 중인 목록을 빈 후보로 확정하지 않는다."""
     data = player["data"]
     pending = data.get(world_season.INHERITANCE)
+    if pending:
+        pending = effective_window(db, player["id"], data)
+        if pending is None:
+            return dict(settlementPending=True, choiceSuspended=True)
     now = database_time(db) if now is None else now
     if not pending and now < world_season.schedule(data)["endsAt"]:
         result, _, _ = current_items(db, player, selected)

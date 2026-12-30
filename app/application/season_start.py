@@ -10,6 +10,7 @@ from app.domain import game_states, inheritance, story_regions, world_channels, 
 from app.domain.player import VERSION
 from app.player_rest import BATTLE_ID, MODE
 from app.rule_errors import RuleError
+from app.repositories.choice_outages import effective_window
 
 PRESERVED = ("citizenships", "costumeAppearance", "ownedCostumes", "achievements",
              "achievementSeasonId", "seasonTransitions", "victoryRewardMigration", "speciesHuntMigration")
@@ -20,7 +21,7 @@ NAME = "name"
 LIMIT = 32
 
 
-def next_character(pid, old, series, fields, now):
+def next_character(pid, old, series, fields, now, previous):
     """시즌 성장과 소지품은 새 프로필로 시작한다. 실제 접속 전에는 일일 보상을 지급하지 않는다."""
     data = starting_data(pid, old[NAME], world_profile(fields), now, story_pending=False)
     data.update({key: old[key] for key in PRESERVED if key in old})
@@ -29,7 +30,7 @@ def next_character(pid, old, series, fields, now):
     data.update(openWorldOnly=True, playMode=game_states.WORLD_STORY, version=old[VERSION]+1,
                 equipmentLoadout=dict(version=1, slots={}))
     data[world_season.INHERITANCE] = world_season.choice_window(
-        old[world_channels.SEASON], world_season.schedule(old)["endsAt"], now, old.get(world_season.INHERITANCE))
+        old[world_channels.SEASON], world_season.schedule(old)["endsAt"], now, previous)
     return data
 
 
@@ -82,8 +83,12 @@ def prepare(db, series, fields, row):
             or old.get(world_season.BATTLE_HOLD) or old.get(world_season.VERSION) != row["policy_version"]):
         return False
     previous = old.get(world_season.INHERITANCE)
-    if previous and not unclaimed_start(db, world, source, owner, pid, old):
-        return False
+    if previous:
+        if not unclaimed_start(db, world, source, owner, pid, old):
+            return False
+        previous = effective_window(db, pid, old)
+        if previous is None:
+            return False
     registration = db.execute("""
         SELECT 1 FROM game.world_seasons w JOIN game.channels c ON c.id=%s
         WHERE w.world_id=%s AND w.season_id=%s AND w.starts_at=%s AND w.policy_version=%s
@@ -115,7 +120,7 @@ def prepare(db, series, fields, row):
     if previous and items:
         # 미입장 상태인데 소유 장비가 생겼다면 이전 후보와 합치지 않고 원천을 확인한다.
         return False
-    fresh = next_character(pid, old, series, fields, now)
+    fresh = next_character(pid, old, series, fields, now, previous)
     db.execute("""
         INSERT INTO game.world_season_starts
         (world_id,source_season_id,target_season_id,owner_id,player_id,prepared_at,source_state,starting_state)

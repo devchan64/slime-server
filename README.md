@@ -264,6 +264,19 @@ docker compose -f compose.postgres.yaml ps
 
 탐사 응답을 받지 못하면 같은 requestId와 revision으로 재요청한다. worker는 작업 소유권과 채널 버전을 확인한 뒤 보상과 영수증을 함께 커밋한다. 처리 도중 종료된 작업은 선점 기한이 지난 뒤 다른 worker가 인수할 수 있다. 정산 전에는 이동과 공격을 거부한다.
 
+### 오픈월드 승계 장애 처리
+
+기본 배포 상태는 `PREPARING`이다. 아래 명령은 서비스를 개방하지 않는다. 마이그레이션 015 적용 후 운영 장애로 승계 선택이 불가능했던 계정에만 사용한다. 게임 API와 worker는 장애 기록을 수정할 수 없다. 관리용 DB 연결을 사용하며, 해당 월드와 대상 시즌의 **내부 ID**, 계정 ID, 사고 번호를 확인한다. 연도별 관리번호는 표시용이다.
+
+```bash
+python -m app.choice_outage_admin open --world "$WORLD_ID" --season "$TARGET_SEASON_ID" --owner "$OWNER_ID" --incident "$INCIDENT_ID" --since "$OUTAGE_START_UNIX"
+python -m app.choice_outage_admin restore --world "$WORLD_ID" --season "$TARGET_SEASON_ID" --owner "$OWNER_ID" --incident "$INCIDENT_ID"
+```
+
+첫 명령은 유효한 선택 기간 중 발생한 장애 시작 시각을 유닉스 초 단위로 등록한다. 장애가 열린 동안 해당 계정의 승계 확정과 다음 시즌 자동 전환을 보류한다. 실제 복구를 확인한 뒤 두 번째 명령을 실행한다. 복구 시각은 DB에서 읽는다. 응답을 받지 못하면 동일한 인자로 재시도하고 반환된 `started_at`과 `restored_at`을 확인한다. 같은 사건의 재시도로 기한이 다시 늘어나지 않는다.
+
+복구 후 선택 기한은 기존 기한과 복구 후 7일 중 늦은 시각이다. 다음 시즌으로 넘어가면 미입장 캐릭터에 한해 남은 기간만 부여한다. 단순 미접속, 이미 확정한 선택, 삭제한 캐릭터는 이 명령의 보정 대상에서 제외한다.
+
 ## 배포 모드와 선택 기능
 
 | API 환경 | 추가 HTTP 보호 기본값 |
@@ -349,7 +362,7 @@ python -m app.postgres_accounts --create visitor --existing "$ISSUER" "$SUBJECT_
 - `POST /v1/world/enter`에 새 요청 UUID와 생성 결과의 버전을 보낸다. 최초 생성 또는 월드 입장 시 한국 날짜 기준 계정당 하루 한 번 400 FP를 지급한다. 모든 스토리와 오픈월드가 잔액과 회복 시각을 공유한다. 접속 여부와 관계없이 3분마다 1 FP씩 최대 1,000 FP까지 회복한다. `GET /v1/game/state`로 현재 상태를 확인한다. 채널별 기본 정원은 100명이며 `SLIME_CHANNEL_CAPACITY`로 설정한다. `SLIME_RESPAWN_MULTIPLIER`의 기본값은 1이다. 2 이상의 정수를 지정하면 접속 인원에 따라 리젠 속도가 정원에서 해당 배율까지 선형으로 증가한다. 자리를 예약한 미접속 전투 참가자는 속도 계산에서 제외한다.
 - `POST /v2/players/me/attributes`의 `attribute`로 능력치에 CP를 배분하고 `POST /v2/players/me/skills`의 `skill`로 보유 스킬에 SP를 사용한다. 양쪽 모두 새 `requestId`와 최신 `expectedVersion`이 필요하다.
 - `GET /v2/players/me`는 기존 플레이어의 ID와 닉네임만 반환한다. 월드 상태는 `GET /v1/game/state`에서 조회한다.
-- `GET /v2/players/me/story-characters`에서 기존 캐릭터를 조회한다. 같은 경로에 `fromPlayerId`, `generation`, `seasonId`, `mode="SEASON"`을 POST하면 활동 중이 아닌 기존 시즌 캐릭터 간 선택을 변경한다. 변경 후 목록과 슬롯을 다시 조회한다. 추가 시즌 캐릭터 생성과 전용 월드 전환은 지원하지 않는다.
+- `GET /v2/players/me/story-characters`에서 기존 캐릭터를 조회한다. 같은 경로에 `fromPlayerId`, `generation`, `seasonId`, `mode="SEASON"`을 POST하면 활동 중이 아닌 기존 시즌 캐릭터 간 선택을 변경한다. 변경 후 목록과 슬롯을 다시 조회한다. 오픈월드가 개방됐고 자격을 충족하면 `mode="WORLD_STORY"`로 전용 캐릭터를 선택한다. 전용 캐릭터를 처음 만들 때는 `nickname`도 보낸다.
 - `GET /v2/players/me/save-slots` 또는 `GET /v1/game/save-slots`에서 현재 시즌의 저장본과 복구 신청을 조회한다. 수동 저장은 같은 경로 아래 `PUT /manual1` 또는 `PUT /manual2`로 요청한다. 본문의 `expectedRevision`은 빈 슬롯이면 null, 갱신이면 조회한 UUID다. 이전 시즌 슬롯은 보존한다.
 - `POST /{slot_name}/restore-requests`에 조회한 `expectedRevision`을 보내면 해당 시점의 저장본을 검토용으로 고정한다. auto 슬롯도 신청할 수 있다. 신청으로 현재 플레이어와 자산을 변경하지 않는다. 자동 저장 생성과 승인 후 실제 복구는 별도 기능이다.
 
