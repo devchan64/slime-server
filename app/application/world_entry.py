@@ -251,6 +251,11 @@ def recover_tower_position(data, field):
         data.update(position=position, lastPosition=position.copy())
 
 
+STORY_START_MAP = "startMapId"
+STORY_START_POSITION = "startPosition"
+CHANNEL_MAP = "map_definition_id"
+PARTY_ID = "partyId"
+FIELD_REST_STARTED = "fieldRestStartedAt"
 FIRST_SPAWN = "initialSpawnPending"
 LAST_POSITION = "lastPosition"
 NEIGHBORS = ((1, 0), (0, 1), (-1, 0), (0, -1))
@@ -288,6 +293,35 @@ def lobby_position(data, field):
     if data.pop(FIRST_SPAWN, False):
         return data[POSITION]
     return safe_start_position(field)
+
+
+def story_return_start(db, player, fields):
+    """저장 채널이 다른 편에 속한 경우에만 복귀 후보를 구한다. 실제 이동은 채널 잠금 후 처리한다."""
+    data = player["data"]
+    if data.get(story_regions.OPEN_WORLD) or story_regions.REGION_REVIEW in data:
+        return None
+    source = db.execute("SELECT map_definition_id FROM game.channel_directory WHERE channel_id=%s",
+                        (player["channel"],)).fetchone()
+    if not source or story_fields.belongs_to_story(data, source[CHANNEL_MAP]):
+        return None
+    require(not data.get(PARTY_ID) and not data.get(FIELD_REST_STARTED),
+            rule_codes.PLAYER_BUSY, "파티와 휴식 상태를 확인하세요.")
+    story = story_regions.current_story(data)
+    if story == story_regions.GARAM:
+        profile = initial()
+        name, position = profile[STORY_START_MAP], profile[STORY_START_POSITION]
+    elif story == story_regions.TRACE:
+        name = trace_story.TOWN
+        require(name in fields, rule_codes.WORLD_UNAVAILABLE, "시작 도시를 확인하세요.")
+        position = safe_start_position(fields[name])
+    else:
+        require(field_story.key(data), rule_codes.STORY_MAP_LOCKED, "스토리 시작 지역을 확인하세요.", 403)
+        origin = story_fields.packs()[story][story_fields.PLACES][0]
+        name = origin[field_story.MAP]
+        position = dict(column=origin[field_story.COLUMN], row=origin[field_story.ROW])
+    require(name in fields and can_resume(fields[name], position),
+            rule_codes.WORLD_UNAVAILABLE, "스토리 시작 위치를 확인하세요.")
+    return name, position.copy()
 
 
 def transition(db, player, kind, body, fields, now, *, track_world=None):
@@ -381,7 +415,8 @@ def transition(db, player, kind, body, fields, now, *, track_world=None):
         rule_codes.INVALID_STATE,
         "입장 상태를 확인하세요.",
     )
-    destination = player["channel"]
+    story_start = story_return_start(db, player, fields) if kind == ENTER_WORLD else None
+    destination = story_start[0] if story_start else player["channel"]
     if kind == world_commands.CHANNEL_JOIN:
         require(
             data["mode"] == game_states.PLAYER_FIELD
@@ -413,10 +448,14 @@ def transition(db, player, kind, body, fields, now, *, track_world=None):
         rule_codes.CHANNEL_CLOSED,
         "열린 채널을 선택하세요.",
     )
-    name = by_id[destination]["map_definition_id"]
+    name = by_id[destination][CHANNEL_MAP]
+    origin_map = by_id[player["channel"]][CHANNEL_MAP]
     require(story_fields.belongs_to_story(data, name), rule_codes.STORY_MAP_LOCKED, "현재 스토리의 채널을 선택하세요.", 403)
+    if story_start:
+        require(name == story_start[0] and not story_fields.belongs_to_story(data, origin_map),
+                rule_codes.STATE_CHANGED, "스토리 시작 지역을 다시 확인하세요.")
     require(
-        name in fields and name == by_id[player["channel"]]["map_definition_id"],
+        name in fields and (story_start is not None or name == origin_map),
         rule_codes.INVALID_CONNECTION,
         "같은 맵에서만 채널을 변경할 수 있습니다.",
     )
@@ -431,7 +470,10 @@ def transition(db, player, kind, body, fields, now, *, track_world=None):
                 "도시 입장 자격을 확인하세요.",
             )
         check_seat(db, destination, now)
-        if data["mode"] == game_states.PLAYER_LOBBY:
+        if story_start:
+            data[POSITION] = story_start[1]
+            data.pop(FIRST_SPAWN, None)
+        elif data["mode"] == game_states.PLAYER_LOBBY:
             data["position"] = lobby_position(data, fields[name])
         data.update(
             mode=game_states.PLAYER_FIELD,

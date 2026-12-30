@@ -430,6 +430,45 @@ class GameTests(TestCase):
                          seasonId="initial", mode="WORLD_STORY", nickname="wanderer")
         return fields, worlds, series, monday, roster, selection
 
+    def test_story_return_from_outside_region(self):
+        """다른 편의 채널에서 복귀할 때 정원 실패와 재전송이 저장 위치를 중복 변경하지 않는다."""
+        from app.application import world_entry
+        from app.rule_errors import RuleError
+        from psycopg.types.json import Jsonb
+
+        self.open_world_fixture("return")
+        path = "/v1/world/enter"
+        profile = world_entry.initial()
+
+        def saved():
+            with connect() as db:
+                return db.execute("SELECT channel,epoch,data FROM game.players WHERE id=%s",
+                                  (self.player,)).fetchone()
+
+        for mode in ("LOBBY", "FIELD"):
+            with self.subTest(mode=mode):
+                misplaced = dict(mode=mode, position=dict(column=1, row=1), lastMapId="waterknot",
+                                 lastPosition=dict(column=1, row=1))
+                with connect() as db:
+                    db.execute("UPDATE game.players SET channel='waterknot',data=data||%s WHERE id=%s",
+                               (Jsonb(misplaced), self.player))
+                before = saved()
+                body = dict(requestId=str(uuid4()), expectedVersion=before["data"]["version"])
+                with patch.object(world_entry, "check_seat", side_effect=RuleError("CHANNEL_FULL", "만석")):
+                    blocked = self.client.post(path, json=body)
+                    self.assertEqual(blocked.json()["code"], "CHANNEL_FULL", blocked.text[:300])
+                self.assertEqual(saved(), before)
+                result = self.client.post(path, json=body)
+                self.assertEqual(result.status_code, 200, result.text[:300])
+                after = saved()
+                self.assertEqual(after["channel"], profile["startMapId"])
+                self.assertEqual(after["epoch"], before["epoch"] + 1)
+                self.assertEqual(after["data"]["lastMapId"], profile["startMapId"])
+                for key in ("position", "lastPosition"):
+                    self.assertEqual(after["data"][key], profile["startPosition"])
+                self.assertEqual(self.client.post(path, json=body).json(), result.json())
+                self.assertEqual(saved(), after)
+
     def test_zz_world_midnight_points(self):
         """스토리 첫 충전과 월드 첫 입장 사이에 자정을 넘겨도 3분 회복의 기준은 유지한다."""
         from datetime import datetime

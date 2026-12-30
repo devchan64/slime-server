@@ -1,7 +1,7 @@
 """월드 통행 권한과 복귀 좌표는 스토리 보상·진행도를 변경하지 않는다."""
 from types import SimpleNamespace
 from unittest import TestCase
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from app.application import travel, world_entry
 from app.postgres_game_maps import unlocked_destination
@@ -15,6 +15,27 @@ class WorldTravelTests(TestCase):
         self.field = dict(name="sample", cells={(4, 3), (3, 3), (1, 1), (1, 2)}, town=True,
                           terrain=dict(columns=6, rows=5), edges=set(),
                           spawn=dict(startPoint=dict(column=1, row=1)))
+
+    def test_story_return_uses_selected_origin_and_preserves_authorized_maps(self):
+        from app import story_fields
+
+        db = Mock()
+        player = dict(channel="sample", data={})
+        db.execute.return_value.fetchone.return_value = dict(map_definition_id="meadow")
+        fields = {name:self.field for name in ("waterknot", "hill", "lake")}
+        self.assertIsNone(world_entry.story_return_start(db, player, fields))
+        player["data"] = self.data
+        self.assertIsNone(world_entry.story_return_start(db, player, fields))
+        player["data"] = dict(characterStoryId="trace")
+        self.assertEqual(world_entry.story_return_start(db, player, fields), ("waterknot", dict(column=1, row=1)))
+        for story, name in (("saenyeok", "hill"), ("feinn", "lake")):
+            player["data"] = dict(characterStoryId=story)
+            place = {world_entry.field_story.MAP:name, "column":4, "row":3}
+            pack = {story_fields.PLACES:[place], story_fields.FIELDS:{name:{}}}
+            with patch.object(story_fields, "packs", return_value={story:pack}):
+                self.assertEqual(world_entry.story_return_start(db, player, fields), (name, dict(column=4, row=3)))
+                with self.assertRaises(RuleError):
+                    world_entry.story_return_start(db, player, {})
 
     def test_free_visit_is_not_a_citizenship_or_permit_purchase(self):
         player = dict(id="owner", data=self.data)
