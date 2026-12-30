@@ -23,6 +23,7 @@ def grant_game_roles(db, api, worker):
         (api, (
             "SELECT, INSERT ON game.world_inheritance_choices",
             "SELECT, INSERT ON game.world_shop_orders",
+            "SELECT, INSERT ON game.parcel_claims,game.parcel_claim_lines",
             "INSERT ON game.world_equipment_transfers",
             "UPDATE(retired_at) ON game.equipment_instances",
             "SELECT(equipment) ON game.world_equipment_snapshots",
@@ -74,7 +75,6 @@ def grant_game_roles(db, api, worker):
         (worker, (
             "SELECT, INSERT ON game.world_season_starts",
             "SELECT ON game.world_equipment_snapshots",
-            "SELECT(player_id) ON game.system_parcels",
             "UPDATE(channel,epoch) ON game.players",
             "UPDATE(retired_at,equipped_slot) ON game.equipment_instances",
             "SELECT(owner_player_id), DELETE ON game.guild_recruitments",
@@ -90,7 +90,8 @@ def grant_game_roles(db, api, worker):
             "SELECT(player_id,story_id,scene_id,beat_index,amount_p,status,budget_id) ON game.story_reward_payments",
             "SELECT(id,expires_at), DELETE ON game.direct_messages",
             "SELECT(sender_id,request_id,expires_at), DELETE ON game.direct_message_requests",
-            "SELECT(id,status,expires_at), UPDATE(status,attachments) ON game.system_parcels",
+            "SELECT(id,status,expires_at,attachment_scopes,attachments), UPDATE(status,attachments) ON game.system_parcels",
+            "SELECT(parcel_id,ordinal) ON game.parcel_claim_lines",
             "SELECT, INSERT ON game.city_tax_snapshots",
             "SELECT ON game.live_auto_connections, game.hunt_ledger",
             "SELECT(player_id) ON game.cognito_players",

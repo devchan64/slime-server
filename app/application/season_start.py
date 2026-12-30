@@ -77,9 +77,6 @@ def prepare(db, series, fields, row):
         require_settled_contracts(db, pid, now)
     except RuleError:
         return False
-    if db.execute("SELECT 1 FROM game.system_parcels WHERE player_id=%s AND status='STORED' LIMIT 1",
-                  (pid,)).fetchone():
-        return False
     snapshot = db.execute("""
         SELECT equipment FROM game.world_equipment_snapshots
         WHERE world_id=%s AND season_id=%s AND owner_id=%s AND player_id=%s""",

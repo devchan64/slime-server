@@ -1,6 +1,7 @@
 """소포 도착과 보관함 조회. 연결과 커밋은 호출자가 관리한다."""
 
 from app import rule_codes
+from app.application import parcel_rights
 from app.account_ownership import account_owner
 from app.application.parcels import label
 from app.application.sessions import lock_roster
@@ -32,7 +33,7 @@ def mailbox(db, token, after, includeNames):
         require(cursor, rule_codes.NOT_FOUND, "소포 목록 기준을 확인하세요.", 404)
         lower = cursor["sent_at"], str(after)
     rows = db.execute(
-        """SELECT id,attachments,sent_at,expires_at FROM game.system_parcels
+        """SELECT id,player_id,attachment_scopes,attachments,sent_at,expires_at FROM game.system_parcels
         WHERE owner_id=%s AND status='STORED' AND expires_at>%s AND (sent_at,id)>(%s,%s)
         ORDER BY sent_at,id LIMIT 101""",
         (owner, now, *lower),
@@ -43,6 +44,8 @@ def mailbox(db, token, after, includeNames):
         entry = dict(
             parcelId=row["id"], attachments=items, sentAt=row["sent_at"], expiresAt=row["expires_at"]
         )
+        if parcel_rights.scoped(db, row):
+            entry["attachmentStates"] = parcel_rights.statuses(db, row, player, now)
         if includeNames:
             entry["attachmentNames"] = [label(item) for item in items]
         entries.append(entry)

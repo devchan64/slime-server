@@ -6,6 +6,8 @@ from uuid import uuid4
 from psycopg.types.json import Jsonb
 
 from app import rule_codes
+from app.application import parcel_rights as rights
+from app.application.world_access import require_season_action
 from app.account_ownership import account_owner
 from app.application.player_events import publish
 from app.application.player_view import snapshot
@@ -35,9 +37,20 @@ STOCK = {
 
 
 def expire(db):
+    """귀속 시각과 지급 순번이 확정된 소포만 조기 종료한다. 공통 기한은 모든 미지급분에 적용한다."""
     return db.execute("""WITH expired AS (
-        SELECT id FROM game.system_parcels WHERE status='STORED'
-        AND expires_at<=extract(epoch FROM statement_timestamp()) ORDER BY expires_at,id
+        SELECT p.id FROM game.system_parcels p WHERE p.status='STORED'
+        AND (p.expires_at<=extract(epoch FROM statement_timestamp()) OR (
+            p.attachment_scopes IS NOT NULL AND NOT EXISTS (
+                SELECT 1 FROM jsonb_array_elements(p.attachment_scopes) WITH ORDINALITY AS s(scope,n)
+                WHERE NOT EXISTS (SELECT 1 FROM game.parcel_claim_lines l
+                                  WHERE l.parcel_id=p.id AND l.ordinal=s.n)
+                  AND NOT EXISTS (SELECT 1 FROM game.world_seasons w
+                      WHERE s.scope->>'scope'='season' AND s.scope ? 'playerId'
+                        AND p.attachments->(s.n::integer-1)->>'kind' IN ('money','item')
+                        AND w.world_id=s.scope->>'worldId' AND w.season_id=s.scope->>'seasonId'
+                        AND w.ends_at<=extract(epoch FROM statement_timestamp())))))
+        ORDER BY expires_at,id
         LIMIT 100 FOR UPDATE SKIP LOCKED)
         UPDATE game.system_parcels AS parcel SET status='EXPIRED',attachments='[]'::jsonb
         FROM expired WHERE parcel.id=expired.id""").rowcount
@@ -110,7 +123,7 @@ def grant(db, player, parcel, item, now):
             history(db, row, game_states.ITEM_ACQUIRED, source, now)
 
 
-def claim_parcel(parcel, expected_version, token):
+def claim_parcel(parcel, expected_version, token, command=None):
     """재수령은 원 영수증과 현재 상태를 반환한다. 최초 수령만 첨부를 지급한다."""
     with connect() as db:
         session, player, _ = lock_roster(db, token)
@@ -120,9 +133,14 @@ def claim_parcel(parcel, expected_version, token):
         ).fetchone()
         require(row, rule_codes.NOT_FOUND, "수령할 소포를 찾을 수 없습니다.", 404)
         now = database_time(db)
+        if command:
+            receipt = rights.replay(db, owner, player["id"], str(parcel), command)
+            if receipt:
+                return dict(receipt=receipt, state=snapshot(db, session, player))
         receipt = row["claim_receipt"]
         if row["status"] == CLAIMED:
-            require(receipt, rule_codes.INVALID_STATE, "수령 기록을 확인하세요.")
+            require(not command and receipt and rights.REQUEST not in receipt and receipt.get(rights.TARGET) == player["id"],
+                    rule_codes.INVALID_STATE, "원래 수령 캐릭터와 요청을 확인하세요.")
         else:
             require(
                 not player["active"] and row["status"] == STORED and row["expires_at"] > now,
@@ -136,6 +154,17 @@ def claim_parcel(parcel, expected_version, token):
             )
             items = project_retired_attachments(project_longsword_identifiers(row["attachments"]))
             require(items, rule_codes.INVALID_STATE, "첨부가 없습니다.")
+            require_season_action(player, now)
+            split = rights.scoped(db, row)
+            require(split == bool(command), rule_codes.STATE_CHANGED, "소포 목록을 갱신하세요.")
+            complete = True
+            if split:
+                states = rights.statuses(db, row, player, now)
+                numbers = [i for i, state in enumerate(states, 1) if state == rights.READY]
+                require(numbers and command[rights.NUMBERS] == numbers and command[rights.TARGET] == player["id"],
+                        rule_codes.STATE_CHANGED, "현재 수령할 수 있는 첨부 전체를 확인하세요.")
+                items = [items[i-1] for i in numbers]
+                complete = all(state in (rights.READY, rights.PAID, rights.ENDED) for state in states)
             for item in items:
                 grant(db, player, str(parcel), item, now)
             receipt = dict(
@@ -146,10 +175,14 @@ def claim_parcel(parcel, expected_version, token):
                 claimedAt=now,
                 attachments=items,
             )
-            db.execute(
-                """UPDATE game.system_parcels SET status='CLAIMED',claimed_at=%s,claim_receipt=%s
-                WHERE id=%s""",
-                (now, Jsonb(receipt), str(parcel)),
-            )
+            if split:
+                receipt.update(requestId=command[rights.REQUEST], attachmentNumbers=numbers)
+                rights.record(db, owner, player["id"], str(parcel), command, receipt)
+            if complete:
+                db.execute(
+                    """UPDATE game.system_parcels SET status='CLAIMED',claimed_at=%s,claim_receipt=%s
+                    WHERE id=%s""",
+                    (now, Jsonb(receipt), str(parcel)),
+                )
             publish(db, session, player, now)
         return dict(receipt=receipt, state=snapshot(db, session, player))

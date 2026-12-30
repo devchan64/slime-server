@@ -3,6 +3,7 @@
 from typing import Annotated
 from uuid import UUID
 
+from pydantic import Field, model_validator
 from fastapi import APIRouter, Depends
 
 from app.application import mailbox as parcel_mailbox
@@ -35,10 +36,24 @@ def mailbox(token: Token, after: UUID | None = None, includeNames: bool = False)
         return parcel_mailbox.mailbox(db, token, after, includeNames)
 
 
+class ParcelClaim(Version):
+    requestId: UUID | None = None
+    playerId: str | None = None
+    attachmentNumbers: list[Annotated[int, Field(strict=True, gt=0)]] | None = None
+
+    @model_validator(mode="after")
+    def complete_scope(self):
+        parts = (self.requestId, self.playerId, self.attachmentNumbers)
+        if any(value is not None for value in parts) and not all(parts):
+            raise ValueError("요청 ID, 캐릭터, 첨부 순번을 함께 확인하세요.")
+        return self
+
+
 @router.post("/v1/accounts/me/parcels/{parcel}/claim")
 @router.post("/v2/accounts/me/parcels/{parcel}/claim")
-def claim(parcel: UUID, body: Version, token: Token):
-    return claim_parcel(parcel, body.expectedVersion, token)
+def claim(parcel: UUID, body: ParcelClaim, token: Token):
+    command = body.model_dump(mode="json") if body.requestId else None
+    return claim_parcel(parcel, body.expectedVersion, token, command)
 
 
 @router.get("/v1/game/guilds/{facility}/parcels")
@@ -47,5 +62,5 @@ def legacy_list(facility: str, token: Token, after: UUID | None = None, includeN
 
 
 @router.post("/v1/game/guilds/{facility}/parcels/{parcel}/claim")
-def legacy_claim(facility: str, parcel: UUID, body: Version, token: Token):
+def legacy_claim(facility: str, parcel: UUID, body: ParcelClaim, token: Token):
     return claim(parcel, body, token)

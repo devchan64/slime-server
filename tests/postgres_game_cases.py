@@ -370,11 +370,13 @@ class GameTests(TestCase):
             self.assertEqual(self.client.post("/v1/world/enter", json=enter).status_code, 403)
         target = chosen.json()["user_id"]
         with patch.dict(series, worldSeasonId="second", worldSeasonStartsAt=schedule["endsAt"]):
-            self.check_world_transition(target, used, fields, worlds, series)
+            parcel, claim = self.check_world_transition(target, used, fields, worlds, series)
         deleted = self.client.post(roster + "/open-world/delete", json=dict(
             fromPlayerId=target, characterId=target, generation=chosen.json()["generation"], confirmation="wanderer"))
         self.assertEqual(deleted.status_code, 200, deleted.text[:300])
         self.assertEqual(deleted.json()["user_id"], self.player)
+        for base in ("/v2/accounts/me/parcels", "/v1/game/guilds/iseulon/parcels"):
+            self.assertEqual(self.client.post(f"{base}/{parcel}/claim", json=claim).status_code, 409)
 
         from app.repositories.season_goals import account_statement
         with connect() as db:
@@ -418,9 +420,21 @@ class GameTests(TestCase):
     def check_world_transition(self, pid, used, fields, worlds, series):
         from app.application import season_start, season_points, inheritance_choice
         from app.postgres_game_world import initialize
+        from app.domain.world_season import DURATION
         now = series["worldSeasonStartsAt"]
+        from psycopg.types.json import Jsonb
+        parcel = str(uuid4())
         with connect() as db:
             initialize(db, worlds)
+            attachments = [dict(kind="money", amountP=99), dict(kind="costume", costumeId="permanent"),
+                           dict(kind="money", amountP=50)]
+            scopes = [dict(scope="season", playerId=pid, worldId="sample", seasonId="first"),
+                      dict(scope="account", playerId=None),
+                      dict(scope="season", playerId=None, worldId="sample", seasonId="third")]
+            db.execute("""INSERT INTO game.system_parcels
+                    (id,source_key,player_id,owner_id,content_hash,attachments,attachment_scopes,sent_at,expires_at,status)
+                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,'STORED')""",
+                    (parcel,parcel,pid,self.player,'1'*64,Jsonb(attachments),Jsonb(scopes),now-120,now+DURATION+86400))
         with worker_connection() as worker, patch.object(season_points, "database_time", return_value=now), patch.object(
                 season_start, "database_time", return_value=now), patch.object(season_start, "policy", return_value=(series, {})):
             season_points.tick(worker)
@@ -460,6 +474,74 @@ class GameTests(TestCase):
 
 
         self.check_season_shop(pid, series, now)
+        body, receipt = self.check_parcel_transition(pid, parcel, now)
+        later = now + DURATION
+        with patch.dict(series, worldSeasonId="third", worldSeasonStartsAt=later):
+            with connect() as db:
+                initialize(db, worlds)
+            with worker_connection() as worker, patch.object(season_points, "database_time", return_value=later), patch.object(
+                    season_start, "database_time", return_value=later), patch.object(season_start, "policy", return_value=(series, {})):
+                season_points.tick(worker)
+                self.assertGreaterEqual(season_start.tick(worker, fields), 1)
+            preview = self.client.post("/v1/world/equipment-preview", json=dict(instanceIds=[])).json()
+            self.assertEqual(preview["candidates"], [])
+            me = self.client.get("/v1/game/state").json()["me"]
+            with patch.object(inheritance_choice, "database_time", return_value=later), patch.object(
+                    inheritance_choice, "policy", return_value=(series, {})):
+                skip = dict(characterId=pid, instanceIds=[], sourceSeasonId="second", targetSeasonId="third",
+                            expectedVersion=me["version"], requestId=str(uuid4()), skip=True)
+                self.assertEqual(self.client.post(path, json=skip).status_code, 200)
+            self.check_later_parcel(pid, parcel, later, body, receipt)
+        return parcel, body
+
+    def check_parcel_transition(self, pid, parcel, now):
+        from app.application import costumes, parcels, mailbox
+        base = "/v2/accounts/me/parcels"
+        path = f"{base}/{parcel}/claim"
+        series, rules = costumes.policy()
+        outfits = dict(rules, costumes=dict(rules["costumes"], permanent=rules["costumes"][rules["defaultCostumeId"]]))
+        with patch.object(costumes, "policy", return_value=(series, outfits)), patch.object(
+                parcels, "database_time", return_value=now), patch.object(mailbox, "database_time", return_value=now):
+            page = self.client.get(base).json()
+            entry, = page["entries"]
+            self.assertEqual(entry["attachmentStates"], ["ended","ready","review"])
+            body = dict(expectedVersion=page["playerVersion"])
+            self.assertEqual(self.client.post(path, json=body).status_code, 409)
+            body.update(playerId=pid, requestId=str(uuid4()), attachmentNumbers=[2])
+            self.assertEqual(self.client.post(path, json=dict(body,attachmentNumbers=[1,2])).status_code,409)
+            response = self.client.post(path,json=body)
+            self.assertEqual(response.status_code,200,response.text[:300])
+            receipt = response.json()["receipt"]
+            self.assertEqual(receipt["attachments"], [entry["attachments"][1]])
+            self.assertEqual(self.client.get(base).json()["entries"][0]["attachmentStates"], ["ended","paid","review"])
+            self.assertEqual(self.client.post(path,json=dict(body,attachmentNumbers=[3])).status_code,409)
+            with connect() as db:
+                self.assertEqual(db.execute("SELECT data FROM game.players WHERE id=%s",(pid,)).fetchone()["data"]["coins"],20)
+            self.assertEqual(self.client.post(path,json=body).json()["receipt"],receipt)
+            self.assertEqual(self.client.post(path,json=dict(body,requestId=str(uuid4()))).status_code,409)
+            return body, receipt
+
+    def check_later_parcel(self, pid, parcel, now, body, receipt):
+        from app.application import parcels, mailbox
+        base = "/v2/accounts/me/parcels"
+        path = f"{base}/{parcel}/claim"
+        with patch.object(parcels, "database_time", return_value=now), patch.object(mailbox, "database_time", return_value=now):
+            page = self.client.get(base).json()
+            self.assertEqual(page["entries"][0]["attachmentStates"], ["ended","paid","ready"])
+            self.assertEqual(self.client.post(path, json=body).json()["receipt"], receipt)
+            fresh = dict(body, expectedVersion=page["playerVersion"], requestId=str(uuid4()), attachmentNumbers=[3])
+            self.assertEqual(self.client.post(path, json=dict(fresh, attachmentNumbers=[2,3])).status_code,409)
+            result = self.client.post(path, json=fresh)
+            self.assertEqual(result.status_code,200,result.text[:300])
+            self.assertEqual(result.json()["receipt"]["attachments"], [dict(kind="money",amountP=50)])
+            self.assertEqual(result.json()["state"]["me"]["coins"],50)
+            self.assertFalse(self.client.get(base).json()["entries"])
+        with patch.object(parcels,"database_time",return_value=now+86400):
+            for command, saved in ((body,receipt),(fresh,result.json()["receipt"])):
+                self.assertEqual(self.client.post(path,json=command).json()["receipt"],saved)
+        with connect() as db:
+            self.assertEqual(db.execute("SELECT count(*) AS n FROM game.account_costumes WHERE owner_id=%s",
+                                        (self.player,)).fetchone()["n"],2)
 
     def check_season_shop(self, pid, series, now):
         from app import costume_policy
@@ -1568,6 +1650,16 @@ class GameTests(TestCase):
                 return key
             money=dict(kind="money",amountP=5)
             foreign=send(uuid4().hex,[money],now+80)
+            expired=send(self.player,[money],now-1)
+            ended=send(self.player,[money],now+80)
+            db.execute("""INSERT INTO game.world_seasons VALUES ('mail','old',10,100,1,1970,1)
+                          ON CONFLICT DO NOTHING""")
+            db.execute("UPDATE game.system_parcels SET attachment_scopes=%s WHERE id=%s",
+                       (Jsonb([dict(scope="season",worldId="mail",seasonId="old",playerId=None)]),ended))
+        with worker_connection() as worker:
+            self.assertGreaterEqual(expire(worker),2)
+        with connect() as db:
+            self.assertEqual(db.execute("SELECT status FROM game.system_parcels WHERE id=%s",(ended,)).fetchone()["status"],"EXPIRED")
             expired=send(self.player,[money],now-1)
             blocked=send(self.player,[money,dict(kind="costume",costumeId="default")],now+80)
             good=send(self.player,[money,dict(kind="item",category="material",itemId="hide",quantity=1),
