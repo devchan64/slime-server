@@ -2,7 +2,7 @@ schema_version: 1
 repository: slime-assets
 files:
 - path: assets/maps/battlefield_encounters.yaml
-  sha256: c95e16e6e48d0b933290e6f063da281743d0eee4c766eb5b9cb1a0e3e6a72812
+  sha256: 0024395e07d002b53c3f4423d4dd613ecdee816ecbf29c8ab56a75b4a65fe982
 - path: assets/maps/city_layouts/grainstead.yaml
   sha256: 1f99fcced09c8d3ac8328f058683cf1c0712918670f4415e5088dd295efe5a3b
 - path: assets/maps/city_layouts/index.yaml
@@ -54,9 +54,11 @@ files:
 - path: assets/maps/field_tiles/grove.yaml
   sha256: 634b11a8c4888867a175e02abcdcb141a56e6d906de9b22d5b2f3bbbcac645a7
 - path: assets/maps/field_tiles/index.yaml
-  sha256: 124178e10bf21e5afa83eff3c49d685713578e2cf387f9569faa23babed6c477
+  sha256: a05e38a02fb79f8e39977db59ca747fb5ef62e5708d007956717cc39767fd2bb
 - path: assets/maps/field_tiles/jaeul-road.yaml
-  sha256: 87dd60e60e7a512d568f5d18cc3c9ac458b0446e56bf5bd82d015fd306c0a49f
+  sha256: f55aec6131c34e3880d904911ea50c981a8f41ac1fddb28d0f6822c0782af0e9
+- path: assets/maps/field_tiles/jaeul-sluice.yaml
+  sha256: cbfe966f47ff78f2d8b781ac7f5faead8bb1b8b8dd52a965fe5d2b8208b083bf
 - path: assets/maps/field_tiles/lantern-wood.yaml
   sha256: 6840c1954cf1ae166dcbd28e5dd48f0f9f8dfb3161bccd7707ca796cc50c98a3
 - path: assets/maps/field_tiles/meadow.yaml
@@ -128,9 +130,11 @@ files:
 - path: assets/maps/field_waypoints/grove.yaml
   sha256: 425b150f88404aa544ec1a75fb72332ac3138cdf45d73eb3fe87bb78bbf39165
 - path: assets/maps/field_waypoints/index.yaml
-  sha256: b095e2a7430016307e3584124d573fad17fc9672798b3c7477e3f2764edab021
+  sha256: ff024da27d3ab3f1e844829aa1aae2d40c78d70ad96514cb54ed91e9daff9ddf
 - path: assets/maps/field_waypoints/jaeul-road.yaml
-  sha256: 61474f372cf597592768b46407a79d3f2819c9845fe81d68d99ef5f0ae582a83
+  sha256: 60d26110e6040fc97bd289bca6ca56a0e1747d84fa7b51af7ea5d29ba3cba4fb
+- path: assets/maps/field_waypoints/jaeul-sluice.yaml
+  sha256: 9ff6004f4859f0d4415522ef538cc075651c1b91e93567b80dc331611346763e
 - path: assets/maps/field_waypoints/lantern-wood.yaml
   sha256: 5ace50cf225f2d2fc1ce21c1c552a22a93f18ed1144b6e8e0d3d3bb90b503115
 - path: assets/maps/field_waypoints/meadow.yaml
@@ -204,11 +208,13 @@ files:
 - path: assets/maps/map_names/grove.yaml
   sha256: 792f08fbcc02bbd953be44d18be682835c4e023447eaa867fa0c4cf7777dfc36
 - path: assets/maps/map_names/index.yaml
-  sha256: d78cdff7a8908ac92f1c14f52c04997f3e620f49e067e32d785564973af4da57
+  sha256: 416e558b4e7a067529baffe4990676d8310b165e0c0507abbc58102368c87a13
 - path: assets/maps/map_names/iseulon.yaml
   sha256: 767b41d91615978e397774b63cf044026d5670cf3d53de733466cfdd9fa5b16b
 - path: assets/maps/map_names/jaeul-road.yaml
   sha256: 8c07a5087356504e620628892ce2a8d4e8132b802402d81ceb531bb9121e0104
+- path: assets/maps/map_names/jaeul-sluice.yaml
+  sha256: 5956945cc4388673bda9e2d700be40f36584dac051c1adb54acb1a4d917e5ccc
 - path: assets/maps/map_names/jaeul.yaml
   sha256: f08d8aeb0ae75171298be1edec187e6731c81bb677e975d0f8a0dc3cac704ebc
 - path: assets/maps/map_names/lantern-wood.yaml
@@ -296,9 +302,11 @@ files:
 - path: assets/maps/map_spawns/grove.yaml
   sha256: 085c3406e3335dce45d95f37c50446974c3ca44f0db88e1eb8025f8de0c63f65
 - path: assets/maps/map_spawns/index.yaml
-  sha256: 3870ac970373e4ab8b7c5c9e1240ec80d78c2fec383a9c4fca7a05f7c8399761
+  sha256: fa662e06440c48c63a27bb0a71850367737e6ca558049615a7881fc7fe478109
 - path: assets/maps/map_spawns/jaeul-road.yaml
   sha256: 70ff953bb89c454d95cb32e6e00aeaba59ef10d56f3e7b8f75982265b1765adc
+- path: assets/maps/map_spawns/jaeul-sluice.yaml
+  sha256: e10f710643fa8c8c45039c684883889c1ee86bab861a7ee372b23730a88eaabe
 - path: assets/maps/map_spawns/lantern-wood.yaml
   sha256: c190b0490645ae489b40dc649976e2215737166ce2bb7d61cf35622e1d838aa6
 - path: assets/maps/map_spawns/meadow.yaml
@@ -634,7 +642,7 @@ files:
 - path: assets/maps/terrain/battlefields/windrow-road-field-4.yaml
   sha256: b4acc61a7652ab9056ad341eb9b56be28c6424a168911ac310f419a3600b356a
 - path: assets/maps/terrain/index.yaml
-  sha256: 4a597f37a604060dbeff34c4c5f11b0585c7e58112d27d05e6438df7c37cd9d5
+  sha256: 9624ccc85f2ccb88270a19bfc5c4ab16b75d49d5e932be949429d3c372e99ae1
 - path: assets/maps/terrain/maps/ash-edge.yaml
   sha256: adc5f97f9d7771c112a3a8928d1c269763dd1c11fd34c470f8b0bcfcd74a56b9
 - path: assets/maps/terrain/maps/basket-road.yaml
@@ -662,7 +670,9 @@ files:
 - path: assets/maps/terrain/maps/grove.yaml
   sha256: 3ddb03a723e5eb76e61249b1bb1b274aa235a43ac47da9aefa4861835a439849
 - path: assets/maps/terrain/maps/jaeul-road.yaml
-  sha256: 939288e0f5f81a7f796dc1a92c9e3d03727f454b11dd155b413f7ff8e8aec29f
+  sha256: e316ff48915b4b36c21ea80a11b23576fc84d158d49578bbe1f45393ba26377a
+- path: assets/maps/terrain/maps/jaeul-sluice.yaml
+  sha256: 018d7b9a250b5a945304a59a8a38e7e1dc61333f08ea8b0c0a2c46bc9530ad4b
 - path: assets/maps/terrain/maps/lantern-wood.yaml
   sha256: e2618e613c5c5543098a1288aea479b39155298fd0df0a42ee3c5f844a290705
 - path: assets/maps/terrain/maps/meadow.yaml
@@ -708,4 +718,4 @@ files:
 - path: assets/maps/terrain/maps/windrow-road.yaml
   sha256: cb25bc869d97a5dacf836445bf99450164f483198798a0a1824d1337791442cd
 - path: assets/maps/world-map.yaml
-  sha256: 502e01c6b7f107fb367f2fd7f900929ede34421c3437afb9c67a8de92e3eb0fd
+  sha256: fa77a5817d878e8f63ea9e1f0a0d23820d6539c7a6f990ff6a3aa4e5ce405c6b

@@ -290,6 +290,7 @@
   "ledger/monster_spawns/maps/granary-flats.yaml": "config.monster-spawns.maps.granary-flats",
   "ledger/monster_spawns/maps/grove.yaml": "config.monster-spawns.maps.grove",
   "ledger/monster_spawns/maps/jaeul-road.yaml": "config.monster-spawns.maps.jaeul-road",
+  "ledger/monster_spawns/maps/jaeul-sluice.yaml": "config.monster-spawns.maps.jaeul-sluice",
   "ledger/monster_spawns/maps/lantern-wood.yaml": "config.monster-spawns.maps.lantern-wood",
   "ledger/monster_spawns/maps/meadow.yaml": "config.monster-spawns.maps.meadow",
   "ledger/monster_spawns/maps/mill-ridge.yaml": "config.monster-spawns.maps.mill-ridge",
