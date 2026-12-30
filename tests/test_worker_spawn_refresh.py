@@ -53,9 +53,9 @@ class WorkerSpawnRefreshTests(TestCase):
               patch.object(channel_jobs, "validate"), patch.object(channel_jobs, "database_time", return_value=1),
               patch.object(channel_jobs, "complete") as complete,
               patch.object(field_tick, "recover_defeated") as recover,
-              patch.object(field_tick, "respawn") as respawn, patch.object(field_tick, "roam") as roam):
+              patch.object(field_tick, "respawn") as respawn, patch.object(field_tick.world_tracks, "advance") as advance):
             self.assertFalse(field_tick.tick_field(db, "map", dict(name="map", spawnVersion=5), refresh_only=True))
             complete.assert_called_once_with(db, job)
-            for action in (recover, respawn, roam):
+            for action in (recover, respawn, advance):
                 action.assert_not_called()
             self.assertEqual(db.execute.call_count, 1)
