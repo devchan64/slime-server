@@ -24,7 +24,7 @@ files:
 - path: assets/maps/city_layouts/waterknot.yaml
   sha256: c52df86c24f3388e7c04d642861a133f2e435f394a942e272cc6887d979bd17c
 - path: assets/maps/city_layouts/whiteridge.yaml
-  sha256: a9ea49963df8b4c53bc271aa47a03c3b393accef9939af383b8748ce29acc7e1
+  sha256: 52009d8b34e9eef61ded6ea55175bfec2a47a9c1d3b80770468d704ebe00aa5c
 - path: assets/maps/city_layouts/windknot.yaml
   sha256: 2363e72bdd1e1e508766dd4aa57877f584c290cba5689095bed1e56f854adcb0
 - path: assets/maps/field_tiles/ash-edge.yaml
