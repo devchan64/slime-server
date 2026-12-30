@@ -132,7 +132,11 @@ class SpectatorProjectionTests(TestCase):
         self.assertNotIn("healthBand", view(1))
         enemy.update(maxHp=10, storyOpponent=True, name="여행자", nameTranslations={"ko":"여행자","en":"Traveler"})
         self.assertNotIn("healthBand", view(1))
+        self.assertEqual(view(1)["appearance"], "beast")
+        enemy.update(monsterTypeId="guard", sizeClass="medium")
         self.assertEqual(view(1)["appearance"], "human")
+        self.assertEqual(view(1)["monsterTypeId"], "guard")
+        self.assertNotIn("healthBand", view(1))
         self.assertEqual(view(1)["nameTranslations"]["en"], "Traveler")
 
     def test_result_projection(self):
