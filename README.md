@@ -279,6 +279,10 @@ python -m app.choice_outage_admin restore --world "$WORLD_ID" --season "$TARGET_
 
 복구 후 선택 기한은 기존 기한과 복구 후 7일 중 늦은 시각이다. 다음 시즌으로 넘어가면 미입장 캐릭터에 한해 남은 기간만 부여한다. 단순 미접속, 이미 확정한 선택, 삭제한 캐릭터는 이 명령의 보정 대상에서 제외한다.
 
+### 월드 장비의 공격 비용 미리보기
+
+`GET /v1/game/equipment`의 현재·교체·해제 AP 요약은 월드 전용 캐릭터에게만 `worldAttackBudget`을 추가한다. 예를 들어 기본 4.50 AP, 장착 14,999 g인 경우 `baseHundredths=450`, `effectiveHundredths=350`이다. 보존 타격의 `preserve.reduceWeightG`는 5,000이다. 기본 최대 AP 자체가 낮으면 `missingBaseHundredths`에 부족분을 표시하며 중량 상한과 감량 필드는 생략한다. 기존 정수 AP 필드와 스토리 응답은 유지한다.
+
 ### 장비 사용 기록 복구
 
 마이그레이션 016 적용 후 관리용 DB 연결에서 실행한다. 대상은 정산이 끝나고 장비 사용 근거 확인 때문에 승계가 보류된 캐릭터다. `--season`에는 장비를 사용한 **원천 시즌 ID**를 넣는다. 먼저 검증 명령으로 후보 수를 확인한 뒤 복구할 때만 `--apply`를 추가한다.

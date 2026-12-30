@@ -28,6 +28,32 @@ class InventoryPreviewTests(TestCase):
             self.assertEqual(summary["totalWeightG"], weight)
             self.assertEqual(summary["effectiveMaxAp"], unit["maxAp"])
 
+    def test_world_attack_weight_boundaries_and_equipment_changes(self):
+        rules = dict(actionPoints=dict(weightGramsPerAp=10000, basicAttackApCost=3))
+        for units, weight, reduction in ((400, 9999, 0), (400, 10000, 1), (400, 20000, 10001),
+                                         (401, 10000, 1), (499, 19899, 9900), (550, 19999, 0),
+                                         (450, 14999, 5000), (399, 10000, None), (300, 0, None)):
+            data = dict(openWorldOnly=True, playMode="WORLD_STORY", attributePrecisionPolicyVersion=2,
+                        attributes=dict(body=units // 100 - 2, spirit=1, intellect=1),
+                        attributeFractionHundredths=dict(body=units % 100, spirit=0, intellect=0))
+            slots = dict(body=dict(instanceId="coat", weightG=weight))
+            item = dict(instanceId="light", slot="body", equippedSlot=None, weightG=0)
+            with patch.object(inventory_queries, "catalog", return_value=rules):
+                previews = inventory_queries.loadout_previews(data, slots, [item])
+            budget = previews["actionPoints"]["worldAttackBudget"]
+            self.assertEqual(budget["baseHundredths"], units)
+            self.assertEqual(budget["effectiveHundredths"], max(0, units - weight // 10000 * 100))
+            self.assertEqual(budget["preserve"].get("reduceWeightG"), reduction)
+            self.assertEqual(budget["preserve"]["missingBaseHundredths"], max(0, 400 - units))
+            if reduction is None:
+                self.assertNotIn("maximumWeightG", budget["preserve"])
+            if units == 399:
+                self.assertEqual(budget["basic"]["reduceWeightG"], 1)
+            for alternative in (previews["unequipActionPoints"]["body"], previews["equipActionPoints"]["light"]):
+                self.assertEqual(alternative["worldAttackBudget"]["effectiveHundredths"], units)
+            data.pop("openWorldOnly")
+            self.assertNotIn("worldAttackBudget", tactics.equipment_ap_summary(data, slots, rules))
+
     def test_level_batches_count_weight_by_quantity_and_consume_only_selected_batch(self):
         batches = [
             dict(batchId=str(level), quantity=level, productionResult=dict(

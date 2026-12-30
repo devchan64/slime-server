@@ -40,7 +40,9 @@ from slime_engine.targeting import (
     PROTECTED_BY_ID, PROTECTING_ID, RecoveryChoice, SkillTarget, preferred_recovery, preferred_skill_target, skill_range,
 )
 from slime_engine.battle_routes import advance_unit
+from app.domain import story_regions, world_drops
 from app.domain.action_points import (
+    basic_attack_cost,
     ACTION_POINTS, AP, AP_COST, AP_PER_ATTRIBUTE_POINT, GRAMS_PER_AP, MAX_AP, MINIMUM_EFFECTIVE_AP,
     RECOVERY_PENALTY, next_turn_ap as next_turn_ap,
 )
@@ -151,25 +153,48 @@ def _spirit_hundredths(data: dict) -> int:
     return read_attribute_hundredths(data, SPIRIT_ATTRIBUTE)
 
 
+def attack_weight_limit(base_units: int, cost: int, weight: int, grams_per_ap: int) -> dict:
+    """기본 AP가 모자라면 감량으로 도달 가능한 중량 상한이 없다."""
+    remaining = base_units - cost * ATTRIBUTE_POINT_FRACTION_SCALE
+    if remaining < 0:
+        return dict(cost=cost, missingBaseHundredths=-remaining)
+    limit = (remaining // ATTRIBUTE_POINT_FRACTION_SCALE + 1) * grams_per_ap - 1
+    return dict(cost=cost, missingBaseHundredths=0, maximumWeightG=limit, reduceWeightG=max(0, weight - limit))
+
+
 def equipment_ap_summary(data: dict, slots: dict, rules: dict) -> dict:
     """전투와 장착 미리보기에서 동일한 중량 감점과 최소 AP를 적용한다."""
     spirit = _spirit_hundredths(data)
     skills = data.get(SKILLS, {})
     ap_rules = rules[ACTION_POINTS]
     weight = _equipped_weight_grams(slots, rules)
+    attributes = read_attribute_hundredths(data, BODY) + spirit
+    base_ap = 1 + skills.get(PHYSICAL_ACTIVITY, 0)
+    gain = ap_rules.get(AP_PER_ATTRIBUTE_POINT, 1)
     parameters = dict(
-        attribute_units=read_attribute_hundredths(data, BODY) + spirit,
-        base_ap=1 + skills.get(PHYSICAL_ACTIVITY, 0),
+        attribute_units=attributes,
+        base_ap=base_ap,
         units_per_point=ATTRIBUTE_POINT_FRACTION_SCALE,
         grams_per_ap=ap_rules[GRAMS_PER_AP],
-        gain_per_point=ap_rules.get(AP_PER_ATTRIBUTE_POINT, 1),
+        gain_per_point=gain,
     )
     base = maximum_ap(weight_grams=0, **parameters)
     minimum = ap_rules.get(MINIMUM_EFFECTIVE_AP, 0)
     effective = maximum_ap(weight_grams=weight, minimum_ap=minimum, **parameters)
-    return dict(policyVersion=1, totalWeightG=weight, baseMaxAp=base,
-                penaltyAp=weight // ap_rules[GRAMS_PER_AP], effectiveMaxAp=effective,
-                minimumEffectiveAp=minimum)
+    grams = ap_rules[GRAMS_PER_AP]
+    penalty = weight // grams
+    summary = dict(policyVersion=1, totalWeightG=weight, baseMaxAp=base, penaltyAp=penalty,
+                   effectiveMaxAp=effective, minimumEffectiveAp=minimum)
+    if story_regions.is_world_player(data):
+        scale = ATTRIBUTE_POINT_FRACTION_SCALE
+        base_units = base_ap * scale + attributes * gain
+        summary.update(worldAttackBudget=dict(
+            baseHundredths=base_units, effectiveHundredths=max(minimum * scale, base_units - penalty * scale),
+            gramsPerAp=grams,
+            basic=attack_weight_limit(base_units, basic_attack_cost(ap_rules), weight, grams),
+            preserve=attack_weight_limit(base_units, world_drops.PRESERVE_COST, weight, grams),
+        ))
+    return summary
 
 
 def available_battle_actions(data: dict) -> dict:

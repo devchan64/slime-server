@@ -3521,6 +3521,8 @@ class GameTests(TestCase):
 
     def test_world_preserve_strike(self):
         self.world_encounter_pair()
+        budget = self.client.get("/v1/game/equipment").json()["actionPoints"]["worldAttackBudget"]
+        self.assertEqual((budget["basic"]["cost"], budget["preserve"]["cost"], budget["gramsPerAp"]), (3, 4, 10000))
         positions = dict(ally=[dict(column=1, row=0)], enemy=[dict(column=2, row=0)])
         with patch("app.postgres_game_combat.select_battle_positions", return_value=positions):
             bid = self.coop_request(self.client, "encounters/reserve", monsterId="m")["battleId"]
