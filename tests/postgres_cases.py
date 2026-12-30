@@ -152,8 +152,23 @@ class ParallelMigrationTests(TestCase):
         self.assertEqual(sorted(results), [0, len(MIGRATIONS)])
         with connect() as db:
             tables = db.execute("SELECT tablename FROM pg_tables WHERE schemaname='game'").fetchall()
-            self.assertIn("account_costumes", {row["tablename"] for row in tables})
-            self.assertEqual(len(tables), 54)
+            expected = """
+                account_costumes account_rewards battle_preparation_deadlines battles borrowed_formation_operations
+                channel_directory channel_jobs channels chat_tickets city_tax_settlements city_tax_snapshots
+                cognito_players cognito_sessions commands consumable_craft_contracts direct_message_blocks
+                direct_message_requests direct_messages equipment_craft_contracts equipment_history
+                equipment_instances equipment_loadout_operations equipment_repair_contracts event_acknowledgements
+                event_retention events guild_material_sales guild_recruitments guild_support_rewards hunt_ledger
+                material_craft_contracts parcel_claim_lines parcel_claims party_loan_releases party_reward_settlements
+                player_loans player_restore_requests player_save_slots players realtime_connections
+                realtime_deliveries refining_contracts reservation_deadlines rewards season_archives story_characters
+                story_reward_allocations story_reward_budgets story_reward_issuance_approvals story_reward_issuances
+                story_reward_payments substitute_hunt_receipts system_parcels tickets worker_release_status worker_status
+                world_choice_outages world_equipment_reviews world_equipment_snapshots world_equipment_transfers
+                world_equipment_use world_inheritance_choices world_season_awards world_season_evidence
+                world_season_starts world_seasons world_shop_orders world_tool_use
+            """.split()
+            self.assertCountEqual([row["tablename"] for row in tables], expected)
 
 
 class AuthTests(TestCase):
