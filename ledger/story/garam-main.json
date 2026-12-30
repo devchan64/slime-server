@@ -95983,8 +95983,8 @@
           },
           "meetHigh": {
             "mapId": "moss-clearing",
-            "column": 16,
-            "row": 15
+            "column": 15,
+            "row": 18
           },
           "lower": {
             "mapId": "moss-clearing",
@@ -95998,8 +95998,8 @@
           },
           "meetLow": {
             "mapId": "moss-clearing",
-            "column": 14,
-            "row": 17
+            "column": 15,
+            "row": 18
           },
           "match": {
             "mapId": "moss-clearing",
