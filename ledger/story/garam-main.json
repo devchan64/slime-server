@@ -88761,8 +88761,8 @@
           "entry": {
             "position": {
               "mapId": "wind-hills",
-              "column": 16,
-              "row": 11
+              "column": 18,
+              "row": 15
             },
             "label": "이동 · 도시 밖 의례장 · 참가자의 퇴로"
           }
@@ -88770,8 +88770,8 @@
         "positions": {
           "exit": {
             "mapId": "wind-hills",
-            "column": 16,
-            "row": 11
+            "column": 18,
+            "row": 15
           },
           "split": {
             "mapId": "wind-hills",
