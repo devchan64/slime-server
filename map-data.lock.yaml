@@ -18,7 +18,7 @@ files:
 - path: assets/maps/city_layouts/saltford.yaml
   sha256: 1b8bfa91efac9280abb7c2036bab955f7b70c336c2a2e49e191ea8895970fbed
 - path: assets/maps/city_layouts/starwell.yaml
-  sha256: e4a94fc5fcd00dbe69522b6080ff1e01423958e493045533ea0dca049bc89229
+  sha256: a25ad874f78a618f133688a1e1f257e523fc2b3dee759cdad2e523302f727cd8
 - path: assets/maps/city_layouts/stonewarm.yaml
   sha256: 38b2804457ae8c3a4638ae729af4bfacdf457f7b8006665eeab57b89ac577df8
 - path: assets/maps/city_layouts/waterknot.yaml
