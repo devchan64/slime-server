@@ -72234,7 +72234,7 @@
             "position": {
               "mapId": "crystal-cut",
               "column": 17,
-              "row": 15
+              "row": 13
             },
             "label": "이동 · 주조장 아래 적재장 · 상부 인계 발판"
           }
@@ -72242,13 +72242,13 @@
         "positions": {
           "walk": {
             "mapId": "crystal-cut",
-            "column": 17,
-            "row": 13
+            "column": 18,
+            "row": 12
           },
           "link": {
             "mapId": "crystal-cut",
-            "column": 17,
-            "row": 13
+            "column": 18,
+            "row": 12
           }
         },
         "encounters": {
@@ -72593,8 +72593,8 @@
           "entry": {
             "position": {
               "mapId": "crystal-cut",
-              "column": 17,
-              "row": 13
+              "column": 15,
+              "row": 11
             },
             "label": "이동 · 안쪽 적재문 · 현장 철수 접점"
           }
@@ -72602,23 +72602,23 @@
         "positions": {
           "handle": {
             "mapId": "crystal-cut",
-            "column": 16,
-            "row": 12
+            "column": 14,
+            "row": 11
           },
           "open": {
             "mapId": "crystal-cut",
-            "column": 16,
-            "row": 12
+            "column": 14,
+            "row": 11
           },
           "guide": {
             "mapId": "crystal-cut",
-            "column": 16,
-            "row": 12
+            "column": 14,
+            "row": 11
           },
           "count": {
             "mapId": "crystal-cut",
-            "column": 16,
-            "row": 12
+            "column": 12,
+            "row": 11
           }
         },
         "inspections": {
