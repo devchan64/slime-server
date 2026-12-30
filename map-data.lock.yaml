@@ -6,7 +6,7 @@ files:
 - path: assets/maps/city_layouts/grainstead.yaml
   sha256: c33bb046152a658d75c52665fbc404eeeff33947811dbe622f488c10c27fc5bb
 - path: assets/maps/city_layouts/index.yaml
-  sha256: fd4be1b1640ed12b9cc486b441e644f299adb5035fa9338278ae09111328d39e
+  sha256: 7e9c60482a68b9b149be858198ac7d3cbcb0af5ce714a262583dcead8057c92a
 - path: assets/maps/city_layouts/iseulon.yaml
   sha256: 90d039cc017ccbf482b99ecb01d7794115e6af9c4037b6266717513669a61e9e
 - path: assets/maps/city_layouts/jaeul.yaml
@@ -17,6 +17,8 @@ files:
   sha256: c4293fe52d0c3240f56b7149d69cfd7e7d9ff8e06adcea7c40ba0ff8b10c701c
 - path: assets/maps/city_layouts/saltford.yaml
   sha256: 1b8bfa91efac9280abb7c2036bab955f7b70c336c2a2e49e191ea8895970fbed
+- path: assets/maps/city_layouts/starwell.yaml
+  sha256: e4a94fc5fcd00dbe69522b6080ff1e01423958e493045533ea0dca049bc89229
 - path: assets/maps/city_layouts/stonewarm.yaml
   sha256: 38b2804457ae8c3a4638ae729af4bfacdf457f7b8006665eeab57b89ac577df8
 - path: assets/maps/city_layouts/waterknot.yaml
@@ -108,7 +110,7 @@ files:
 - path: assets/maps/field_waypoints/basket-road.yaml
   sha256: 9049a6023c9940dd00dee407d1718ef53c4e6b65dd6c6a3f756c0926b8e31be7
 - path: assets/maps/field_waypoints/boar-ridge.yaml
-  sha256: 9f26c3725420f0e82e54f608c481c8c67146ad67e25db9521daef628a3c03263
+  sha256: f3bc6b44e821a10ce96ec5f78793d7903c545c30ea2b3c95aecda95a7d685e5a
 - path: assets/maps/field_waypoints/brine-bank.yaml
   sha256: 22402effcdcb52341423818ed4e12cd5bdac607f2acca3f949e23c8915948aea
 - path: assets/maps/field_waypoints/broken-quarry.yaml
@@ -208,7 +210,7 @@ files:
 - path: assets/maps/map_names/grove.yaml
   sha256: 792f08fbcc02bbd953be44d18be682835c4e023447eaa867fa0c4cf7777dfc36
 - path: assets/maps/map_names/index.yaml
-  sha256: 416e558b4e7a067529baffe4990676d8310b165e0c0507abbc58102368c87a13
+  sha256: 959b3b16189590c62cf6a9427cd407f88a4d84a4849f3e4b678dd12eaa6b2f72
 - path: assets/maps/map_names/iseulon.yaml
   sha256: 767b41d91615978e397774b63cf044026d5670cf3d53de733466cfdd9fa5b16b
 - path: assets/maps/map_names/jaeul-road.yaml
@@ -253,6 +255,8 @@ files:
   sha256: 3c0c4fe0a5932c117046ebf2c4c937dcd422dc7668f027cd47492b07ce172164
 - path: assets/maps/map_names/silver-marsh.yaml
   sha256: aa9dbf03f30b8428ff173aa8cc83a9c0de61cf2297f52c173f22cc28d9f7ebab
+- path: assets/maps/map_names/starwell.yaml
+  sha256: f0dfaccf27d0697a69a4430b54dc1a62137b668f56f8ec9afdf4360a49d4ed52
 - path: assets/maps/map_names/stone-slope.yaml
   sha256: 8a64096883259dcb6aa389b1a09594990b274eb03cf2ed5edbf9656a95e10144
 - path: assets/maps/map_names/stonewarm.yaml
@@ -718,4 +722,4 @@ files:
 - path: assets/maps/terrain/maps/windrow-road.yaml
   sha256: cb25bc869d97a5dacf836445bf99450164f483198798a0a1824d1337791442cd
 - path: assets/maps/world-map.yaml
-  sha256: fa77a5817d878e8f63ea9e1f0a0d23820d6539c7a6f990ff6a3aa4e5ce405c6b
+  sha256: 81f2e9cf3b3725b1a1bd19cb3f643806b17155b8b36e860cc354b673a4d281d9

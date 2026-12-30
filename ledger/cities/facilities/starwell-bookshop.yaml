@@ -1,0 +1,6 @@
+managementId: config.facilities.starwell-bookshop
+data:
+  version: 1
+  name: 관측 기록 보관처
+  cityId: starwell
+  kind: bookshop

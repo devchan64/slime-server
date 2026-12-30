@@ -1,0 +1,6 @@
+managementId: config.facilities.starwell-workshop
+data:
+  version: 1
+  name: 대장간·공방
+  cityId: starwell
+  kind: workshop

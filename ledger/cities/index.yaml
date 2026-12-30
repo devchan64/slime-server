@@ -13,6 +13,7 @@ data:
       windknot: cities/windknot.yaml
       whiteridge: cities/whiteridge.yaml
       jaeul: cities/jaeul.yaml
+      starwell: cities/starwell.yaml
     facilities:
       iseulon-guild: facilities/iseulon-guild.yaml
       iseulon-bookshop: facilities/iseulon-bookshop.yaml
@@ -56,3 +57,8 @@ data:
       jaeul-inn: facilities/jaeul-inn.yaml
       jaeul-workshop: facilities/jaeul-workshop.yaml
       jaeul-market: facilities/jaeul-market.yaml
+      starwell-guild: facilities/starwell-guild.yaml
+      starwell-bookshop: facilities/starwell-bookshop.yaml
+      starwell-inn: facilities/starwell-inn.yaml
+      starwell-workshop: facilities/starwell-workshop.yaml
+      starwell-market: facilities/starwell-market.yaml
