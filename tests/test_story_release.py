@@ -33,6 +33,22 @@ class StoryReleaseTests(TestCase):
         for action in ("scope", "prepare"):
             self.assertEqual(bindings["positions"][action], room)
 
+    def test_slope_handoff_requires_return_to_cargo_after_victory(self):
+        scene = "CS-GARAM-SC0240"
+        bindings = self.doc["scenes"][scene]["bindings"]
+        guard = bindings["encounters"]["guard"]
+        positions = bindings["positions"]
+        cargo = dict(mapId="crystal-cut", column=15, row=15)
+        for role in ("support", "release", "finish"):
+            self.assertEqual(positions[role], cargo)
+        self.assertEqual(guard["returnPosition"], dict(column=15, row=16))
+        self.assertEqual(guard["encounterPosition"], guard["returnPosition"])
+        steps = self.graphs[scene].steps
+        self.assertEqual(steps["guard"]["victory"], "finish")
+        self.assertEqual(steps["finish"]["at"], "finish")
+        for result in ("defeat", "escape"):
+            self.assertEqual(steps["guard"][result], "guard")
+
     def test_orsen_objectives_stay_on_the_upper_path(self):
         # 남쪽 (14,18)은 절벽 아래라 호위조에서 두 칸으로 보여도 56칸을 우회한다.
         bindings = self.doc["scenes"]["CS-GARAM-SC0399"]["bindings"]
