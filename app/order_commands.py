@@ -70,6 +70,7 @@ class CityOrder(Craft):
 
 MATERIAL_SALE = "material_sale"
 CITIZENSHIP = "citizenship"
+FIRST_LESSON = "first_literacy_lesson"
 BUY_CARD = "buy_card"
 USE_CARD = "use_card"
 CLAIM_REFINED = "claim_refined"

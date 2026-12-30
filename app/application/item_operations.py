@@ -16,8 +16,33 @@ from app.postgres_game_inventory import consume, equip
 from app.repositories.commands import record_command
 from app.repositories.players import append_state, save_progress
 from app.rule_errors import require
-from app.domain import game_states
+from app.domain import game_states, story_regions, world_channels
 from app.domain.player import advance_player
+
+
+LESSON_FACILITY = "iseulon-bookshop"
+BOOKSHOP = "bookshop"
+LITERACY = "literacy"
+SKILLS = "skills"
+BASELINES = "skillGrowthBaselines"
+
+
+def first_lesson(player, facility):
+    """시설 입구와 세션을 확인한 뒤 최초 한 번만 습득한다. 기존 성장 기준과 자원은 유지한다."""
+    from app.costume_policy import policy
+
+    data = player["data"]
+    series = policy()[0]
+    require(facility == LESSON_FACILITY and story_regions.is_world_player(data)
+            and series["serviceStatus"] == game_states.SERIES_OPEN
+            and world_channels.accepts(data, player["channel"])
+            and all(data.get(key) == value for key, value in world_channels.scope(series).items()),
+            rule_codes.INVALID_STATE, "오픈월드 이슬온 서점에서만 수업을 받을 수 있습니다.", 403)
+    learned = LITERACY not in data[SKILLS]
+    if learned:
+        data[SKILLS][LITERACY] = 0
+        data.setdefault(BASELINES, {})[LITERACY] = 0
+    return dict(skillId=LITERACY, level=data[SKILLS][LITERACY], learned=learned)
 
 
 def execute(token, body, operation, cid=None, facility=None, fields=None, card=None):
@@ -49,11 +74,13 @@ def execute(token, body, operation, cid=None, facility=None, fields=None, card=N
         result = {}
         if facility:
             service = "guild" if operation in (orders.MATERIAL_SALE, orders.CITIZENSHIP) else "workshop"
-            if operation == orders.BUY_CARD:
-                service = "bookshop"
+            if operation in (orders.BUY_CARD, orders.FIRST_LESSON):
+                service = BOOKSHOP
             city.visit(db, fields, player, facility, service)
             data["lastUserActivityAt"] = now
-        if operation in (orders.BUY_CARD, orders.USE_CARD):
+        if operation == orders.FIRST_LESSON:
+            result = first_lesson(player, facility)
+        elif operation in (orders.BUY_CARD, orders.USE_CARD):
             result = economy.card_command(db, player, body, card, facility, now)
             data["lastUserActivityAt"] = now
         elif operation == orders.MATERIAL_SALE:

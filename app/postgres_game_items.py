@@ -393,6 +393,11 @@ def bookshop(facility: str, request: Request, token: Token):
         )
 
 
+@router.post("/bookshops/{facility}/first-lesson")
+def first_lesson(facility: str, request: Request, body: Command, token: Token):
+    return execute(token, body, orders.FIRST_LESSON, facility=facility, fields=request.app.state.fields)
+
+
 @router.post("/bookshops/{facility}/skill-card-purchases")
 def buy_card(facility: str, request: Request, body: BuyCard, token: Token):
     return execute(
