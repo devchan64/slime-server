@@ -1530,6 +1530,57 @@ class GameTests(TestCase):
             # 사용 근거가 미결인 캐릭터는 미접속 만료로 전환하지 않는다.
             self.assertFalse(season_start.unclaimed_start(worker,"award","two",owner,current,fresh))
 
+        self.check_equipment_review(owner,current,gear,end,target)
+
+    def check_equipment_review(self, owner, pid, gear, end, target):
+        from app import equipment_review_admin as admin
+        from app.application import season_start, season_equipment, inheritance_choice
+        from app.domain.world_season import DAY, DURATION
+        from app.postgres_game_entry import InheritanceChoice
+        from psycopg.types.json import Jsonb
+
+        key = ("award","one",owner)
+        now = end + DURATION - DAY
+        with connect() as db, patch.object(admin,"database_time",return_value=now):
+            with self.assertRaises(ValueError):
+                admin.review(db,*key,apply=True)
+            item = dict(instanceId=gear,definitionId="leather-vest",slot="body",stateVersion=1)
+            battle = dict(id="1",status="FINISHED",result="WIN",finishedAt=end-1,lootResult={pid:{}},
+                          worldBattleActors=[pid],worldEquipmentActions={pid:dict(needsReview=False,items={gear:item})})
+            db.execute("INSERT INTO game.battles VALUES ('1','ow:award:wrong:iseulon',%s)",(Jsonb(battle),))
+            db.execute("INSERT INTO game.rewards VALUES ('1',%s,0,0)",(pid,))
+            with self.assertRaises(ValueError):
+                admin.review(db,*key,apply=True)
+            db.execute("UPDATE game.battles SET channel='ow:award:one:iseulon' WHERE id='1'")
+            self.assertEqual(admin.review(db,*key),dict(resolvedAt=None,candidateCount=1))
+            self.assertFalse(db.execute("SELECT 1 FROM game.world_equipment_reviews WHERE owner_id=%s",(owner,)).fetchone())
+            with db.transaction(force_rollback=True):
+                admin.review(db,*key,apply=True)
+            result = admin.review(db,*key,apply=True)
+            self.assertEqual(result,dict(resolvedAt=now,candidateCount=1))
+            self.assertEqual(admin.review(db,*key,apply=True),result)
+            self.assertTrue(db.execute("SELECT usage_under_review FROM game.world_equipment_snapshots WHERE owner_id=%s",
+                                       (owner,)).fetchone()["usage_under_review"])
+        with api_connection() as db, patch("app.costume_policy.policy",return_value=(target,{})), patch.object(
+                inheritance_choice,"policy",return_value=(target,{})), patch.object(
+                inheritance_choice,"database_time",return_value=now):
+            with self.assertRaises(psycopg.errors.InsufficientPrivilege), db.transaction():
+                db.execute("SELECT recovered_records FROM game.world_equipment_reviews")
+            player = db.execute("SELECT * FROM game.players WHERE id=%s FOR UPDATE",(pid,)).fetchone()
+            self.assertEqual(player["data"]["version"],44)
+            preview = season_equipment.preview(db,player,[gear],now=now)
+            self.assertFalse(preview["usageUnderReview"])
+            self.assertEqual(preview["usageRecoveredAt"],now)
+            self.assertEqual(preview["choiceEndsAt"],now+7*DAY)
+            self.assertEqual(preview["candidates"][0]["battleId"],"1")
+            with worker_connection() as worker:
+                self.assertTrue(season_start.unclaimed_start(worker,"award","two",owner,pid,player["data"]))
+            body = InheritanceChoice(characterId=pid,instanceIds=[gear],sourceSeasonId="one",targetSeasonId="two",
+                                     expectedVersion=44,requestId=str(uuid4()),skip=False)
+            receipt = inheritance_choice.confirm(db,owner,player,body)
+            self.assertEqual(receipt["instanceIds"],[gear])
+            self.assertEqual(inheritance_choice.confirm(db,owner,player,body),receipt)
+
     def test_annual_world_season_numbers(self):
         from datetime import datetime
         from app.domain import world_season

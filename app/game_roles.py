@@ -34,6 +34,7 @@ def grant_game_roles(db, api, worker):
             "SELECT ON game.world_equipment_transfers",
             "SELECT ON game.world_seasons",
             "SELECT(world_id,target_season_id,player_id,started_at,restored_at) ON game.world_choice_outages",
+            "SELECT(world_id,season_id,target_season_id,player_id,resolved_at,candidates) ON game.world_equipment_reviews",
             "SELECT ON game.story_reward_allocations, game.story_reward_issuances, game.story_reward_issuance_approvals",
             "SELECT, UPDATE(balance_p) ON game.story_reward_budgets",
             "SELECT, INSERT, UPDATE(status,paid_at) ON game.story_reward_payments",
@@ -89,6 +90,7 @@ def grant_game_roles(db, api, worker):
             "SELECT ON game.world_equipment_transfers",
             "SELECT ON game.world_seasons",
             "SELECT(world_id,target_season_id,player_id,started_at,restored_at) ON game.world_choice_outages",
+            "SELECT(world_id,season_id,target_season_id,player_id,resolved_at,candidates) ON game.world_equipment_reviews",
             # 자동전투 이벤트에도 도착 보상 상태를 표시한다. 지급과 변경은 API가 담당한다.
             "SELECT(player_id,story_id,scene_id,beat_index,amount_p,status,budget_id) ON game.story_reward_payments",
             "SELECT(id,expires_at), DELETE ON game.direct_messages",

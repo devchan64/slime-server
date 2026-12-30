@@ -136,14 +136,19 @@ def preview(db, player, selected, *, now=None):
         result, _, _ = current_items(db, player, selected)
         return dict(result, frozenAt=None, settlementPending=False)
     snapshot = db.execute('''
-        SELECT frozen_at,candidates,usage_under_review FROM game.world_equipment_snapshots
-        WHERE world_id=%s AND season_id=%s AND player_id=%s''',
+        SELECT f.frozen_at,r.resolved_at,coalesce(r.candidates,f.candidates) AS candidates,
+               f.usage_under_review AND r.resolved_at IS NULL AS usage_under_review
+        FROM game.world_equipment_snapshots f LEFT JOIN game.world_equipment_reviews r
+          USING(world_id,season_id,player_id)
+        WHERE f.world_id=%s AND f.season_id=%s AND f.player_id=%s''',
         (data[world_channels.WORLD], pending[world_season.SOURCE] if pending else data[world_channels.SEASON],
          player["id"])).fetchone()
     if not snapshot:
         return dict(settlementPending=True)
     expired = bool(pending and pending.get(world_season.RECOVERY) and now >= pending[world_season.DEADLINE])
     result = inheritance.selection([] if expired else snapshot[CANDIDATES], snapshot["usage_under_review"], selected)
+    if snapshot["resolved_at"] is not None:
+        result.update(usageRecoveredAt=snapshot["resolved_at"])
     if pending:
         result.update(choiceExpired=expired or pending.get(world_season.LOST, False),
                       choiceEndsAt=pending.get(world_season.DEADLINE, world_season.schedule(data)["endsAt"]),

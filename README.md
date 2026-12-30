@@ -277,6 +277,19 @@ python -m app.choice_outage_admin restore --world "$WORLD_ID" --season "$TARGET_
 
 복구 후 선택 기한은 기존 기한과 복구 후 7일 중 늦은 시각이다. 다음 시즌으로 넘어가면 미입장 캐릭터에 한해 남은 기간만 부여한다. 단순 미접속, 이미 확정한 선택, 삭제한 캐릭터는 이 명령의 보정 대상에서 제외한다.
 
+### 장비 사용 기록 복구
+
+마이그레이션 016 적용 후 관리용 DB 연결에서 실행한다. 대상은 정산이 끝나고 장비 사용 근거 확인 때문에 승계가 보류된 캐릭터다. `--season`에는 장비를 사용한 **원천 시즌 ID**를 넣는다. 먼저 검증 명령으로 후보 수를 확인한 뒤 복구할 때만 `--apply`를 추가한다.
+
+```bash
+python -m app.equipment_review_admin --world "$WORLD_ID" --season "$SOURCE_SEASON_ID" --owner "$OWNER_ID"
+python -m app.equipment_review_admin --world "$WORLD_ID" --season "$SOURCE_SEASON_ID" --owner "$OWNER_ID" --apply
+```
+
+검증 결과에서 `resolvedAt`이 비어 있으면 아직 적용되지 않은 상태다. 같은 계정과 원천 시즌을 재처리하면 최초 복구 시각과 후보 수를 반환한다. 완료 전투의 채널·직접 행동·보상·개체와 마감 기록을 대조한다. 근거가 없거나 서로 다르면 보류를 유지한다. 수동으로 후보를 추가하거나 원본 마감 기록을 수정하지 않는다.
+
+복구 후 클라이언트에서 승계 미리보기를 다시 열면 복구 시각과 선택 기한을 확인할 수 있다. 별도 운영 장애가 진행 중이면 해당 장애의 복구 처리도 필요하다. 최종 장비 선택은 사용자가 직접 확정한다.
+
 ## 배포 모드와 선택 기능
 
 | API 환경 | 추가 HTTP 보호 기본값 |

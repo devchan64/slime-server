@@ -55,9 +55,11 @@ def unclaimed_start(db, world, season, owner, pid, old):
         JOIN game.world_equipment_snapshots snap
           ON (snap.world_id,snap.owner_id,snap.player_id)=(s.world_id,s.owner_id,s.player_id)
          AND snap.season_id=%s
+        LEFT JOIN game.world_equipment_reviews r
+          ON (r.world_id,r.season_id,r.player_id)=(snap.world_id,snap.season_id,snap.player_id)
         WHERE (s.world_id,s.target_season_id,s.owner_id,s.player_id)=(%s,%s,%s,%s)
-          AND NOT snap.usage_under_review
-          AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(snap.candidates) item
+          AND (NOT snap.usage_under_review OR r.resolved_at IS NOT NULL)
+          AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(coalesce(r.candidates,snap.candidates)) item
                           WHERE item->>'status' IS DISTINCT FROM %s)
           AND NOT EXISTS (SELECT 1 FROM game.world_inheritance_choices c
               WHERE (c.world_id,c.target_season_id,c.owner_id)=(s.world_id,s.target_season_id,s.owner_id))

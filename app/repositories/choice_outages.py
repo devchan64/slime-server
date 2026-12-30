@@ -13,11 +13,15 @@ def effective_window(db, pid, data):
         WHERE world_id=%s AND target_season_id=%s AND player_id=%s
         ORDER BY started_at DESC,restored_at DESC NULLS FIRST LIMIT 1""",
         (data[world_channels.WORLD], data[world_channels.SEASON], pid)).fetchone()
-    if not outage:
-        return pending
-    restored = outage[RESTORED]
-    if restored is None:
+    if outage and outage[RESTORED] is None:
         return None
+    review = db.execute("""
+        SELECT resolved_at FROM game.world_equipment_reviews
+        WHERE world_id=%s AND season_id=%s AND target_season_id=%s AND player_id=%s""",
+        (data[world_channels.WORLD],pending[world_season.SOURCE],data[world_channels.SEASON],pid)).fetchone()
+    if not outage and not review:
+        return pending
+    restored = max(outage[RESTORED] if outage else 0, review["resolved_at"] if review else 0)
     end = world_season.schedule(data)["endsAt"]
     original = pending.get(world_season.DEADLINE, max(end, pending[world_season.PREPARED]+world_season.MINIMUM_CHOICE_TIME))
     deadline = max(original, min(end, restored) + world_season.MINIMUM_CHOICE_TIME)

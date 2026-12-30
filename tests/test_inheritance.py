@@ -42,3 +42,26 @@ class InheritanceTests(TestCase):
         self.assertEqual(battle["worldEquipmentActions"]["owner"]["items"]["s"]["stateVersion"],2)
         capture(battle,"other",{})
         self.assertTrue(battle["worldEquipmentActions"]["other"]["needsReview"])
+
+    def test_review_requires_direct_action_and_matching_snapshot(self):
+        from app.equipment_review_admin import verified_action
+        gear = dict(owner_player_id="hero", definition_id="vest", definition_snapshot=dict(slot="body"),
+                    state_version=3, created_at=10)
+        item = dict(instanceId="a", definitionId="vest", slot="body", stateVersion=2)
+        log = dict(needsReview=False, items={"a":item})
+        battle = dict(id="fight", status="FINISHED", result="WIN", finishedAt=30,
+                      lootResult={"hero":{}}, worldBattleActors=["hero"], worldEquipmentActions={"hero":log})
+
+        def verify(record, owned=gear):
+            return verified_action(record, "hero", "fight", 30, True, {"a":owned})
+
+        self.assertEqual(verify(battle)["used_items"], [item])
+        for change in (dict(status="ACTIVE"),dict(result="LOSE"),dict(finishedAt=31),dict(lootResult={}),
+                       dict(worldBattleActors=["other"]),dict(worldEquipmentActions={}),
+                       dict(worldEquipmentActions={"hero":dict(log, needsReview=True)})):
+            with self.assertRaises(ValueError):
+                verify(battle | change)
+        for change in (dict(state_version=1),dict(owner_player_id="other"),dict(definition_id="other"),
+                       dict(definition_snapshot=dict(slot="main_hand")),dict(created_at=31)):
+            with self.assertRaises(ValueError):
+                verify(battle,gear | change)
