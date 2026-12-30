@@ -366,6 +366,25 @@ class GameTests(TestCase):
         delete = url+"/open-world/delete"
         for invalid in (dict(characterId=self.player),dict(confirmation="first"),dict(generation=generation+1)):
             self.assertEqual(self.client.post(delete,json=dict(body,**invalid)).status_code,409)
+        contract, loan = str(uuid4()), str(uuid4())
+        with connect() as db:
+            db.execute("""INSERT INTO game.refining_contracts
+                (id,owner_player_id,facility_id,request_id,quote,started_at,ready_at)
+                VALUES (%s,%s,'sample',%s,'{}',1,2)""", (contract, target, contract))
+        blocked = self.client.post(delete, json=body)
+        self.assertEqual(blocked.status_code, 409, blocked.text)
+        self.assertIn("WORLD_WORKSHOP_PENDING", blocked.text)
+        self.assertEqual(self.client.get(url).json()["playerId"], target)
+        with connect() as db:
+            db.execute("UPDATE game.refining_contracts SET claimed_at=3 WHERE id=%s", (contract,))
+            db.execute("""INSERT INTO game.player_loans
+                (id,source_player_id,borrower_account_id,request_id,snapshot,started_at,expires_at,health_state)
+                VALUES (%s,%s,%s,%s,'{}',1,2,'{"battleId":"unfinished"}')""",
+                (loan, target, self.player, loan))
+        self.assertEqual(self.client.post(delete, json=body).status_code, 409)
+        self.assertEqual(self.client.get(url).json()["generation"], generation)
+        with connect() as db:
+            db.execute("UPDATE game.player_loans SET health_state='{}' WHERE id=%s", (loan,))
         result = self.client.post(delete,json=body)
         self.assertEqual(result.json(),dict(user_id=self.player,generation=generation+1))
         self.assertEqual(len(self.client.get(url).json()["characters"]),1)

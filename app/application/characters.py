@@ -42,6 +42,26 @@ def bind_world_character(db, owner, target):
     target["season_id"] = WORLD_SLOT
 
 
+def require_settled_contracts(db, target, now):
+    """명단 잠금 중 확인한다. 대여 기한이 지나도 전투 정산이 끝날 때까지 소유 기록을 유지한다."""
+    from app.postgres_game_workshop import TABLES
+
+    loan = db.execute(
+        """SELECT 1 FROM game.player_loans WHERE
+        (source_player_id=%s OR borrower_account_id=%s)
+        AND (expires_at>%s OR health_state->>'battleId' IS NOT NULL) LIMIT 1""",
+        (target, target, now),
+    ).fetchone()
+    require(not loan, rule_codes.INVALID_STATE, "대여와 전투 정산이 종료된 뒤 삭제하세요.")
+    for table in TABLES.values():
+        pending = db.execute(
+            f"SELECT 1 FROM game.{table} WHERE owner_player_id=%s AND claimed_at IS NULL LIMIT 1",
+            (target,),
+        ).fetchone()
+        require(not pending, rule_codes.WORLD_WORKSHOP_PENDING,
+                "공방 계약을 완료하고 결과물을 수령한 뒤 삭제하세요.", 409)
+
+
 def delete_world_character(db, body, token):
     session, current, rows = lock_roster(db, token)
     owner = session["user_id"]
@@ -71,12 +91,7 @@ def delete_world_character(db, body, token):
         "기존 세션과 전투, 파티를 종료한 뒤 삭제하세요.",
     )
     now = database_time(db)
-    loan = db.execute(
-        """SELECT 1 FROM game.player_loans WHERE
-        (source_player_id=%s OR borrower_account_id=%s) AND expires_at>%s""",
-        (target, target, now),
-    ).fetchone()
-    require(not loan, rule_codes.INVALID_STATE, "대여가 종료된 뒤 삭제하세요.")
+    require_settled_contracts(db, target, now)
     if current == world:
         current = next((row for row in rows if row["id"] == owner), None)
         require(
