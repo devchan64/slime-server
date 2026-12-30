@@ -96,7 +96,7 @@ files:
 - path: assets/maps/field_tiles/white-ledge.yaml
   sha256: 3b82b2adbc846cc05e9e99a4bff4f4977f64b47f9cb74d246c35d2a482a7127c
 - path: assets/maps/field_tiles/whiteridge-pass.yaml
-  sha256: eb4659fadcc3743cafa2d075dd3742e25824975896418636eb672f471edf318d
+  sha256: e60bf89c9fdad6d96d9cc1537aadf5826395b6a4749eea4d1f3c9e053030dea5
 - path: assets/maps/field_tiles/wind-hills.yaml
   sha256: 37b3f5500a276f05f107b00c3725fbdfa1017bdc25accaeeb502ff7a9a336052
 - path: assets/maps/field_tiles/windknot-road.yaml
@@ -344,7 +344,7 @@ files:
 - path: assets/maps/map_spawns/white-ledge.yaml
   sha256: 0cbc60ff13fb283aaa8e9326fc5452d0a392ab4183e8794673fbfc1a0c7071c8
 - path: assets/maps/map_spawns/whiteridge-pass.yaml
-  sha256: 50bb58a856bcd53ec310fb68fcd76ba807cae2fdb1b1d05d96dfdb5c2d18e1e3
+  sha256: 5f23828d180e91fe1878260d8b44af8c516fde77fbc523ac0313eebbaa9c5dd3
 - path: assets/maps/map_spawns/wind-hills.yaml
   sha256: 19cebe7653465ae2d5d6d9256a1867d521e2a8cb58f263220c63afea564852ab
 - path: assets/maps/map_spawns/windknot-road.yaml
