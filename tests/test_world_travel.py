@@ -12,7 +12,8 @@ class WorldTravelTests(TestCase):
     def setUp(self):
         self.data = dict(openWorldOnly=True, playMode="WORLD_STORY", lastMapId="sample",
                          lastPosition=dict(column=4, row=3))
-        self.field = dict(name="sample", cells={(4, 3), (1, 1)}, town=True,
+        self.field = dict(name="sample", cells={(4, 3), (3, 3), (1, 1), (1, 2)}, town=True,
+                          terrain=dict(columns=6, rows=5), edges=set(),
                           spawn=dict(startPoint=dict(column=1, row=1)))
 
     def test_free_visit_is_not_a_citizenship_or_permit_purchase(self):
@@ -40,6 +41,28 @@ class WorldTravelTests(TestCase):
         self.assertEqual(world_entry.lobby_position(dict(self.data, openWorldOnly=False), self.field), start)
         self.field["cells"].remove((4, 3))
         self.assertEqual(world_entry.lobby_position(self.data, self.field), start)
+
+    def test_field_return_rejects_isolated_and_malformed_cells(self):
+        saved = self.data["lastPosition"]
+        start = self.field["spawn"]["startPoint"]
+        for position in (None, dict(column=True, row=1), dict(column=[], row=3), dict(column=99, row=2)):
+            self.data.update(position=position)
+            self.assertEqual(world_entry.world_return(self.data, self.field, in_field=True), saved)
+        self.data.update(position=saved)
+        self.field["edges"].add(frozenset(((4, 3), (3, 3))))
+        self.assertEqual(world_entry.world_return(self.data, self.field, in_field=True), start)
+        self.field["cells"].remove((1, 2))
+        self.data.update(initialSpawnPending=True)
+        with self.assertRaises(RuleError):
+            world_entry.lobby_position(self.data, self.field)
+        self.assertTrue(self.data["initialSpawnPending"])
+
+    def test_first_world_entry_uses_updated_spawn_without_moving_story_players(self):
+        old = self.data["lastPosition"]
+        self.data.update(initialSpawnPending=True, position=old)
+        story = dict(self.data, openWorldOnly=False)
+        self.assertEqual(world_entry.lobby_position(self.data, self.field), self.field["spawn"]["startPoint"])
+        self.assertEqual(world_entry.lobby_position(story, self.field), old)
 
     def test_preparing_blocks_entry_before_daily_grants(self):
         self.data.update(version=1)

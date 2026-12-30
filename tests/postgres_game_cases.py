@@ -344,6 +344,14 @@ class GameTests(TestCase):
         self.assertEqual((state["me"]["cp"], state["me"]["sp"]), (5, 5))
         self.assertEqual((state["me"]["cpGeneral"], state["me"]["cpSeasonal"]), (5, 0))
         enter = dict(requestId=str(uuid4()), expectedVersion=state["me"]["version"])
+        # 입장 시점에 시작점이 폐쇄돼도 출석과 버전을 소비하지 않아야 같은 요청으로 재시도할 수 있다.
+        with patch.dict(fields["iseulon"], cells=set()):
+            unavailable = self.client.post("/v1/world/enter", json=enter)
+        self.assertEqual(unavailable.status_code, 409, unavailable.text[:300])
+        self.assertEqual(unavailable.json()["code"], "WORLD_UNAVAILABLE")
+        unchanged = self.client.get("/v1/game/state").json()["me"]
+        for key in ("version", "cp", "sp", "fp", "position", "mode"):
+            self.assertEqual(unchanged[key], state["me"][key])
         result = self.client.post("/v1/world/enter", json=enter)
         self.assertEqual(result.status_code, 200, result.text[:300])
         me = result.json()["state"]["me"]
@@ -353,12 +361,22 @@ class GameTests(TestCase):
         from app.loan_formation import total_cp
 
         first_login = result.json()["state"]["serverTime"]
+        self.assertNotIn("worldPositionRecovered", result.json())
+        start = fields["iseulon"]["spawn"]["startPoint"]
+        self.assertEqual(me["position"], start)
+        with connect() as db:
+            db.execute("""UPDATE game.players SET data=data||%s WHERE id=%s""",
+                       (Jsonb(dict(position=dict(column=-1,row=-1), lastPosition=dict(column=-2,row=-2))),
+                        chosen.json()["user_id"]))
         for days, expected in ((0, 6), (1, 7)):
             command = dict(requestId=str(uuid4()), expectedVersion=me["version"])
             with patch("app.application.world_entry.database_time", return_value=first_login + days * 86400):
                 repeated = self.client.post("/v1/world/enter", json=command)
             self.assertEqual(repeated.status_code, 200, repeated.text[:300])
+            self.assertEqual(repeated.json().get("worldPositionRecovered", False), days == 0)
             me = repeated.json()["state"]["me"]
+            self.assertEqual(me["position"], start)
+            self.assertEqual(me["lastPosition"], start)
             self.assertEqual((me["cp"], me["sp"]), (expected, expected))
             with connect() as db:
                 row = db.execute("SELECT data FROM game.players WHERE id=%s", (chosen.json()["user_id"],)).fetchone()
@@ -415,6 +433,38 @@ class GameTests(TestCase):
         self.assertEqual(me["protagonistNames"], dict(ko="wanderer", en="wanderer"))
         self.assertEqual((me["cp"], me["sp"], me["cpGeneral"], me["cpSeasonal"]), (3, 3, 3, 0))
         self.assertEqual(len(self.client.get(roster).json()["characters"]), 2)
+
+        self.check_world_city_return(fields, fresh.json()["user_id"], me["version"])
+
+    def check_world_city_return(self, fields, pid, version):
+        """첫 접속 후 다른 도시에서 종료한 저장본을 재현한다. 시작 도시로 돌아가지 않는다."""
+        from app.application import world_entry
+        from psycopg.types.json import Jsonb
+
+        path = "/v1/world/enter"
+        first = self.client.post(path, json=dict(expectedVersion=version, requestId=str(uuid4())))
+        self.assertEqual(first.status_code, 200, first.text[:300])
+        me = first.json()["state"]["me"]
+        self.assertEqual((me["cp"], me["sp"]), (4, 4))
+        with connect() as db:
+            channels = db.execute("""SELECT id,data->>'mapDefinitionId' AS map FROM game.channels
+                WHERE id LIKE 'ow:sample:first:%' AND data->>'status'='OPEN' ORDER BY id""").fetchall()
+            town = next(r for r in channels if r["map"] != "iseulon" and fields[r["map"]].get("town"))
+            field = fields[town["map"]]
+            start = field["spawn"]["startPoint"]
+            cells = (dict(column=x, row=y) for x,y in sorted(field["cells"]))
+            saved = next(pos for pos in cells if pos != start and world_entry.can_resume(field, pos))
+            change = dict(mode="LOBBY", lastMapId=town["map"], position=start, lastPosition=saved)
+            db.execute("UPDATE game.players SET channel=%s,data=data||%s WHERE id=%s",
+                       (town["id"], Jsonb(change), pid))
+        command = dict(expectedVersion=me["version"], requestId=str(uuid4()))
+        resumed = self.client.post(path, json=command)
+        self.assertEqual(resumed.status_code, 200, resumed.text[:300])
+        self.assertNotIn("worldPositionRecovered", resumed.json())
+        state = resumed.json()["state"]
+        self.assertEqual(state["channel"]["id"], town["id"])
+        self.assertEqual(state["me"]["position"], saved)
+        self.assertEqual((state["me"]["cp"], state["me"]["sp"]), (4, 4))
 
     def check_equipment_preview(self, pid):
         from app.postgres_game_inventory import catalog

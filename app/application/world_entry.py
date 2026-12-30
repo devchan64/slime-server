@@ -36,7 +36,10 @@ from app.postgres_game_population import check_seat
 from app.postgres_game_progression import allocate, grow_skill
 from app.postgres_game_recovery import first_aid, rest, settle, sync_town
 from slime_engine.facing import DEFAULT_FACING
-from slime_engine.geometry import point
+from slime_engine.geometry import COLUMN, ROW, point
+from app.domain.field_terrain import CELLS
+from app.field_movement import can_step
+from app.player_rest import MAP_ID, POSITION
 from app.repositories.commands import record_command
 from app.rule_errors import require
 from app.domain import game_states
@@ -248,14 +251,42 @@ def recover_tower_position(data, field):
         data.update(position=position, lastPosition=position.copy())
 
 
+FIRST_SPAWN = "initialSpawnPending"
+LAST_POSITION = "lastPosition"
+NEIGHBORS = ((1, 0), (0, 1), (-1, 0), (0, -1))
+
+
+def can_resume(field, position):
+    """저장 좌표가 통행 가능하고 현재 지형·경계에서 나갈 수 있는 칸인지 확인한다."""
+    if not isinstance(position, dict):
+        return False
+    x, y = position.get(COLUMN), position.get(ROW)
+    if type(x) is not int or type(y) is not int or (x, y) not in field[CELLS]:
+        return False
+    return any(can_step(field, position, dict(column=x+dx, row=y+dy)) for dx, dy in NEIGHBORS)
+
+
+def world_return(data, field, *, in_field=False):
+    """현재 맵 밖의 좌표를 재사용하지 않는다. 안전한 시작점도 없으면 입장 전체를 취소한다."""
+    if not data.get(FIRST_SPAWN) and data.get(MAP_ID) == field["name"]:
+        keys = (POSITION, LAST_POSITION) if in_field else (LAST_POSITION,)
+        for key in keys:
+            saved = data.get(key)
+            if can_resume(field, saved):
+                return dict(column=saved[COLUMN], row=saved[ROW])
+    start = safe_start_position(field)
+    require(can_resume(field, start), rule_codes.WORLD_UNAVAILABLE, "안전한 시작 위치를 확인하세요.")
+    return start
+
+
 def lobby_position(data, field):
-    """첫 입장은 등록 위치를 쓰고 월드 복귀 시에는 같은 맵의 유효한 마지막 위치만 복구한다."""
-    if data.pop("initialSpawnPending", False):
-        return data["position"]
-    if story_regions.is_world_player(data) and data.get("lastMapId") == field["name"]:
-        saved = data.get("lastPosition")
-        if isinstance(saved, dict) and (saved.get("column"), saved.get("row")) in field["cells"]:
-            return saved.copy()
+    """첫 입장은 현재 등록 위치를 쓰고 월드 복귀 시에는 같은 맵의 유효한 마지막 위치만 복구한다."""
+    if story_regions.is_world_player(data):
+        position = world_return(data, field)
+        data.pop(FIRST_SPAWN, None)
+        return position
+    if data.pop(FIRST_SPAWN, False):
+        return data[POSITION]
     return safe_start_position(field)
 
 
@@ -363,6 +394,9 @@ def transition(db, player, kind, body, fields, now, *, track_world=None):
         rule_codes.INVALID_CONNECTION,
         "같은 맵에서만 채널을 변경할 수 있습니다.",
     )
+    world_entry = kind == ENTER_WORLD and story_regions.is_world_player(data)
+    was_in_field = data["mode"] == game_states.PLAYER_FIELD
+    previous = data.get(POSITION if was_in_field or data.get(FIRST_SPAWN) else LAST_POSITION)
     if destination != player["channel"] or data["mode"] == game_states.PLAYER_LOBBY:
         if fields[name].get("town"):
             require(
@@ -384,10 +418,17 @@ def transition(db, player, kind, body, fields, now, *, track_world=None):
             "UPDATE game.players SET channel=%s,epoch=epoch+1,head=0 WHERE id=%s", (destination, player["id"])
         )
     if kind == ENTER_WORLD:
-        recover_tower_position(data, fields[name])
+        if world_entry and was_in_field:
+            position = world_return(data, fields[name], in_field=True)
+            data.update(position=position, lastPosition=position.copy(), lastMapId=name)
+            data.pop(FIRST_SPAWN, None)
+        elif not world_entry:
+            recover_tower_position(data, fields[name])
         grant_trace_starter(db, player, now)
         daily_points(data, now)
         season_goals.visit(db, player, fields[name], now)
+        if world_entry and previous != data[POSITION]:
+            return dict(worldPositionRecovered=True)
 
 
 def execute(token, fields, body, kind):
