@@ -1137,6 +1137,25 @@ class GameTests(TestCase):
             db.execute("""INSERT INTO game.world_season_evidence
                 SELECT 'award','one',%s,%s,'victories',i::text,%s FROM generate_series(1,10) i""",
                 (owner,old,end-20))
+            from app.postgres_game_inventory import catalog
+            from app.application.season_equipment import preview
+            gear = str(uuid4())
+            spec = catalog()["craft"]["leather-vest"]
+            db.execute("""INSERT INTO game.equipment_instances
+                (id,owner_player_id,definition_id,definition_version,definition_snapshot,current_durability,
+                 max_durability,created_at,origin_contract_id)
+                VALUES (%s,%s,'leather-vest',%s,%s,11,60,1,%s)""",
+                (gear,current,spec["version"],Jsonb(spec),str(uuid4())))
+            db.execute("""INSERT INTO game.world_equipment_use VALUES ('award','one',%s,'battle',%s,%s,false)""",
+                       (current,end-20,Jsonb([dict(instanceId=gear,definitionId="leather-vest")])))
+        player = dict(id=current, data=data)
+        with api_connection() as db:
+            self.assertEqual(preview(db, player, []), dict(settlementPending=True))
+            with patch("app.application.season_equipment.database_time", return_value=end-1):
+                self.assertFalse(preview(db, player, [])["usageUnderReview"])
+        with connect() as db:
+            db.execute("""INSERT INTO game.world_season_evidence VALUES
+                          ('award','one',%s,%s,'victories','1',%s)""", (owner,current,end-1))
         with worker_connection() as worker, patch.object(season_points,"database_time",return_value=end):
             self.assertEqual(season_points.tick(worker), 0)
             with connect() as db:
@@ -1148,15 +1167,36 @@ class GameTests(TestCase):
                 season_points.award(worker,dict(world_id="award",season_id="one",owner_id=owner))
                 raise RuntimeError("rollback")
             self.assertEqual(self.client.get(path).json(), dict(balance=0, awards=[]))
+            with api_connection() as db:
+                self.assertEqual(preview(db, player, []), dict(settlementPending=True))
+            with connect() as db:
+                db.execute("SELECT id FROM game.equipment_instances WHERE id=%s FOR UPDATE", (gear,))
+                self.assertEqual(season_points.tick(worker), 0)
+                self.assertEqual(self.client.get(path).json()["balance"], 0)
             self.assertEqual(season_points.tick(worker), 1)
         with worker_connection() as worker:
             self.assertEqual(season_points.tick(worker), 0)
+        with connect() as db:
+            db.execute("UPDATE game.equipment_instances SET current_durability=1 WHERE id=%s", (gear,))
+            frozen, = db.execute("SELECT * FROM game.world_equipment_snapshots WHERE owner_id=%s", (owner,)).fetchall()
+            self.assertEqual(frozen["player_id"], current)
+            self.assertEqual(frozen["equipment"][0]["current_durability"], 11)
+            self.assertEqual(frozen["usage_records"][0]["battle_id"], "battle")
+        with api_connection() as db:
+            saved = preview(db, player, [gear])
+            self.assertTrue(saved["usageUnderReview"])
+            self.assertEqual(saved["frozenAt"], end)
+            self.assertEqual(saved["candidates"][0]["currentDurability"], 11)
+            self.assertEqual(saved["selectedWeightG"], spec["weightG"])
+            self.assertNotIn("equipment", saved)
+            with self.assertRaises(psycopg.errors.InsufficientPrivilege), db.transaction():
+                db.execute("SELECT equipment FROM game.world_equipment_snapshots")
         result = self.client.get(path).json()
         self.assertEqual(result["balance"], 50)
         award, = result["awards"]
         self.assertEqual(award["total"], 50)
         self.assertEqual(award["goals"]["cities"]["count"], 3)
-        self.assertEqual(len(award["evidence"]), 14)
+        self.assertEqual(len(award["evidence"]), 15)
         with api_connection() as db:
             with self.assertRaises(psycopg.errors.InsufficientPrivilege), db.transaction():
                 db.execute("UPDATE game.world_season_awards SET points=100")

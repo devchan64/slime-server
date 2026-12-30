@@ -2,9 +2,10 @@
 from psycopg.errors import LockNotAvailable
 from psycopg.types.json import Jsonb
 
+from app.application.season_equipment import freeze_candidates
 from app.application.characters import require_settled_contracts
 from app.channel_jobs import database_time
-from app.domain import game_states, world_season, world_channels
+from app.domain import game_states, story_regions, world_season, world_channels
 from app.domain.season_goals import Goal, statement
 from app.player_rest import MODE, BATTLE_ID
 from app.repositories import world_seasons
@@ -74,10 +75,15 @@ def award(db, key):
         ORDER BY goal,source_id,player_id""", identity).fetchall()
     if any(row["player_id"] not in characters or row[GOAL] not in Goal for row in evidence):
         return None
+    active = [dict(id=pid, data=data) for pid, data in characters.items() if story_regions.is_world_player(data)]
+    if len(active) > 1:
+        return None
     result = statement(evidence) | dict(evidence=evidence)
     db.execute("""
         INSERT INTO game.world_season_awards(world_id,season_id,owner_id,points,statement,awarded_at)
         VALUES (%s,%s,%s,%s,%s,%s)""", (*identity, result[TOTAL], Jsonb(result), now))
+    if active:
+        freeze_candidates(db, owner, active[0], now)
     return result
 
 

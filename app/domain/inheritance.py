@@ -20,7 +20,6 @@ def compare(equipment, records, catalog, selected):
             if not record[REVIEW]:
                 uses[item[ITEM]] = (item[DEFINITION], record["battle_id"], record["completed_at"])
     candidates = []
-    allowed = {}
     for row in equipment:
         iid = row["id"]
         spec = row["definition_snapshot"]
@@ -33,15 +32,19 @@ def compare(equipment, records, catalog, selected):
         current = catalog.get(definition)
         review = (not valid_weight or not current or current.get("version") != row["definition_version"]
                   or definition != row["definition_id"] or row["reservation_id"] is not None)
-        if not review:
-            allowed[iid] = weight
         candidates.append(dict(instanceId=iid, definitionId=definition, battleId=battle, completedAt=completed,
                                nameTranslations=dict(ko=spec.get("name",definition), en=spec.get("englishName",definition)),
                                weightG=weight if valid_weight else None, status=HOLD if review else CANDIDATE,
                                currentDurability=row["current_durability"], maxDurability=row["max_durability"]))
+    return selection(candidates, any(row[REVIEW] for row in records), selected)
+
+
+def selection(candidates, review, selected):
+    """이미 고정된 후보는 현재 장비 목록이나 새 카탈로그로 다시 계산하지 않는다."""
+    allowed = {item[ITEM]: item[WEIGHT] for item in candidates if item["status"] == CANDIDATE}
     if len(selected) != len(set(selected)) or any(iid not in allowed for iid in selected):
         raise ValueError("중복되거나 승계할 수 없는 장비입니다.")
     grams = sum(allowed[iid] for iid in selected)
-    return dict(candidates=candidates, usageUnderReview=any(row[REVIEW] for row in records),
+    return dict(candidates=candidates, usageUnderReview=review,
                 maxWeightG=MAX_GRAMS, maxItems=MAX_ITEMS, selectedWeightG=grams,
                 excessWeightG=max(0, grams-MAX_GRAMS), excessItems=max(0, len(selected)-MAX_ITEMS))

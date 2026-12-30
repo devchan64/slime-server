@@ -22,6 +22,7 @@ def grant_game_roles(db, api, worker):
     for role, grants in (
         (api, (
             "SELECT ON game.world_season_awards",
+            "SELECT(world_id,season_id,owner_id,player_id,frozen_at,candidates,usage_under_review) ON game.world_equipment_snapshots",
             "SELECT, INSERT ON game.world_season_evidence",
             "SELECT, INSERT ON game.world_equipment_use",
             "SELECT ON game.world_equipment_transfers",
@@ -67,6 +68,7 @@ def grant_game_roles(db, api, worker):
         )),
         (worker, (
             "SELECT, INSERT ON game.world_season_awards",
+            "INSERT ON game.world_equipment_snapshots",
             "SELECT(owner_player_id,claimed_at) ON game.refining_contracts, game.material_craft_contracts, "
             "game.equipment_craft_contracts, game.consumable_craft_contracts, game.equipment_repair_contracts",
             "SELECT, INSERT ON game.world_season_evidence",
