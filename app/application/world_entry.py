@@ -65,9 +65,20 @@ def daily_points(data, now):
     grant_login_points(data, day, now)
 
 
-def create(db, pid, body, fields, now, *, trace=False, saenyeok=False, field_book=None, account_primary=True):
+WORLD_START = "iseulon"
+WORLD_SPEAKING = "speaking"
+WORLD_START_POINTS = 5
+
+
+def create(db, pid, body, fields, now, *, trace=False, saenyeok=False, field_book=None, account_primary=True, dedicated=False):
     """계정 기본 행만 FP를 초기화한다. 추가 캐릭터는 소유 등록 후 입장할 때 공유 잔액을 쓴다."""
     profile = initial()
+    if dedicated:
+        require(not account_primary and not (trace or saenyeok or field_book) and WORLD_START in fields,
+                rule_codes.WORLD_UNAVAILABLE, "전용 캐릭터 시작 도시를 확인하세요.")
+        profile = dict(profile, startMapId=WORLD_START, startPosition=safe_start_position(fields[WORLD_START]),
+                       citizenshipCityId=WORLD_START, skills={PHYSICAL_ACTIVITY: 1, WORLD_SPEAKING: 0},
+                       cp=WORLD_START_POINTS, sp=WORLD_START_POINTS, coins=0, equipment={}, battleSkillLoadout=[])
     if saenyeok:
         field_book = story_regions.SAENYEOK
     if trace:
@@ -144,6 +155,9 @@ def create(db, pid, body, fields, now, *, trace=False, saenyeok=False, field_boo
             )
         ],
     )
+    if dedicated:
+        data.update(openWorldOnly=True, playMode=game_states.WORLD_STORY, storyProloguePending=False,
+                    cpGeneral=0, cpSeasonal=WORLD_START_POINTS)
     if trace:
         data[story_regions.STORY_ID] = story_regions.TRACE
         data["achievementSeasonId"] = story_regions.TRACE

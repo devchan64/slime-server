@@ -4,7 +4,7 @@ from typing import Literal
 from uuid import uuid4
 from types import SimpleNamespace
 from fastapi import Request
-from app.domain import story_regions
+from app.domain import story_regions, game_states
 from app.channel_jobs import database_time
 from app import trace_story
 
@@ -28,6 +28,8 @@ from app.postgres_auth_api import bearer
 from app.rule_errors import require
 
 router = APIRouter()
+WORLD_SLOT = "@world"
+WORLD_CHOICE = "open_world"
 
 
 def access_token(authorization: str = Header(default="")):
@@ -57,7 +59,7 @@ def roster(token=Depends(access_token)):
             characters=[
                 dict(
                     characterId=r["id"],
-                    seasonId="open_world"
+                    seasonId=WORLD_CHOICE
                     if r["data"].get("openWorldOnly")
                     else r["data"]["achievementSeasonId"],
                     name=r["data"]["name"],
@@ -77,7 +79,7 @@ class Selection(BaseModel):
     fromPlayerId: str
     generation: int = Field(gt=0)
     seasonId: str
-    mode: Literal["SEASON"]
+    mode: Literal["SEASON", "WORLD_STORY"]
     nickname: str | None = Field(default=None, min_length=1, max_length=20)
 
 
@@ -91,6 +93,9 @@ def select(body: Selection, request: Request, token=Depends(access_token)):
             "선택한 플레이어가 변경되었습니다.",
             409,
         )
+        if body.mode == game_states.WORLD_STORY:
+            target = select_world_character(db, session, current, rows, body, request)
+            return dict(user_id=target["id"], generation=session["generation"])
         if body.seasonId in story_regions.EXTRA_STORIES:
             from app.application.costumes import unlocks_character_stories
 
@@ -98,6 +103,44 @@ def select(body: Selection, request: Request, token=Depends(access_token)):
             require(unlocks_character_stories(garam), rule_codes.STORY_LOCKED, "가람편을 먼저 완료하세요.", 403)
         target = select_owned_character(db, session, current, rows, body, request)
         return dict(user_id=target["id"], generation=session["generation"])
+
+
+def select_world_character(db, session, current, rows, body, request):
+    """명단 잠금 안에서 소유와 자격을 재검사한다. 생성·계정 연결·선택은 함께 롤백된다."""
+    from app.application.world_entry import create
+    from app.application.costumes import policy
+
+    require(policy()[0]["serviceStatus"] == game_states.SERIES_OPEN,
+            rule_codes.WORLD_SERIES_PREPARING, "오픈월드는 준비 중입니다.", 403)
+    require(not current["active"] and not current["data"].get("battleId")
+            and not current["data"].get("partyId") and story_regions.REGION_REVIEW not in current["data"],
+            rule_codes.PLAYER_BUSY, "접속과 파티, 전투를 종료하세요.")
+    owner = session["user_id"]
+    bound = current["open_world_player_id"]
+    if bound:
+        target = next((r for r in rows if r["id"] == bound and r["season_id"] == WORLD_SLOT), None)
+        require(target and body.seasonId == WORLD_CHOICE and body.nickname is None,
+                rule_codes.STATE_CHANGED, "기존 전용 캐릭터를 선택하세요.", 409)
+        require(not target["active"], rule_codes.PLAYER_BUSY, "기존 접속을 종료하세요.")
+    else:
+        source = next((r for r in rows if not r["data"].get(story_regions.OPEN_WORLD)
+                       and r["data"]["achievementSeasonId"] == body.seasonId), None)
+        require(source and world_qualification(source)["unlocked"],
+                rule_codes.WORLD_SERIES_LOCKED, "선택한 스토리의 엔딩까지 완료하세요.", 403)
+        require(body.nickname and body.nickname.strip() and body.nickname.isprintable(),
+                rule_codes.PLAYER_REQUIRED, "전용 캐릭터 이름을 입력하세요.")
+        creation = SimpleNamespace(nickname=body.nickname.strip(), expectedVersion=0)
+        target = create(db, str(uuid4()), creation, request.app.state.fields, database_time(db),
+                        account_primary=False, dedicated=True)
+        characters.register_story_character(db, owner, WORLD_SLOT, target)
+        target["season_id"] = WORLD_SLOT
+        update = db.execute(
+            """UPDATE game.cognito_players SET open_world_player_id=%s
+               WHERE player_id=%s AND open_world_player_id IS NULL""", (target["id"], owner))
+        require(update.rowcount == 1, rule_codes.STATE_CHANGED, "캐릭터 목록을 갱신하세요.", 409)
+    if target["id"] != current["id"]:
+        switch_selection(db, session, target)
+    return target
 
 
 def select_owned_character(db, session, current, rows, body, request):
@@ -138,7 +181,7 @@ def select_owned_character(db, session, current, rows, body, request):
             "전투를 마친 뒤 캐릭터를 변경하세요.",
         )
         require(
-            not current["active"] and not target["active"] and not current["data"].get("openWorldOnly"),
+            not current["active"] and not target["active"] and not current["data"].get("partyId"),
             rule_codes.PLAYER_BUSY,
             "기존 월드 세션이 종료된 뒤 시즌을 변경하세요.",
         )
