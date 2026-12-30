@@ -143,6 +143,9 @@ def preview(db, player, selected, *, now=None):
         if pending is None:
             return dict(settlementPending=True, choiceSuspended=True)
     now = database_time(db) if now is None else now
+    # 연장된 선택권도 마감한 시즌에서 행사할 수 없다. 다음 시즌으로 이관될 때까지 기다린다.
+    if pending and not world_season.active(data, now):
+        return dict(settlementPending=True)
     if not pending and now < world_season.schedule(data)["endsAt"]:
         result, _, _ = current_items(db, player, selected)
         return dict(result, frozenAt=None, settlementPending=False)

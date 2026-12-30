@@ -985,7 +985,11 @@ class GameTests(TestCase):
         with patch("app.application.world_entry.database_time", return_value=now):
             enter = dict(requestId=str(uuid4()), expectedVersion=me["version"])
             self.assertEqual(self.client.post("/v1/world/enter", json=enter).status_code, 409)
-        preview = self.client.post("/v1/world/equipment-preview", json=dict(instanceIds=[used])).json()
+        with patch("app.application.season_equipment.database_time", return_value=now-1):
+            waiting = self.client.post("/v1/world/equipment-preview", json=dict(instanceIds=[used]))
+            self.assertEqual(waiting.json(), dict(settlementPending=True))
+        with patch("app.application.season_equipment.database_time", return_value=now):
+            preview = self.client.post("/v1/world/equipment-preview", json=dict(instanceIds=[used])).json()
         self.assertTrue(preview["fitsBag"] and all(row["canEquip"] for row in preview["candidates"]))
         lens, = [row for row in preview["candidates"] if "surveyId" in row]
         selected = [used,lens["instanceId"]]
@@ -1043,7 +1047,8 @@ class GameTests(TestCase):
                     season_start, "database_time", return_value=later), patch.object(season_start, "policy", return_value=(series, {})):
                 season_points.tick(worker)
                 self.assertGreaterEqual(season_start.tick(worker, fields), 1)
-            preview = self.client.post("/v1/world/equipment-preview", json=dict(instanceIds=[])).json()
+            with patch("app.application.season_equipment.database_time", return_value=later):
+                preview = self.client.post("/v1/world/equipment-preview", json=dict(instanceIds=[])).json()
             self.assertEqual(preview["candidates"], [])
             me = self.client.get("/v1/game/state").json()["me"]
             with patch.object(inheritance_choice, "database_time", return_value=later), patch.object(
@@ -1076,6 +1081,15 @@ class GameTests(TestCase):
                         self.assertGreaterEqual(season_start.tick(db,fields),1)
                 if prepared == start+1:
                     self.check_choice_outage(db,pid,series,end,fields)
+                if prepared is not None:
+                    db.execute("SET LOCAL ROLE sample_api")
+                    ending = db.execute("SELECT * FROM game.players WHERE id=%s", (pid,)).fetchone()
+                    before_close = season_equipment.preview(db, ending, [used], now=end-1)
+                    self.assertEqual(before_close["targetSeasonId"], "second")
+                    for selection in ([], [used]):
+                        self.assertEqual(season_equipment.preview(db, ending, selection, now=end),
+                                         dict(settlementPending=True))
+                    db.execute("SET LOCAL ROLE sample_worker")
                 with patch.dict(series,worldSeasonId="third",worldSeasonStartsAt=end), patch.object(
                         season_points,"database_time",return_value=end), patch.object(
                         season_start,"database_time",return_value=end), patch.object(
