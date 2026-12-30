@@ -97279,12 +97279,12 @@
           },
           "road": {
             "mapId": "moss-clearing",
-            "column": 14,
+            "column": 15,
             "row": 14
           },
           "give": {
             "mapId": "moss-clearing",
-            "column": 14,
+            "column": 15,
             "row": 14
           }
         }
