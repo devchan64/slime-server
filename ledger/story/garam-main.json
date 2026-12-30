@@ -84461,28 +84461,28 @@
         "regions": {
           "entry": {
             "position": {
-              "mapId": "stonewarm",
-              "column": 15,
-              "row": 16
+              "mapId": "jaeul",
+              "column": 7,
+              "row": 10
             },
             "label": "이동 · 재울 보관자의 방 · 원본과 사본 인계"
           }
         },
         "positions": {
           "home": {
-            "mapId": "stonewarm",
-            "column": 15,
-            "row": 16
+            "mapId": "jaeul",
+            "column": 7,
+            "row": 10
           },
           "compare": {
-            "mapId": "stonewarm",
-            "column": 17,
-            "row": 16
+            "mapId": "jaeul",
+            "column": 8,
+            "row": 10
           },
           "give": {
-            "mapId": "stonewarm",
-            "column": 17,
-            "row": 16
+            "mapId": "jaeul",
+            "column": 8,
+            "row": 10
           }
         },
         "inspections": {
