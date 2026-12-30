@@ -20,11 +20,10 @@ def referenced_pictures(bindings):
 def reading_turn(line, pictures, portrait, image_url):
     """개별 그림이 없으면 재생기가 단계의 표시 방식을 이어받는다."""
     actor = line["actor"]
-    turn = dict(speaker=actor, line=line["text"])
+    turn = dict(speaker=actor, line=line["text"], speakerPortrait=portrait(actor))
     key = line.get(PICTURE)
     if key == TEXT_ONLY:
         return dict(turn, textOnly=True)
-    turn.update(speakerPortrait=portrait(actor))
     if key in pictures:
         image = pictures[key]
         turn.update(propImage=dict(url=image_url(image["asset"]), alt=image["alt"], kind=SCENE_IMAGE))

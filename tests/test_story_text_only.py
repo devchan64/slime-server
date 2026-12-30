@@ -4,10 +4,10 @@ from app.story_engine.pictures import reading_turn, referenced_pictures
 
 
 class TextOnlyTests(TestCase):
-    def test_text_only_does_not_request_an_asset_or_portrait(self):
+    def test_text_only_keeps_portrait_without_loading_scene_image(self):
         line = dict(actor="안내인", text="잠깐.", picture="text-only")
-        self.assertEqual(reading_turn(line, {}, self.fail, self.fail),
-                         dict(speaker="안내인", line="잠깐.", textOnly=True))
+        self.assertEqual(reading_turn(line, {}, str, self.fail),
+                         dict(speaker="안내인", line="잠깐.", speakerPortrait="안내인", textOnly=True))
 
     def test_picture_omission_and_explicit_return(self):
         line = dict(actor="안내인", text="여기예요.")
