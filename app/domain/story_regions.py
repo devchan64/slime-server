@@ -1,4 +1,6 @@
 """스토리별 지도 경계. 기존 캐릭터는 가람편이며 검수 전환은 로컬 관리자만 기록한다."""
+from collections.abc import Callable
+
 from slime_engine.layout import CONNECTIONS, TARGET
 
 GARAM = "garam"
@@ -22,11 +24,6 @@ TRACE_MAPS = frozenset({
 })
 
 
-def map_story(map_id):
-    from app.story_fields import owner
-    return owner(map_id) or (TRACE if map_id in TRACE_MAPS else GARAM)
-
-
 def current_story(data):
     review = data.get(REGION_REVIEW)
     if review is not None:
@@ -36,13 +33,12 @@ def current_story(data):
     return data.get(STORY_ID, GARAM)
 
 
-def belongs_to_story(data, map_id):
+def belongs_to_story(data, map_id, *, dedicated_story: str | None) -> bool:
+    """전용 지역은 소유 스토리만, 공용 지역은 오픈월드와 해당 스토리만 접근한다."""
     story = current_story(data)
-    from app.story_fields import owner
-    dedicated = owner(map_id)
-    if dedicated:
-        return story == dedicated
-    return story is None or story == map_story(map_id)
+    if dedicated_story:
+        return story == dedicated_story
+    return story is None or story == (TRACE if map_id in TRACE_MAPS else GARAM)
 
 
 def closed_water_gate(data, origin, destination):
@@ -53,10 +49,10 @@ def closed_water_gate(data, origin, destination):
             and {origin, destination} == WATER_GATE)
 
 
-def visible_map(data, node):
+def visible_map(data, node, *, owner: Callable[[str], str | None]) -> dict:
     """캐시된 지도 원본을 유지하고 같은 스토리의 통로와 경비센터만 노출한다."""
     def visible_destination(destination):
-        return belongs_to_story(data, destination) and not closed_water_gate(
+        return belongs_to_story(data, destination, dedicated_story=owner(destination)) and not closed_water_gate(
             data, node.get(NODE_ID), destination
         )
 

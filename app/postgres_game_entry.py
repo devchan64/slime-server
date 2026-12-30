@@ -6,6 +6,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from app import field_story, story_fields
 from app.domain import story_regions
 from app.story_playback import release as garam_release
 from app.story_release import map_ids
@@ -68,7 +69,7 @@ def listing(token=Depends(access_token)):
     with connect() as db:
         _, player, _ = selected_roster(db, lock_session(db, token))
         return [entry for entry in channels(db, database_time(db))
-                if story_regions.belongs_to_story(player["data"], entry["mapDefinitionId"])]
+                if story_fields.belongs_to_story(player["data"], entry["mapDefinitionId"])]
 
 
 @router.post("/v1/channels/joins")
@@ -149,9 +150,9 @@ def world_map_nodes(data, fields, version):
     """월드맵에서만 가람편 방문지와 그 사이의 연결을 노출한다. 공용 필드 원본은 유지한다."""
     visits = garam_visit_maps() if story_regions.current_story(data) == story_regions.GARAM else None
     visible = {
-        key: story_regions.visible_map(data, field[f"worldV{version}"])
+        key: field_story.visible_map(data, field[f"worldV{version}"])
         for key, field in fields.items()
-        if story_regions.belongs_to_story(data, key) and (visits is None or key in visits)
+        if story_fields.belongs_to_story(data, key) and (visits is None or key in visits)
     }
     for node in visible.values():
         node[CONNECTIONS] = [link for link in node[CONNECTIONS] if link[TARGET] in visible]

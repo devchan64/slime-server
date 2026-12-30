@@ -4,6 +4,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from app import rule_codes, story_codes
+from app.item_catalog import cards
 from app.story_journey import REVIEW
 from app.domain import story_regions
 from app.story_engine import routes, runtime
@@ -186,9 +187,10 @@ def complete_interaction(db, player, progress, event, key):
         progress[TRAP_STATE] = kind
 
 
-def begin_encounter(db, player, field, fields, current, event, now):
+def begin_encounter(db, player, field, fields, current, event, now, *, begin_battle):
     from types import SimpleNamespace
-    from app.postgres_game_story import begin_battle
+
+    require(begin_battle is not None, rule_codes.STORY_UNAVAILABLE, "스토리 전투를 시작할 수 없습니다.")
     species = event[SPECIES]
     require(species in field["species"], rule_codes.STORY_UNAVAILABLE, "대상 몬스터를 확인하세요.")
     # 퇴로를 확보하는 단독 접전이다. 종별 행동은 유지하고 저지에 필요한 체력만 제한한다.
@@ -293,7 +295,6 @@ def view(data):
 
 def grant_card(data, scene, now):
     """해당 장면의 실습 카드만 문해 없이 사용할 수 있다. 기존 카드나 상위 숙련은 유지한다."""
-    from app.postgres_game_economy import cards
     key = CARD_REWARDS.get(scene)
     if key is None or data.get(HISTORY) or key in data.get(CARDS, {}):
         return
@@ -305,7 +306,8 @@ def grant_card(data, scene, now):
                       definitionSnapshot=dict(spec, literacyRequired=0))
 
 
-def act(data, body, now, *, db=None, player=None, field=None, fields=None):
+def act(data, body, now, *, db=None, player=None, field=None, fields=None, begin_battle=None):
+    """전투 장면에서는 호출자가 제공한 전투 시작 함수를 같은 명령 안에서 실행한다."""
     current = view(data)
     if body.action == REPLAY:
         return start_next_run(data, current, body, field)
@@ -321,7 +323,7 @@ def act(data, body, now, *, db=None, player=None, field=None, fields=None):
     if event.get(KIND) and not bypass:
         require(body.action == current[ACTION], rule_codes.INVALID_ACTION, "장면의 현장 행동이 필요합니다.")
         if event[KIND] == BATTLE:
-            return begin_encounter(db, player, field, fields, current, event, now)
+            return begin_encounter(db, player, field, fields, current, event, now, begin_battle=begin_battle)
         complete_interaction(db, player, progress, event, key)
         if event[KIND] != scene[FIELD_EVENT][KIND]:
             return dict(sceneId=key, nextSceneId=key)

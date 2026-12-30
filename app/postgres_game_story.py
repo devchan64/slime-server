@@ -8,7 +8,7 @@ from app.domain.battle_footprint import POSITION
 from enum import StrEnum
 
 from app import field_story, story_fields, arrival_payment, story_codes as codes, story_companions, trace_story, saenyeok_story
-from app.story_engine.runtime import (MAP_ID, BATTLE_ACTOR, BATTLE_SCENE, STORY_POSITION, Context, Program,
+from app.story_engine.runtime import (FIXED_BATTLEFIELD, MAP_ID, BATTLE_ACTOR, BATTLE_SCENE, STORY_POSITION, Context, Program,
                                       StoryEngine, Venue, require_region, validate_request)
 from app.story_playback import (
     release as release,
@@ -89,7 +89,6 @@ APPROVED = codes.EVENT_APPROVED
 EVIDENCE = "evidence"
 FINDINGS = "findings"
 logger = logging.getLogger(__name__)
-FIXED_BATTLEFIELD = "battlefieldId"
 ENTRY_LABEL = "entryLabel"
 ENTRY_REGION = "entryRegion"
 
@@ -688,8 +687,17 @@ def _settle_graph(data, battle, outcome):
 
 
 def _execute_field_book(context: Context, body):
-    return trace_story.act(context.data, body, context.now, db=context.db, player=context.player,
-                           field=context.field, fields=context.fields)
+    return trace_story.act(
+        context.data, body, context.now, db=context.db, player=context.player,
+        field=context.field, fields=context.fields, begin_battle=begin_battle,
+    )
+
+
+def _execute_dedicated_story(context: Context, body):
+    return field_story.act(
+        context.db, context.player, context.field, body, context.now, context.fields,
+        begin_battle=begin_battle,
+    )
 
 
 ENGINE = StoryEngine((
@@ -697,7 +705,7 @@ ENGINE = StoryEngine((
     Program(story_regions.TRACE, Venue.FIELD, lambda ctx: trace_story.view(ctx.data),
             _execute_field_book, trace_story.finish_encounter),
     *(Program(name, Venue.FIELD, lambda ctx: field_story.view(ctx.data),
-              lambda ctx, body: field_story.act(ctx.db,ctx.player,ctx.field,body,ctx.now,ctx.fields),
+              _execute_dedicated_story,
               field_story.finish) for name in story_fields.packs()),
     *(() if story_regions.SAENYEOK in story_fields.packs() else (
         Program(story_regions.SAENYEOK, Venue.LOBBY, lambda ctx: saenyeok_story.view(ctx.data),

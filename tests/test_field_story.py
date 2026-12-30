@@ -5,8 +5,9 @@ from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import patch
 
-from app import field_story, story_fields, story_companions
-from app.domain import game_states, story_regions
+from app import field_story, postgres_game_story, story_fields, story_companions
+from app.story_engine.runtime import Context
+from app.domain import game_states
 from app.rule_errors import RuleError
 
 
@@ -28,7 +29,11 @@ class FieldStoryTest(TestCase):
     def action(self, name):
         step = field_story.view(self.data)
         body = SimpleNamespace(action=name,stepRequestId=step["requestId"])
-        return field_story.act(None,dict(data=self.data),self.field,body,0,{})
+        return self.execute(body)
+
+    def execute(self, body):
+        context = Context(player=dict(data=self.data), field=self.field, now=0, fields={})
+        return postgres_game_story._execute_dedicated_story(context, body)
 
     def test_narration_update_preserves_request_until_success(self):
         self.data["position"]["column"] = 2
@@ -61,15 +66,26 @@ class FieldStoryTest(TestCase):
             self.assertNotIn("illustration", field_story.view(self.data))
 
     def test_no_teleport_or_cross_story_access(self):
-        self.assertTrue(story_regions.belongs_to_story(self.data,"sample"))
-        self.assertFalse(story_regions.belongs_to_story(dict(openWorldOnly=True),"sample"))
-        self.assertFalse(story_regions.belongs_to_story({},"sample"))
+        self.assertTrue(story_fields.belongs_to_story(self.data,"sample"))
+        self.assertFalse(story_fields.belongs_to_story(dict(openWorldOnly=True),"sample"))
+        self.assertFalse(story_fields.belongs_to_story({},"sample"))
         step = field_story.view(self.data)
         self.assertTrue(step["traceTravel"])
         self.assertEqual(step["options"],[])
         with self.assertRaises(RuleError):
             self.action("join")
         self.assertNotIn(field_story.PROGRESS,self.data)
+
+    def test_dedicated_exits_and_guard_centers_share_the_access_rule(self):
+        node = dict(id="origin", connections=[dict(target="sample"), dict(target="meadow")],
+                    guardCenters=[dict(cityId="sample"), dict(cityId="meadow")])
+        original = deepcopy(node)
+        for data, expected in ((self.data, "sample"), ({}, "meadow"), (dict(openWorldOnly=True), "meadow")):
+            with self.subTest(data=data):
+                view = field_story.visible_map(data, node)
+                self.assertEqual(view["connections"], [dict(target=expected)])
+                self.assertEqual(view["guardCenters"], [dict(cityId=expected)])
+                self.assertEqual(node, original)
 
     def test_scene_battlefield_is_checked_against_arrival_map(self):
         from app.postgres_game_story import story_battlefield
@@ -199,7 +215,7 @@ class FieldStoryTest(TestCase):
         saved = deepcopy(self.data)
         body = SimpleNamespace(action=step["options"][option_index]["id"], stepRequestId=step["requestId"])
         with self.assertRaises(RuleError):
-            field_story.act(None, dict(data=self.data), self.field, body, 0, {})
+            self.execute(body)
         self.assertEqual(self.data, saved)
 
     def test_revision_mismatch_keeps_saved_state(self):

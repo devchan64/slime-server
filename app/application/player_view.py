@@ -5,6 +5,7 @@ from app.longsword_identifiers import BATTLE_ACTION_LOADOUT
 from app.domain import achievement_codes
 from app import arrival_payment, story_codes, trace_story
 from app import rule_codes
+from app import field_story
 from app.domain import story_regions
 from app.field_monster_view import project_field_monster
 from app.postgres_game_battle_view import restore_result
@@ -195,7 +196,7 @@ def snapshot(db, session, player):
     map_id = row["map_definition_id"]
     fields = runtime_fields()
     field = fields.get(map_id, {})
-    view = story_regions.visible_map(data, field.get("view", {}))
+    view = field_story.visible_map(data, field.get("view", {}))
     if view:
         labels = field["worldV2"]["nameTranslations"]
         view.update(name=labels["ko"], nameTranslations=labels)
@@ -266,7 +267,7 @@ def snapshot(db, session, player):
             "SELECT id,data FROM game.players WHERE id=%s", (owner,)
         ).fetchone()
         me.update(garamClearedForStories=unlocks_character_stories(garam))
-        from app import field_story, saenyeok_story
+        from app import saenyeok_story
         me["feinnAvailable"] = me["garamClearedForStories"] and field_story.available(story_regions.FEINN, fields)
         if field_story.owns_feinn(data) and not me["feinnAvailable"]:
             me["storyPrologue"] = None
