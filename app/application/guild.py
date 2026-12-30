@@ -257,8 +257,10 @@ def candidates(db, facility, fields, after, token):
     policy, npc, _, _ = catalog()
     cp = total_cp(p["data"])
     scope = loan_scope(p["data"])
+    # 기존 계약은 계약 시점의 편성을 유지한다. 신규 후보만 페이지를 자르기 전에 걸러낸다.
     rows = db.execute(
-        """SELECT p.id,p.data->>'name' AS name,p.data->'cpLedger' AS "cpLedger",
+        """WITH recruits AS (
+        SELECT p.id,p.data->>'name' AS name,p.data->'cpLedger' AS "cpLedger",
         p.data->'seasonTransitions' AS "seasonTransitions",
         (SELECT count(*) FROM game.player_loans l WHERE l.source_player_id=p.id AND l.expires_at>%s
          AND coalesce(l.snapshot->'loanScope','{}'::jsonb)=%s) AS used,
@@ -269,7 +271,14 @@ def candidates(db, facility, fields, after, token):
         AND coalesce(p.data->'openWorldOnly','false'::jsonb)=%s
         AND p.data @> %s AND NOT (p.data ? 'storyRegionReview')
         AND NOT EXISTS (SELECT FROM game.story_characters sc WHERE sc.player_id=p.id AND sc.owner_id=%s)
-        AND p.id<>%s ORDER BY p.id LIMIT %s""",
+        AND p.id<>%s)
+        SELECT * FROM recruits r
+        WHERE r.borrowed OR NOT EXISTS (
+            SELECT 1 FROM game.equipment_instances e
+            JOIN game.world_equipment_transfers t ON e.id=t.instance_id
+            WHERE e.owner_player_id=r.id AND e.equipped_slot IS NOT NULL
+        )
+        ORDER BY r.id LIMIT %s""",
         (
             now,
             Jsonb(scope),

@@ -4232,10 +4232,35 @@ class GameTests(TestCase):
             denied = self.client.post(path, json=invalid)
             self.assertEqual(denied.json()["code"], "PARTY_CANDIDATE_UNAVAILABLE", denied.text[:250])
         order = dict(playerId=source["id"], requestId=str(uuid4()), expectedVersion=0)
+        from app.domain.world_season import DURATION
+        equipment_id = str(uuid4())
+        with connect() as db:
+            db.execute("""INSERT INTO game.world_seasons
+                SELECT world_id,'previous',starts_at-%s,starts_at,policy_version,start_year-1,1
+                FROM game.world_seasons WHERE world_id='race' AND season_id='first'
+                ON CONFLICT DO NOTHING""", (DURATION,))
+            db.execute("""INSERT INTO game.equipment_instances
+                (id,owner_player_id,definition_id,definition_version,definition_snapshot,current_durability,
+                 max_durability,created_at,equipped_slot,origin_contract_id)
+                VALUES (%s,%s,'leather-vest',1,'{}',12,20,1,'body',%s)""",
+                (equipment_id, source["id"], str(uuid4())))
+            db.execute("""INSERT INTO game.world_equipment_transfers
+                VALUES (%s,'race','previous','first',%s,2)""", (equipment_id, source["id"]))
+        self.assertEqual(self.client.get(guild+"party-candidates").json()["entries"], [])
+        denied = self.client.post(path, json=order)
+        self.assertEqual(denied.json()["code"], "PARTY_CANDIDATE_UNAVAILABLE", denied.text[:250])
+        with connect() as db:
+            db.execute("UPDATE game.equipment_instances SET equipped_slot=NULL WHERE id=%s", (equipment_id,))
+        available, = self.client.get(guild+"party-candidates").json()["entries"]
+        self.assertEqual((available["playerId"], available["status"]), (source["id"], "AVAILABLE"))
         added = self.client.post(path, json=order)
         self.assertEqual(added.status_code, 200, added.text[:250])
         self.assert_equivalent_response(added.json(), self.client.post(path, json=order).json())
         loan = added.json()["receipt"]["loanId"]
+        with connect() as db:
+            db.execute("UPDATE game.equipment_instances SET equipped_slot='body' WHERE id=%s", (equipment_id,))
+        existing, = self.client.get(guild+"party-candidates").json()["entries"]
+        self.assertEqual(existing["status"], "ALREADY_BORROWED")
         with connect() as db:
             contract = db.execute("SELECT snapshot FROM game.player_loans WHERE id=%s", (loan,)).fetchone()
             self.assertEqual(contract["snapshot"]["loanScope"], dict(worldId="race", worldSeasonId="first"))
