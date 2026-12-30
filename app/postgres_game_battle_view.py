@@ -4,7 +4,7 @@ from app.domain.battle_lighting import LIGHTING_KEYS
 from app.domain.field_terrain import MOVEMENT_VERSION
 from app.domain.battle_stats import ATTACK_VALUE, BASIC_ATTACK_AVAILABLE, DEFENSE_VALUE, hit_damage
 from app.domain.battle_stats import HEALING, effective_healing, healing_power
-from app.domain import battle_stance, game_states, world_drops, swordplay as sword
+from app.domain import battle_stance, game_states, world_drops, world_mutations, swordplay as sword
 from app.domain.battle_stats import POWER
 from app.postgres_game_tactics import open_cells, can_use_skill, skill_blocker
 from app.domain.battle_skills import DEFENSE_RATE, NAME, SKILL_ID, PROTECT, RALLY, SWAP, defense_rate
@@ -225,7 +225,8 @@ def basic_options(battle, actor, origin, *, preserve=False):
         bounds = damage_bounds(maximum, DAMAGE_RANDOM in battle)
         cost = world_drops.PRESERVE_COST if preserve else basic_attack_cost(battle)
         option = dict(targetId=target[ID], apCost=cost,
-                      damage=bounds.maximum, minimumDamage=bounds.minimum)
+                      damage=world_mutations.hardened_damage(actual, bounds.maximum),
+                      minimumDamage=world_mutations.hardened_damage(actual, bounds.minimum))
         if actual is not target:
             option.update(actualTargetId=actual[ID])
         attacks.append(option)
@@ -249,7 +250,9 @@ def skill_options(battle: dict, actor: dict) -> list[dict]:
                 actual, multiplier = hit_target(battle, unit)
                 maximum = skill_damage(actor, skill, actual, multiplier, intended=unit)
                 bounds = damage_bounds(maximum, DAMAGE_RANDOM in battle)
-                option.update(actualTargetId=actual[ID], damage=bounds.maximum, minimumDamage=bounds.minimum)
+                option.update(actualTargetId=actual[ID],
+                              damage=world_mutations.hardened_damage(actual, bounds.maximum),
+                              minimumDamage=world_mutations.hardened_damage(actual, bounds.minimum))
             elif skill[EFFECT] == HEALING:
                 option.update(healing=healing_power(actor, skill),
                               effectiveHealingHundredths=effective_healing(actor, skill, unit))

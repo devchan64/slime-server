@@ -2,7 +2,7 @@
 from app.repositories.players import save_progress
 from app.domain.player import advance_version
 from app import rule_codes
-from app.domain import game_states, world_season, world_drops
+from app.domain import game_states, world_season, world_drops, world_mutations
 from uuid import uuid4
 
 from psycopg.types.json import Jsonb
@@ -227,6 +227,7 @@ def settle_party(db, players, field, world, battle, outcome, now):
                 dict(materialId=k, quantity=q) for k, q in sorted(losses[pid].items())
             ]
         grant_result(db,players[pid],field,monster,battle,outcome,awards[pid],now)
+    world_mutations.count_battle(world, battle)
     battle.update(status=game_states.BATTLE_FINISHED,result=outcome,lootResult=awards,finishedAt=now)
     battle.pop("spectatorMessages",None)
     from app.postgres_game_population import respawn_delay

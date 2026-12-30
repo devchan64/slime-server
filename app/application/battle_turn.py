@@ -1,6 +1,6 @@
 """전투 시작·행동·정산 절차. 호출자가 플레이어와 채널 잠금 및 커밋을 책임진다."""
 
-from app.domain import raw_stock, world_drops
+from app.domain import raw_stock, world_drops, world_mutations
 from app.battle_settlement_random import ESCAPE_HEALTH, settlement_draw
 from app.combat_stats import LONGSWORD_TECHNIQUE
 import random
@@ -9,7 +9,7 @@ from uuid import uuid4
 
 from psycopg.types.json import Jsonb
 
-from app import escort_ai, rule_codes, story_first_hunt
+from app import escort_ai, rule_codes, story_first_hunt, world_mutation_spawn
 from app.application import account_field_points, season_equipment
 from app.battle_commands import Action
 from app.postgres_game_battle_view import attach_final_action
@@ -183,6 +183,7 @@ def settle(db, player, field, world, battle, outcome, now):
     battle["units"][0].setdefault("name", data["name"])
     distribute(db, player, battle, result)
     grant_result(db, player, field, monster, battle, outcome, result, now)
+    world_mutations.count_battle(world, battle)
     battle.update(
         status=game_states.BATTLE_FINISHED, result=outcome, lootResult={pid: result}, finishedAt=now
     )
@@ -326,6 +327,7 @@ def respawn(world, field, now):
             disposition=group["disposition"],
             movement=dict(group["movement"], origin=pos.copy(), nextAt=0, turn=0),
         )
+        world_mutation_spawn.assign(world, field, m)
         changed = True
     return changed
 

@@ -3519,6 +3519,30 @@ class GameTests(TestCase):
 
         return peer, name, channel
 
+    def test_world_hardening(self):
+        _, _, channel = self.world_encounter_pair()
+        with connect() as db:
+            db.execute("""UPDATE game.channels SET data=jsonb_set(data,'{monsters,0,worldMutation}','"harden"')
+                          WHERE id=%s""", (channel,))
+        state = self.client.get("/v1/game/state").json()
+        self.assertEqual(state["monsters"][0]["worldMutation"], "harden")
+        positions = dict(ally=[dict(column=1, row=0)], enemy=[dict(column=2, row=0)])
+        with patch("app.postgres_game_combat.select_battle_positions", return_value=positions):
+            bid = self.coop_request(self.client, "encounters/reserve", monsterId="m")["battleId"]
+        for _ in range(2):
+            battle = self.client.get("/v1/game/state").json()["battle"]
+            self.assertEqual(battle["units"][1]["worldMutation"], "harden")
+            self.assertNotIn("hardeningSpent", battle["units"][1])
+        with patch("app.postgres_game_combat.roll_attack_damage", return_value=10):
+            self.coop_request(self.client, "battle/commands",
+                              action=dict(type="ATTACK", battleId=bid, turnId=1, targetId="enemy-0"))
+        with connect() as db:
+            saved = db.execute("SELECT data FROM game.battles WHERE id=%s", (bid,)).fetchone()["data"]
+            metrics = db.execute("SELECT data FROM game.channels WHERE id=%s", (channel,)).fetchone()["data"]["mutationMetricsV1"]
+        self.assertEqual((metrics["battles"], metrics["activations"]), (1, 1))
+        self.assertTrue(saved["units"][1]["hardeningSpent"])
+        self.assertEqual(saved["worldFinishes"]["enemy-0"]["damage"], 7)
+
     def test_world_stance(self):
         self.world_encounter_pair()
         bid = self.coop_request(self.client, "encounters/reserve", monsterId="m")["battleId"]

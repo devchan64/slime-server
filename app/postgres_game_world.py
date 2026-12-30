@@ -1,5 +1,5 @@
 """잠금 맵과 발행 대상 원장에서 기본 채널을 구성한다."""
-from app import world_fields
+from app import world_fields, world_mutation_spawn
 from app.domain import world_channels, world_season
 from app.repositories import world_seasons
 from app.domain import game_states, encounter_arenas
@@ -150,6 +150,8 @@ def refresh_spawn_version(world: dict, field: dict, now: float) -> bool:
         field[FIELD_NAME], field[SPAWN_GROUPS], field[SPAWN_ENCOUNTERS],
         field[TERRAIN], field[SPAWN], field[SPAWN_CELLS],
     )
+    for monster in monsters:
+        world_mutation_spawn.assign(world, field, monster)
     world[MONSTERS] = monsters
     world[SPAWN_VERSION] = version
     return True
@@ -160,6 +162,7 @@ class WorldTemplates(dict):
     def __init__(self):
         super().__init__()
         self.world_spawn_inputs = {}
+        self.mutation_fields = {}
 
 
 def load_worlds(fields_out=None):
@@ -194,10 +197,10 @@ def load_worlds(fields_out=None):
         arenas = catalog[MAP_BATTLEFIELDS]
         party_limit = ledger(PARTY_POLICY)[MAXIMUM_PARTY_MEMBERS]
         blocked_tiles = costs.blocked_tiles
+        species = {key: ledger("monsters/" + path) for key, path in
+                   ledger("monsters/index.yaml")["includes"]["monsters"].items()}
         if fields_out is not None:
             facility_index = city_facilities(ledger)
-            species = {key: ledger("monsters/" + path) for key, path in
-                       ledger("monsters/index.yaml")["includes"]["monsters"].items()}
             drops = {key: ledger("monsters/" + path) for key, path in
                      ledger("monsters/drops.yaml")["includes"]["species"].items()}
             from app.monster_profiles import validate_encounters
@@ -234,6 +237,7 @@ def load_worlds(fields_out=None):
                 validate_field_encounters(arenas[name], groups, encounters, party_limit, asset, costs)
                 sizes, slots = {}, {}
                 monsters = create_monsters(name, groups, encounters, terrain, spawn, spawn_cells, sizes, slots)
+                worlds.mutation_fields[name] = dict(name=name, slots=slots, species=species)
                 if name == world_fields.MOSS_CLEARING:
                     worlds.world_spawn_inputs[name] = dict(
                         groups=groups, encounters=encounters, terrain=terrain, spawn=spawn,
@@ -288,6 +292,9 @@ def initialize(db, worlds):
         number = 1
         for name, world in sorted(worlds.items()):
             map_id = world["mapDefinitionId"]
+            if name not in registered and isinstance(templates, WorldTemplates) and map_id in templates.mutation_fields:
+                for monster in world[MONSTERS]:
+                    world_mutation_spawn.assign(world, templates.mutation_fields[map_id], monster)
             created += db.execute("INSERT INTO game.channels(id,data) VALUES (%s,%s) ON CONFLICT DO NOTHING",
                                   (name, Jsonb(world))).rowcount
             data = db.execute("SELECT data FROM game.channels WHERE id=%s FOR UPDATE", (name,)).fetchone()["data"]

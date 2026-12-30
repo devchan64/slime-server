@@ -1,5 +1,5 @@
 """정찰 전 필드 심볼의 공개 필드만 복사한다. 내부 배치·전투 기록은 제외한다."""
-from app.domain import game_states
+from app.domain import game_states, world_mutations
 from copy import deepcopy
 
 from app.domain import habitat_skills, monster_species, spore_snail
@@ -61,7 +61,7 @@ def field_sprite_fields(monster: dict, field: dict) -> dict:
 
 
 PUBLIC_FIELD_MONSTER_KEYS = frozenset({
-    'id', 'position', 'facing', 'disposition', 'state', APPEARANCE, SIZE,
+    world_mutations.TRAIT, 'id', 'position', 'facing', 'disposition', 'state', APPEARANCE, SIZE,
     NAME, 'nameTranslations', MONSTER_TYPE_ID, 'heightRatio',
 })
 PUBLIC_MONSTER_MOVEMENT_KEYS = frozenset({'mode', 'interval'})

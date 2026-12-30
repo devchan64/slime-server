@@ -296,6 +296,20 @@ class LoanTacticsTests(TestCase):
         self.assertEqual((final["actionId"], final["damage"]), (action.actionId, 5))
         self.assertNotIn("targetHp", final)
 
+    def test_elastic_shortens_kick_and_hardening_reduces_skill_damage(self):
+        self.sword_field()
+        self.battle["units"] = [self.actor, self.enemy]
+        action = SimpleNamespace(type="SKILL", actionId="longsword_push_kick", targetId="enemy", turnId=1, endTurn=False)
+        from copy import deepcopy
+        for trait, distance, damage in (("elastic", 2, 10), ("harden", 3, 7)):
+            battle = deepcopy(self.battle)
+            target = battle["units"][1]
+            target.update(worldMutation=trait, hp=20, maxHp=20)
+            with patch("app.postgres_game_tactics.roll_attack_damage", return_value=10):
+                turn(battle, action, dict(hp=20))
+            self.assertEqual((target["position"]["column"], target["hp"]), (2 + distance, 20 - damage))
+            self.assertTrue(target["mutationTriggered"])
+
     def test_manual_kick_and_follow_up(self):
         self.sword_field()
         self.battle["units"]=[self.actor,self.enemy]

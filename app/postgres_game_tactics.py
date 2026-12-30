@@ -40,7 +40,7 @@ from slime_engine.targeting import (
     PROTECTED_BY_ID, PROTECTING_ID, RecoveryChoice, SkillTarget, preferred_recovery, preferred_skill_target, skill_range,
 )
 from slime_engine.battle_routes import advance_unit
-from app.domain import story_regions, world_drops
+from app.domain import story_regions, world_drops, world_mutations
 from app.domain.action_points import (
     basic_attack_cost,
     ACTION_POINTS, AP, AP_COST, AP_PER_ATTRIBUTE_POINT, GRAMS_PER_AP, MAX_AP, MINIMUM_EFFECTIVE_AP,
@@ -393,7 +393,7 @@ def push_destination(battle, actor, target, intended):
     if direction is None:
         return origin
     blocked = occupied(battle, target)
-    steps = 3 + size_rank(actor) - size_rank(target)
+    steps = world_mutations.push_steps(target, 3 + size_rank(actor) - size_rank(target))
 
     return advance_unit(board, target, direction, steps, blocked)
 
@@ -532,6 +532,7 @@ def deal_skill_hit(battle, actor, action, intended, action_id, hit):
         damage = roll_attack_damage(battle, maximum)
     else:
         damage = physical_damage(battle, actor, target, maximum, roll_attack_damage)
+    damage = world_mutations.direct_damage(target, damage)
     if hit is not None:
         hit["damage"] = damage
     loss = damage_loss(exact_hp(target), damage)

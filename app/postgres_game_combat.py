@@ -29,7 +29,7 @@ from app.combat_stats import (
     DURABILITY, LONGSWORD_TECHNIQUE, PHYSICAL_ACTIVITY, SLOTS, player_stats as player_stats,
 )
 from app import hunt_drops, rule_codes
-from app.domain import battle_stance, field_points, story_regions, world_drops
+from app.domain import battle_stance, field_points, story_regions, world_drops, world_mutations
 from app.domain.player import DATA
 from app.domain import battle_priorities, game_states, habitat_skills, spore_snail
 
@@ -333,6 +333,8 @@ def start(player, field, monster, now, *, party=False):
             )
         )
         equip_monster(units[-1], species, encounter.get("skillVariantId"))
+        if story_regions.is_world_player(data) and monster.get(world_mutations.TRAIT):
+            units[-1][world_mutations.TRAIT] = monster[world_mutations.TRAIT]
     battle_catalog = catalog()
     battle = dict(
         id=str(uuid4()),
@@ -416,7 +418,7 @@ def public_battle(battle, viewer=None, player_name=None):
                 "appearance",
                 "sizeClass",
                 "monsterVariantId",
-                battle_stance.STANCE,
+                battle_stance.STANCE, world_mutations.TRAIT, world_mutations.SPENT,
                 spore_snail.PHASE,
                 spore_snail.POISON,
                 habitat_skills.HIDDEN,
@@ -464,6 +466,7 @@ def strike(battle, source, target, guard=False, defense_multiplier=1, *, preserv
     maximum = hit_damage(source[ATTACK_VALUE], target[DEFENSE_VALUE], guard, defense_multiplier=defense_multiplier)
     maximum = battle_stance.basic_damage(source, target, maximum, preserve=preserve)
     damage = physical_damage(battle, source, target, maximum, roll_attack_damage)
+    damage = world_mutations.direct_damage(target, damage)
     target["hp"] = max(0, target["hp"] - damage)
     story_duel.release_ward(battle, target)
     release_broken_links(battle)
@@ -771,7 +774,9 @@ def resolve_automatic_turn(battle, actor, targets, guard=False):
     target, multiplier = hit_target(battle, intended)
     victim = battle["units"].index(target)
     before_hp = target[HP]
+    before_units = exact_hp(target)
     damage = strike(battle, actor, target, target.get(GUARDING, False) or (guard and victim == 0), multiplier)
+    world_mutations.absorb(actor, battle[TURN_ID], before_units - exact_hp(target))
     story_duel.absorb(actor, before_hp - target[HP])
     record_action(battle, index, game_states.ACTION_ATTACK, victim, damage=damage, ap_before=ap_before, intended=intended,
                   motion=actor.get(story_duel.MOTION, story_duel.MELEE))
