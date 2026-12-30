@@ -366,6 +366,75 @@ class GameTests(TestCase):
                          seasonId="initial", mode="WORLD_STORY", nickname="wanderer")
         return fields, worlds, series, monday, roster, selection
 
+    def test_zz_world_midnight_points(self):
+        """스토리 첫 충전과 월드 첫 입장 사이에 자정을 넘겨도 3분 회복의 기준은 유지한다."""
+        from datetime import datetime
+        from app.application import account_field_points
+        from app.domain.world_season import SEOUL
+        from psycopg.types.json import Jsonb
+
+        start = int(datetime.now(SEOUL).replace(hour=23, minute=59, second=30, microsecond=0).timestamp())
+        now = start
+        for module in ("world_entry", "characters"):
+            self.enterContext(patch("app.application." + module + ".database_time", side_effect=lambda db: now))
+        self.enterContext(patch("app.postgres_game_players.database_time", side_effect=lambda db: now))
+        self.enterContext(patch("app.channel_jobs.database_time", side_effect=lambda db: now))
+        _, _, _, _, roster, selection = self.open_world_fixture("midnight")
+        self.enable_world_staff()
+
+        def stored_points(pid):
+            with connect() as db:
+                row = db.execute("SELECT data FROM game.players WHERE id=%s", (pid,)).fetchone()
+                return account_field_points.values(row["data"])
+
+        def state():
+            response = self.client.get("/v1/game/state")
+            self.assertEqual(response.status_code, 200, response.text[:250])
+            return response.json()["me"]
+
+        self.assertEqual(state()["fp"], 400)
+        with connect() as db:
+            fraction = dict(fpFractionHundredths=75, fpPrecisionPolicyVersion=2)
+            db.execute("UPDATE game.players SET data=data||%s WHERE id=%s", (Jsonb(fraction), self.player))
+        original = stored_points(self.player)
+        self.assertEqual(original["fpUpdatedAt"], start)
+        chosen = self.client.post(roster, json=selection)
+        self.assertEqual(chosen.status_code, 200, chosen.text[:200])
+        target = chosen.json()["user_id"]
+        self.assertEqual(stored_points(self.player), original)
+        now = start + 30
+        enter = dict(requestId=str(uuid4()), expectedVersion=state()["version"])
+        entered = self.client.post("/v1/world/enter", json=enter)
+        self.assertEqual(entered.status_code, 200, entered.text[:200])
+        self.assertEqual(entered.json()["state"]["me"]["fp"], 800)
+        owner = dict(original, fp=800, fpLoginDate=datetime.fromtimestamp(now, SEOUL).date().isoformat())
+        for elapsed, balance, next_charge in ((179,800,180),(180,801,360),(539,802,540)):
+            now = start + elapsed
+            me = state()
+            self.assertEqual((me["fp"], me["fpNextChargeAt"]), (balance, start+next_charge))
+            self.assertEqual(self.client.post("/v1/world/enter", json=enter).json(), entered.json())
+            self.assertEqual(stored_points(self.player), owner)
+            self.assertEqual(stored_points(target), {})
+
+        delete = dict(fromPlayerId=target, characterId=target, generation=selection["generation"],
+                      confirmation=selection["nickname"])
+        self.assertEqual(self.client.post(roster+"/open-world/delete", json=delete).status_code, 409)
+        self.assertEqual(stored_points(self.player), owner)
+        delete["generation"] = chosen.json()["generation"]
+        deleted = self.client.post(roster+"/open-world/delete", json=delete)
+        self.assertEqual(deleted.status_code, 200, deleted.text[:200])
+        self.assertEqual(stored_points(self.player), owner)
+        replacement = dict(selection, generation=deleted.json()["generation"], seasonId="trace")
+        created = self.client.post(roster, json=replacement)
+        self.assertEqual(created.status_code, 200, created.text[:200])
+        now = start + 540
+        command = dict(requestId=str(uuid4()), expectedVersion=state()["version"])
+        resumed = self.client.post("/v1/world/enter", json=command)
+        self.assertEqual(resumed.status_code, 200, resumed.text[:200])
+        self.assertEqual(resumed.json()["state"]["me"]["fp"], 803)
+        self.assertEqual(stored_points(self.player), dict(owner, fp=803, fpUpdatedAt=now))
+        self.assertEqual(stored_points(created.json()["user_id"]), {})
+
     def test_zz_world_shop_recreation(self):
         from app.application import wardrobe
         from app.domain.world_season import DURATION
@@ -2050,12 +2119,16 @@ class GameTests(TestCase):
         self.check_next_world_season(owner,current,gear,end,data)
 
     def check_next_world_season(self, owner, current, gear, end, data):
+        from datetime import datetime
+        from app.application.account_field_points import values
         from psycopg.types.json import Jsonb
         from app.application import season_start
         from app.postgres_game_world import initialize
         from app.application import costumes
         from app.domain import world_season
 
+        account_balance = dict(fp=377, fpFractionHundredths=75, fpPrecisionPolicyVersion=2,
+                               fpUpdatedAt=end-179, fpLoginDate=datetime.fromtimestamp(end-1, world_season.SEOUL).date().isoformat())
         fields = dict(iseulon=dict(town=True, spawn=dict(startPoint=dict(column=1,row=2))))
         target = dict(data,serviceStatus="OPEN",worldSeasonId="two",worldSeasonStartsAt=end)
         old = dict(name="traveler",version=42,coins=900,cp=90,sp=70,citizenships=[dict(expiresAt=end+123)],
@@ -2063,7 +2136,7 @@ class GameTests(TestCase):
         with connect() as db, patch("app.costume_policy.policy",return_value=(target,{})):
             initialize(db,dict(iseulon=dict(mapDefinitionId="iseulon",version=0,status="OPEN",monsters=[])))
             db.execute("UPDATE game.players SET data=data||%s WHERE id=%s",(Jsonb(old),current))
-            db.execute("UPDATE game.players SET data=%s WHERE id=%s",(Jsonb(dict(fp=377)),owner))
+            db.execute("UPDATE game.players SET data=%s WHERE id=%s",(Jsonb(account_balance),owner))
         with worker_connection() as worker, patch.object(season_start,"policy",return_value=(target,{})), patch.object(
                 season_start,"database_time",return_value=end):
             self.assertEqual(season_start.tick(worker,fields),0)
@@ -2088,7 +2161,8 @@ class GameTests(TestCase):
             self.assertEqual(fresh["citizenships"],old["citizenships"])
             self.assertEqual(fresh["costumeAppearance"],old["costumeAppearance"])
             self.assertFalse(set(fresh).intersection({"fp","materials","worldDestination"}))
-            self.assertEqual(db.execute("SELECT data FROM game.players WHERE id=%s",(owner,)).fetchone()["data"],dict(fp=377))
+            self.assertEqual(db.execute("SELECT data FROM game.players WHERE id=%s",(owner,)).fetchone()["data"],account_balance)
+            self.assertEqual(values(fresh), {})
             self.assertEqual(db.execute("SELECT retired_at FROM game.equipment_instances WHERE id=%s",(gear,)).fetchone()["retired_at"],end)
             receipt, = db.execute("SELECT * FROM game.world_season_starts WHERE owner_id=%s",(owner,)).fetchall()
             self.assertEqual(receipt["source_state"]["coins"],900)
