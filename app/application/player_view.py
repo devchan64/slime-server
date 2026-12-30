@@ -5,8 +5,10 @@ from app.longsword_identifiers import BATTLE_ACTION_LOADOUT
 from app.domain import achievement_codes
 from app import arrival_payment, story_codes, trace_story
 from app import rule_codes
+from app.application.world_access import require_current_channel
 from app import field_story
-from app.domain import story_regions, world_navigation
+from app.domain import story_regions, world_channels
+from app.application import world_navigation
 from app.field_monster_view import project_field_monster
 from app.postgres_game_battle_view import restore_result
 from app.postgres_game_combat import (
@@ -175,6 +177,13 @@ def snapshot(db, session, player):
     """잠금 중인 플레이어와 같은 트랜잭션에서 채널·파티·전투를 공개 형식으로 조립한다."""
     from app.postgres_game_achievements import skill_definitions
 
+    # 전용 모드 도입 전 계정 FP 조회용 기록은 월드 플레이 권한이 없다.
+    data = player["data"]
+    legacy_lobby = (data.get(story_regions.OPEN_WORLD) and game_states.PLAY_MODE not in data
+                    and data.get(MODE) == game_states.PLAYER_LOBBY
+                    and not player["channel"].startswith(world_channels.PREFIX))
+    if not legacy_lobby:
+        require_current_channel(player)
     row = db.execute(
         """SELECT d.address,d.map_definition_id,c.data
         FROM game.channels c JOIN game.channel_directory d ON d.channel_id=c.id
@@ -187,7 +196,6 @@ def snapshot(db, session, player):
         "현재 채널의 월드 초기화가 필요합니다.",
     )
     world = row["data"]
-    data = player["data"]
     me = public_player_fields(data)
     if story_regions.is_world_player(data):
         me[world_navigation.DESTINATION] = world_navigation.current(data)
@@ -322,7 +330,8 @@ def snapshot(db, session, player):
     )
     from app.spectator_view import spectator_state
 
-    spectator = spectator_state(db, player, world, visible, me)
+    spectator = (dict(storyBattles=[], spectating=None, spectatorChatRevision=None)
+                 if legacy_lobby else spectator_state(db, player, world, visible, me))
     reservation = next(
         (
             {k: r[k] for k in ("id", "monsterId", "members", "ready", "deadline") if k in r}

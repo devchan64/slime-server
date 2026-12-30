@@ -14,7 +14,7 @@ class SaenyeokSelectionTest(TestCase):
         self.garam = dict(id="owner", data=self.data, active=False)
         self.target = dict(id="third", data=dict(achievementSeasonId="saenyeok"), active=False)
         self.session = dict(user_id="owner", generation=1)
-        self.body = SimpleNamespace(fromPlayerId="owner", generation=1, seasonId="saenyeok", nickname=None)
+        self.body = SimpleNamespace(fromPlayerId="owner", generation=1, mode="SEASON", seasonId="saenyeok", nickname=None)
         series = dict(seasons=dict(initial=dict(storyId="sample", sceneCount=2)))
         policy = patch("app.application.costumes.policy", return_value=(series, {}))
         policy.start()

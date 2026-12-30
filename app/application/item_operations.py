@@ -6,6 +6,7 @@ from app import postgres_game_economy as economy
 from app import postgres_game_workshop as workshop
 from app import rule_codes
 from app.application.player_view import snapshot
+from app.application.world_access import replay_state, require_current_world
 from app.application.receipts import RESULT, previous_command
 from app.application import account_field_points
 from app.application.sessions import lock_roster
@@ -17,7 +18,7 @@ from app.repositories.commands import record_command
 from app.repositories.players import append_state, save_progress
 from app.rule_errors import require
 from app.postgres_game_documents import citizenship_summary, VALID
-from app.domain import facility_codes, game_states, story_regions, world_channels
+from app.domain import facility_codes, game_states, story_regions
 from app.domain.player import advance_player
 
 
@@ -30,18 +31,6 @@ BASELINES = "skillGrowthBaselines"
 
 WORKSHOP_CREATION = frozenset((workshop.ORDER, workshop.CITY_ORDER, workshop.REFINE))
 WORKSHOP_CLAIMS = frozenset((orders.CLAIM, orders.CLAIM_REFINED, orders.CITY_CLAIM))
-
-
-def require_current_world(player):
-    from app.costume_policy import policy
-
-    data = player["data"]
-    series = policy()[0]
-    require(story_regions.is_world_player(data)
-            and series["serviceStatus"] == game_states.SERIES_OPEN
-            and world_channels.accepts(data, player["channel"])
-            and all(data.get(key) == value for key, value in world_channels.scope(series).items()),
-            rule_codes.WORLD_UNAVAILABLE, "현재 오픈월드와 시즌을 확인하세요.", 403)
 
 
 def check_workshop_access(player, operation, visited_city, now):
@@ -78,7 +67,7 @@ def execute(token, body, operation, cid=None, facility=None, fields=None, card=N
         pid, data = player["id"], player["data"]
         prior = previous_command(db, pid, rid, digest, message="다른 요청에 사용한 ID입니다.")
         if prior:
-            return prior[RESULT]
+            return replay_state(player, prior[RESULT])
         require(
             data.get("version") == body.expectedVersion, rule_codes.STALE_STATE, "플레이어 버전을 확인하세요."
         )

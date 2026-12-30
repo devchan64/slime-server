@@ -7,6 +7,7 @@ from uuid import uuid4
 from psycopg.types.json import Jsonb
 
 from app import rule_codes
+from app.application.world_access import require_current_channel
 from app.application.receipts import RESULT, previous_social_command
 from app.application.sessions import selected_roster
 from app.chat_commands import SpectatorMessage
@@ -58,6 +59,7 @@ def room_context(db, session, write=False):
         ).fetchone()
         require(directory, rule_codes.INVALID_STATE, "채널을 확인하세요.")
         map_id = directory["map_definition_id"]
+    require_current_channel(player)
     lock = " FOR UPDATE" if write else ""
     channel = db.execute("SELECT data FROM game.channels WHERE id=%s" + lock, (player["channel"],)).fetchone()
     require(

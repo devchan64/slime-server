@@ -183,25 +183,14 @@ def world_v2(request: Request, token=Depends(access_token)):
 @router.get("/v1/maps/route")
 def world_route(request: Request, destination: str = Query(min_length=1, max_length=100), token=Depends(access_token)):
     """계정 잠금 중 출발점만 확정하고, 잠금을 놓은 뒤 정적 지형에서 비용을 비교한다."""
-    from app.costume_policy import policy
-    from app.domain import game_states
+    from app.application.world_navigation import route_origin
     from app.world_routes import compare
-    from slime_engine.geometry import point
 
     fields = request.app.state.fields
     with connect() as db:
         _, player, _ = selected_roster(db, lock_session(db, token))
         data = player["data"]
-        series = policy()[0]
-        require(series["serviceStatus"] == game_states.SERIES_OPEN and story_regions.is_world_player(data)
-                and world_channels.accepts(data, player["channel"])
-                and all(data.get(key) == value for key, value in world_channels.scope(series).items()),
-                rule_codes.INVALID_STATE, "오픈월드에서만 길을 안내합니다.", 403)
-        row = db.execute("SELECT map_definition_id FROM game.channel_directory WHERE channel_id=%s",
-                         (player["channel"],)).fetchone()
-        require(row and data["mode"] == game_states.PLAYER_FIELD, rule_codes.INVALID_STATE, "필드에서 길을 확인하세요.")
-        origin = row["map_definition_id"]
-        start = point(data["position"])
+        origin, start = route_origin(db, player)
     visible = {key for key in fields if story_fields.belongs_to_story(data, key)}
     require(origin in visible and destination in visible and origin != destination,
             rule_codes.INVALID_CONNECTION, "다른 지역을 선택하세요.")

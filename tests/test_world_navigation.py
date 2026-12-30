@@ -1,7 +1,7 @@
 from copy import deepcopy
 from unittest import TestCase
 
-from app.domain import world_navigation as navigation
+from app.application import world_navigation as navigation
 from app.rule_errors import RuleError
 
 

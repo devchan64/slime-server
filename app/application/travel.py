@@ -1,7 +1,8 @@
 """채널 이동·통행증 발급·스토리 전이를 같은 영수증 경계에서 처리한다."""
 
 from app import story_fields
-from app.domain import world_channels, world_navigation
+from app.domain import world_channels
+from app.application import world_navigation
 from app.domain import story_regions
 from app.domain import achievement_codes
 from hashlib import sha256 as digest256
@@ -12,6 +13,7 @@ from app import rule_codes, world_commands, field_story, saenyeok_story, trace_s
 from app.story_engine.runtime import Context, Venue
 from app.application import account_field_points
 from app.application.player_view import snapshot
+from app.application.world_access import replay_state
 from app.application.receipts import RESULT, previous_command
 from app.application.sessions import lock_roster
 from app.channel_jobs import database_time
@@ -150,7 +152,7 @@ def execute(token, maps, body, kind, guard=None):
         pid, data = player["id"], player["data"]
         prior = previous_command(db, pid, rid, digest)
         if prior:
-            return prior[RESULT]
+            return replay_state(player, prior[RESULT])
         require(
             data.get("version") == body.expectedVersion, rule_codes.STALE_STATE, "플레이어 버전을 확인하세요."
         )

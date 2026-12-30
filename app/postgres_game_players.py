@@ -28,7 +28,7 @@ from app.postgres_auth_api import bearer
 from app.rule_errors import require
 
 router = APIRouter()
-WORLD_SLOT = "@world"
+WORLD_SLOT = characters.WORLD_SLOT
 WORLD_CHOICE = "open_world"
 
 
@@ -132,12 +132,7 @@ def select_world_character(db, session, current, rows, body, request):
         creation = SimpleNamespace(nickname=body.nickname.strip(), expectedVersion=0)
         target = create(db, str(uuid4()), creation, request.app.state.fields, database_time(db),
                         account_primary=False, dedicated=True)
-        characters.register_story_character(db, owner, WORLD_SLOT, target)
-        target["season_id"] = WORLD_SLOT
-        update = db.execute(
-            """UPDATE game.cognito_players SET open_world_player_id=%s
-               WHERE player_id=%s AND open_world_player_id IS NULL""", (target["id"], owner))
-        require(update.rowcount == 1, rule_codes.STATE_CHANGED, "캐릭터 목록을 갱신하세요.", 409)
+        characters.bind_world_character(db, owner, target)
     if target["id"] != current["id"]:
         switch_selection(db, session, target)
     return target

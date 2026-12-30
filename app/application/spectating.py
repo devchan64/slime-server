@@ -6,6 +6,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 from app import rule_codes
+from app.application.world_access import require_current_channel
 from app.application.receipts import previous_social_command
 from app.channel_jobs import database_time
 from app.db import connect
@@ -19,6 +20,7 @@ from app.domain.player import advance_player
 
 
 def active_room(db, player, bid, write=False):
+    require_current_channel(player)
     row = db.execute(
         "SELECT data FROM game.battles WHERE id=%s AND channel=%s" + (" FOR UPDATE" if write else ""),
         (bid, player["channel"]),

@@ -3,11 +3,14 @@
 from psycopg.types.json import Jsonb
 
 from app import rule_codes
-from app.domain import world_navigation
+from app.application import world_navigation
 from app.application.sessions import lock_roster, lock_session, switch_selection
 from app.channel_jobs import database_time
 from app.rule_errors import require
 from app.repositories.players import PLAYER_ID
+
+
+WORLD_SLOT = "@world"
 
 
 def me(db, token):
@@ -29,6 +32,16 @@ def register_story_character(db, owner_id, season_id, player):
     )
 
 
+def bind_world_character(db, owner, target):
+    """생성과 같은 트랜잭션에서 빈 계정 슬롯에만 연결한다. 중복이면 명단 등록도 취소된다."""
+    register_story_character(db, owner, WORLD_SLOT, target)
+    update = db.execute(
+        """UPDATE game.cognito_players SET open_world_player_id=%s
+           WHERE player_id=%s AND open_world_player_id IS NULL""", (target[PLAYER_ID], owner))
+    require(update.rowcount == 1, rule_codes.STATE_CHANGED, "캐릭터 목록을 갱신하세요.", 409)
+    target["season_id"] = WORLD_SLOT
+
+
 def delete_world_character(db, body, token):
     session, current, rows = lock_roster(db, token)
     owner = session["user_id"]
@@ -39,7 +52,7 @@ def delete_world_character(db, body, token):
         "선택한 플레이어가 변경되었습니다.",
         409,
     )
-    world = next((r for r in rows if r["id"] == target and r["season_id"] == "@world"), None)
+    world = next((r for r in rows if r["id"] == target and r["season_id"] == WORLD_SLOT), None)
     require(
         world and target != owner and world["open_world_player_id"] == target,
         rule_codes.STATE_CHANGED,

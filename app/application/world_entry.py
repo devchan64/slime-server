@@ -18,6 +18,7 @@ from psycopg.types.json import Jsonb
 from app import rule_codes, world_commands
 from app.application import account_field_points
 from app.application.player_events import publish
+from app.application.world_access import replay_state, require_current_channel
 from app.application.story_equipment import grant_trace_starter
 from app.application.receipts import RESULT, previous_command
 from app.application.sessions import lock_session, selected_roster
@@ -162,8 +163,8 @@ def create(db, pid, body, fields, now, *, trace=False, saenyeok=False, field_boo
         ],
     )
     if dedicated:
-        data.update(**scope, openWorldOnly=True, playMode=game_states.WORLD_STORY, storyProloguePending=False,
-                    cpGeneral=0, cpSeasonal=WORLD_START_POINTS)
+        # 시작 CP는 일반 잔고에만 반영한다. 길드의 누적 업적 CP와 일일 지급 기록에서는 제외한다.
+        data.update(**scope, openWorldOnly=True, playMode=game_states.WORLD_STORY, storyProloguePending=False)
     if trace:
         data[story_regions.STORY_ID] = story_regions.TRACE
         data["achievementSeasonId"] = story_regions.TRACE
@@ -250,6 +251,7 @@ def transition(db, player, kind, body, fields, now):
 
         require(story_regions.is_world_player(data) and policy()[0]["serviceStatus"] == game_states.SERIES_OPEN,
                 rule_codes.WORLD_SERIES_PREPARING, "오픈월드는 준비 중입니다.", 403)
+    require_current_channel(player)
     if kind == ENTER_WORLD and field_story.key(data) and data["mode"] == game_states.PLAYER_LOBBY:
         # 이전 장면판 캐릭터도 첫 입장 시에만 전용 채널로 옮긴다. 기존 기록은 유지한다.
         origin = story_fields.packs()[field_story.key(data)][story_fields.PLACES][0]
@@ -391,7 +393,7 @@ def execute(token, fields, body, kind):
             ).hexdigest()
         prior = previous_command(db, pid, rid, digest, include_hunt=True, message="요청 ID를 확인하세요.")
         if prior:
-            return prior[RESULT]
+            return prior[RESULT] if player is None else replay_state(player, prior[RESULT])
         now = database_time(db)
         details = None
         if kind == world_commands.PLAYER:
@@ -439,6 +441,7 @@ def execute(token, fields, body, kind):
 
 
 def update_presence(db, session, player, activity, fields):
+    require_current_channel(player)
     now = database_time(db)
     require(not player["active"], rule_codes.PLAYER_BUSY, "기존 접속을 종료하세요.")
     changed = settle(player, fields, now)

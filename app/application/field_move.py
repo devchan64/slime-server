@@ -6,6 +6,7 @@ from app import channel_jobs, rule_codes
 from app.application import account_field_points
 from app.application.battle_turn import aggro
 from app.application.player_view import snapshot
+from app.application.world_access import replay_state
 from app.application.receipts import RESULT, previous_command
 from app.application.sessions import lock_roster
 from app.db import connect
@@ -29,7 +30,7 @@ def move_player(body, fields, token):
         pid, data = player["id"], player["data"]
         prior = previous_command(db, pid, rid, digest, kind=FIELD_MOVE)
         if prior:
-            return prior[RESULT]
+            return replay_state(player, prior[RESULT])
         require(
             data.get("version") == body.expectedVersion, rule_codes.STALE_STATE, "최신 상태를 조회하세요."
         )

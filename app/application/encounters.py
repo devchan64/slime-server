@@ -6,6 +6,7 @@ from app import rule_codes
 from app.application import account_field_points
 from app.application.battle_turn import engage, perform, persist_battle, toggle_auto
 from app.application.player_events import publish
+from app.application.world_access import replay_state
 from app.application.receipts import RESULT, previous_command
 from app.application.sessions import lock_roster
 from app.channel_jobs import database_time
@@ -157,7 +158,7 @@ def execute(body, fields, token, kind):
         pid, data = player["id"], player["data"]
         prior = previous_command(db, pid, rid, digest, kind=kind)
         if prior:
-            return prior[RESULT]
+            return replay_state(player, prior[RESULT])
         require(not player["active"], rule_codes.PLAYER_BUSY, "기존 서버 접속을 종료하세요.")
         row = db.execute(
             """SELECT c.data,d.map_definition_id FROM game.channels c

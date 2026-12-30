@@ -284,6 +284,74 @@ class GameTests(TestCase):
         self.login()
         self.assertEqual(self.client.get("/v1/auth/me").json()["user_id"], owner)
 
+    def test_zz_world_character_lifecycle(self):
+        """일회용 DB에서만 개방 설정과 완주 기록을 주입해 전용 채널과 시즌 경계를 확인한다."""
+        from psycopg.types.json import Jsonb
+        from app.application import costumes
+        from app.map_asset_source import MAP_ASSET_ROOT_DIRECTORY
+        from app.postgres_game_world import initialize, load_worlds
+
+        if not MAP_ASSET_ROOT_DIRECTORY.is_dir():
+            self.skipTest("공개 맵 에셋이 설치되지 않았습니다.")
+        fields = {}
+        worlds = load_worlds(fields)
+        self.client.app.state.fields = fields
+        self.enterContext(patch("app.runtime_fields.runtime_fields", return_value=fields))
+        series, outfits = costumes.policy()
+        series = dict(series, serviceStatus="OPEN", worldId="sample", worldSeasonId="first")
+        for module in ("app.costume_policy", "app.application.costumes"):
+            self.enterContext(patch(module + ".policy", return_value=(series, outfits)))
+        with connect() as db:
+            initialize(db, worlds)
+        created = self.client.post("/v2/players/me", json=dict(requestId=str(uuid4()), expectedVersion=0,
+                                                               nickname="traveler"))
+        self.assertEqual(created.status_code, 200, created.text[:300])
+        roster = "/v2/players/me/story-characters"
+        selection = dict(fromPlayerId=self.player, generation=self.client.get(roster).json()["generation"],
+                         seasonId="initial", mode="WORLD_STORY", nickname="wanderer")
+        self.assertEqual(self.client.post(roster, json=selection).status_code, 403)
+        spec = series["seasons"]["initial"]
+        completed = costumes.required_scenes(spec["storyId"], spec["sceneCount"])
+        with connect() as db:
+            db.execute("UPDATE game.players SET data=data || %s WHERE id=%s",
+                       (Jsonb(dict(garamPlayback=dict(completedScenes=completed))), self.player))
+        chosen = self.client.post(roster, json=selection)
+        self.assertEqual(chosen.status_code, 200, chosen.text[:300])
+        self.assertNotEqual(chosen.json()["user_id"], self.player)
+        state = self.client.get("/v1/game/state").json()
+        self.assertEqual(state["channel"]["id"], "ow:sample:first:iseulon")
+        self.assertEqual((state["me"]["cp"], state["me"]["sp"]), (5, 5))
+        self.assertEqual((state["me"]["cpGeneral"], state["me"]["cpSeasonal"]), (5, 0))
+        enter = dict(requestId=str(uuid4()), expectedVersion=state["me"]["version"])
+        result = self.client.post("/v1/world/enter", json=enter)
+        self.assertEqual(result.status_code, 200, result.text[:300])
+        me = result.json()["state"]["me"]
+        self.assertEqual((me["cp"], me["sp"]), (6, 6))
+        self.assertEqual((me["cpGeneral"], me["cpSeasonal"]), (5, 1))
+        self.assertEqual(self.client.post("/v1/world/enter", json=enter).json(), result.json())
+        from app.loan_formation import total_cp
+
+        first_login = result.json()["state"]["serverTime"]
+        for days, expected in ((0, 6), (1, 7)):
+            command = dict(requestId=str(uuid4()), expectedVersion=me["version"])
+            with patch("app.application.world_entry.database_time", return_value=first_login + days * 86400):
+                repeated = self.client.post("/v1/world/enter", json=command)
+            self.assertEqual(repeated.status_code, 200, repeated.text[:300])
+            me = repeated.json()["state"]["me"]
+            self.assertEqual((me["cp"], me["sp"]), (expected, expected))
+            with connect() as db:
+                row = db.execute("SELECT data FROM game.players WHERE id=%s", (chosen.json()["user_id"],)).fetchone()
+            self.assertEqual(total_cp(row["data"]), expected - 5)
+        self.assertEqual(self.client.post("/v1/chat/tickets").status_code, 200)
+        with patch.dict(series, worldSeasonId="second"):
+            self.assertEqual(self.client.post("/v1/chat/tickets").status_code, 403)
+            self.assertEqual(self.client.post("/v1/world/enter", json=enter).status_code, 403)
+        target = chosen.json()["user_id"]
+        deleted = self.client.post(roster + "/open-world/delete", json=dict(
+            fromPlayerId=target, characterId=target, generation=chosen.json()["generation"], confirmation="wanderer"))
+        self.assertEqual(deleted.status_code, 200, deleted.text[:300])
+        self.assertEqual(deleted.json()["user_id"], self.player)
+
     def test_delete_world_character(self):
         target = self.legacy_player()
         url = "/v2/players/me/story-characters"

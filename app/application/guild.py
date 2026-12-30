@@ -6,6 +6,7 @@ from psycopg.errors import LockNotAvailable
 from psycopg.types.json import Jsonb
 
 from app import rule_codes
+from app.application.world_access import require_current_channel
 from app.longsword_identifiers import BATTLE_ACTION_LOADOUT
 from app.account_ownership import account_owner
 from app.application.party import operation, public_receipt, save_player
@@ -51,6 +52,7 @@ def city_for(db, fields, player, facility, now, register=False, withdraw=False):
     require(city and not player["active"], code, "길드와 접속 상태를 확인하세요.")
     if withdraw:
         return city
+    require_current_channel(player)
     data = player["data"]
     row = db.execute(
         """SELECT d.map_definition_id FROM game.channel_directory d
@@ -412,6 +414,7 @@ def add(db, facility, body, fields, token, payload):
 
 def loans(db, fields, after, token):
     _, p, _ = lock_roster(db, token)
+    require_current_channel(p)
     now = database_time(db)
     cp = total_cp(p["data"])
     selected = [record["id"] for record in selected_loans(db, p)]

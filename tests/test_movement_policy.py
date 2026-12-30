@@ -130,7 +130,7 @@ class MovementPolicyTests(TestCase):
 
         start, end = dict(column=0, row=0), dict(column=1, row=0)
         data = dict(version=1, mode="FIELD", position=start, fp=5, fpUpdatedAt=0, fpLoginDate=None)
-        player = dict(id=1, active=False, data=data, channel=1, head=1)
+        player = dict(id=1, active=False, data=data, channel="example", head=1)
         body = MagicMock(requestId="request", expectedVersion=1)
         body.model_dump_json.return_value = "{}"
         body.position.model_dump.return_value = end
@@ -142,7 +142,7 @@ class MovementPolicyTests(TestCase):
             self.enterContext(patch.object(field_move, name))
         self.enterContext(patch.object(field_move, "lock_roster", return_value=({}, player, None)))
         self.enterContext(patch.object(field_move.channel_jobs, "database_time", return_value=1))
-        state = dict(channelStatus="OPEN", channel=dict(mapDefinitionId="example"))
+        state = dict(channelStatus="OPEN", channel=dict(id="example", mapDefinitionId="example"))
         self.enterContext(patch.object(field_move, "snapshot", return_value=state))
         previous = self.enterContext(patch.object(field_move, "previous_command", return_value=None))
         roll = self.enterContext(patch("app.field_movement.secrets.randbelow", return_value=9999))
