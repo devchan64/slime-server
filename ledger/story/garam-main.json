@@ -80904,7 +80904,7 @@
           "entry": {
             "position": {
               "mapId": "dry-creek",
-              "column": 17,
+              "column": 11,
               "row": 10
             },
             "label": "이동 · 창고 밖 후송 접점 · 갈림길과 비탈"
@@ -80913,13 +80913,13 @@
         "positions": {
           "give": {
             "mapId": "dry-creek",
-            "column": 17,
+            "column": 11,
             "row": 10
           },
           "fork": {
             "mapId": "dry-creek",
-            "column": 15,
-            "row": 10
+            "column": 11,
+            "row": 12
           },
           "marks": {
             "mapId": "dry-creek",
