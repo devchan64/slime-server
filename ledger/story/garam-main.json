@@ -81445,12 +81445,12 @@
           },
           "stand": {
             "mapId": "broken-quarry",
-            "column": 16,
+            "column": 13,
             "row": 14
           },
           "divide": {
             "mapId": "broken-quarry",
-            "column": 16,
+            "column": 13,
             "row": 14
           }
         },
