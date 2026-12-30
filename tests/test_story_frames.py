@@ -57,6 +57,18 @@ class FrameTest(TestCase):
         self.data = json.loads(json.dumps(self.data))
         return field_story.view(self.data)
 
+    def test_only_arrived_frame_exposes_its_decoration_without_changing_cached_map(self):
+        node = dict(objects=[dict(id='base'), dict(id='nest', visibleDuringArt='branch-main')])
+        original = deepcopy(node)
+        self.assertEqual(field_story.visible_map(self.data, node)['objects'], [dict(id='base')])
+        self.act('look')
+        self.assertEqual(field_story.visible_map(self.data, node)['objects'], [dict(id='base')])
+        self.data['position']['column'] = 2
+        self.assertEqual(field_story.visible_map(self.data, node)['objects'], [dict(id='base'), dict(id='nest')])
+        self.act('CONTINUE')
+        self.assertEqual(field_story.visible_map(self.data, node)['objects'], [dict(id='base')])
+        self.assertEqual(node, original)
+
     def test_choices_and_reconnect(self):
         start = field_story.view(self.data)
         self.assertEqual(start['illustration']['alt'], '나무 기둥')

@@ -8,6 +8,7 @@ from app import field_story_art, story_companions as companions
 from app import character_story as story, story_fields, rule_codes, story_codes
 from app import story_monsters, story_frames
 from app.domain import game_states, story_regions
+from app.domain.map_obstacles import OBJECTS
 from app.story_engine.runtime import FIXED_BATTLEFIELD, owns_story, reached, validate_request
 from app.rule_errors import RuleError, require
 
@@ -18,6 +19,7 @@ SCENE_ID, STORY_SCENE, STORY_REQUEST = "sceneId", "storySceneId", "storyRequest"
 MAP, COLUMN, ROW = "mapId", "column", "row"
 ID, LABEL = story_frames.ID, story_frames.LABEL
 ILLUSTRATION = "illustration"
+VISIBLE_DURING_ART = "visibleDuringArt"
 
 
 def owns_feinn(data):
@@ -98,9 +100,33 @@ def context(data):
     return book, progress, step, target, away
 
 
+def visible_art(data: dict) -> str | None:
+    """현재 도착한 장면의 소품만 공개한다. 대본이나 삽화 잠금 오류 때는 조건부 소품을 숨긴다."""
+    if not key(data):
+        return None
+    try:
+        _, _, step, _, away = context(data)
+    except (KeyError, ValueError, IndexError, TypeError, OSError, RuleError):
+        return None
+    if away or step[story.STAGE] == story.END:
+        return None
+    return step.get(story_frames.ART)
+
+
 def visible_map(data, node):
-    """전용 지역 등록부에서 출구 소유자를 확인하고 현재 스토리에 허용된 지도만 보여 준다."""
-    return story_regions.visible_map(data, node, owner=story_fields.owner)
+    """공유 지도와 통행 판정은 유지하고 장면 전용 장식만 플레이어별 응답에서 거른다."""
+    view = story_regions.visible_map(data, node, owner=story_fields.owner)
+    objects = view.get(OBJECTS, ())
+    if not any(VISIBLE_DURING_ART in obj for obj in objects):
+        return view
+
+    art = visible_art(data)
+    view[OBJECTS] = [
+        {key: value for key, value in obj.items() if key != VISIBLE_DURING_ART}
+        for obj in objects
+        if VISIBLE_DURING_ART not in obj or (art and obj[VISIBLE_DURING_ART] == art)
+    ]
+    return view
 
 
 def view(data):
