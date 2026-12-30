@@ -84712,9 +84712,9 @@
         "regions": {
           "entry": {
             "position": {
-              "mapId": "broken-quarry",
-              "column": 15,
-              "row": 16
+              "mapId": "starwell",
+              "column": 16,
+              "row": 3
             },
             "label": "이동 · 별우물 · 세온의 기록 보관처"
           }
@@ -84730,14 +84730,14 @@
         },
         "positions": {
           "enter": {
-            "mapId": "broken-quarry",
-            "column": 15,
-            "row": 16
+            "mapId": "starwell",
+            "column": 16,
+            "row": 3
           },
           "compare": {
-            "mapId": "broken-quarry",
-            "column": 17,
-            "row": 16
+            "mapId": "starwell",
+            "column": 22,
+            "row": 10
           }
         },
         "inspections": {
