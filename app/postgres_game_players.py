@@ -119,9 +119,8 @@ def select_owned_character(db, session, current, rows, body, request):
         if body.seasonId == story_regions.FEINN:
             start = dict(field_book=story_regions.FEINN)
         target = create(db, pid, creation, request.app.state.fields, database_time(db),
-                        **start)
-        db.execute("""INSERT INTO game.story_characters(owner_id,season_id,player_id)
-                      VALUES (%s,%s,%s)""", (session["user_id"], body.seasonId, pid))
+                        account_primary=False, **start)
+        characters.register_story_character(db, session["user_id"], body.seasonId, target)
         target["season_id"] = body.seasonId
         matches.append(target)
     else:

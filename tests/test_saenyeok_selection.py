@@ -66,7 +66,7 @@ class SaenyeokSelectionTest(TestCase):
         request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(fields={})))
         select(self.body, request, "token")
         self.assertEqual(create.call_args.args[2].nickname, "Dawn")
-        self.assertEqual(create.call_args.kwargs, dict(trace=False, saenyeok=True))
+        self.assertEqual(create.call_args.kwargs, dict(trace=False, saenyeok=True, account_primary=False))
         self.assertEqual(self.target["season_id"], "saenyeok")
         switch.assert_called_once_with(connect.return_value.__enter__.return_value, self.session, self.target)
 

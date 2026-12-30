@@ -41,12 +41,12 @@ class FieldSteps(TestCase):
     def test_fp_recovery_and_roll(self):
         data = dict(position=self.start, fp=0, fpUpdatedAt=0, fpLoginDate=None)
         with self.assertRaises(RuleError):
-            charge(self.field, "field", data, self.end, 59, "a")
+            charge(self.field, "field", data, self.end, 179, "a")
         with patch("app.field_movement.secrets.randbelow", return_value=999):
-            charge(self.field, "field", data, self.end, 120, "b")
+            charge(self.field, "field", data, self.end, 360, "b")
         self.assertEqual(data["fp"], 0)
         self.assertEqual(data["lastMovementCost"]["cost"], 2)
-        self.assertEqual(data["fpUpdatedAt"], 120)
+        self.assertEqual(data["fpUpdatedAt"], 360)
 
     def test_charge_records_only_real_draws(self):
         data = dict(position=self.start, fp=5, fpUpdatedAt=0, fpLoginDate=None)

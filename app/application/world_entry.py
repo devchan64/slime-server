@@ -16,6 +16,7 @@ from zoneinfo import ZoneInfo
 from psycopg.types.json import Jsonb
 
 from app import rule_codes, world_commands
+from app.application import account_field_points
 from app.application.player_events import publish
 from app.application.story_equipment import grant_trace_starter
 from app.application.receipts import RESULT, previous_command
@@ -65,7 +66,8 @@ def daily_points(data, now):
     grant_login_points(data, day, now)
 
 
-def create(db, pid, body, fields, now, *, trace=False, saenyeok=False, field_book=None):
+def create(db, pid, body, fields, now, *, trace=False, saenyeok=False, field_book=None, account_primary=True):
+    """계정 기본 행만 FP를 초기화한다. 추가 캐릭터는 소유 등록 후 입장할 때 공유 잔액을 쓴다."""
     profile = initial()
     if saenyeok:
         field_book = story_regions.SAENYEOK
@@ -161,7 +163,8 @@ def create(db, pid, body, fields, now, *, trace=False, saenyeok=False, field_boo
         designId=spec["designId"],
         designVersion=spec["designVersion"],
     )
-    daily_points(data, now)
+    if account_primary:
+        daily_points(data, now)
     player = db.execute(
         """INSERT INTO game.players(id,channel,data,seen) VALUES (%s,%s,%s,%s)
         ON CONFLICT DO NOTHING RETURNING id,channel,data,active,head,epoch""",
@@ -322,7 +325,7 @@ def transition(db, player, kind, body, fields, now):
     if kind == ENTER_WORLD:
         recover_tower_position(data, fields[name])
         grant_trace_starter(db, player, now)
-    daily_points(data, now)
+        daily_points(data, now)
 
 
 def execute(token, fields, body, kind):
@@ -359,8 +362,14 @@ def execute(token, fields, body, kind):
         if kind == world_commands.PLAYER:
             player = create(db, pid, body, fields, now)
         else:
+            if kind in (
+                world_commands.REST_START, world_commands.CHANNEL_JOIN, world_commands.FIRST_AID,
+                world_commands.EXPLORE, world_commands.SCOUT, world_commands.SUBSTITUTE_HUNT,
+            ):
+                account_field_points.require_field_action(db, player, now)
             settle(player, fields, now)
-            details = transition(db, player, kind, body, fields, now)
+            with account_field_points.for_command(db, player):
+                details = transition(db, player, kind, body, fields, now)
             if kind in (world_commands.EXPLORE, world_commands.SCOUT, world_commands.FIRST_AID):
                 from app.postgres_game_achievements import prepare, record_event
                 from app.postgres_game_observation import rules

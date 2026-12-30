@@ -7,6 +7,7 @@ from app import postgres_game_workshop as workshop
 from app import rule_codes
 from app.application.player_view import snapshot
 from app.application.receipts import RESULT, previous_command
+from app.application import account_field_points
 from app.application.sessions import lock_roster
 from app.channel_jobs import database_time
 from app.db import connect
@@ -66,6 +67,7 @@ def execute(token, body, operation, cid=None, facility=None, fields=None, card=N
         elif operation == orders.LOADOUT:
             equip(db, player, body, now)
         elif operation == orders.CONSUME:
+            account_field_points.require_field_action(db, player, now)
             consume(data, body.itemId, player["channel"], now, rid)
         elif cid is not None:
             result = workshop.claim(

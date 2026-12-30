@@ -3,6 +3,7 @@
 import hashlib
 
 from app import channel_jobs, rule_codes
+from app.application import account_field_points
 from app.application.battle_turn import aggro
 from app.application.player_view import snapshot
 from app.application.receipts import RESULT, previous_command
@@ -53,6 +54,7 @@ def move_player(body, fields, token):
         require(
             now - data.get("movedAt", 0) >= 0.25, rule_codes.MOVE_TOO_FAST, "이동 간격이 너무 짧습니다.", 429
         )
+        account_field_points.require_field_action(db, player, now)
         pos = body.position.model_dump()
         require(
             can_step(field, data["position"], pos),
@@ -66,7 +68,8 @@ def move_player(body, fields, token):
         if not data.get("townRecoveryMapId"):
             data.pop("fieldRestSettledAt", None)
         sync_town(data, fields, now)
-        charge(field, row["name"], data, pos, now, rid)
+        with account_field_points.for_command(db, player):
+            charge(field, row["name"], data, pos, now, rid)
         data.update(
             fieldFacing=facing_toward(data["position"], pos), position=pos, lastPosition=pos, movedAt=now
         )

@@ -1,5 +1,6 @@
 """현재 트랜잭션 안에서 조회용 사본을 조립한다. 저장 원본은 갱신하지 않는다."""
 
+from app.application import account_field_points
 from app.longsword_identifiers import BATTLE_ACTION_LOADOUT
 from app.domain import achievement_codes
 from app import arrival_payment, story_codes, trace_story
@@ -199,8 +200,9 @@ def snapshot(db, session, player):
         labels = field["worldV2"]["nameTranslations"]
         view.update(name=labels["ko"], nameTranslations=labels)
     me["regionReviewActive"] = story_regions.REGION_REVIEW in data
-    if field_points.BALANCE in data:
-        me.update(field_points.recovery_view(data, now))
+    points = account_field_points.for_view(db, player)
+    if field_points.BALANCE in points:
+        me.update(field_points.recovery_view(points, now))
     if HP in data and BODY in data.get(ATTRIBUTES, {}):
         health = player_health(data)
         me.update(maxHp=health.maximum_hp, healthDepleted=health.depleted, healthFull=health.full)

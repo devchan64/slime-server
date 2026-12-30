@@ -303,6 +303,104 @@ class GameTests(TestCase):
             self.assertEqual(db.execute("SELECT data FROM game.players WHERE id=%s",(self.player,)).fetchone()["data"]["fp"],32)
             self.assertIn("deletedAt",db.execute("SELECT data FROM game.players WHERE id=%s",(target,)).fetchone()["data"])
 
+    def test_account_points_keep_debt_and_latest_login_when_combining_old_records(self):
+        from psycopg.types.json import Jsonb
+        from app.application.world_entry import daily_points
+
+        other = self.legacy_player()
+        now = 1800000000
+        debt = dict(fp=-1, fpFractionHundredths=75, fpPrecisionPolicyVersion=2,
+                    fpUpdatedAt=now, fpLoginDate="2027-01-14")
+        with connect() as db:
+            old = dict(fp=990, fpUpdatedAt=now, fpLoginDate="2027-01-15")
+            for pid, points in [(self.player, debt), (other, old)]:
+                db.execute("UPDATE game.players SET data=data || %s WHERE id=%s", (Jsonb(points), pid))
+        for _ in range(2):
+            self.assertEqual(self.client.get("/v2/players/me/story-characters").status_code, 200)
+        with connect() as db:
+            data = db.execute("SELECT data FROM game.players WHERE id=%s", (self.player,)).fetchone()["data"]
+        self.assertEqual(data["fpLoginDate"], old["fpLoginDate"])
+        daily_points(data, now)
+        self.assertEqual((data["fp"], data["fpFractionHundredths"], data["fpUpdatedAt"]), (-1, 75, now))
+
+    def test_zz_account_points_follow_story_and_world(self):
+        from psycopg.types.json import Jsonb
+        from app.map_asset_source import MAP_ASSET_ROOT_DIRECTORY
+        from app.postgres_game_field import can_step
+        from app.postgres_game_world import initialize, load_worlds
+
+        if not MAP_ASSET_ROOT_DIRECTORY.is_dir():
+            self.skipTest("공개 맵 에셋이 설치되지 않았습니다.")
+        fields = {}
+        worlds = load_worlds(fields)
+        self.client.app.state.fields = fields
+        with connect() as db:
+            initialize(db, worlds)
+        url = "/v2/players/me/story-characters"
+
+        def command(path, version, **kwargs):
+            body = dict(requestId=str(uuid4()), expectedVersion=version, **kwargs)
+            response = self.client.post(path, json=body)
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(self.client.post(path, json=body).json(), response.json())
+            return response.json()["state"]["me"]
+
+        first = command("/v2/players/me", 0, nickname="계정")
+        self.assertEqual(first["fp"], 400)
+        other, world = str(uuid4()), str(uuid4())
+        with connect() as db:
+            from types import SimpleNamespace
+            from app.application.world_entry import create
+
+            for pid, season in [(other, "second"), (world, "@world")]:
+                creation = SimpleNamespace(nickname=season, expectedVersion=0)
+                child = create(db, pid, creation, fields, channel_jobs.database_time(db), account_primary=False)
+                self.assertNotIn("fp", child["data"])
+                extras = dict(achievementSeasonId=season, fp=990, openWorldOnly=pid == world, version=1)
+                db.execute("UPDATE game.players SET data=data || %s WHERE id=%s", (Jsonb(extras), pid))
+                db.execute("INSERT INTO game.story_characters(owner_id,season_id,player_id) VALUES (%s,%s,%s)",
+                           (self.player, season, pid))
+            db.execute("UPDATE game.cognito_players SET open_world_player_id=%s WHERE player_id=%s",
+                       (world, self.player))
+        generation = self.client.get(url).json()["generation"]
+        selected = self.client.post(url, json=dict(fromPlayerId=self.player, generation=generation,
+                                                    seasonId="second", mode="SEASON"))
+        self.assertEqual(selected.json()["user_id"], other)
+        me = command("/v1/world/enter", 1)
+        self.assertEqual(me["fp"], 400)
+        field = fields["meadow"]
+        step = next(dict(column=x, row=y) for x,y in sorted(field["cells"])
+                    if can_step(field, me["position"], dict(column=x,row=y)))
+        # 영수증 저장 실패까지는 이동과 계정 차감이 모두 미확정이다.
+        move = dict(requestId=str(uuid4()), expectedVersion=2, position=step)
+        def submit_move():
+            return self.client.post("/v1/game/moves", json=move)
+
+        with patch("app.application.field_move.record_command", side_effect=RuntimeError("rollback")):
+            with self.assertRaisesRegex(RuntimeError, "rollback"):
+                submit_move()
+        after_failure = self.client.get("/v1/game/state").json()["me"]
+        self.assertEqual((after_failure["fp"], after_failure["position"]), (400, me["position"]))
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            pending = [pool.submit(submit_move) for _ in range(2)]
+            responses = [future.result() for future in pending]
+        self.assertEqual([res.status_code for res in responses], [200, 200])
+        self.assertEqual(responses[0].json(), responses[1].json())
+        moved = responses[0].json()["state"]["me"]
+        self.assertLess(moved["fp"], 400)
+        with connect() as db:
+            db.execute("UPDATE game.story_characters SET selected=false WHERE player_id=%s", (other,))
+            db.execute("UPDATE game.story_characters SET selected=true WHERE player_id=%s", (world,))
+            data = db.execute("SELECT data FROM game.players WHERE id=%s", (other,)).fetchone()["data"]
+            self.assertNotIn("fp", data)
+            self.assertEqual(data["legacyCharacterFieldPoints"]["fp"], 990)
+        self.assertEqual(self.client.get("/v1/game/state").json()["me"]["fp"], moved["fp"])
+        self.assertEqual(self.client.get("/v1/game/substitute-hunts/catalog").json()["fp"], moved["fp"])
+        result = self.client.post(url+"/open-world/delete", json=dict(fromPlayerId=world,
+            generation=selected.json()["generation"], characterId=world, confirmation="@world"))
+        self.assertEqual(result.json()["user_id"], self.player)
+        self.assertEqual(self.client.get("/v1/game/state").json()["me"]["fp"], moved["fp"])
+
     def test_existing_selection(self):
         other = self.legacy_player()
         url = "/v2/players/me/story-characters"
@@ -435,6 +533,7 @@ class GameTests(TestCase):
 
     def test_zz_entry_to_world(self):
         from app.domain.story_regions import TRACE_MAPS
+        from app.postgres_game_entry import garam_visit_maps
         from psycopg.types.json import Jsonb
         from app.postgres_game_field import can_step
         from app.postgres_game_world import load_worlds, initialize
@@ -454,10 +553,15 @@ class GameTests(TestCase):
             self.assertEqual(self.client.post(url,json=body).json(),res.json())
             return res.json()
         cmd("/v2/players/me",0,nickname="  초행자 ")
+        # 연출 전용 배경과 다른 스토리의 전용 지역은 방문지 목록에 나오지 않는다.
+        destinations = (set(fields) & garam_visit_maps()) - TRACE_MAPS
+        self.assertIn("meadow", destinations)
         for version in (1, 2):
             catalog = self.client.get(f"/v{version}/maps/world").json()
             self.assertEqual(catalog["version"],version+1)
-            self.assertEqual({item["id"] for item in catalog["maps"]}, set(fields) - TRACE_MAPS)
+            self.assertEqual({item["id"] for item in catalog["maps"]}, destinations)
+            for node in catalog["maps"]:
+                self.assertTrue({gate["target"] for gate in node["connections"]} <= destinations)
         self.assertEqual(self.client.get("/v2/players/me/hunts").json()["entries"],[])
         self.assertEqual(state()["me"]["nickname"],"초행자")
         self.assertEqual(state()["me"]["mode"],"LOBBY")
@@ -465,7 +569,7 @@ class GameTests(TestCase):
                          expectedVersion=0,nickname="다시")).status_code,409)
         cmd("/v1/world/enter",1)
         me=state()["me"]
-        self.assertEqual((me["hp"],me["fp"],me["cp"],me["mode"]),(10,200,0,"FIELD"))
+        self.assertEqual((me["hp"],me["fp"],me["cp"],me["mode"]),(10,400,0,"FIELD"))
         self.assertEqual(me["costumeAppearance"]["costumeId"], "default")
         self.assertEqual(me["battleSkillLoadout"],[])
         self.assertEqual(me["skills"],dict(physical_activity=1, literacy=1))
@@ -1250,6 +1354,7 @@ class GameTests(TestCase):
         battle=state()
         self.assertEqual((battle["version"],battle["units"][0]["ap"]),(1,1))
         self.assertEqual(len(battle["lastMovement"]["movementCharges"]),2)
+        self.assertEqual(self.client.get("/v1/game/state").json()["me"]["fp"], -1)
         self.assertNotIn("movementRandom",battle)
 
     def test_monster_variant_replay(self):
@@ -1360,6 +1465,7 @@ class GameTests(TestCase):
                 self.assertEqual(tick_auto(db,self.client.app.state.fields),1)
             state=self.client.get("/v1/game/state").json()["battle"]
             self.assertEqual((state["turnId"],state["units"][0]["ap"]),(2,5))
+            self.assertEqual(self.client.get("/v1/game/state").json()["me"]["fp"], -2)
             with connect() as admin:
                 admin.execute("UPDATE game.tickets SET expires=0 WHERE hash=%s",(grant["connection"],))
             delivery(grant,None,None)
@@ -1410,6 +1516,7 @@ class GameTests(TestCase):
         _,bid=self.open_borrowed_combat(mage=True,auto=True)
         path="/v1/game/battle/commands"
         state=lambda: self.client.get("/v1/game/state").json()
+        self.assertEqual(state()["me"]["fp"], -1)
         self.assertEqual(state()["me"]["automaticPattern"]["rules"][0]["actionId"],"fire_bolt")
         clear=dict(requestId=str(uuid4()),expectedVersion=3,pattern=None)
         self.assertEqual(self.client.post("/v1/game/battle/automatic-pattern",json=clear).status_code,409)
@@ -1427,6 +1534,7 @@ class GameTests(TestCase):
         self.assertEqual((b["version"],b["turnId"],b["units"][0]["ap"]),(1,2,9))
         body.update(requestId=str(uuid4()),expectedVersion=1,action=dict(action,type="SURRENDER",turnId=2))
         self.assertEqual(self.client.post(path,json=body).status_code,200)
+        self.assertEqual(state()["me"]["fp"], -2)
         clear.update(expectedVersion=state()["me"]["version"])
         self.assertEqual(self.client.post("/v1/game/battle/automatic-pattern",json=clear).status_code,200)
         self.assertIsNone(state()["me"]["automaticPattern"])
@@ -1486,6 +1594,9 @@ class GameTests(TestCase):
     def test_borrowed_victory_distribution(self):
         with connect() as db:
             supporter=create_account(db,login_name=uuid4().hex,password=uuid4().hex)
+            db.execute("""INSERT INTO game.players(id,data) VALUES
+                (%s,jsonb_build_object('fp',71,'fpUpdatedAt',extract(epoch FROM clock_timestamp()),
+                                      'fpLoginDate',NULL))""", (supporter,))
         loan,bid=self.open_borrowed_combat(supporter)
         path="/v1/game/battle/commands"
         body=dict(requestId=str(uuid4()),expectedVersion=0,action=dict(type="END_TURN",battleId=bid,turnId=1))
@@ -1494,12 +1605,16 @@ class GameTests(TestCase):
             win=self.client.post(path,json=body)
             self.assertEqual(win.json()["result"],"WIN")
             self.assertEqual(self.client.post(path,json=body).json(),win.json())
-        result=self.client.get("/v1/game/state").json()["lastResult"]
+        state = self.client.get("/v1/game/state").json()
+        self.assertEqual(state["me"]["fp"], -1)
+        result = state["lastResult"]
         self.assertEqual(result["materials"],[dict(materialId="timber",quantity=1,
                          name="마른 목질", nameTranslations=dict(ko="마른 목질", en="Dry Wood"))])
         self.assertEqual(result["rewardDistribution"]["materials"][0]["mineQuantity"],1)
         self.assertNotIn(supporter,str(result))
         with connect() as db:
+            lender = db.execute("SELECT data FROM game.players WHERE id=%s", (supporter,)).fetchone()
+            self.assertEqual(lender["data"]["fp"], 71)
             stored=db.execute("SELECT materials FROM game.account_rewards WHERE owner_id=%s",(supporter,)).fetchall()
             self.assertEqual(stored,[dict(materials=[dict(materialId="timber",quantity=1)])])
 
@@ -1525,6 +1640,7 @@ class GameTests(TestCase):
             self.assertEqual(first.status_code,200,first.text)
         state=self.client.get("/v1/game/state").json()
         self.assertEqual([u["hp"] for u in state["battle"]["units"]],[4,7,8])
+        self.assertEqual(state["me"]["fp"], -2)
         finish=action("SURRENDER",1)
         closed=self.client.post(path,json=finish)
         self.assertEqual(closed.json()["result"],"SURRENDER")
@@ -1580,6 +1696,77 @@ class GameTests(TestCase):
             n = db.execute("""SELECT count(*) AS n FROM game.equipment_history
                 WHERE instance_id=%s AND event_kind='WORN' AND source_id=%s""", (iid, bid)).fetchone()
             self.assertEqual(n["n"], 1)
+
+    def test_worker_charges_story_owner_once_and_rolls_back_with_turn(self):
+        from app.application import account_field_points
+        from app.application.battle_turn import charge_leader_turn
+        from psycopg.types.json import Jsonb
+
+        child = self.legacy_player()
+        points = dict(fp=0, fpFractionHundredths=75, fpPrecisionPolicyVersion=2,
+                      fpUpdatedAt=100, fpLoginDate="2026-12-01")
+        with connect() as db:
+            db.execute("UPDATE game.players SET data=data || %s WHERE id=%s", (Jsonb(points), self.player))
+
+        def locked_player(db):
+            return db.execute("SELECT id,data FROM game.players WHERE id=%s FOR UPDATE", (child,)).fetchone()
+
+        def charge(db):
+            player = locked_player(db)
+            battle = dict(status="ACTIVE", turnId=3, participants=[child], units=[dict(id=child)])
+            charge_leader_turn(db, player, battle, 280)
+            charge_leader_turn(db, player, battle, 280)
+            self.assertNotIn("fp", player["data"])
+            projected = account_field_points.for_view(db, player)
+            self.assertEqual((projected["fp"], projected["fpFractionHundredths"]), (0, 75))
+            self.assertEqual(projected["fpLoginDate"], "2026-12-01")
+            self.assertEqual((battle["fpPayerId"], battle["fpChargedTurnId"]), (child, 3))
+
+        with worker_connection() as worker:
+            with connect() as pending, worker.transaction():
+                pending.execute("SELECT id FROM game.players WHERE id=%s FOR UPDATE", (self.player,))
+                self.assertFalse(account_field_points.lock_battle_account(worker, locked_player(worker)))
+            with self.assertRaisesRegex(RuntimeError, "rollback"), worker.transaction():
+                charge(worker)
+                raise RuntimeError("rollback")
+            with worker.transaction():
+                self.assertEqual(account_field_points.for_view(worker, locked_player(worker)), points)
+                charge(worker)
+            with worker.transaction():
+                saved = account_field_points.for_view(worker, locked_player(worker))
+                self.assertEqual((saved["fp"], saved["fpUpdatedAt"]), (0, 280))
+
+    def test_legacy_battle_charges_only_next_turn(self):
+        _, bid = self.open_borrowed_combat(terrain=True)
+        with connect() as db:
+            db.execute("""UPDATE game.battles SET data=data-'fpPayerId'-'fpChargedTurnId' WHERE id=%s""", (bid,))
+            db.execute("""UPDATE game.players SET data=data || '{"fp":7}'::jsonb WHERE id=%s""", (self.player,))
+        path = "/v1/game/battle/commands"
+        action = dict(type="MOVE", endTurn=False, battleId=bid, turnId=1, position=dict(column=2, row=0))
+        first = self.client.post(path, json=dict(requestId=str(uuid4()), expectedVersion=0, action=action))
+        self.assertEqual(first.json()["state"]["me"]["fp"], 7)
+        second = dict(requestId=str(uuid4()), expectedVersion=1,
+                      action=dict(type="END_TURN", battleId=bid, turnId=1))
+        with patch("app.postgres_game_combat.roll_attack_damage", return_value=1):
+            result = self.client.post(path, json=second)
+        self.assertEqual(result.status_code, 200, result.text)
+        self.assertEqual(result.json()["state"]["battle"]["turnId"], 2)
+        self.assertEqual(result.json()["state"]["me"]["fp"], 6)
+        self.assertEqual(self.client.post(path, json=second).json(), result.json())
+
+    def test_battle_points_reconnect_and_final_action(self):
+        bid = self.solo_combat(prepare_only=True)
+        self.login()
+        route = "/v1/game/battle/commands"
+        state = self.client.get("/v1/game/state").json()
+        self.assertEqual(state["me"]["fp"], -1)
+        self.assertNotIn("fpPayerId", state["battle"])
+        body = dict(requestId=str(uuid4()), expectedVersion=0,
+                    action=dict(type="SURRENDER", battleId=bid, turnId=1))
+        result = self.client.post(route, json=body)
+        self.assertEqual(result.status_code, 200, result.text)
+        self.assertEqual(result.json(), self.client.post(route, json=body).json())
+        self.assertEqual(self.client.get("/v1/game/state").json()["me"]["fp"], -1)
 
     def test_solo_combat(self):
         self.solo_combat(prepare_only=False)
@@ -1780,15 +1967,30 @@ class GameTests(TestCase):
             after = db.execute("SELECT data FROM game.channels WHERE id=%s",(name,)).fetchone()["data"]["monsters"][0]
             self.assertEqual(after["state"],"AVAILABLE")
             self.assertNotEqual(after["monsterInstanceId"],monster["monsterInstanceId"])
-        # 같은 심볼의 다음 개체를 상대하다 패배한 경우에만 회복 대기를 시작한다.
+        # 첫 승리 뒤 빚이 남으면 신규 조우를 거절한다. 180초 후 0 FP에서 다시 시작할 수 있다.
+        self.assertEqual(state["me"]["fp"], -1)
+        blocked = self.client.post(url, json=dict(reserve, requestId=str(uuid4()), expectedVersion=2))
+        self.assertEqual(blocked.status_code, 409)
+        self.assertEqual(blocked.json()["code"], "INSUFFICIENT_FP")
+        for route, args in (
+            ("/v1/game/rest/start", {}),
+            ("/v1/game/consumables/use", dict(itemId="potion")),
+            ("/v1/game/skills/first-aid", {}),
+            ("/v1/game/moves", dict(position=pos)),
+        ):
+            rejected = self.client.post(route, json=dict(requestId=str(uuid4()), expectedVersion=2, **args))
+            self.assertEqual(rejected.json().get("code"), "INSUFFICIENT_FP", (route, rejected.text))
         with connect() as db:
-            db.execute("UPDATE game.players SET data=jsonb_set(data,'{hp}','1') WHERE id=%s", (self.player,))
+            db.execute("""UPDATE game.players SET data=data || jsonb_build_object(
+                       'hp',1,'fpUpdatedAt',extract(epoch FROM clock_timestamp())-180) WHERE id=%s""",
+                       (self.player,))
         with patch("app.postgres_game_combat.arena", return_value=board):
             new = self.client.post(url, json=dict(reserve, requestId=str(uuid4()),expectedVersion=2)).json()
         loss = self.client.post(path,json=dict(requestId=str(uuid4()),expectedVersion=0,
             action=dict(type="END_TURN", battleId=new["battleId"], turnId=1))).json()
         self.assertEqual(loss["result"], "LOSE")
         lost = self.client.get("/v1/game/state").json()["me"]
+        self.assertEqual(lost["fp"], -1)
         self.assertEqual(lost["position"],dict(column=0,row=1))
         self.assertTrue(lost["healthRecoveryPending"])
         with connect() as db:
@@ -2010,8 +2212,13 @@ class GameTests(TestCase):
         bid=self.coop_request(peer,"encounters/ready",reservationId=rid)["battleId"]
         def issue(client,kind,turn):
             return self.coop_request(client,"battle/commands",action=dict(type=kind,turnId=turn,battleId=bid))
-        for client in (self.client,peer):
-            issue(client,"READY",1)
+        def balance(client):
+            return client.get("/v1/game/state").json()["me"].get("fp", 0)
+
+        issue(self.client, "READY", 1)
+        self.assertEqual((balance(self.client), balance(peer)), (0, 0))
+        issue(peer, "READY", 1)
+        self.assertEqual((balance(self.client), balance(peer)), (-1, 0))
         self.coop_request(self.client,"battle/commands",action=dict(
             type="SKILL",actionId="physical_guard",turnId=1,battleId=bid))
         with patch("app.postgres_game_combat.roll_attack_damage",return_value=2):
@@ -2019,6 +2226,7 @@ class GameTests(TestCase):
         state=peer.get("/v1/game/state").json()
         self.assertEqual(state["me"]["hp"],8)
         self.assertEqual(state["battle"]["currentActorId"],self.player)
+        self.assertEqual((balance(self.client), balance(peer)), (-2, 0))
         issue(peer,"SURRENDER",3)
         self.assertEqual(len(self.client.get("/v1/game/state").json()["battle"]["votes"]),1)
         self.assertEqual(issue(self.client,"SURRENDER",3)["result"],"SURRENDER")
@@ -2633,6 +2841,8 @@ class GameTests(TestCase):
             expectedVersion=0, requestId=str(uuid4()), action="BATTLE", stepRequestId=playback.current_request_id))
         self.assertEqual(opened.status_code, 200, opened.text[:300])
         bid = opened.json()["battleId"]
+        # 오래 경과한 20 FP는 먼저 상한에 닿고 스토리 첫 턴에 1 FP만 빠진다.
+        self.assertEqual(opened.json()["state"]["me"]["fp"], 999)
         if legacy:
             with connect() as db:
                 db.execute("UPDATE game.battles SET data=data-'format' WHERE id=%s", (bid,))
@@ -2668,6 +2878,7 @@ class GameTests(TestCase):
         self.assertEqual(self.client.post(url, json=cmd).json(), response.json())
         state = response.json()["state"]
         result = state["lastResult"]
+        self.assertEqual(state["me"]["fp"], 999)
         self.assertEqual(result, state["me"]["lastResult"])
         self.assertEqual((result["battleId"], result["storySceneId"]), (bid, scene))
         self.assertEqual(state["me"]["mode"], "FIELD")

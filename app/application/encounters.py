@@ -3,6 +3,7 @@
 import hashlib
 
 from app import rule_codes
+from app.application import account_field_points
 from app.application.battle_turn import engage, perform, persist_battle, toggle_auto
 from app.application.player_events import publish
 from app.application.receipts import RESULT, previous_command
@@ -125,6 +126,8 @@ def apply_action(db, session, player, field, world, body, now):
         BATTLE_GUIDANCE,
     )
     require(battle["version"] == body.expectedVersion, rule_codes.STALE_STATE, "전투 버전을 확인하세요.")
+    if action.type == game_states.ACTION_READY:
+        account_field_points.require_field_action(db, player, now)
     if len(battle["participants"]) > 1:
         from app.postgres_game_coop import command
 
@@ -170,6 +173,8 @@ def execute(body, fields, token, kind):
         )
         world = row["data"]
         now = database_time(db)
+        if kind in (game_states.COMMAND_RESERVE, game_states.COMMAND_READY):
+            account_field_points.require_field_action(db, player, now)
         battle = reservation_id = None
         if kind in (game_states.COMMAND_READY, game_states.COMMAND_CANCEL) or (
             kind == game_states.COMMAND_RESERVE and data.get("partyId")

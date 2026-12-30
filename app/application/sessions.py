@@ -1,6 +1,7 @@
 """계정 세션과 소유 캐릭터를 잠근다. 선택 변경 시 모든 세션 세대를 함께 전진시킨다."""
 
 from app import rule_codes
+from app.application import account_field_points
 from app.postgres_accounts import authenticate
 from app.postgres_game_loan_presence import touch_borrower
 from app.rule_errors import require
@@ -53,6 +54,7 @@ def selected_roster(db, session):
             continue
         characters.append(row)
     require(current in characters, rule_codes.PLAYER_REQUIRED, "현재 선택된 기존 플레이어가 필요합니다.")
+    account_field_points.bind_account(db, owner, current, characters)
     touch_borrower(db, current)
     return session, current, characters
 

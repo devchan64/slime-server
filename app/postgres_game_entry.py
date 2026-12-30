@@ -267,11 +267,12 @@ def progress(token=Depends(access_token)):
 
 @router.get("/v1/game/substitute-hunts/catalog")
 def hunting_catalog(token=Depends(access_token)):
+    from app.application.account_field_points import for_view
     from app.postgres_game_hunting import listing
 
     with connect() as db:
         _, player, _ = selected_roster(db, lock_session(db, token))
-        return listing(player["data"], database_time(db))
+        return listing(player["data"] | for_view(db, player), database_time(db))
 
 
 class Substitute(Command):

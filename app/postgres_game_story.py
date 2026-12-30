@@ -34,7 +34,7 @@ from app.postgres_game_battle_view import attach_final_action, story_opponent_ap
 
 from app.battle_damage import initialize_damage_random
 from app.postgres_game_combat import (ArenaLockChanged, FIELD_NAME, FORMAT, WORLD_UNAVAILABLE,
-                                      arena, player_stats)
+                                      arena, charge_turn, player_stats)
 from app.postgres_game_inventory import catalog
 from app.postgres_game_support import deploy
 from app.rule_errors import RuleError, require
@@ -569,6 +569,8 @@ def begin_battle(db, player, field, scene, state, encounter, now, fields):
         battle[story_companions.ROSTER] = encounter[story_companions.ROSTER]
     deploy(db, player, battle, now, fields, story_power=encounter.get(story_companions.RECOMMENDED_POWER, 0))
     initialize_damage_random(battle)
+    # 스토리 명령은 보상과 같은 계정 FP를 이미 연결한 상태다.
+    charge_turn(battle, player, now)
     db.execute(
         "INSERT INTO game.battles(id,channel,data) VALUES (%s,%s,%s)", (bid, player["channel"], Jsonb(battle))
     )

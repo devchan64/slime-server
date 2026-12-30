@@ -345,7 +345,7 @@ python -m app.postgres_accounts --create visitor --existing "$ISSUER" "$SUBJECT_
 
 - `POST /v1/auth/community/login`과 `POST /v1/auth/session`은 계정 ID를 반환한다. 게임 API의 `GET /v1/auth/me`는 선택된 플레이어 ID와 자체 운영 세션 세대를 반환한다.
 - 게임 채널을 초기화한 뒤 새 계정으로 `POST /v2/players/me`에 `nickname`, UUID `requestId`, `expectedVersion: 0`을 전송한다. 시작 장비와 시민권 등은 `deploy/initial-player.json`을 따른다. 커뮤니티 샘플에 사용한 계정과 분리한다.
-- `POST /v1/world/enter`에 새 요청 UUID와 생성 결과의 버전을 보낸다. 입장 시 한국 날짜 기준 하루 한 번 FP를 200 지급한다. `GET /v1/game/state`로 현재 상태를 확인한다. 채널별 기본 정원은 100명이며 `SLIME_CHANNEL_CAPACITY`로 설정한다. `SLIME_RESPAWN_MULTIPLIER`의 기본값은 1이다. 2 이상의 정수를 지정하면 접속 인원에 따라 리젠 속도가 정원에서 해당 배율까지 선형으로 증가한다. 자리를 예약한 미접속 전투 참가자는 속도 계산에서 제외한다.
+- `POST /v1/world/enter`에 새 요청 UUID와 생성 결과의 버전을 보낸다. 최초 생성 또는 월드 입장 시 한국 날짜 기준 계정당 하루 한 번 400 FP를 지급한다. 모든 스토리와 오픈월드가 잔액과 회복 시각을 공유한다. 접속 여부와 관계없이 3분마다 1 FP씩 최대 1,000 FP까지 회복한다. `GET /v1/game/state`로 현재 상태를 확인한다. 채널별 기본 정원은 100명이며 `SLIME_CHANNEL_CAPACITY`로 설정한다. `SLIME_RESPAWN_MULTIPLIER`의 기본값은 1이다. 2 이상의 정수를 지정하면 접속 인원에 따라 리젠 속도가 정원에서 해당 배율까지 선형으로 증가한다. 자리를 예약한 미접속 전투 참가자는 속도 계산에서 제외한다.
 - `POST /v2/players/me/attributes`의 `attribute`로 능력치에 CP를 배분하고 `POST /v2/players/me/skills`의 `skill`로 보유 스킬에 SP를 사용한다. 양쪽 모두 새 `requestId`와 최신 `expectedVersion`이 필요하다.
 - `GET /v2/players/me`는 기존 플레이어의 ID와 닉네임만 반환한다. 월드 상태는 `GET /v1/game/state`에서 조회한다.
 - `GET /v2/players/me/story-characters`에서 기존 캐릭터를 조회한다. 같은 경로에 `fromPlayerId`, `generation`, `seasonId`, `mode="SEASON"`을 POST하면 활동 중이 아닌 기존 시즌 캐릭터 간 선택을 변경한다. 변경 후 목록과 슬롯을 다시 조회한다. 추가 시즌 캐릭터 생성과 전용 월드 전환은 지원하지 않는다.
@@ -455,6 +455,10 @@ docker compose -f compose.postgres.yaml -f compose.fields.yaml up --build -d
 `POST /v2/players/me/skill-loadout`에 기존 요청 ID와 버전, `skills`와 함께 순서가 있는 `actionIds`를 보낸다. 예를 들어 롱소드 베기만 장착하려면 `{"skills":["longsword_technique"],"actionIds":["longsword_cut"]}`를 요청에 포함한다. 두 목록을 모두 비우면 전체 해제한다. `skills`는 액션에 해당하는 스킬을 처음 등장하는 순서대로 중복 없이 나열한다. 캐릭터 조회의 `availableBattleActionIds`와 `battleSkillSlotLimit`을 따른다. 기본 공격과 신체활동 방어는 슬롯을 쓰지 않는다.
 
 `battleActionLoadout`이 없는 저장본은 기존 스킬 단위로 동작한다. 액션 목록을 저장한 뒤에는 액션 단위 요청만 허용한다. 기존 전투의 시작 시점 정보는 유지된다. 기존 `POST /v1/game/battle/loadout`에서는 `skills` 대신 `skillIds`를 사용한다. 요청마다 새 `requestId`와 현재 `expectedVersion`(`me.version`)을 전달한다.
+
+전투가 활성화되어 진행자의 첫 턴이 열릴 때와 이후 진행자의 자기 턴이 시작될 때마다 계정 공통 FP를 1씩 차감한다. 스토리·선공·자동 전투에도 적용한다. 실시간 파티는 준비가 끝나면 파티장만 부담한다. 파티원·대여원·적의 턴, 같은 턴의 추가 행동과 재전송에는 FP를 더 쓰지 않는다. 전투 중 음수가 되어도 계속 진행할 수 있다. 필드 복귀 후에는 0 이상으로 회복해야 수동 조우가 가능하며 이동에는 해당 비용이 필요하다.
+
+API와 자동 전투 worker에 같은 버전을 적용한다. 서버는 전투 데이터에 진행자 캐릭터 ID(`fpPayerId`)와 마지막으로 정산한 턴 번호(`fpChargedTurnId`)를 저장한다. 기존 전투를 이어갈 때는 다음 진행자 턴부터 적용한다. 전투 중 `me.fp`는 조회한 계정의 잔액이다.
 
 1. `GET /v1/game/state`에서 현재 플레이어 버전과 몬스터 ID를 확인한다. 안전구간 밖의 1인 캐릭터로 인접한 몬스터를 선택하고 `POST /v1/game/encounters/reserve`에 `requestId`(새 UUID), `expectedVersion`(`me.version`), `monsterId`를 보낸다. 이동 직후 공격적인 몬스터의 감지 범위에 들어오면 가장 가까운 대상부터 자동으로 조우한다.
 2. 1인 조우는 즉시 전투로 진입한다. 상태의 `battle`에 전투 맵, 유닛과 현재 턴이 들어 있다. `POST /v1/game/battle/commands`에는 새 `requestId`, `expectedVersion`(`battle.version`), `action`을 보낸다. 행동마다 `action.battleId`에 `battle.id`, `action.turnId`에 `battle.turnId`를 넣는다.
