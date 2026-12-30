@@ -3037,6 +3037,43 @@ class GameTests(TestCase):
 
         before = read_battle()
         self.assertNotIn("autoPlay", before)
+        from app.domain import world_season
+        end = world_season.schedule(scope)["endsAt"]
+        with worker_connection() as db:
+            row = next(r for r in season_battles.pending(db, end) if r["id"] == bid)
+            with connect() as busy, db.transaction():
+                busy.execute("SELECT id FROM game.battles WHERE id=%s FOR UPDATE", (bid,))
+                self.assertFalse(season_battles.advance(db, fields, row))
+                current = db.execute("SELECT data FROM game.players WHERE id=%s", (self.player,)).fetchone()["data"]
+                self.assertNotIn("worldBattleHold", current)
+            missing = str(uuid4())
+            with connect() as admin:
+                admin.execute("UPDATE game.players SET data=data||%s WHERE id=%s",
+                              (Jsonb(dict(battleId=missing)), self.player))
+            for elapsed in (600, 86400):
+                now = end + elapsed
+                missing_row = next(r for r in season_battles.pending(db, now) if r["id"] == missing)
+                with patch.object(season_battles, "database_time", return_value=now), self.assertLogs(level="ERROR"), db.transaction():
+                    self.assertFalse(season_battles.advance(db, fields, missing_row))
+                current = db.execute("SELECT data FROM game.players WHERE id=%s", (self.player,)).fetchone()["data"]
+                review = current["worldBattleHold"]
+                self.assertEqual((review["reason"], review["operatorReviewAt"]), ("BATTLE_RECORD_MISMATCH", end+600))
+                self.assertEqual(review["nextReviewAt"], end + (1 + elapsed//86400)*86400)
+                self.assertNotIn(missing, [item["id"] for item in season_battles.pending(db, now+1)])
+                self.assertEqual(read_battle(), before)
+            with connect() as admin:
+                admin.execute("UPDATE game.players SET data=data||%s WHERE id=%s",
+                              (Jsonb(dict(battleId=bid)), self.player))
+                admin.execute("UPDATE game.battles SET channel=%s WHERE id=%s", (original, bid))
+            now = end + 2*86400
+            with patch.object(season_battles, "database_time", return_value=now), self.assertLogs(level="ERROR"), db.transaction():
+                self.assertFalse(season_battles.advance(db, fields, row))
+            current = db.execute("SELECT data FROM game.players WHERE id=%s", (self.player,)).fetchone()["data"]
+            self.assertEqual(current["worldBattleHold"]["battleId"], bid)
+            self.assertEqual(current["worldBattleHold"]["nextReviewAt"], end + 3*86400)
+            self.assertEqual(read_battle(), before)
+            with connect() as admin:
+                admin.execute("UPDATE game.battles SET channel=%s WHERE id=%s", (channel, bid))
         with worker_connection() as db:
             row = next(r for r in season_battles.pending(db, 20000000) if r["id"] == bid)
             with patch.object(season_battles, "save_progress", side_effect=RuntimeError("rollback")), \

@@ -24,10 +24,10 @@ INCONSISTENT = "BATTLE_RECORD_MISMATCH"
 def pending(db, now):
     """오래 걸리는 전투가 앞쪽을 독점하지 않도록 완료한 행동 수가 적은 전투부터 읽는다."""
     return db.execute("""
-        SELECT p.id AS pid,p.channel,b.id,b.data->'version' AS version
-        FROM game.players p JOIN game.battles b ON b.id=p.data->>'battleId'
-        WHERE p.data @> '{"openWorldOnly":true,"mode":"IN_BATTLE"}' AND b.data->>'status'='ACTIVE'
-          AND b.data->'participants'->>0=p.id
+        SELECT p.id AS pid,p.channel,p.data->>'battleId' AS id,b.data->'version' AS version
+        FROM game.players p LEFT JOIN game.battles b ON b.id=p.data->>'battleId'
+        WHERE p.data @> '{"openWorldOnly":true,"mode":"IN_BATTLE"}' AND p.data->>'battleId' IS NOT NULL
+          AND (b.id IS NULL OR (b.data->>'status'='ACTIVE' AND b.data->'participants'->>0=p.id))
           AND p.data->'worldSeasonStartsAt' <= to_jsonb(%s::float8)
           AND coalesce(p.data->'worldBattleHold'->'retryAt','0'::jsonb) <= to_jsonb(%s::float8)
         ORDER BY CASE WHEN jsonb_typeof(b.data->'worldClosingActions')='array'
@@ -42,6 +42,14 @@ def hold(data, bid, end, now, reason):
         (now - first_day) // world_season.DAY + 1) * world_season.DAY
     data[HOLD] = dict(battleId=bid, reason=reason, since=end, checkedAt=now, retryAt=now + RETRY_DELAY,
                       operatorReviewAt=end + REVIEW_DELAY, nextReviewAt=review)
+
+
+def save_battle_hold(db, player, bid, end, now, reason):
+    """전투는 그대로 두고 잠근 플레이어의 보류 사유와 다음 확인 시각만 갱신한다."""
+    data = player["data"]
+    hold(data, bid, end, now, reason)
+    advance_version(data)
+    save_progress(db, player["id"], data)
 
 
 def step(db, player, field, world, battle, now):
@@ -93,12 +101,23 @@ def advance(db, fields, row):
         WHERE c.id=%s FOR UPDATE OF c SKIP LOCKED""", (player["channel"],)).fetchone()
     record = db.execute("""SELECT data FROM game.battles WHERE id=%s AND channel=%s
         AND data->>'status'='ACTIVE' FOR UPDATE SKIP LOCKED""", (row["id"], player["channel"])).fetchone()
-    if not channel or not record or record["data"].get("version") != row["version"]:
-        return False
     data = player["data"]
     end = world_season.schedule(data)["endsAt"]
     now = database_time(db)
     if now < end or data.get(HOLD, {}).get("retryAt", 0) > now:
+        return False
+    if not channel or not record:
+        # SKIP LOCKED로 건너뛴 정상 행과 실제로 끊긴 연결을 구분한다. 완료된 전투도 다시 처리하지 않는다.
+        linked = db.execute("""SELECT 1 FROM game.battles b
+            JOIN game.channels c ON c.id=b.channel
+            JOIN game.channel_directory d ON d.channel_id=c.id AND d.map_definition_id=c.data->>'mapDefinitionId'
+            WHERE b.id=%s AND b.channel=%s""", (row["id"], player["channel"])).fetchone()
+        if linked:
+            return False
+        logging.error("시즌 전투 연결 누락 battle=%s", row["id"])
+        save_battle_hold(db, player, row["id"], end, now, INCONSISTENT)
+        return False
+    if record["data"].get("version") != row["version"]:
         return False
     field = world_fields.for_player(fields, data).get(channel["map_definition_id"])
     try:
@@ -108,9 +127,7 @@ def advance(db, fields, row):
             return step(db, deepcopy(player), field, world, battle, now)
     except (RuleError, ValueError, KeyError, TypeError, IndexError) as exc:
         logging.exception("시즌 전투 보류 battle=%s", row["id"])
-        hold(data, row["id"], end, now, exc.code if isinstance(exc, RuleError) else INCONSISTENT)
-        advance_version(data)
-        save_progress(db, player["id"], data)
+        save_battle_hold(db, player, row["id"], end, now, exc.code if isinstance(exc, RuleError) else INCONSISTENT)
         return False
 
 
