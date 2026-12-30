@@ -101944,11 +101944,11 @@
             "label": "마지막 연결을 이용하려는 사벨을 제압한다",
             "mapId": "silver-marsh",
             "encounterPosition": {
-              "column": 14,
+              "column": 16,
               "row": 15
             },
             "returnPosition": {
-              "column": 14,
+              "column": 16,
               "row": 15
             },
             "battlefieldId": "silver-marsh-field-1",
@@ -101971,7 +101971,7 @@
         "positions": {
           "stop": {
             "mapId": "silver-marsh",
-            "column": 14,
+            "column": 16,
             "row": 15
           }
         }
