@@ -302,7 +302,7 @@ class GameTests(TestCase):
         self.assertNotIn("training-staff", rules["craft"])
         self.enterContext(patch("app.application.world_equipment.catalog", return_value=rules))
 
-    def check_unplayed_world_choices(self, roster, selection):
+    def check_unplayed_world_choices(self, fields, roster, selection):
         """가람 첫 장면 전에도 모든 전용 캐릭터를 생성하고 삭제 후 원래 저장본으로 복귀한다."""
         def story_data():
             with connect() as db:
@@ -327,8 +327,10 @@ class GameTests(TestCase):
                 self.assertEqual((data["cp"], data["sp"], data["cpGeneral"], data["cpSeasonal"]), (3, 3, 3, 0))
                 self.assertEqual(data["skills"], dict(physical_activity=1, speaking=0))
                 self.assertEqual(data["citizenships"][0]["cityId"], "iseulon")
+                with patch("app.application.world_entry.database_time", return_value=original["fpUpdatedAt"]):
+                    self.check_world_city_return(fields, target, data["version"])
                 deleted = self.client.post(roster + "/open-world/delete", json=dict(
-                    fromPlayerId=target, characterId=target, generation=chosen.json()["generation"],
+                    fromPlayerId=target, characterId=target, generation=self.client.get(roster).json()["generation"],
                     confirmation=request["nickname"]))
                 self.assertEqual(deleted.status_code, 200, deleted.text[:300])
                 self.assertEqual(deleted.json()["user_id"], self.player)
@@ -503,7 +505,7 @@ class GameTests(TestCase):
             self.assertEqual(self.client.post(roster, json=selection).status_code, 409)
             self.assertEqual(self.client.get(roster).json(), blocked)
         self.enable_world_staff()
-        self.check_unplayed_world_choices(roster, selection)
+        self.check_unplayed_world_choices(fields, roster, selection)
         selection["generation"] = self.client.get(roster).json()["generation"]
         spec = series["seasons"]["initial"]
         completed = costumes.required_scenes(spec["storyId"], spec["sceneCount"])
@@ -604,7 +606,8 @@ class GameTests(TestCase):
             ).fetchall()
             self.assertEqual(evidence, [dict(goal="cities", source_id="iseulon")])
             report = account_statement(db, "sample", "first", self.player)
-            self.assertEqual(report["goals"]["cities"], dict(count=1, required=3, points=0))
+            # 삭제한 전용 캐릭터들이 방문한 두 도시를 계정 단위로 한 번씩 집계한다.
+            self.assertEqual(report["goals"]["cities"], dict(count=2, required=3, points=0))
             self.assertEqual(account_statement(db, "sample", "next", self.player)["goals"]["cities"]["count"], 0)
 
         # 완주한 가람의 보너스를 미플레이 캐릭터에 넘기지 않는다.
@@ -620,7 +623,9 @@ class GameTests(TestCase):
         self.assertEqual((me["cp"], me["sp"], me["cpGeneral"], me["cpSeasonal"]), (3, 3, 3, 0))
         self.assertEqual(len(self.client.get(roster).json()["characters"]), 2)
 
-        self.check_world_city_return(fields, fresh.json()["user_id"], me["version"])
+        pid = fresh.json()["user_id"]
+        town, returned = self.check_world_city_return(fields, pid, me["version"])
+        self.check_world_city_travel(fields, pid, town, returned)
 
     def check_world_social_boundary(self, me, series):
         """같은 이슬온의 스토리 전투·대화는 월드 채널에 공개하지 않는다."""
@@ -671,8 +676,12 @@ class GameTests(TestCase):
         path = "/v1/world/enter"
         first = self.client.post(path, json=dict(expectedVersion=version, requestId=str(uuid4())))
         self.assertEqual(first.status_code, 200, first.text[:300])
-        me = first.json()["state"]["me"]
+        initial = first.json()["state"]
+        me = initial["me"]
+        self.assertEqual(initial["channel"]["id"], "ow:sample:first:iseulon")
+        self.assertEqual(me["position"], fields["iseulon"]["spawn"]["startPoint"])
         self.assertEqual((me["cp"], me["sp"]), (4, 4))
+        self.assertEqual((me["cpGeneral"], me["cpSeasonal"]), (3, 1))
         with connect() as db:
             channels = db.execute("""SELECT id,data->>'mapDefinitionId' AS map FROM game.channels
                 WHERE id LIKE 'ow:sample:first:%' AND data->>'status'='OPEN' ORDER BY id""").fetchall()
@@ -687,6 +696,7 @@ class GameTests(TestCase):
             db.execute("UPDATE game.players SET channel=%s,data=data||%s WHERE id=%s",
                        (town["id"], Jsonb(change), pid))
         command = dict(expectedVersion=me["version"], requestId=str(uuid4()))
+        self.login()
         resumed = self.client.post(path, json=command)
         self.assertEqual(resumed.status_code, 200, resumed.text[:300])
         self.assertNotIn("worldPositionRecovered", resumed.json())
@@ -695,7 +705,7 @@ class GameTests(TestCase):
         self.assertEqual(state["me"]["position"], saved)
         self.assertEqual((state["me"]["cp"], state["me"]["sp"]), (4, 4))
 
-        self.check_world_city_travel(fields, pid, town, state["me"])
+        return town, state["me"]
 
     def check_world_city_travel(self, fields, pid, town, me):
         """인접 지역 출구에서 출발해 도시 안에서는 실제 이동 요청만 사용한다."""
