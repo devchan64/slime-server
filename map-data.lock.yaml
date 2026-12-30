@@ -78,7 +78,7 @@ files:
 - path: assets/maps/field_tiles/pebble-shore.yaml
   sha256: e766f11500ae74ee9881d25be563f63b5e1c7d6eb6f37465021cbf7de14649cd
 - path: assets/maps/field_tiles/reed-crossing.yaml
-  sha256: 98793d4d8d895c2d41fa94f0d94a4ae013d39ae45f6038ee92faf32599c55ba3
+  sha256: 1d6b3cbc0aa0465325838e7bb76e9cb0866df92c976bf100c576632992c82efd
 - path: assets/maps/field_tiles/reed-knee.yaml
   sha256: 10304876627805361a8cb8393f02b7f8abe785919f3db39e2404d39d2f2422df
 - path: assets/maps/field_tiles/root-trail.yaml
