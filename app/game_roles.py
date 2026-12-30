@@ -87,8 +87,10 @@ def grant_game_roles(db, api, worker):
             "SELECT(owner_player_id), DELETE ON game.guild_recruitments",
             "SELECT, INSERT ON game.world_season_awards",
             "INSERT ON game.world_equipment_snapshots",
-            "SELECT(owner_player_id,claimed_at) ON game.refining_contracts, game.material_craft_contracts, "
-            "game.equipment_craft_contracts, game.consumable_craft_contracts, game.equipment_repair_contracts",
+            "SELECT, UPDATE(claimed_at) ON game.refining_contracts, game.material_craft_contracts, "
+            "game.consumable_craft_contracts, game.equipment_repair_contracts",
+            "SELECT, UPDATE(claimed_at,instance_id) ON game.equipment_craft_contracts",
+            "UPDATE(reservation_id,max_durability) ON game.equipment_instances",
             "SELECT, INSERT ON game.world_season_evidence",
             "SELECT, INSERT ON game.world_equipment_use",
             "SELECT ON game.world_equipment_transfers",

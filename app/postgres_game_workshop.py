@@ -117,6 +117,13 @@ def order_matches(row, q, command):
     return False
 
 
+def unclaimed_order(db, row):
+    return db.execute("""SELECT hash,result,created FROM game.commands
+        WHERE player=%s AND request_id=%s AND NOT EXISTS (
+            SELECT FROM game.commands WHERE player=%s AND request_id=%s)""",
+        (row["owner_player_id"], row["request_id"], row["owner_player_id"], CLAIM_PREFIX + row["id"])).fetchone()
+
+
 def verified_quote(db, row, kind):
     """조회와 수령에 같은 판정을 사용한다. 저장 견적은 변경하지 않는다."""
     q = row["quote"]
@@ -133,10 +140,7 @@ def verified_quote(db, row, kind):
         AND retired_at IS NULL AND equipped_slot IS NULL""",
         (row["owner_player_id"], row["instance_id"], row["id"], row["reserved_version"])).fetchone():
         return None
-    command = db.execute("""SELECT hash,result,created FROM game.commands
-        WHERE player=%s AND request_id=%s AND NOT EXISTS (
-            SELECT FROM game.commands WHERE player=%s AND request_id=%s)""",
-        (row["owner_player_id"], row["request_id"], row["owner_player_id"], CLAIM_PREFIX + row["id"])).fetchone()
+    command = unclaimed_order(db, row)
     candidate = dict(q, format=expected)
     try:
         if command and order_matches(row, candidate, command):

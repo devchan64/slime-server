@@ -7,6 +7,7 @@ from psycopg.errors import LockNotAvailable
 from psycopg.types.json import Jsonb
 
 from app.application.season_equipment import freeze_candidates
+from app.application.season_workshop import settle_workshop_contracts
 from app.application.characters import require_settled_contracts
 from app.channel_jobs import database_time
 from app.domain import game_states, story_regions, world_season, world_channels
@@ -83,10 +84,6 @@ def award(db, key):
                 or data.get(BATTLE_ID) or data.get(world_season.BATTLE_HOLD)
                 or data.get(MODE) in (game_states.PLAYER_RESERVED, game_states.PLAYER_IN_BATTLE)):
             return None
-        try:
-            require_settled_contracts(db, pid, now)
-        except RuleError:
-            return None
     evidence = db.execute("""
         SELECT player_id,goal,source_id,confirmed_at FROM game.world_season_evidence
         WHERE world_id=%s AND season_id=%s AND owner_id=%s
@@ -96,6 +93,15 @@ def award(db, key):
         return None
     active = [dict(id=pid, data=data) for pid, data in characters.items() if story_regions.is_world_player(data)]
     if len(active) > 1:
+        return None
+    # 미확정 계약이 있으면 앞서 처리한 결과물도 되돌리고 다음 정산에서 다시 대조한다.
+    try:
+        with db.transaction():
+            for player in active:
+                settle_workshop_contracts(db, player, source, now)
+            for pid in characters:
+                require_settled_contracts(db, pid, now)
+    except RuleError:
         return None
     result = statement(evidence) | dict(evidence=evidence)
     db.execute("""

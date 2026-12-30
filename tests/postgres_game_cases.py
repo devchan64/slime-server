@@ -2522,6 +2522,74 @@ class GameTests(TestCase):
                        (self.player, self.player))
         return root
 
+    def test_closed_world_finishes_workshop_once(self):
+        """마감 직전 접수된 정제는 완료 시각까지 보류하고 이전 시즌 가방에만 한 번 반영한다."""
+        from app.application import season_points
+        from app.domain import world_season
+        from psycopg.types.json import Jsonb
+
+        self.world_guild_fixture()
+        facility = "iseulon-workshop"
+        self.client.app.state.fields["iseulon"]["facilities"].append(
+            dict(facilityId=facility, entrance=dict(column=12, row=13)))
+        path = "/v1/game/workshops/iseulon-workshop/"
+        with connect() as db:
+            data = db.execute("SELECT data FROM game.players WHERE id=%s", (self.player,)).fetchone()["data"]
+            end = world_season.schedule(data)["endsAt"]
+            data["citizenships"][0]["expiresAt"] = end+10
+            data["materials"] = dict(hide=4)
+            data["refinedMaterials"] = {"tanned-leather-low":4}
+            db.execute("UPDATE game.players SET data=%s WHERE id=%s", (Jsonb(data), self.player))
+        params = dict(collectionId="hide", grade="low", quantity=2)
+        quote = self.client.get(path+"refining-quote", params=params).json()
+        body = dict(params, requestId=str(uuid4()), expectedVersion=data["version"], quoteToken=quote["quoteToken"])
+        with patch("app.application.item_operations.database_time", return_value=end-1):
+            created = self.client.post(path+"refining-contracts", json=body)
+        self.assertEqual(created.status_code, 200, created.text[:250])
+        receipt = created.json()["receipt"]
+        craft = dict(kind="craft", targetId="leather-vest", quantity=1,
+                     materialInputs=[dict(materialId="tanned-leather-low", quantity=4)])
+        estimate = self.client.post(path+"production-quote", json=craft).json()
+        order = dict(craft, requestId=str(uuid4()), expectedVersion=created.json()["version"],
+                     quoteToken=estimate["quoteToken"])
+        with patch("app.application.item_operations.database_time", return_value=end-1):
+            equipment = self.client.post(path+"contracts", json=order)
+        self.assertEqual(equipment.status_code, 200, equipment.text[:250])
+        crafted = equipment.json()["receipt"]
+        ready = max(receipt["readyAt"], crafted["readyAt"])
+        self.assertGreater(ready, end)
+        with worker_connection() as worker:
+            with patch.object(season_points, "database_time", return_value=end):
+                self.assertEqual(season_points.tick(worker), 0)
+            with patch.object(season_points, "database_time", return_value=ready):
+                # 두 번째 계약의 원본이 다르면 먼저 처리한 정제까지 수령 대기로 남긴다.
+                with connect() as db:
+                    db.execute("UPDATE game.equipment_craft_contracts SET definition_id='other' WHERE id=%s",
+                               (crafted["contractId"],))
+                self.assertEqual(season_points.tick(worker), 0)
+                with connect() as db:
+                    self.assertIsNone(db.execute("SELECT claimed_at FROM game.refining_contracts WHERE id=%s",
+                                                 (receipt["contractId"],)).fetchone()["claimed_at"])
+                    db.execute("UPDATE game.equipment_craft_contracts SET definition_id=%s WHERE id=%s",
+                               (craft["targetId"], crafted["contractId"]))
+                with self.assertRaises(RuntimeError), worker.transaction():
+                    self.assertEqual(season_points.tick(worker), 1)
+                    raise RuntimeError("rollback")
+                with connect() as db:
+                    self.assertIsNone(db.execute("SELECT claimed_at FROM game.refining_contracts WHERE id=%s",
+                                                 (receipt["contractId"],)).fetchone()["claimed_at"])
+                self.assertEqual(season_points.tick(worker), 1)
+                self.assertEqual(season_points.tick(worker), 0)
+        with connect() as db:
+            final = db.execute("SELECT data FROM game.players WHERE id=%s", (self.player,)).fetchone()["data"]
+            self.assertEqual(final["version"], equipment.json()["version"]+1)
+            self.assertEqual(final["refinedMaterials"], {
+                receipt["quote"]["outputMaterial"]["materialId"]:receipt["quote"]["outputQuantity"]})
+            item, = db.execute("""SELECT definition_id FROM game.equipment_instances
+                WHERE owner_player_id=%s AND origin_contract_id=%s""", (self.player, crafted["contractId"])).fetchall()
+            self.assertEqual(item["definition_id"], "leather-vest")
+            self.assertEqual(final["worldSeasonId"], data["worldSeasonId"])
+
     def test_world_first_lesson(self):
         from psycopg.types.json import Jsonb
 
