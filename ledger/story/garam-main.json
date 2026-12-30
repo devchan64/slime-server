@@ -83571,7 +83571,7 @@
             "position": {
               "mapId": "broken-quarry",
               "column": 18,
-              "row": 23
+              "row": 9
             },
             "label": "이동 · 폐허 안 · 비가 스민 기록 보관 구획"
           }
@@ -83579,8 +83579,8 @@
         "positions": {
           "gap": {
             "mapId": "broken-quarry",
-            "column": 18,
-            "row": 23
+            "column": 16,
+            "row": 9
           }
         }
       },
@@ -83828,8 +83828,8 @@
           "entry": {
             "position": {
               "mapId": "broken-quarry",
-              "column": 18,
-              "row": 21
+              "column": 16,
+              "row": 9
             },
             "label": "이동 · 폐허 외벽 · 중계 설비와 관측 발판"
           }
@@ -83837,28 +83837,28 @@
         "positions": {
           "wear": {
             "mapId": "broken-quarry",
-            "column": 16,
-            "row": 21
+            "column": 15,
+            "row": 9
           },
           "walk": {
             "mapId": "broken-quarry",
             "column": 14,
-            "row": 21
+            "row": 10
           },
           "watch": {
             "mapId": "broken-quarry",
             "column": 14,
-            "row": 23
+            "row": 12
           },
           "stop": {
             "mapId": "broken-quarry",
-            "column": 14,
-            "row": 25
+            "column": 15,
+            "row": 12
           },
           "match": {
             "mapId": "broken-quarry",
-            "column": 16,
-            "row": 25
+            "column": 15,
+            "row": 11
           }
         },
         "inspections": {
@@ -83883,12 +83883,12 @@
             "label": "외벽에서 감시조를 막고 관측 발판을 확보한다",
             "mapId": "broken-quarry",
             "encounterPosition": {
-              "column": 14,
-              "row": 25
+              "column": 15,
+              "row": 12
             },
             "returnPosition": {
-              "column": 14,
-              "row": 25
+              "column": 15,
+              "row": 12
             },
             "battlefieldId": "broken-quarry-field-8",
             "opponents": [
@@ -84193,8 +84193,8 @@
           "entry": {
             "position": {
               "mapId": "broken-quarry",
-              "column": 16,
-              "row": 21
+              "column": 15,
+              "row": 11
             },
             "label": "이동 · 기록고 하강로 · 아래 집결 면"
           }
@@ -84204,12 +84204,12 @@
             "label": "하강로를 막은 잔여 조사조를 물리친다",
             "mapId": "broken-quarry",
             "encounterPosition": {
-              "column": 14,
-              "row": 21
+              "column": 17,
+              "row": 10
             },
             "returnPosition": {
-              "column": 14,
-              "row": 21
+              "column": 17,
+              "row": 10
             },
             "battlefieldId": "broken-quarry-field-2",
             "opponents": [
@@ -84240,13 +84240,13 @@
         "positions": {
           "carry": {
             "mapId": "broken-quarry",
-            "column": 14,
-            "row": 21
+            "column": 17,
+            "row": 16
           },
           "receive": {
             "mapId": "broken-quarry",
-            "column": 14,
-            "row": 21
+            "column": 17,
+            "row": 18
           }
         }
       },
