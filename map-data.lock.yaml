@@ -58,7 +58,7 @@ files:
 - path: assets/maps/field_tiles/jaeul-road.yaml
   sha256: 64f2bba3bc4eac17076b3e2ca2df2ff66a919bc6f2247b7beb0b4cbff3c93492
 - path: assets/maps/field_tiles/jaeul-sluice.yaml
-  sha256: cbfe966f47ff78f2d8b781ac7f5faead8bb1b8b8dd52a965fe5d2b8208b083bf
+  sha256: a8566f5b48ec62991172e290ca75f961fe2b83608688a998c0f81210064f8f88
 - path: assets/maps/field_tiles/lantern-wood.yaml
   sha256: 6840c1954cf1ae166dcbd28e5dd48f0f9f8dfb3161bccd7707ca796cc50c98a3
 - path: assets/maps/field_tiles/meadow.yaml
@@ -306,7 +306,7 @@ files:
 - path: assets/maps/map_spawns/jaeul-road.yaml
   sha256: 70ff953bb89c454d95cb32e6e00aeaba59ef10d56f3e7b8f75982265b1765adc
 - path: assets/maps/map_spawns/jaeul-sluice.yaml
-  sha256: e10f710643fa8c8c45039c684883889c1ee86bab861a7ee372b23730a88eaabe
+  sha256: e97238ad2f868ed473131b05c82db45127781457f71cc61ebdf8c11a37c7291f
 - path: assets/maps/map_spawns/lantern-wood.yaml
   sha256: c190b0490645ae489b40dc649976e2215737166ce2bb7d61cf35622e1d838aa6
 - path: assets/maps/map_spawns/meadow.yaml
