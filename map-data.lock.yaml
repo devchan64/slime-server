@@ -100,7 +100,7 @@ files:
 - path: assets/maps/field_tiles/wind-hills.yaml
   sha256: 37b3f5500a276f05f107b00c3725fbdfa1017bdc25accaeeb502ff7a9a336052
 - path: assets/maps/field_tiles/windknot-road.yaml
-  sha256: 73f78c75e32c823cb429c1c615c08c46cbacc4c56785adc425d2668473ffc6db
+  sha256: 59bacfb4199d2c0e1b4737113bc16b3dcc3e99d90c83e243bf301be2e675a036
 - path: assets/maps/field_tiles/windrow-road.yaml
   sha256: 900b36b1f0e16376ade459e6b2a1e77c2ed3e3b707adaec6dc8d101d4908142b
 - path: assets/maps/field_waypoints/ash-edge.yaml
@@ -348,7 +348,7 @@ files:
 - path: assets/maps/map_spawns/wind-hills.yaml
   sha256: 19cebe7653465ae2d5d6d9256a1867d521e2a8cb58f263220c63afea564852ab
 - path: assets/maps/map_spawns/windknot-road.yaml
-  sha256: 0fe9311e580bf991bedffee44bae85f586bc4ea4a23b46fcc23e5a451f314da2
+  sha256: 81123580289433008622ca9d22936f9e3918f3ff499cfba19c60b2f5ef49147f
 - path: assets/maps/map_spawns/windrow-road.yaml
   sha256: ede8eda07cb6fb1be0f68be97ab6a4abd867597e40b84a38a3508f1482c0a8d8
 - path: assets/maps/sprite-display-properties.yaml
