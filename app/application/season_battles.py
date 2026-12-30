@@ -14,6 +14,7 @@ from app.repositories.players import save_progress
 from app.rule_errors import RuleError
 
 HOLD = world_season.BATTLE_HOLD
+PARTY_ID = "partyId"
 ACTIONS = "worldClosingActions"
 REVIEW_DELAY = 600
 RETRY_DELAY = 60
@@ -45,11 +46,28 @@ def hold(data, bid, end, now, reason):
 
 
 def save_battle_hold(db, player, bid, end, now, reason):
-    """전투는 그대로 두고 잠근 플레이어의 보류 사유와 다음 확인 시각만 갱신한다."""
+    """실패한 행동을 되돌린 뒤 같은 전투에 남아 있는 참가자에게만 보류를 기록한다."""
     data = player["data"]
-    hold(data, bid, end, now, reason)
-    advance_version(data)
-    save_progress(db, player["id"], data)
+    affected = [player]
+    if data.get(PARTY_ID):
+        affected.extend(db.execute("""
+            SELECT p.id,p.data FROM game.players p
+            JOIN game.battles b ON b.id=p.data->>'battleId' AND b.channel=p.channel
+            WHERE b.id=%s AND p.channel=%s AND p.id<>%s
+              AND b.data->'participants' ? p.id AND b.data->'participants'->>0=%s
+              AND b.data->>'partyId'=%s AND p.data->>'partyId'=b.data->>'partyId'
+              AND p.data @> '{"openWorldOnly":true,"mode":"IN_BATTLE"}'
+              AND p.data->>'worldId'=%s AND p.data->>'worldSeasonId'=%s
+              AND p.data->'worldSeasonStartsAt'=to_jsonb(%s::bigint)
+              AND p.data->'worldSeasonPolicyVersion'=to_jsonb(%s::int)
+            ORDER BY p.id FOR UPDATE OF p SKIP LOCKED""",
+            (bid, player["channel"], player["id"], player["id"], data[PARTY_ID],
+             data.get(world_channels.WORLD), data.get(world_channels.SEASON),
+             data[world_season.START], data[world_season.VERSION])).fetchall())
+    for member in affected:
+        hold(member["data"], bid, end, now, reason)
+        advance_version(member["data"])
+        save_progress(db, member["id"], member["data"])
 
 
 def step(db, player, field, world, battle, now):
@@ -64,7 +82,7 @@ def step(db, player, field, world, battle, now):
     party = None
     actor = player
     if len(members) > 1:
-        party = postgres_game_coop.lock_members(db, player["channel"], members, battle["partyId"], player, cleanup=True)
+        party = postgres_game_coop.lock_members(db, player["channel"], members, battle[PARTY_ID], player, cleanup=True)
         if not party:
             return False
         for member in party.values():
@@ -79,7 +97,9 @@ def step(db, player, field, world, battle, now):
     receipt = dict(battleId=battle["id"], turnId=battle["turnId"], version=battle["version"],
                    action=action.model_dump(mode="json"), approvedAt=now)
     battle.setdefault(ACTIONS, []).append(receipt)
-    player["data"].pop(HOLD, None)
+    # 파티 명령 실패 시 저장점이 참가자 전체의 보류 해제도 취소한다.
+    for member in party.values() if party else (player,):
+        member["data"].pop(HOLD, None)
     if party:
         postgres_game_coop.command(db, actor, field, world, battle, action, now, locked_players=party)
     else:

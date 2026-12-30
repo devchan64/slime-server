@@ -4432,10 +4432,36 @@ class GameTests(TestCase):
                           SELECT id,'@world',id FROM game.players WHERE channel=%s""", (channel,))
             db.execute("UPDATE game.battles SET channel=%s,data=data||%s WHERE id=%s",
                        (channel, Jsonb(dict(channel=channel)), bid))
-        with worker_connection() as db, patch("app.postgres_game_combat.roll_attack_damage", return_value=5):
+        with worker_connection() as db:
+            row = next(r for r in season_battles.pending(db, 20000000) if r["id"] == bid)
+            with self.assertLogs(level="ERROR"), db.transaction():
+                self.assertFalse(season_battles.advance(db, {}, row))
+            held = db.execute("SELECT data FROM game.players WHERE channel=%s", (channel,)).fetchall()
+            self.assertEqual(len(held), 2)
+            leader_hold, peer_hold = [r["data"]["worldBattleHold"] for r in held]
+            self.assertEqual(leader_hold, peer_hold)
+            self.assertEqual(leader_hold["battleId"], bid)
+        with connect() as admin:
+            self.assertIsNone(admin.execute("SELECT 1 FROM game.rewards WHERE battle=%s", (bid,)).fetchone())
+        # 다른 참가자 저장 뒤 마지막 행동자 저장이 실패해도 두 사람의 보류를 모두 보존한다.
+        with (worker_connection() as db, patch("app.postgres_game_combat.roll_attack_damage", return_value=5),
+              patch.object(season_battles, "database_time", return_value=leader_hold["retryAt"]),
+              patch.object(season_battles, "save_progress", side_effect=RuntimeError("rollback")),
+              self.assertRaisesRegex(RuntimeError, "rollback"), db.transaction()):
+            season_battles.advance(db, self.client.app.state.fields, row)
+        with connect() as admin:
+            rolled_back = admin.execute("SELECT data FROM game.players WHERE channel=%s", (channel,)).fetchall()
+            self.assertCountEqual(rolled_back, held)
+            self.assertIsNone(admin.execute("SELECT 1 FROM game.rewards WHERE battle=%s", (bid,)).fetchone())
+        with (worker_connection() as db, patch("app.postgres_game_combat.roll_attack_damage", return_value=5),
+              patch.object(season_battles, "database_time", return_value=leader_hold["retryAt"])):
             self.assertEqual(season_battles.tick(db, self.client.app.state.fields), 1)
             self.assertEqual(season_battles.tick(db, self.client.app.state.fields), 0)
         with connect() as db:
+            recovered = db.execute("SELECT data FROM game.players WHERE channel=%s", (channel,)).fetchall()
+            self.assertEqual(len(recovered), 2)
+            for member in recovered:
+                self.assertNotIn("worldBattleHold", member["data"])
             rows = db.execute("SELECT coins FROM game.rewards WHERE battle=%s ORDER BY coins", (bid,)).fetchall()
             self.assertEqual([row["coins"] for row in rows], [1, 2])
 
