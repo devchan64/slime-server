@@ -86140,9 +86140,9 @@
             "row": 18
           },
           "return": {
-            "mapId": "boar-ridge",
+            "mapId": "starwell",
             "column": 16,
-            "row": 18
+            "row": 3
           }
         },
         "inspections": {
@@ -86386,23 +86386,23 @@
         "regions": {
           "entry": {
             "position": {
-              "mapId": "boar-ridge",
-              "column": 14,
-              "row": 16
+              "mapId": "starwell",
+              "column": 16,
+              "row": 10
             },
             "label": "이동 · 별우물 · 마엘의 추가 증언 자리"
           }
         },
         "positions": {
           "dates": {
-            "mapId": "boar-ridge",
-            "column": 14,
-            "row": 18
+            "mapId": "starwell",
+            "column": 22,
+            "row": 10
           },
           "copy": {
-            "mapId": "boar-ridge",
-            "column": 14,
-            "row": 18
+            "mapId": "starwell",
+            "column": 22,
+            "row": 10
           }
         },
         "inspections": {
