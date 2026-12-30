@@ -82031,9 +82031,9 @@
         "regions": {
           "entry": {
             "position": {
-              "mapId": "stonewarm",
-              "column": 15,
-              "row": 16
+              "mapId": "jaeul",
+              "column": 8,
+              "row": 10
             },
             "label": "이동 · 재울 · 지도 보관자의 방"
           }
@@ -82043,14 +82043,14 @@
         },
         "positions": {
           "compare": {
-            "mapId": "stonewarm",
-            "column": 17,
-            "row": 16
+            "mapId": "jaeul",
+            "column": 8,
+            "row": 10
           },
           "give": {
-            "mapId": "stonewarm",
-            "column": 17,
-            "row": 16
+            "mapId": "jaeul",
+            "column": 8,
+            "row": 10
           }
         },
         "inspections": {
@@ -82267,18 +82267,18 @@
         "regions": {
           "entry": {
             "position": {
-              "mapId": "stonewarm",
-              "column": 17,
-              "row": 16
+              "mapId": "jaeul",
+              "column": 8,
+              "row": 10
             },
             "label": "이동 · 재울 · 지도 보관자의 방"
           }
         },
         "positions": {
           "plan": {
-            "mapId": "stonewarm",
-            "column": 17,
-            "row": 16
+            "mapId": "jaeul",
+            "column": 8,
+            "row": 10
           }
         }
       },
@@ -82635,9 +82635,9 @@
         "regions": {
           "entry": {
             "position": {
-              "mapId": "stonewarm",
-              "column": 17,
-              "row": 14
+              "mapId": "jaeul",
+              "column": 7,
+              "row": 10
             },
             "label": "이동 · 재울 보관자의 방 · 기록 열람과 출발 편성"
           }
@@ -82650,19 +82650,19 @@
         },
         "positions": {
           "terms": {
-            "mapId": "stonewarm",
-            "column": 17,
-            "row": 14
+            "mapId": "jaeul",
+            "column": 7,
+            "row": 10
           },
           "check": {
-            "mapId": "stonewarm",
-            "column": 17,
-            "row": 14
+            "mapId": "jaeul",
+            "column": 7,
+            "row": 10
           },
           "adjustParty": {
-            "mapId": "stonewarm",
-            "column": 17,
-            "row": 14
+            "mapId": "jaeul",
+            "column": 7,
+            "row": 10
           }
         }
       },
