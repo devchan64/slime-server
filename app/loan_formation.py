@@ -12,7 +12,7 @@ from app import rule_codes
 from app.content_release import collect
 from app.player_rest import rested
 from app.rule_errors import require
-from app.domain import game_states
+from app.domain import game_states, story_regions, world_channels
 from app.domain.health_precision import read_health_hundredths
 
 LOAN_TOLERANCE = "toleranceBasisPoints"
@@ -93,6 +93,19 @@ def source_kind(record):
     return game_states.LOAN_USER
 
 
+LOAN_SCOPE = "loanScope"
+
+
+def loan_scope(data):
+    """기존 스토리 계약의 빈 범위와 전용 캐릭터의 월드·시즌을 구분한다."""
+    require(story_regions.REGION_REVIEW not in data, rule_codes.INVALID_STATE, "지역 검수 중에는 대여할 수 없습니다.")
+    if not data.get(story_regions.OPEN_WORLD):
+        return {}
+    require(story_regions.is_world_player(data) and data.get(world_channels.WORLD)
+            and data.get(world_channels.SEASON), rule_codes.INVALID_STATE, "월드와 시즌을 확인하세요.")
+    return world_channels.scope(data)
+
+
 def selected_loans(db, p):
     ids = p["data"].get("borrowedPartyLoanIds", [])
     require(
@@ -110,8 +123,9 @@ def selected_loans(db, p):
         (p["id"], ids),
     ).fetchall()
     require(len(rows) == len(ids), rule_codes.INVALID_STATE, "본인 대여 기록을 확인하세요.")
-    lookup = {r["id"]: r for r in rows}
-    return [lookup[i] for i in ids]
+    scope = loan_scope(p["data"])
+    lookup = {r["id"]: r for r in rows if r["snapshot"].get(LOAN_SCOPE, {}) == scope}
+    return [lookup[i] for i in ids if i in lookup]
 
 
 def project_formation(db, p, now, fields):

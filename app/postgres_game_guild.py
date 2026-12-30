@@ -36,7 +36,7 @@ class Registration(BaseModel):
 
 
 class Candidate(Command):
-    playerId: str = Field(pattern=r"^(?:[a-z0-9]{1,40}|guild:novice)$")
+    playerId: str = Field(pattern=guild.CANDIDATE_PATTERN)
 
 
 @router.get("/v1/game/guild-recruitments")
@@ -56,7 +56,7 @@ def register(facility: str, body: Registration, request: Request, token=Depends(
 def candidates(
     facility: str,
     request: Request,
-    after: str = Query("", max_length=40, pattern="^[a-z0-9]*$"),
+    after: str = Query("", max_length=40, pattern=guild.CURSOR_PATTERN),
     token=Depends(access_token),
 ):
     with connect() as db:

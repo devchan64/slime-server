@@ -14,6 +14,8 @@ from app.application.sessions import lock_roster
 from app.channel_jobs import database_time
 from app.loan_formation import (
     NOVICE,
+    LOAN_SCOPE,
+    loan_scope,
     catalog,
     eligible,
     growth_status,
@@ -37,6 +39,10 @@ from app.domain.player_precision import (
 from app.domain.vitality import maximum_health, starting_health
 
 PAGE = 30
+PLAYER_IDENTIFIER = r"[a-z0-9]{1,40}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+PLAYER_PATTERN = f"^({PLAYER_IDENTIFIER})$"
+CURSOR_PATTERN = f"^({PLAYER_IDENTIFIER})?$"
+CANDIDATE_PATTERN = f"^({PLAYER_IDENTIFIER}|{NOVICE})$"
 
 
 def city_for(db, fields, player, facility, now, register=False, withdraw=False):
@@ -97,8 +103,9 @@ def create_contract(db, p, body, city, source, now, fields):
         owner = sid
         days = policy["loanDurationDays"]
         count = db.execute(
-            """SELECT count(*) AS used FROM game.player_loans WHERE source_player_id=%s AND expires_at>%s""",
-            (sid, now),
+            """SELECT count(*) AS used FROM game.player_loans WHERE source_player_id=%s AND expires_at>%s
+            AND coalesce(snapshot->'loanScope','{}'::jsonb)=%s""",
+            (sid, now, Jsonb(loan_scope(p["data"]))),
         ).fetchone()
         require(
             count["used"] < policy["maximumBorrowers"],
@@ -149,6 +156,7 @@ def create_contract(db, p, body, city, source, now, fields):
     ):
         if key in data:
             snap[key] = data[key]
+    snap[LOAN_SCOPE] = loan_scope(p["data"])
     if sid == NOVICE:
         snap["guildSource"] = dict(candidateId=sid, definitionVersion=npc["version"], guildId=city)
     health = dict(
@@ -193,7 +201,8 @@ def lock_candidate(db, p, source_id):
         ).fetchone()
     except LockNotAvailable:
         raise RuleError(rule_codes.STATE_CHANGED, "후보 상태가 변경 중입니다. 다시 시도하세요.") from None
-    require(row, rule_codes.PARTY_CANDIDATE_UNAVAILABLE, "후보를 찾을 수 없습니다.")
+    require(row and loan_scope(row["data"]) == loan_scope(p["data"]),
+            rule_codes.PARTY_CANDIDATE_UNAVAILABLE, "현재 월드에서 대여할 수 있는 후보를 확인하세요.")
     return row
 
 
@@ -236,22 +245,32 @@ def candidates(db, facility, fields, after, token):
     city = city_for(db, fields, p, facility, now)
     policy, npc, _, _ = catalog()
     cp = total_cp(p["data"])
+    scope = loan_scope(p["data"])
     rows = db.execute(
         """SELECT p.id,p.data->>'name' AS name,p.data->'cpLedger' AS "cpLedger",
         p.data->'seasonTransitions' AS "seasonTransitions",
-        (SELECT count(*) FROM game.player_loans l WHERE l.source_player_id=p.id AND l.expires_at>%s) AS used,
-        EXISTS(SELECT FROM game.player_loans l WHERE l.source_player_id=p.id AND l.borrower_account_id=%s AND l.expires_at>%s) AS borrowed
+        (SELECT count(*) FROM game.player_loans l WHERE l.source_player_id=p.id AND l.expires_at>%s
+         AND coalesce(l.snapshot->'loanScope','{}'::jsonb)=%s) AS used,
+        EXISTS(SELECT FROM game.player_loans l WHERE l.source_player_id=p.id AND l.borrower_account_id=%s AND l.expires_at>%s
+         AND coalesce(l.snapshot->'loanScope','{}'::jsonb)=%s) AS borrowed
         FROM game.guild_recruitments g JOIN game.players p ON g.owner_player_id=p.id
-        WHERE g.city_id=%s AND p.id<>%s AND p.id>%s AND p.id COLLATE "C" ~ '^[a-z0-9]{1,40}$'
+        WHERE g.city_id=%s AND p.id<>%s AND p.id>%s AND p.id COLLATE "C" ~ %s
+        AND coalesce(p.data->'openWorldOnly','false'::jsonb)=%s
+        AND p.data @> %s AND NOT (p.data ? 'storyRegionReview')
         AND NOT EXISTS (SELECT FROM game.story_characters sc WHERE sc.player_id=p.id AND sc.owner_id=%s)
         AND p.id<>%s ORDER BY p.id LIMIT %s""",
         (
             now,
+            Jsonb(scope),
             p["id"],
             now,
+            Jsonb(scope),
             city,
             p["id"],
             after,
+            PLAYER_PATTERN,
+            Jsonb(bool(scope)),
+            Jsonb(dict(scope, playMode=game_states.WORLD_STORY) if scope else {}),
             account_owner(db, p["id"]),
             account_owner(db, p["id"]),
             PAGE + 1,
@@ -284,8 +303,9 @@ def candidates(db, facility, fields, after, token):
     if not after:
         current = db.execute(
             """SELECT snapshot FROM game.player_loans WHERE source_player_id=%s
-            AND borrower_account_id=%s AND expires_at>%s""",
-            (NOVICE, p["id"], now),
+            AND borrower_account_id=%s AND expires_at>%s
+            AND coalesce(snapshot->'loanScope','{}'::jsonb)=%s""",
+            (NOVICE, p["id"], now, Jsonb(scope)),
         ).fetchone()
         ok = (
             growth_status(cp, current) == game_states.LOAN_ELIGIBLE
@@ -349,8 +369,9 @@ def add(db, facility, body, fields, token, payload):
         "남은 파티 정원이 없습니다.",
     )
     rows = db.execute(
-        """SELECT * FROM game.player_loans WHERE borrower_account_id=%s AND source_player_id=%s AND expires_at>%s""",
-        (pid, body.playerId, now),
+        """SELECT * FROM game.player_loans WHERE borrower_account_id=%s AND source_player_id=%s AND expires_at>%s
+        AND coalesce(snapshot->'loanScope','{}'::jsonb)=%s""",
+        (pid, body.playerId, now, Jsonb(loan_scope(data))),
     ).fetchall()
     require(len(rows) <= 1, rule_codes.INVALID_STATE, "활성 대여가 중복되었습니다.")
     if not rows:
@@ -397,10 +418,11 @@ def loans(db, fields, after, token):
     rows = db.execute(
         """SELECT l.*,b.data->'units' AS units FROM game.player_loans l
         LEFT JOIN game.battles b ON b.id=l.health_state->>'battleId'
-        WHERE l.borrower_account_id=%s AND l.id>%s AND
+        WHERE l.borrower_account_id=%s AND l.id>%s
+        AND coalesce(l.snapshot->'loanScope','{}'::jsonb)=%s AND
         (l.expires_at>%s OR l.health_state->>'battleId' IS NOT NULL OR l.id=ANY(%s))
         ORDER BY l.id LIMIT 51""",
-        (p["id"], str(after) if after else "", now, selected),
+        (p["id"], str(after) if after else "", Jsonb(loan_scope(p["data"])), now, selected),
     ).fetchall()
     entries = []
     for r in rows[:50]:
