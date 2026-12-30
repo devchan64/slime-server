@@ -29,6 +29,16 @@ class Transition(Command):
     connectionId: str = Field(min_length=1, max_length=80)
 
 
+class WorldDestination(Command):
+    mapId: str | None = Field(min_length=1, max_length=100)
+    expectedRevision: int = Field(strict=True, ge=0)
+
+
+@router.post("/v1/maps/destination")
+def change_destination(body: WorldDestination, request: Request, token: Token):
+    return execute(token, request.app.state.fields, body, world_commands.DESTINATION)
+
+
 class Payment(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
     cashP: int = Field(ge=0)

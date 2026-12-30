@@ -6,7 +6,7 @@ from app.domain import achievement_codes
 from app import arrival_payment, story_codes, trace_story
 from app import rule_codes
 from app import field_story
-from app.domain import story_regions
+from app.domain import story_regions, world_navigation
 from app.field_monster_view import project_field_monster
 from app.postgres_game_battle_view import restore_result
 from app.postgres_game_combat import (
@@ -189,6 +189,8 @@ def snapshot(db, session, player):
     world = row["data"]
     data = player["data"]
     me = public_player_fields(data)
+    if story_regions.is_world_player(data):
+        me[world_navigation.DESTINATION] = world_navigation.current(data)
     from app.application.costumes import STORY_MODE, world_qualification
     if data.get("achievementSeasonId"):
         me.update(worldSeries=world_qualification(player), openWorldOnly=bool(data.get(story_regions.OPEN_WORLD)),

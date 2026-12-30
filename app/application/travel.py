@@ -1,7 +1,7 @@
 """채널 이동·통행증 발급·스토리 전이를 같은 영수증 경계에서 처리한다."""
 
 from app import story_fields
-from app.domain import world_channels
+from app.domain import world_channels, world_navigation
 from app.domain import story_regions
 from app.domain import achievement_codes
 from hashlib import sha256 as digest256
@@ -167,6 +167,16 @@ def execute(token, maps, body, kind, guard=None):
                     result = story.ENGINE.execute(Context(player,db),body,Venue.LOBBY,session=session,owner=garam)
                 return save_story_or_travel(db,session,player,kind,result,rid,digest,database_time(db))
         field = source(db, player, maps)
+        if kind == world_commands.DESTINATION:
+            from app.costume_policy import policy
+            require(story_regions.is_world_player(data) and policy()[0]["serviceStatus"] == game_states.SERIES_OPEN,
+                    rule_codes.WORLD_SERIES_PREPARING, "오픈월드 이용 상태를 확인하세요.", 403)
+            target = body.mapId
+            require(target is None or (target in maps and target != field["name"] and unlocked_destination(data, target)),
+                    rule_codes.INVALID_CONNECTION, "이동 가능한 다른 지역을 선택하세요.")
+            destination = world_navigation.replace(data, target, body.expectedRevision)
+            return save_story_or_travel(db, session, player, kind, dict(worldDestination=destination),
+                                        rid, digest, database_time(db))
         channels = {player["channel"]: field["name"]}
         if kind == world_commands.TRANSITION:
             require(not data.get("partyId"), rule_codes.PARTY_LEAVE_REQUIRED, "파티를 먼저 탈퇴하세요.")
@@ -186,6 +196,7 @@ def execute(token, maps, body, kind, guard=None):
                 "해당 시즌에서 이용할 수 없는 맵입니다.",
                 403,
             )
+            departure = world_navigation.current(data)
             destination_channel = world_channels.channel_for(data, dest)
             channels[destination_channel] = dest
         rows = db.execute(
@@ -226,6 +237,7 @@ def execute(token, maps, body, kind, guard=None):
             data.update(position=arrival, lastPosition=arrival, lastMapId=dest, movedAt=now)
             data.pop("scoutingRepeatHistory", None)
             enter_channel(player, destination_channel)
+            world_navigation.arrive(data, dest, departure)
             result = {"mapId": dest, "position": arrival}
         elif kind == world_commands.PERMIT:
             result = issue(player, field, maps, guard, body, now)

@@ -3,6 +3,7 @@
 from psycopg.types.json import Jsonb
 
 from app import rule_codes
+from app.domain import world_navigation
 from app.application.sessions import lock_roster, lock_session, switch_selection
 from app.channel_jobs import database_time
 from app.rule_errors import require
@@ -73,8 +74,8 @@ def delete_world_character(db, body, token):
         switch_selection(db, session, current)
     db.execute("DELETE FROM game.guild_recruitments WHERE owner_player_id=%s", (target,))
     db.execute(
-        """UPDATE game.players SET data=(data-'openWorldOnly') || %s WHERE id=%s""",
-        (Jsonb(dict(name=None, deletedAt=now)), target),
+        """UPDATE game.players SET data=(data-'openWorldOnly'-%s::text) || %s WHERE id=%s""",
+        (world_navigation.DESTINATION, Jsonb(dict(name=None, deletedAt=now)), target),
     )
     archived = db.execute(
         """UPDATE game.story_characters SET season_id='@deleted:' || player_id
