@@ -48,7 +48,7 @@ files:
 - path: assets/maps/field_tiles/dry-creek.yaml
   sha256: 992790e9caaaa4a7cf29a030ab0feffe3068aeda28fc1bcf0a9da6035e9d77a2
 - path: assets/maps/field_tiles/first-hearth.yaml
-  sha256: 057a17f1e69189ca21e5697f1db78f54e53a408e1e14024f798fec339e2fb5a9
+  sha256: ff4cf297fadc41f1f595c1ebb38d77fcbd6a603a25308dd43ca8f7116c14e6a9
 - path: assets/maps/field_tiles/granary-flats.yaml
   sha256: fdf4f092430b6e2c9ee849cf3c44f4ca59b9b923fdcdb20f28bad2def0313dd4
 - path: assets/maps/field_tiles/grove.yaml
