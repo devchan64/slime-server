@@ -58,7 +58,7 @@ files:
 - path: assets/maps/field_tiles/index.yaml
   sha256: a05e38a02fb79f8e39977db59ca747fb5ef62e5708d007956717cc39767fd2bb
 - path: assets/maps/field_tiles/jaeul-road.yaml
-  sha256: e8e87265340ca9bae746822571295cbb183d43f3c9e91e71cc9d2a37614aa7db
+  sha256: 58fbc17d51bd6c12571401a09aa6f7196fdab50adfcc700c46b9cbacc9287dc4
 - path: assets/maps/field_tiles/jaeul-sluice.yaml
   sha256: 5cd8a8006a2bff1f88de819306d02fc6e45c72b828c8384ac774245b619aff1d
 - path: assets/maps/field_tiles/lantern-wood.yaml
