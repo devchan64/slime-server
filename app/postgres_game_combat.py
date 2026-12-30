@@ -455,12 +455,14 @@ def in_range(unit, pos, target):
     return in_attack_range(unit, pos, target)
 
 
-def strike(battle, source, target, guard=False, defense_multiplier=1):
+def strike(battle, source, target, guard=False, defense_multiplier=1, *, preserve=False):
     if sword.armed(source) and parried(battle, source, target):
         return 0
     if guard and target.get(GUARDING):
         guard = sword.guard_value(target)
     maximum = hit_damage(source[ATTACK_VALUE], target[DEFENSE_VALUE], guard, defense_multiplier=defense_multiplier)
+    if preserve:
+        maximum = world_drops.preserve_damage(maximum)
     damage = physical_damage(battle, source, target, maximum, roll_attack_damage)
     target["hp"] = max(0, target["hp"] - damage)
     story_duel.release_ward(battle, target)
@@ -804,7 +806,10 @@ def prepare_action(battle: dict, action: Action) -> ActionPlan:
     hero = units[projected.get(ACTOR_INDEX, 0)]
     if action.type == game_states.ACTION_ATTACK:
         require(hero.get(BASIC_ATTACK_AVAILABLE, True), rule_codes.INVALID_ATTACK, "기본 공격을 사용할 수 없습니다.")
-        cost = basic_attack_cost(projected)
+        preserve = action.actionId == world_drops.PRESERVE
+        require(action.actionId is None or (preserve and AP in hero and world_drops.can_preserve(projected)),
+                rule_codes.INVALID_ATTACK, "이 전투에서 사용할 수 없는 공격입니다.")
+        cost = world_drops.PRESERVE_COST if preserve else basic_attack_cost(projected)
         require(AP not in hero or hero[AP] >= cost, rule_codes.INSUFFICIENT_AP, "행동력이 부족합니다.")
         target = next((u for u in units if u[SIDE] == ENEMY_SIDE and u[ID] == action.targetId and u[HP] > 0), None)
         require(target and in_range(hero, hero[POSITION], target), rule_codes.OUT_OF_RANGE, "공격 대상을 확인하세요.")
@@ -868,7 +873,8 @@ def turn(battle: dict, action: Action, data: dict) -> str | None:
                                secondary=secondary, cell=plan.cell) or target
     elif action.type == game_states.ACTION_ATTACK:
         target, multiplier = hit_target(battle, target)
-        hit["damage"] = strike(battle, hero, target, target.get(GUARDING, False), multiplier)
+        hit["damage"] = strike(battle, hero, target, target.get(GUARDING, False), multiplier,
+                               preserve=action.actionId == world_drops.PRESERVE)
     elif plan.path:
         movement = follow_path(battle, hero, plan.path, after_step=interrupt_step)
         release_broken_links(battle)
@@ -884,7 +890,7 @@ def turn(battle: dict, action: Action, data: dict) -> str | None:
     hp_before_effects = hero[HP]
     record_action(battle, battle.get(ACTOR_INDEX, 0), action.type, victim, movement=movement,
                   ap_before=ap_before if action.type != escort_ai.END_TURN else None,
-                  action_id=action.actionId if action.type == game_states.ACTION_SKILL else None, **hit)
+                  action_id=action.actionId if action.type in (game_states.ACTION_SKILL, game_states.ACTION_ATTACK) else None, **hit)
     if hero[HP] < hp_before_effects and HP_OFFSET not in hero and len(battle.get("participants", [])) <= 1:
         current = read_health_hundredths(data)
         loss = damage_loss(current, hp_before_effects - hero[HP])

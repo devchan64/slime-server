@@ -3519,6 +3519,26 @@ class GameTests(TestCase):
 
         return peer, name, channel
 
+    def test_world_preserve_strike(self):
+        self.world_encounter_pair()
+        positions = dict(ally=[dict(column=1, row=0)], enemy=[dict(column=2, row=0)])
+        with patch("app.postgres_game_combat.select_battle_positions", return_value=positions):
+            bid = self.coop_request(self.client, "encounters/reserve", monsterId="m")["battleId"]
+        with connect() as db:
+            db.execute("""UPDATE game.battles SET data=jsonb_set(jsonb_set(data,'{units,0,ap}','4'),
+                          '{units,0,maxAp}','4') WHERE id=%s""", (bid,))
+        battle = self.client.get("/v1/game/state").json()["battle"]
+        strike = battle["tactics"]["preserveStrike"]
+        self.assertEqual((strike["apCost"], strike["preservation"]), (4, "normal"))
+        with patch("app.postgres_game_combat.roll_attack_damage", return_value=5):
+            result = self.coop_request(self.client, "battle/commands", action=dict(
+                type="ATTACK", battleId=bid, turnId=1, targetId="enemy-0", actionId=strike["actionId"]))
+        self.assertEqual(result["result"], "WIN")
+        with connect() as db:
+            saved = db.execute("SELECT data FROM game.battles WHERE id=%s", (bid,)).fetchone()["data"]
+        self.assertEqual(saved["worldFinishes"]["enemy-0"]["actionId"], "preserve_strike")
+        self.assertEqual(saved["lootRolls"][0]["preservation"], "normal")
+
     def test_world_direct_drop(self):
         """실제 전투 생성 이후 스킬 잠금이 생겨도 해부 판정과 개체별 표본을 유지한다."""
         _, _, channel = self.world_encounter_pair()

@@ -4,7 +4,7 @@ from app.domain.battle_lighting import LIGHTING_KEYS
 from app.domain.field_terrain import MOVEMENT_VERSION
 from app.domain.battle_stats import ATTACK_VALUE, BASIC_ATTACK_AVAILABLE, DEFENSE_VALUE, hit_damage
 from app.domain.battle_stats import HEALING, effective_healing, healing_power
-from app.domain import game_states, swordplay as sword
+from app.domain import game_states, world_drops, swordplay as sword
 from app.domain.battle_stats import POWER
 from app.postgres_game_tactics import open_cells, can_use_skill, skill_blocker
 from app.domain.battle_skills import DEFENSE_RATE, NAME, SKILL_ID, PROTECT, RALLY, SWAP, defense_rate
@@ -207,7 +207,7 @@ def restore_result(result, battle, player_id):
             result["finalAction"] = final
 
 
-def basic_options(battle, actor, origin):
+def basic_options(battle, actor, origin, *, preserve=False):
     """선택할 대상은 사거리로 정하고 피해는 대신 맞는 호위자의 방어 상태까지 반영한다."""
     if not actor.get(BASIC_ATTACK_AVAILABLE, True):
         return [], []
@@ -221,8 +221,11 @@ def basic_options(battle, actor, origin):
         actual, multiplier = hit_target(battle, target)
         maximum = hit_damage(actor[ATTACK_VALUE], actual[DEFENSE_VALUE], sword.guard_value(actual),
                              defense_multiplier=multiplier)
+        if preserve:
+            maximum = world_drops.preserve_damage(maximum)
         bounds = damage_bounds(maximum, DAMAGE_RANDOM in battle)
-        option = dict(targetId=target[ID], apCost=basic_attack_cost(battle),
+        cost = world_drops.PRESERVE_COST if preserve else basic_attack_cost(battle)
+        option = dict(targetId=target[ID], apCost=cost,
                       damage=bounds.maximum, minimumDamage=bounds.minimum)
         if actual is not target:
             option.update(actualTargetId=actual[ID])
@@ -291,6 +294,16 @@ def player_tactics(battle, actor, viewer, options, *, arrivals=None):
         tactics["attacks"] = attacks
     elif actor.get(BASIC_ATTACK_AVAILABLE, True):
         tactics["attackBlocker"] = rule_codes.INSUFFICIENT_AP
+    if AP in actor and actor.get(BASIC_ATTACK_AVAILABLE, True) and world_drops.can_preserve(battle):
+        snapshot = battle[world_drops.SNAPSHOT]
+        cost = world_drops.PRESERVE_COST
+        targets = basic_options(battle, actor, actor[POSITION], preserve=True)[1] if actor[AP] >= cost else []
+        tactics.update(preserveStrike=dict(
+            actionId=world_drops.PRESERVE, apCost=cost, targets=targets,
+            preservation=world_drops.preserve_quality(battle), learned=snapshot["learned"],
+            usable=snapshot["usable"], level=snapshot[world_drops.LEVEL_USED],
+            maximumTooLow=actor[MAX_AP] < cost, insufficientAp=actor[AP] < cost,
+        ))
     tactics["skillActions"] = skill_options(battle, actor)
     if actor.get(AP, 1) <= 0:
         return tactics

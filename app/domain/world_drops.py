@@ -3,7 +3,7 @@ from copy import deepcopy
 
 from slime_engine.costs import BASIS_POINTS
 
-from app.domain import game_states, raw_stock
+from app.domain import encounter_arenas, game_states, raw_stock
 from app.domain.battle_footprint import APPEARANCE, ID
 from app.domain.battle_stats import HP
 from app.domain.battle_skills import SKILL_ID
@@ -53,6 +53,33 @@ def record_finish(battle, actor, target, sequence, action, damage, skill):
         action=action, actionId=skill, damage=damage))
 
 
+PRESERVE = "preserve_strike"
+PRESERVE_COST = 4
+ACTION_ID = "actionId"
+DROPS = "drops"
+MATERIALS = "materials"
+CHANCE = "chanceBasisPoints"
+MAP_ID = "mapId"
+MONSTER_ID = "monsterId"
+STORY_SCENE = "storySceneId"
+
+
+def can_preserve(battle):
+    """필드 전투는 한 종류의 적과 드롭 표를 공유한다. 변이 여부는 판정에 쓰지 않는다."""
+    guardian = (battle.get(MAP_ID) == encounter_arenas.MEADOW
+                and battle.get(MONSTER_ID) == encounter_arenas.GUARDIAN)
+    return (FINISHES in battle and STORY_SCENE not in battle and not guardian
+            and any(item.get(CHANCE, 0) > 0 for item in battle.get(DROPS, {}).get(MATERIALS, ())))
+
+
+def preserve_damage(maximum):
+    return max(1, maximum * 4 // 5) if maximum > 0 else 0
+
+
+def preserve_quality(battle):
+    return raw_stock.INTACT if battle[SNAPSHOT][LEVEL_USED] >= 1 else raw_stock.NORMAL
+
+
 def condition(battle, target):
     if FINISHES not in battle:
         return raw_stock.UNKNOWN
@@ -62,6 +89,8 @@ def condition(battle, target):
     level = battle[SNAPSHOT][LEVEL_USED]
     if record[ACTION] == game_states.ACTION_SKILL:
         return raw_stock.NORMAL if level else raw_stock.DAMAGED
+    if record.get(ACTION_ID) == PRESERVE:
+        return preserve_quality(battle)
     return raw_stock.ordinary_preservation(level)
 
 

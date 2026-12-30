@@ -123,6 +123,49 @@ class BattleViewTests(TestCase):
         self.assertEqual(self.actor["ap"], 1)
         self.assertEqual(action_log(self.saved)[-1]["apCost"], 4)
 
+    def test_preserve_strike_requires_world_and_only_changes_killing_blow(self):
+        from app.domain import world_drops
+        action = Action(battleId=self.saved["id"], turnId=4, type="ATTACK", targetId="enemy",
+                        actionId="preserve_strike", endTurn=False)
+        with self.assertRaises(RuleError):
+            turn(self.saved, action, {})
+        self.saved.pop("storySceneId")
+        self.saved.update(monsterInstanceId="spawn", drops=dict(materials=[dict(chanceBasisPoints=1)]))
+        enemy = self.saved["units"][1]
+        self.actor.update(ap=3)
+        world_drops.freeze(self.saved, dict(skillId="monster_dissection"), [("hero", "hero", {})])
+        before = deepcopy(self.saved)
+        view = public_battle(self.saved, "hero")["tactics"]["preserveStrike"]
+        self.assertTrue(view["insufficientAp"])
+        self.assertFalse(view["maximumTooLow"])
+        self.assertFalse(view["learned"])
+        self.assertEqual(view["targets"], [])
+        with self.assertRaises(RuleError):
+            turn(self.saved, action, {})
+        self.assertEqual(before, self.saved)
+        self.actor.update(ap=5)
+        for excluded in (dict(mapId="meadow", monsterId="meadow-strong"), dict(drops=dict(materials=[]))):
+            blocked = dict(self.saved, **excluded)
+            self.assertNotIn("preserveStrike", public_battle(blocked, "hero")["tactics"])
+            with self.assertRaises(RuleError):
+                turn(blocked, action, {})
+        tactics = public_battle(self.saved, "hero")["tactics"]
+        option = tactics["preserveStrike"]
+        self.assertEqual((option["apCost"], option["preservation"]), (4, "normal"))
+        damage = option["targets"][0]["damage"]
+        self.assertEqual(damage, max(1, tactics["attacks"][0]["damage"] * 4 // 5))
+        lethal = deepcopy(self.saved)
+        turn(self.saved, action, {"hp": 8})
+        self.assertEqual((self.actor["ap"], enemy["hp"]), (1, 10 - damage))
+        self.assertEqual(self.saved["worldFinishes"], {})
+        for level, quality in ((0, "normal"), (1, "intact"), (4, "intact")):
+            battle = deepcopy(lethal)
+            battle["units"][1].update(hp=1)
+            data = dict(skills=dict(monster_dissection=level))
+            world_drops.freeze(battle, dict(skillId="monster_dissection"), [("hero", "hero", data)])
+            self.assertEqual(turn(battle, action, {"hp": 8}), "WIN")
+            self.assertEqual(world_drops.condition(battle, battle["units"][1]), quality)
+
     def test_battle_prices_default_only_for_absent_fields(self):
         from app.domain.action_points import battle_action_costs
 
