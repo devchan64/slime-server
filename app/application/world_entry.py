@@ -222,6 +222,17 @@ def recover_tower_position(data, field):
         data.update(position=position, lastPosition=position.copy())
 
 
+def lobby_position(data, field):
+    """첫 입장은 등록 위치를 쓰고 월드 복귀 시에는 같은 맵의 유효한 마지막 위치만 복구한다."""
+    if data.pop("initialSpawnPending", False):
+        return data["position"]
+    if story_regions.is_world_player(data) and data.get("lastMapId") == field["name"]:
+        saved = data.get("lastPosition")
+        if isinstance(saved, dict) and (saved.get("column"), saved.get("row")) in field["cells"]:
+            return saved.copy()
+    return safe_start_position(field)
+
+
 def transition(db, player, kind, body, fields, now):
     data = player["data"]
     require(
@@ -230,6 +241,11 @@ def transition(db, player, kind, body, fields, now):
         "전투나 기존 접속을 확인하세요.",
     )
     require(body.expectedVersion == data["version"], rule_codes.STALE_STATE, "플레이어 버전을 확인하세요.")
+    if kind in (ENTER_WORLD, world_commands.CHANNEL_JOIN) and data.get(story_regions.OPEN_WORLD):
+        from app.costume_policy import policy
+
+        require(story_regions.is_world_player(data) and policy()[0]["serviceStatus"] == game_states.SERIES_OPEN,
+                rule_codes.WORLD_SERIES_PREPARING, "오픈월드는 준비 중입니다.", 403)
     if kind == ENTER_WORLD and field_story.key(data) and data["mode"] == game_states.PLAYER_LOBBY:
         # 이전 장면판 캐릭터도 첫 입장 시에만 전용 채널로 옮긴다. 기존 기록은 유지한다.
         origin = story_fields.packs()[field_story.key(data)][story_fields.PLACES][0]
@@ -323,8 +339,8 @@ def transition(db, player, kind, body, fields, now):
                 "도시 입장 자격을 확인하세요.",
             )
         check_seat(db, destination, now)
-        if data["mode"] == game_states.PLAYER_LOBBY and not data.pop("initialSpawnPending", False):
-            data["position"] = safe_start_position(fields[name])
+        if data["mode"] == game_states.PLAYER_LOBBY:
+            data["position"] = lobby_position(data, fields[name])
         data.update(
             mode=game_states.PLAYER_FIELD,
             requiresStartSpawn=False,

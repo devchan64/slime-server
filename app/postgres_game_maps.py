@@ -111,7 +111,7 @@ def unlocked_destination(data, destination):
     dedicated = story_fields.owner(destination)
     if not story_regions.belongs_to_story(data, destination, dedicated_story=dedicated):
         return False
-    if dedicated:
+    if dedicated or story_regions.is_world_player(data):
         return True
     if story_regions.current_story(data) == story_regions.TRACE:
         return destination in story_regions.TRACE_MAPS

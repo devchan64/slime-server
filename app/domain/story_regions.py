@@ -1,6 +1,7 @@
 """스토리별 지도 경계. 기존 캐릭터는 가람편이며 검수 전환은 로컬 관리자만 기록한다."""
 from collections.abc import Callable
 
+from app.domain import game_states
 from slime_engine.layout import CONNECTIONS, TARGET
 
 GARAM = "garam"
@@ -22,6 +23,12 @@ TRACE_MAPS = frozenset({
     "waterknot", "potpass", "moonstone-flat", "rope-bank", "reed-knee",
     "white-ledge", "upper-valley", "stone-slope", "first-hearth", "basket-road",
 })
+
+
+def is_world_player(data):
+    """지역 검수 중이거나 모드 표시만 있는 스토리 캐릭터에게 월드 권한을 주지 않는다."""
+    return (data.get(OPEN_WORLD) is True and data.get(game_states.PLAY_MODE) == game_states.WORLD_STORY
+            and REGION_REVIEW not in data)
 
 
 def current_story(data):

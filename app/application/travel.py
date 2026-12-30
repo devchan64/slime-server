@@ -50,6 +50,7 @@ def source(db, player, maps):
 
 
 def guard_quote(field, data, guard, now):
+    require(not story_regions.is_world_player(data), rule_codes.INVALID_STATE, "오픈월드에서는 통행증이 필요하지 않습니다.")
     center = next((g for g in field["view"]["guardCenters"] if g["id"] == guard), None)
     require(
         center and story_fields.belongs_to_story(data, center["cityId"]) and center["position"] == data["position"],
@@ -70,6 +71,8 @@ def guard_quote(field, data, guard, now):
 
 def admitted(player, city, now, maps):
     data = player["data"]
+    if story_regions.is_world_player(data):
+        return True
     for r in data.get("citizenships", []):
         if r["cityId"] == city and r["playerId"] == player["id"] and r["startsAt"] <= now < r["expiresAt"]:
             return True
@@ -172,7 +175,7 @@ def execute(token, maps, body, kind, guard=None):
             )
             dest = gate["target"]
             require(
-                (data.get("achievementSeasonId") == achievement_codes.INITIAL_SEASON
+                (story_regions.is_world_player(data) or data.get("achievementSeasonId") == achievement_codes.INITIAL_SEASON
                  or data.get(story_regions.STORY_ID) == story_regions.TRACE
                  or field_story.key(data)) and unlocked_destination(data, dest)
                 and not story_regions.closed_water_gate(data, field["name"], dest),
