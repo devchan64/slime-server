@@ -228,11 +228,11 @@ def execute(token, maps, body, kind, guard=None):
                 destination_channel = body.destinationChannelId
             channels[destination_channel] = dest
         elif escort:
-            dest = story_escort.DESTINATION
+            dest = escort.destination
             require(not data.get("partyId"), rule_codes.PARTY_LEAVE_REQUIRED, "파티를 먼저 탈퇴하세요.")
             require(dest in maps and unlocked_destination(data, dest)
-                    and maps[dest].get("town") and point(story_escort.ARRIVAL) in maps[dest]["cells"],
-                    rule_codes.STORY_MAP_LOCKED, "바람매듭 인수 지점을 확인하세요.")
+                    and bool(maps[dest].get("town")) == escort.town and point(escort.arrival) in maps[dest]["cells"],
+                    rule_codes.STORY_MAP_LOCKED, "호송 도착 지점을 확인하세요.")
             destination_channel = world_channels.channel_for(data, dest)
             channels[destination_channel] = dest
         rows = db.execute(
@@ -267,7 +267,7 @@ def execute(token, maps, body, kind, guard=None):
                 # 호송 명령 하나만 입장 근거로 사용한다. 일반 통행증을 발급하거나 변경하지 않는다.
                 with account_field_points.for_command(db, player):
                     story.act(db, player, field, body, now, maps)
-                arrival = story_escort.ARRIVAL.copy()
+                arrival = escort.arrival.copy()
                 departure = None
             elif target.get("town"):
                 require(
