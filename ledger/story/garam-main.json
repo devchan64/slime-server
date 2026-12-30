@@ -86128,8 +86128,8 @@
         "positions": {
           "direction": {
             "mapId": "broken-quarry",
-            "column": 20,
-            "row": 17
+            "column": 18,
+            "row": 13
           },
           "walk": {
             "mapId": "broken-quarry",
