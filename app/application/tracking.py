@@ -4,7 +4,7 @@ from hashlib import sha256
 from slime_engine.geometry import grid_distance
 from app import rule_codes, world_tracks
 from app.application.world_access import require_current_world
-from app.domain import field_points, game_states, world_channels, world_season
+from app.domain import field_points, game_states, world_channels, world_season, world_guild
 from app.domain.battle_footprint import POSITION
 from app.domain.field_encounter import INSTANCE_ID, MONSTERS
 from app.domain.season_goals import Goal
@@ -23,7 +23,6 @@ QUICK = 2
 PRECISE = 4
 MAP = "mapDefinitionId"
 KIND = "traceKind"
-CREATED = "createdAt"
 DIRECTION = "direction"
 GROUP = "groupMinimum"
 FIXED = "fixed"
@@ -61,7 +60,7 @@ def offers(data, world, now):
     for key, trace in nearby(data, world, now):
         paid = reads.get(key, {}).get(PAID, 0)
         yield dict(trackId=key, position=trace[POSITION], traceKind=trace[KIND],
-                   freshUntil=trace[CREATED]+FRESH_SECONDS, clearUntil=trace[CREATED]+CLEAR_SECONDS,
+                   freshUntil=trace[world_tracks.CREATED]+FRESH_SECONDS, clearUntil=trace[world_tracks.CREATED]+CLEAR_SECONDS,
                    expiresAt=trace[world_tracks.EXPIRES], fixed=trace[FIXED],
                    quickCost=max(0, QUICK-paid), preciseCost=PRECISE-paid)
 
@@ -81,7 +80,7 @@ def inspect_track(db, player, world, fields, body, now):
     reads[body.trackId] = dict(paid=total, expiresAt=trace[world_tracks.EXPIRES])
     data[READS] = reads
     receipt = dict(trackId=body.trackId, fpCost=cost, precise=body.precise, observedAt=now,
-                   createdAt=trace[CREATED], direction=trace[DIRECTION], fixed=trace[FIXED],
+                   createdAt=trace[world_tracks.CREATED], direction=trace[DIRECTION], fixed=trace[FIXED],
                    expiresAt=trace[world_tracks.EXPIRES], mapId=world[MAP])
     if body.precise:
         receipt.update(speciesId=trace[SPECIES_ID], groupMinimum=trace[GROUP])
@@ -90,4 +89,8 @@ def inspect_track(db, player, world, fields, body, now):
             receipt.update(nameTranslations=dict(ko=definition[NAME], en=definition[ENGLISH_NAME]))
         if cost:
             season_goals.record(db, player, Goal.SURVEYS, world[MAP], now)
+            earned = world_guild.record_survey(data, now, str(body.requestId), world[MAP])
+            receipt.update(guildPointsEarned=earned)
+            if earned and world_guild.total(data[world_guild.LEDGER]) >= world_guild.FORMAL:
+                season_goals.record(db, player, Goal.GUILD, player["id"], now)
     return {RECEIPT: receipt}

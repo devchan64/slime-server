@@ -213,6 +213,8 @@ def snapshot(db, session, player):
     now = database_time(db)
     if story_regions.is_world_player(data):
         from app.application import tracking
+        from app.domain import world_guild
+        me[world_guild.PUBLIC] = world_guild.overview(data, now)
         me[tracking.PUBLIC] = list(tracking.offers(data, world, now))
     map_id = row["map_definition_id"]
     fields = world_fields.for_player(runtime_fields(), data)

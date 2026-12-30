@@ -20,6 +20,7 @@ TRACES = "traces"
 SEQUENCE = "sequence"
 REFRESH = "refreshAt"
 EXPIRES = "expiresAt"
+CREATED = "createdAt"
 LIFETIME = 180
 ALIVE = frozenset((game_states.MONSTER_AVAILABLE, game_states.MONSTER_RESERVED, game_states.MONSTER_ENGAGED))
 
@@ -69,7 +70,7 @@ def active_traces(monster, now):
     history = monster.get(HISTORY)
     if not history or monster[STATE] not in ALIVE or history[INSTANCE_ID] != monster.get(INSTANCE_ID):
         return []
-    return [trace for trace in history[TRACES] if now < trace[EXPIRES]]
+    return [trace for trace in history[TRACES] if trace[CREATED] <= now < trace[EXPIRES]]
 
 
 def refresh(world, field, monster, origin, now):

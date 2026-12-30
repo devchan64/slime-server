@@ -430,6 +430,36 @@ class GameTests(TestCase):
             owner = db.execute("SELECT data FROM game.players WHERE id=%s", (self.player,)).fetchone()
             self.assertEqual(owner["data"]["fp"], start-4)
 
+        self.assertEqual(me["worldGuild"]["remainingDays"], 1)
+        self.assertEqual(me["worldGuild"]["points"], 0)
+        # 다음 주의 서로 다른 두 날짜에 새 흔적을 정밀 확인한다. 다른 활동 29점은 사전 조건이다.
+        monday = me["worldSeason"]["startsAt"] + 7 * 86400
+        with connect() as db:
+            ledger = db.execute("SELECT data FROM game.players WHERE id=%s", (pid,)).fetchone()["data"]["worldGuildLedger"]
+            ledger["awards"] = {str(n): dict(activity="report", earnedAt=now, points=1, sourceId=str(n))
+                                for n in range(29)}
+            db.execute("UPDATE game.players SET data=data||%s WHERE id=%s", (Jsonb(dict(worldGuildLedger=ledger)), pid))
+        for sequence, earned in ((2, 0), (3, 1)):
+            approved = monday + (sequence-2)*86400
+            trace.update(sequence=sequence, createdAt=approved, expiresAt=approved+180)
+            unit["worldTracks"]["sequence"] = sequence
+            with connect() as db:
+                db.execute("UPDATE game.channels SET data=%s WHERE id=%s", (Jsonb(world), row["id"]))
+            with patch("app.channel_jobs.database_time", return_value=approved), patch(
+                    "app.application.world_entry.database_time", return_value=approved):
+                me = current()
+                command = dict(expectedVersion=me["version"], requestId=str(uuid4()),
+                               trackId=me["nearbyTracks"][0]["trackId"], precise=True)
+                result = self.client.post(route, json=command)
+                self.assertEqual(result.status_code, 200, result.text[:300])
+                self.assertEqual(result.json()["tracking"]["guildPointsEarned"], earned)
+                self.assertEqual(self.client.post(route, json=command).json(), result.json())
+                self.assertEqual(current()["worldGuild"]["points"], 29+earned)
+        with connect() as db:
+            evidence = db.execute("""SELECT source_id FROM game.world_season_evidence
+                                     WHERE player_id=%s AND goal='guild'""", (pid,)).fetchall()
+            self.assertEqual(evidence, [dict(source_id=pid)])
+
     def check_world_extension(self, player_id, fields):
         from app import world_fields
         from psycopg.types.json import Jsonb
