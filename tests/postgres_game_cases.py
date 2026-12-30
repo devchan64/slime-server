@@ -817,11 +817,37 @@ class GameTests(TestCase):
                     WHERE owner_player_id=%s AND retired_at IS NULL AND definition_id<>'training-staff'""", (pid,)).fetchone())
             for change in (dict(skip=True), dict(instanceIds=[]), dict(expectedVersion=0), dict(instanceIds=[used, used])):
                 self.assertEqual(self.client.post(path, json=dict(body, **change)).status_code, 409)
-            response = self.client.post(path, json=body)
-            self.assertEqual(response.status_code, 200, response.text[:300])
-            self.assertEqual(self.client.post(path, json=body).json(), response.json())
-            self.assertEqual(self.client.post(path, json=dict(body, requestId=str(uuid4()))).status_code, 409)
+            # 서로 다른 요청 번호로 같은 장비를 동시에 확정한다. 승자의 재전송만 영수증을 받는다.
+            from threading import Barrier
+            ready = Barrier(2)
+
+            def submit_choice(order):
+                ready.wait(timeout=10)
+                return self.client.post(path, json=order)
+
+            orders = [body, dict(body, requestId=str(uuid4()), instanceIds=list(reversed(selected)))]
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                attempts = [pool.submit(submit_choice, order) for order in orders]
+                responses = [attempt.result(timeout=20) for attempt in attempts]
+            self.assertCountEqual([response.status_code for response in responses], [200, 409])
+            for order, response in zip(orders, responses):
+                replay = self.client.post(path, json=order)
+                self.assertEqual(replay.status_code, response.status_code)
+                self.assertEqual(replay.json(), response.json())
+                if response.status_code == 200:
+                    self.assertEqual(response.json()["instanceIds"], order["instanceIds"])
+                    changed = dict(order, instanceIds=[used])
+                    self.assertEqual(self.client.post(path, json=changed).status_code, 409)
+                else:
+                    self.assertEqual(response.json()["code"], "STATE_CHANGED")
         with connect() as db:
+            transfers = db.execute("""SELECT instance_id FROM game.world_equipment_transfers
+                WHERE player_id=%s AND target_season_id='second'""", (pid,)).fetchall()
+            self.assertCountEqual([row["instance_id"] for row in transfers], selected)
+            receipts = db.execute("""SELECT receipt FROM game.world_inheritance_choices
+                WHERE player_id=%s AND target_season_id='second'""", (pid,)).fetchall()
+            self.assertEqual(len(receipts), 1)
+            self.assertCountEqual(receipts[0]["receipt"]["instanceIds"], selected)
             rows = db.execute("""SELECT id,current_durability,equipped_slot FROM game.equipment_instances
                                  WHERE owner_player_id=%s AND retired_at IS NULL AND definition_id<>'training-staff'""", (pid,)).fetchall()
             self.assertCountEqual(rows,[dict(id=used,current_durability=12,equipped_slot=None),
