@@ -90922,28 +90922,28 @@
         "regions": {
           "entry": {
             "position": {
-              "mapId": "meadow",
-              "column": 13,
-              "row": 13
+              "mapId": "boar-ridge",
+              "column": 16,
+              "row": 30
             },
             "label": "이동 · 외부 관측터 · 숲 가장자리 첫 표식"
           }
         },
         "positions": {
           "base": {
-            "mapId": "meadow",
-            "column": 10,
-            "row": 13
+            "mapId": "boar-ridge",
+            "column": 16,
+            "row": 28
           },
           "road": {
-            "mapId": "meadow",
-            "column": 10,
-            "row": 13
+            "mapId": "boar-ridge",
+            "column": 16,
+            "row": 28
           },
           "range": {
-            "mapId": "meadow",
-            "column": 10,
-            "row": 15
+            "mapId": "boar-ridge",
+            "column": 16,
+            "row": 25
           }
         },
         "inspections": {
