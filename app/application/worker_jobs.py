@@ -120,7 +120,7 @@ def expire_rewards(db):
         """WITH expired AS (
         SELECT id FROM game.account_rewards WHERE status='STORED' AND expires_at<=%s
         ORDER BY expires_at,id LIMIT 100 FOR UPDATE SKIP LOCKED)
-        UPDATE game.account_rewards r SET status='EXPIRED',materials=NULL FROM expired e WHERE r.id=e.id""",
+        UPDATE game.account_rewards r SET status='EXPIRED',materials=NULL,raw_origins=NULL FROM expired e WHERE r.id=e.id""",
         (channel_jobs.database_time(db),),
     )
 

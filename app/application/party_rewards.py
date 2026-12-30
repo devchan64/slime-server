@@ -17,7 +17,7 @@ from app.postgres_game_party_reward_ledger import (
 from app.postgres_game_party_reward_report import build_party_reward_report
 from app.repositories.reward_deposits import deposit_guild_support_rewards
 from app.rule_errors import require
-from app.domain import game_states, world_drops
+from app.domain import game_states, world_channels, world_drops
 
 
 def reward_snapshot(battle, loans):
@@ -40,7 +40,7 @@ def reward_snapshot(battle, loans):
     return create_reward_snapshot(battle["id"], leader, tuple(others))
 
 
-def distribute(db, battle, result):
+def distribute(db, player, battle, result):
     pid = battle["participants"][0]
     ids = [
         unit["id"].removeprefix(game_states.LOAN_UNIT_PREFIX)
@@ -72,7 +72,8 @@ def distribute(db, battle, result):
     )
     settlement = store_reward_settlement(db, plan, acquired, sample_random_index=randbelow)
     deposit_guild_support_rewards(db, settlement)
-    deposit_supporter_rewards(db, settlement)
+    origins = {}
+    scope = None
     if world_drops.FINISHES in battle:
         recipients = {}
         for allocation in settlement.individual_allocations:
@@ -80,6 +81,12 @@ def distribute(db, battle, result):
             require(allocation.item_sequence == len(entries)+1, rule_codes.INVALID_BATTLE, "분배 순번을 확인하세요.")
             entries.append(allocation.participant_id)
         battle[world_drops.RECIPIENTS] = recipients
+        scope = world_channels.scope(player["data"])
+        for loan in loans:
+            source = loan["source_player_id"]
+            supporter = game_states.LOAN_UNIT_PREFIX + loan["id"]
+            origins[source] = world_drops.support_origins(battle, supporter)
+    deposit_supporter_rewards(db, settlement, scope=scope, origins=origins)
     mine = Counter(a.material_id for a in settlement.individual_allocations if a.participant_id == pid)
     result["materials"] = [dict(materialId=k, quantity=v) for k, v in sorted(mine.items())]
     result["rewardDistribution"] = build_party_reward_report(battle, settlement, items)

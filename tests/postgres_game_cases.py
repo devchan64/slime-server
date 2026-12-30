@@ -2368,7 +2368,7 @@ class GameTests(TestCase):
         for rolls in ([0,1,2,9],[]):
             result=dict(materials=[dict(materialId="timber",quantity=4)])
             with api_connection() as db, patch("app.application.party_rewards.randbelow",side_effect=rolls):
-                distribute(db,battle,result)
+                distribute(db, dict(data={}), battle, result)
             self.assertEqual(result["materials"],[dict(materialId="timber",quantity=2)])
             self.assertNotIn(other,str(result))
             self.assertEqual(result["rewardDistribution"]["materials"][0]["mineQuantity"],2)
@@ -3748,6 +3748,30 @@ class GameTests(TestCase):
             rewards = db.execute("SELECT materials FROM game.account_rewards WHERE owner_id=%s",
                                  (source["owner_id"],)).fetchall()
             self.assertEqual(rewards, [dict(materials=[dict(materialId="timber", quantity=3)])])
+
+        root = "/v1/accounts/me/rewards"
+        inbox = peer.get(root).json()
+        reward, = inbox["entries"]
+        self.assertNotIn(bid, str(inbox))
+        claim = root+"/"+reward["id"]+"/claim"
+        with connect() as db:
+            db.execute("UPDATE game.story_characters SET selected=false WHERE player_id=%s", (source["id"],))
+        self.assertEqual(peer.get(root).json()["entries"], [])
+        self.assertEqual(peer.post(claim).status_code, 404)
+        self.assertEqual(peer.post(root+"/claim-all").json()["claimedCount"], 0)
+        with connect() as db:
+            db.execute("UPDATE game.story_characters SET selected=true WHERE player_id=%s", (source["id"],))
+        received = peer.post(claim)
+        self.assertEqual(received.status_code, 200, received.text[:300])
+        self.assertEqual(peer.post(claim).json(), received.json())
+        with connect() as db:
+            saved = db.execute("SELECT data FROM game.players WHERE id=%s", (source["id"],)).fetchone()["data"]
+            batch, = saved["rawMaterialBatches"]["timber"]
+            self.assertEqual((batch["source"],batch["battleId"],batch["itemSequences"]), ("supportReward",bid,[1,2,3]))
+            self.assertEqual((batch["direct"], batch["preservation"]), (False,"damaged"))
+            self.assertNotIn("worldResearchEvidence", saved)
+            self.assertIsNone(db.execute("SELECT raw_origins FROM game.account_rewards WHERE id=%s",
+                                         (reward["id"],)).fetchone()["raw_origins"])
 
     def test_world_encounter_race(self):
         """같은 몬스터를 노린 두 계정 중 전투가 시작된 계정만 첫 턴 비용을 낸다."""

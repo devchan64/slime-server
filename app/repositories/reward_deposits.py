@@ -48,19 +48,23 @@ def deposit_guild_support_rewards(current_database_connection, current_settlemen
             raise ValueError("기존 길드 보상 원장과 재정산 수량이 다릅니다.")
 
 
-def deposit_account_reward(db, source, source_key, materials, *, current_battle_identifier):
+def deposit_account_reward(db, source, source_key, materials, *, current_battle_identifier, scope=None, origins=None):
     owner = account_owner(db, source)
     require(
         db.execute("SELECT 1 FROM game.cognito_players WHERE player_id=%s", (owner,)).fetchone(),
         rule_codes.INVALID_REWARD_OWNER,
         "지원 보상 소유자를 확인하세요.",
     )
-    digest = sha256(json.dumps([source, materials], sort_keys=True).encode()).hexdigest()
+    content = [source, materials]
+    if scope:
+        content.extend([scope, origins])
+    digest = sha256(json.dumps(content, sort_keys=True).encode()).hexdigest()
     now = database_time(db)
     db.execute(
-        """INSERT INTO game.account_rewards(id,owner_id,source_key,content_hash,materials,stored_at,expires_at,status)
-        VALUES (%s,%s,%s,%s,%s,%s,%s,'STORED') ON CONFLICT(source_key) DO NOTHING""",
-        (str(uuid4()), owner, source_key, digest, Jsonb(materials), now, now + 7 * 86400),
+        """INSERT INTO game.account_rewards(id,owner_id,source_key,content_hash,materials,stored_at,expires_at,status,reward_scope,raw_origins)
+        VALUES (%s,%s,%s,%s,%s,%s,%s,'STORED',%s,%s) ON CONFLICT(source_key) DO NOTHING""",
+        (str(uuid4()), owner, source_key, digest, Jsonb(materials), now, now + 7 * 86400,
+         Jsonb(scope or {}), Jsonb(origins) if origins is not None else None),
     )
     row = db.execute(
         "SELECT id,owner_id,content_hash FROM game.account_rewards WHERE source_key=%s", (source_key,)

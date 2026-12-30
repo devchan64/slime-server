@@ -180,7 +180,7 @@ def settle(db, player, field, world, battle, outcome, now):
 
     result = loot(battle, outcome)
     battle["units"][0].setdefault("name", data["name"])
-    distribute(db, battle, result)
+    distribute(db, player, battle, result)
     grant_result(db, player, field, monster, battle, outcome, result, now)
     battle.update(
         status=game_states.BATTLE_FINISHED, result=outcome, lootResult={pid: result}, finishedAt=now

@@ -49,3 +49,22 @@ class WorldDrops(TestCase):
         with self.assertRaises(ValueError):
             drops.condition(self.battle,unit)
         self.assertEqual(drops.condition({},unit),"unrecorded")
+
+    def test_support_keeps_quality_and_rejects_duplicate_sequences_before_credit(self):
+        self.battle.update(
+            worldDropRecipients=dict(hide=["hero", "support", "support"]),
+            lootRolls=[
+                dict(unitId="x", speciesId="wolf", materialId="hide", quantity=2, preservation="intact"),
+                dict(unitId="y", speciesId="wolf", materialId="hide", quantity=1, preservation="normal"),
+            ],
+        )
+        origins = drops.support_origins(self.battle, "support")
+        materials = [dict(materialId="hide", quantity=2)]
+        with self.assertRaises(ValueError):
+            drops.receive_support(self.data, "reward", materials, origins[:1] * 2)
+        self.assertNotIn("rawMaterialBatches", self.data)
+        drops.receive_support(self.data, "reward", materials, origins)
+        rows = self.data["rawMaterialBatches"]["hide"]
+        self.assertEqual([(r["preservation"], r["itemSequences"]) for r in rows],
+                         [("intact", [2]), ("normal", [3])])
+        self.assertNotIn("worldResearchEvidence", self.data)

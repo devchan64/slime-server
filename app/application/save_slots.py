@@ -7,6 +7,7 @@ from psycopg.types.json import Jsonb
 from app import rule_codes
 from app.account_ownership import account_owner
 from app.application.sessions import lock_roster
+from app.application.reward_inbox import reward_scope
 from app.longsword_identifiers import project_longsword_identifiers
 from app.rule_errors import require
 
@@ -18,9 +19,9 @@ def capture_player_save_slot(connection, player_record, slot_name, saved_at):
         SELECT (SELECT coalesce(jsonb_agg(to_jsonb(e) ORDER BY id),'[]') FROM game.equipment_instances e
                   WHERE owner_player_id=%s AND retired_at IS NULL) AS equipment,
                (SELECT coalesce(jsonb_agg(to_jsonb(r) ORDER BY id),'[]') FROM game.account_rewards r
-                  WHERE owner_id=%s AND status='STORED') AS storage
+                  WHERE owner_id=%s AND reward_scope=%s AND status='STORED') AS storage
         """,
-        (player_record["id"], account_owner(connection, player_record["id"])),
+        (player_record["id"], account_owner(connection, player_record["id"]), Jsonb(reward_scope(player_record))),
     ).fetchone()
     stored_snapshot = dict(
         schemaVersion=2, player=player_record["data"], channel=player_record["channel"], **related_assets

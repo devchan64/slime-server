@@ -129,3 +129,34 @@ def grant(data, battle, pid, materials, now):
                 evidence[species].setdefault(UNDAMAGED, sample)
     if any(remaining.values()):
         raise ValueError("원물 분배 기록이 누락되었습니다.")
+
+
+def support_origins(battle, supporter):
+    """분배 원장의 지원자 순번만 보관한다. 전투 참가자 ID는 수령 자료에 넣지 않는다."""
+    return [dict(battleId=battle[ID], unitId=roll[UNIT], speciesId=roll[SPECIES],
+                 materialId=roll[MATERIAL], preservation=roll[raw_stock.PRESERVATION],
+                 itemSequences=numbers)
+            for roll, numbers in allocated(battle, supporter)]
+
+
+def receive_support(data, reward_id, materials, origins):
+    """수령 전 원본 개수와 순번을 대조한다. 지원 원물은 직접 참여 근거를 만들지 않는다."""
+    remaining = {item[MATERIAL]: item[raw_stock.QUANTITY] for item in materials}
+    seen = set()
+    for origin in origins:
+        key = origin[MATERIAL]
+        numbers = origin[raw_stock.SEQUENCES]
+        for number in numbers:
+            if type(number) is not int or number < 1 or (key, number) in seen:
+                raise ValueError("지원 원물의 순번이 올바르지 않습니다.")
+            seen.add((key, number))
+        if not numbers or key not in remaining:
+            raise ValueError("지원 원물의 배치가 올바르지 않습니다.")
+        remaining[key] -= len(numbers)
+    if any(remaining.values()):
+        raise ValueError("지원 원물의 분배 수량이 다릅니다.")
+    for origin in origins:
+        key = origin[MATERIAL]
+        raw_stock.credit(data, key, len(origin[raw_stock.SEQUENCES]), raw_stock.SUPPORT, reward_id,
+                         preservation=origin[raw_stock.PRESERVATION])
+        data[raw_stock.BATCHES][key][-1].update(origin, direct=False)

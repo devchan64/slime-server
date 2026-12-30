@@ -55,7 +55,7 @@ def store_reward_settlement(
 
 
 def deposit_supporter_rewards(
-    database_connection, party_settlement_record: PartyRewardSettlement
+    database_connection, party_settlement_record: PartyRewardSettlement, *, scope=None, origins=None
 ) -> dict[str, str]:
     """저장된 분배 중 유저 지원자의 몫만 소유 계정 보관함에 입고한다."""
     from collections import Counter
@@ -105,5 +105,6 @@ def deposit_supporter_rewards(
             source_reward_identifier,
             owner_material_entries,
             current_battle_identifier=party_settlement_record.participant_snapshot.battle_id,
+            scope=scope, origins=origins[owner_account_identifier] if scope else None,
         )
     return owner_reward_receipts
