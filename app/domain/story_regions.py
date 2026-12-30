@@ -39,7 +39,7 @@ def current_story(data):
     review = data.get(REGION_REVIEW)
     if review is not None:
         return review[STORY_ID]
-    if data.get(OPEN_WORLD):
+    if is_world_player(data):
         return None
     return data.get(STORY_ID, GARAM)
 
@@ -50,7 +50,10 @@ def belongs_to_story(data, map_id, *, dedicated_story: str | None) -> bool:
     if dedicated_story:
         return story == dedicated_story or (is_world_player(data) and dedicated_story == SAENYEOK
                                              and map_id in WORLD_EXTENSION)
-    return story is None or story == (TRACE if map_id in TRACE_MAPS else GARAM)
+    # 스토리 ID가 비어 있어도 월드 모드가 확인된 경우에만 양쪽 지도를 보여 준다.
+    if story is None:
+        return is_world_player(data)
+    return story == (TRACE if map_id in TRACE_MAPS else GARAM)
 
 
 def closed_water_gate(data, origin, destination):

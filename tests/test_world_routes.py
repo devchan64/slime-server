@@ -51,6 +51,44 @@ class WorldRouteTests(TestCase):
             self.assertEqual(option["economy"]["firstExit"], option["maps"][0])
             self.assertEqual(option["protected"]["exposedMaps"], [])
 
+    def test_only_verified_world_mode_combines_story_regions(self):
+        from app.domain import story_regions
+
+        def visible(data):
+            return {name for name in ("iseulon", "waterknot")
+                    if story_regions.belongs_to_story(data, name, dedicated_story=None)}
+
+        self.assertEqual(visible({}), {"iseulon"})
+        self.assertEqual(visible(dict(characterStoryId="trace")), {"waterknot"})
+        self.assertEqual(visible(dict(characterStoryId=None)), set())
+        self.assertEqual(visible(dict(openWorldOnly=True)), {"iseulon"})
+        self.assertEqual(visible(dict(openWorldOnly=True, characterStoryId="trace")), {"waterknot"})
+        self.assertEqual(visible(dict(playMode="WORLD_STORY")), {"iseulon"})
+        world = dict(openWorldOnly=True, playMode="WORLD_STORY")
+        self.assertEqual(visible(world), {"iseulon", "waterknot"})
+        self.assertEqual(visible(dict(world, storyRegionReview=dict(characterStoryId="trace"))), {"waterknot"})
+
+    def test_extension_gates_are_absent_from_every_story(self):
+        from app import world_fields
+        from app.runtime_fields import MAP_ASSET_ROOT, loaded_fields
+
+        if not os.environ.get(MAP_ASSET_ROOT):
+            self.skipTest("외부 지도 원장 미설정")
+        fields = loaded_fields()
+        if not world_fields.CONNECTED.issubset(fields):
+            self.skipTest("별우물 전용 지역 미설치")
+        world = world_fields.for_player(fields, dict(openWorldOnly=True, playMode="WORLD_STORY"))
+        clearing, ridge = world_fields.MOSS_CLEARING, world_fields.RIDGE
+        for origin, target in ((clearing, ridge), (ridge, clearing)):
+            gate, = [row for row in world[origin]["connections"] if row["target"] == target]
+            for story in ("garam", "trace", "saenyeok", "feinn"):
+                with self.subTest(story=story, origin=origin):
+                    maps = world_fields.for_player(fields, dict(characterStoryId=story))
+                    self.assertNotIn(world_fields.RIDGE_EXIT, maps[ridge]["cells"])
+                    for view in (maps[origin], maps[origin]["view"], maps[origin][world_fields.LEGACY], maps[origin][world_fields.WORLD]):
+                        self.assertNotIn(gate["id"], {row.get("id") for row in view["connections"]})
+                        self.assertNotIn(target, {row["target"] for row in view["connections"]})
+
     def test_mist_lake_to_reedhaven_costs_on_registered_maps(self):
         from app import story_fields, world_fields
         from app.runtime_fields import MAP_ASSET_ROOT, loaded_fields

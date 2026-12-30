@@ -21,11 +21,12 @@ class StoryVisitMapTests(TestCase):
         original = deepcopy(fields)
         with patch.object(entry, "garam_release", return_value=({"scenes": scenes}, {})):
             for version in (1, 2):
-                for player in ({}, {"characterStoryId": "garam"}):
+                for player in ({}, {"characterStoryId": "garam"}, {"openWorldOnly": True}):
                     nodes = entry.world_map_nodes(player, fields, version)
                     self.assertEqual([node["id"] for node in nodes], ["start", "finish", "rock"])
                     self.assertEqual(nodes[0]["connections"], [{"target": "finish"}])
-                self.assertEqual(len(entry.world_map_nodes({"openWorldOnly": True}, fields, version)), 6)
+                world = dict(openWorldOnly=True, playMode="WORLD_STORY")
+                self.assertEqual(len(entry.world_map_nodes(world, fields, version)), 6)
                 trace = entry.world_map_nodes({"characterStoryId": "trace"}, fields, version)
                 self.assertEqual([node["id"] for node in trace], ["waterknot"])
         self.assertEqual(fields, original)
