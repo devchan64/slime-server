@@ -352,6 +352,7 @@ class GameTests(TestCase):
         if world_fields.CONNECTED.issubset(fields):
             self.check_world_extension(chosen.json()["user_id"], fields)
         self.check_world_tracking(chosen.json()["user_id"])
+        self.check_equipment_preview(chosen.json()["user_id"])
         self.assertEqual(self.client.post("/v1/chat/tickets").status_code, 200)
         schedule = me["worldSeason"]
         self.assertEqual((schedule["startYear"], schedule["annualNumber"]), (monday.year, 1))
@@ -382,6 +383,34 @@ class GameTests(TestCase):
             report = account_statement(db, "sample", "first", self.player)
             self.assertEqual(report["goals"]["cities"], dict(count=1, required=3, points=0))
             self.assertEqual(account_statement(db, "sample", "next", self.player)["goals"]["cities"]["count"], 0)
+
+    def check_equipment_preview(self, pid):
+        from app.postgres_game_inventory import catalog
+        from psycopg.types.json import Jsonb
+
+        path = "/v1/world/equipment-preview"
+        spec = catalog()["craft"]["leather-vest"]
+        used, other = str(uuid4()), str(uuid4())
+        with connect() as db:
+            for iid in (used,other):
+                db.execute("""INSERT INTO game.equipment_instances
+                    (id,owner_player_id,definition_id,definition_version,definition_snapshot,current_durability,
+                     max_durability,created_at,origin_contract_id)
+                     VALUES (%s,%s,'leather-vest',%s,%s,12,60,1,%s)""",
+                    (iid,pid,spec["version"],Jsonb(spec),str(uuid4())))
+            db.execute("""INSERT INTO game.world_equipment_use VALUES ('sample','first',%s,'trial',2,%s,false)""",
+                       (pid,Jsonb([dict(instanceId=used,definitionId="leather-vest")])))
+
+        response = self.client.post(path,json=dict(instanceIds=[used]))
+        self.assertEqual(response.status_code,200,response.text[:300])
+        item, = response.json()["candidates"]
+        self.assertEqual((item["instanceId"], item["currentDurability"]), (used,12))
+        self.assertEqual(response.json()["selectedWeightG"],spec["weightG"])
+        for ids in ([used,used],[other]):
+            self.assertEqual(self.client.post(path,json=dict(instanceIds=ids)).status_code,409)
+        with connect() as db:
+            self.assertIsNone(db.execute("SELECT 1 FROM game.world_equipment_transfers WHERE player_id=%s",
+                                         (pid,)).fetchone())
 
     def check_world_tracking(self, pid):
         from psycopg.types.json import Jsonb
@@ -1792,6 +1821,14 @@ class GameTests(TestCase):
                           SELECT id,'@world',id FROM game.players WHERE channel=%s""", (channel,))
             db.execute("UPDATE game.battles SET channel=%s,data=data||%s WHERE id=%s",
                        (channel, Jsonb(dict(channel=channel)), bid))
+            from app.postgres_game_inventory import entry
+            weapon = self.equipped_weapon(db, bid)
+            equipped = dict(version=1, slots=dict(main_hand=entry(weapon)))
+            db.execute("UPDATE game.battles SET data=jsonb_set(data,'{units,0,equipment}',%s) WHERE id=%s",
+                       (Jsonb(equipped), bid))
+            db.execute("UPDATE game.players SET data=data||%s WHERE id=%s",
+                       (Jsonb(dict(equipmentLoadout=equipped)), self.player))
+
         def read_battle():
             with connect() as db:
                 return db.execute("SELECT data FROM game.battles WHERE id=%s", (bid,)).fetchone()["data"]
@@ -1810,6 +1847,8 @@ class GameTests(TestCase):
             self.assertEqual(read_battle(), before)
             with connect() as admin:
                 data = admin.execute("SELECT data FROM game.players WHERE id=%s", (self.player,)).fetchone()["data"]
+                self.assertIsNone(admin.execute("SELECT 1 FROM game.world_equipment_use WHERE battle_id=%s",
+                                                (bid,)).fetchone())
                 hold = data["worldBattleHold"]
                 self.assertEqual(hold["battleId"], bid)
                 self.assertEqual(hold["operatorReviewAt"], hold["since"] + 600)
@@ -1833,6 +1872,11 @@ class GameTests(TestCase):
                 "SELECT player_id FROM game.world_season_evidence WHERE goal='victories' AND source_id=%s",
                 (bid,)).fetchall()
             self.assertEqual(evidence, [dict(player_id=self.player)])
+            usage, = db.execute("SELECT * FROM game.world_equipment_use WHERE battle_id=%s", (bid,)).fetchall()
+            self.assertFalse(usage["needs_review"])
+            self.assertEqual(usage["player_id"], self.player)
+            self.assertEqual(usage["used_items"], [dict(instanceId=weapon["id"], definitionId="weapon",
+                                                        slot="main_hand", stateVersion=1)])
             self.assertNotIn("worldBattleHold", data)
 
     def test_worker_auto(self):
@@ -2709,6 +2753,10 @@ class GameTests(TestCase):
             other = db.execute("SELECT id FROM game.players WHERE channel=%s AND id<>%s",
                                (channel, self.player)).fetchone()
             self.assertEqual(evidence, [dict(player_id=other["id"])])
+
+            usage = db.execute("SELECT player_id FROM game.world_equipment_use WHERE battle_id=%s",
+                               (bid,)).fetchall()
+            self.assertEqual(usage, [dict(player_id=other["id"])])
 
     def test_season_cancels_pending_encounters_before_normal_deadline(self):
         from app.postgres_game_coop import expire

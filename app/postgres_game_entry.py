@@ -1,7 +1,7 @@
 """자체 운영 계정의 첫 시즌 캐릭터와 월드 입장 명령."""
 
 import logging
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -327,3 +327,26 @@ def account_season_points(token=Depends(access_token)):
     with connect() as db:
         owner = lock_session(db, token)["user_id"]
         return season_points.history(db, owner)
+
+
+INHERITANCE_PREVIEW_PATH = "/v1/world/equipment-preview"
+
+
+class InheritancePreview(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    instanceIds: list[Annotated[str, Field(min_length=1, max_length=100)]] = Field(max_length=100)
+
+
+@router.post(INHERITANCE_PREVIEW_PATH)
+def inheritance_preview(body: InheritancePreview, token=Depends(access_token)):
+    from app.application import season_equipment
+    from app.application.world_access import require_current_world
+    from app.rule_errors import RuleError
+
+    with connect() as db:
+        _, player, _ = selected_roster(db, lock_session(db, token))
+        require_current_world(player)
+        try:
+            return season_equipment.preview(db, player, body.instanceIds)
+        except ValueError as exc:
+            raise RuleError(rule_codes.INVALID_EQUIPMENT, "승계할 장비를 다시 확인하세요.") from exc

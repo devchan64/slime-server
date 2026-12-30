@@ -8,7 +8,7 @@ from uuid import uuid4
 from psycopg.types.json import Jsonb
 
 from app import escort_ai, rule_codes, story_first_hunt
-from app.application import account_field_points
+from app.application import account_field_points, season_equipment
 from app.battle_commands import Action
 from app.postgres_game_battle_view import attach_final_action
 from app.postgres_game_combat import (
@@ -51,13 +51,15 @@ WORLD_ACTORS = "worldBattleActors"
 DIRECT_ACTIONS = frozenset((game_states.ACTION_ATTACK, game_states.ACTION_MOVE, game_states.ACTION_SKILL, escort_ai.GUARD))
 
 
-def remember_world_actor(data, battle, pid, action_type):
+def remember_world_actor(data, battle, pid, action_type, hero=None):
     """서버가 수행한 이동·공격·방어·스킬만 인정한다. 준비, 턴 넘김과 대여 동료의 행동은 제외한다."""
     if action_type not in DIRECT_ACTIONS or not story_regions.is_world_player(data):
         return
     actors = battle.setdefault(WORLD_ACTORS, [])
     if pid not in actors:
         actors.append(pid)
+    if hero is not None:
+        season_equipment.capture(battle, pid, hero)
 
 
 def save_world(db, channel, world):
@@ -130,9 +132,11 @@ def grant_result(db, player, field, monster, battle, outcome, result, now):
             )
     from app.postgres_game_achievements import settle_battle
 
-    if outcome == game_states.BATTLE_WIN:
-        if pid in battle.get(WORLD_ACTORS, ()):
+    if pid in battle.get(WORLD_ACTORS, ()) and story_regions.is_world_player(data):
+        season_equipment.complete(db, player, battle, now)
+        if outcome == game_states.BATTLE_WIN:
             season_goals.record(db, player, Goal.VICTORIES, battle["id"], now)
+    if outcome == game_states.BATTLE_WIN:
         story_first_hunt.ensure_practice_fiber(data, defeated_species, result["materials"])
     settle_battle(data, pid, battle, now)
     data[COINS] = apply_currency_reward(data[COINS], result["coins"])
@@ -213,7 +217,7 @@ def perform(db, player, field, world, battle, action, now, *, leader=None):
             )
         hero = battle["units"][battle.get("actorIndex", 0)]
         outcome = turn(battle, action, data)
-        remember_world_actor(data, battle, player["id"], action.type)
+        remember_world_actor(data, battle, player["id"], action.type, hero)
         if action.type == game_states.ACTION_ATTACK or (
             action.type == game_states.ACTION_SKILL
             and action.actionId not in sword.GUARDS

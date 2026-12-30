@@ -1,0 +1,47 @@
+"""승계 미리보기에서 원천 개체의 사용 근거, 보류 여부와 조합 한도를 판정한다."""
+MAX_GRAMS = 3000
+MAX_ITEMS = 3
+STARTER = "starter-"
+WEIGHT = "weightG"
+ITEM = "instanceId"
+BUNDLE_FIELDS = ("parts", "contents")
+REVIEW = "needs_review"
+DEFINITION = "definitionId"
+USED = "used_items"
+CANDIDATE = "candidate"
+HOLD = "review"
+
+
+def compare(equipment, records, catalog, selected):
+    """보류품은 선택 가능 무게에 합산하지 않는다. 승계 한도와 가방 수용량은 별도 판정한다."""
+    uses = {}
+    for record in records:
+        for item in record[USED]:
+            if not record[REVIEW]:
+                uses[item[ITEM]] = (item[DEFINITION], record["battle_id"], record["completed_at"])
+    candidates = []
+    allowed = {}
+    for row in equipment:
+        iid = row["id"]
+        spec = row["definition_snapshot"]
+        if (iid not in uses or row["origin_contract_id"].startswith(STARTER)
+                or any(spec.get(field) for field in BUNDLE_FIELDS)):
+            continue
+        definition, battle, completed = uses[iid]
+        weight = spec.get(WEIGHT)
+        valid_weight = type(weight) is int and weight > 0
+        current = catalog.get(definition)
+        review = (not valid_weight or not current or current.get("version") != row["definition_version"]
+                  or definition != row["definition_id"] or row["reservation_id"] is not None)
+        if not review:
+            allowed[iid] = weight
+        candidates.append(dict(instanceId=iid, definitionId=definition, battleId=battle, completedAt=completed,
+                               nameTranslations=dict(ko=spec.get("name",definition), en=spec.get("englishName",definition)),
+                               weightG=weight if valid_weight else None, status=HOLD if review else CANDIDATE,
+                               currentDurability=row["current_durability"], maxDurability=row["max_durability"]))
+    if len(selected) != len(set(selected)) or any(iid not in allowed for iid in selected):
+        raise ValueError("중복되거나 승계할 수 없는 장비입니다.")
+    grams = sum(allowed[iid] for iid in selected)
+    return dict(candidates=candidates, usageUnderReview=any(row[REVIEW] for row in records),
+                maxWeightG=MAX_GRAMS, maxItems=MAX_ITEMS, selectedWeightG=grams,
+                excessWeightG=max(0, grams-MAX_GRAMS), excessItems=max(0, len(selected)-MAX_ITEMS))
