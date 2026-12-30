@@ -427,6 +427,7 @@ class GameTests(TestCase):
             self.assertGreaterEqual(season_start.tick(worker, fields), 1)
         me = self.client.get("/v1/game/state").json()["me"]
         self.assertEqual(me["worldInheritance"]["sourceSeasonId"], "first")
+        self.assertEqual(self.client.get("/v1/world/season-shop").status_code, 409)
         with patch("app.application.world_entry.database_time", return_value=now):
             enter = dict(requestId=str(uuid4()), expectedVersion=me["version"])
             self.assertEqual(self.client.post("/v1/world/enter", json=enter).status_code, 409)
@@ -457,6 +458,54 @@ class GameTests(TestCase):
                                  WHERE owner_player_id=%s AND retired_at IS NULL""", (pid,)).fetchall()
             self.assertEqual(row, dict(id=used, current_durability=12, equipped_slot=None))
 
+
+        self.check_season_shop(pid, series, now)
+
+    def check_season_shop(self, pid, series, now):
+        from app import costume_policy
+        from app.application import season_shop
+        path = "/v1/world/season-shop"
+        with connect() as db:
+            db.execute("""UPDATE game.world_season_awards SET points=100,
+                          statement=jsonb_set(statement,'{total}','100')
+                          WHERE world_id='sample' AND season_id='first' AND owner_id=%s""", (self.player,))
+        outfits = costume_policy.policy()[1]
+        default = outfits["costumes"][outfits["defaultCostumeId"]]
+        sale = dict(outfits, costumes=dict(outfits["costumes"], trial=default, adult=dict(default, minimumRequiredAge=18)))
+        with patch.dict(series, seasonShopCostumes={"second":["trial","adult","missing"]}), patch.object(
+                costume_policy, "policy", return_value=(series, sale)), patch.object(season_shop, "database_time", return_value=now):
+            for index, balance in enumerate((100,80,60)):
+                response = self.client.get(path)
+                self.assertEqual(response.status_code, 200, response.text[:300])
+                quote = response.json()
+                coin, outfit = quote.pop("offers")
+                self.assertEqual((coin["used"], outfit["costumeId"], quote["balance"]), (index,"trial",balance))
+                body = dict(quote, requestId=str(uuid4()), costumeId=None, productVersion=1, price=20)
+                for change in (dict(price=1), dict(seasonId="first"), dict(balance=0), dict(costumeId="adult",price=50)):
+                    self.assertEqual(self.client.post(path,json=dict(body, **change)).status_code,409)
+                if index == 2:
+                    self.assertEqual(self.client.post(path,json=body).status_code,409)
+                    body.update(costumeId="trial",price=50,productVersion=outfit["version"])
+                if index == 2:
+                    from app.postgres_game_entry import ShopOrder
+                    with self.assertRaisesRegex(RuntimeError, "rollback"), api_connection() as db:
+                        locked = db.execute("SELECT * FROM game.players WHERE id=%s FOR UPDATE", (pid,)).fetchone()
+                        season_shop.purchase(db, self.player, locked, ShopOrder(**body))
+                        raise RuntimeError("rollback")
+                    self.assertEqual(self.client.get(path).json()["balance"], 60)
+                from concurrent.futures import ThreadPoolExecutor
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    orders = [pool.submit(self.client.post, path, json=body) for _ in range(2)]
+                    result, duplicate = [order.result(timeout=20) for order in orders]
+                self.assertEqual(result.status_code,200,result.text[:300])
+                self.assertEqual(duplicate.json(),result.json())
+                self.assertEqual(self.client.post(path,json=body).json(),result.json())
+                self.assertEqual(self.client.post(path,json=dict(body,requestId=str(uuid4()))).status_code,409)
+            self.assertFalse(self.client.get(path).json()["offers"][1]["available"])
+            history = self.client.get("/v1/world/season-points").json()
+            self.assertEqual((history["balance"],len(history["purchases"])), (10,3))
+            with connect() as db:
+                self.assertEqual(db.execute("SELECT data FROM game.players WHERE id=%s",(pid,)).fetchone()["data"]["coins"],20)
 
     def check_world_tracking(self, pid):
         from psycopg.types.json import Jsonb

@@ -107,7 +107,11 @@ def history(db, owner):
         SELECT a.statement,a.awarded_at,w.world_id,w.season_id,w.start_year,w.annual_number
         FROM game.world_season_awards a JOIN game.world_seasons w USING(world_id,season_id)
         WHERE a.owner_id=%s ORDER BY w.starts_at DESC,w.world_id""", (owner,)).fetchall()
-    return dict(balance=sum(row[STATEMENT][TOTAL] for row in rows), awards=[
+    orders = db.execute("""SELECT price,receipt FROM game.world_shop_orders WHERE owner_id=%s
+                           ORDER BY (receipt->>'purchasedAt')::double precision DESC,request_id""", (owner,)).fetchall()
+    spent = sum(order["price"] for order in orders)
+    purchases = dict(purchases=[order["receipt"] for order in orders]) if orders else {}
+    return dict(balance=sum(row[STATEMENT][TOTAL] for row in rows)-spent, **purchases, awards=[
         dict(worldId=row[WORLD], seasonId=row[SEASON], startYear=row[world_seasons.YEAR],
              annualNumber=row[world_seasons.NUMBER], awardedAt=row["awarded_at"], **row[STATEMENT])
         for row in rows])

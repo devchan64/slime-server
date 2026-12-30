@@ -22,6 +22,7 @@ def grant_game_roles(db, api, worker):
     for role, grants in (
         (api, (
             "SELECT, INSERT ON game.world_inheritance_choices",
+            "SELECT, INSERT ON game.world_shop_orders",
             "INSERT ON game.world_equipment_transfers",
             "UPDATE(retired_at) ON game.equipment_instances",
             "SELECT(equipment) ON game.world_equipment_snapshots",

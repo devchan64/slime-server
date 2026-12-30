@@ -13,7 +13,7 @@ from app.story_playback import release as garam_release
 from app.story_release import map_ids
 from slime_engine.layout import CONNECTIONS, TARGET
 from app import rule_codes, world_commands
-from app.application import tracking, inheritance_choice
+from app.application import tracking, inheritance_choice, season_shop
 from app.application.sessions import lock_session, selected_roster
 from app.application.world_entry import ENTER_WORLD as ENTER_WORLD
 from app.application.world_entry import SEOUL as SEOUL
@@ -365,3 +365,27 @@ def confirm_inheritance(body: InheritanceChoice, token=Depends(access_token)):
     with connect() as db:
         session, player, _ = selected_roster(db, lock_session(db, token))
         return inheritance_choice.confirm(db, session["user_id"], player, body)
+
+
+class ShopOrder(Command):
+    worldId: str
+    seasonId: str
+    characterId: str
+    costumeId: str | None
+    productVersion: int = Field(strict=True, gt=0)
+    price: int = Field(strict=True, gt=0)
+    balance: int = Field(strict=True, ge=0)
+
+
+@router.get(season_shop.PATH)
+def shop_catalogue(token=Depends(access_token)):
+    with connect() as db:
+        session, player, _ = selected_roster(db, lock_session(db, token))
+        return season_shop.catalogue(db, session["user_id"], player)
+
+
+@router.post(season_shop.PATH)
+def purchase_season_product(body: ShopOrder, token=Depends(access_token)):
+    with connect() as db:
+        session, player, _ = selected_roster(db, lock_session(db, token))
+        return season_shop.purchase(db, session["user_id"], player, body)
