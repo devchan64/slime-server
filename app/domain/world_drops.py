@@ -1,6 +1,8 @@
 """월드 사냥의 해부 담당과 처치 근거. 전투에 저장한 사본만 정산에 쓴다."""
 from copy import deepcopy
 
+from slime_engine.costs import BASIS_POINTS
+
 from app.domain import game_states, raw_stock
 from app.domain.battle_footprint import APPEARANCE, ID
 from app.domain.battle_stats import HP
@@ -76,24 +78,52 @@ SAMPLE = "sample"
 UNDAMAGED = "undamaged"
 
 
-def allocated(battle, pid):
-    """대여 주사위는 품목별 1부터, 일반 파티는 전체 지급 순서로 수령자를 찾는다."""
+LOSS_THRESHOLD = BASIS_POINTS // 2
+LOSS_ROLLS = "lossRolls"
+LOST_MATERIALS = "lostMaterials"
+PARTICIPANTS = "participants"
+
+
+def distribution(battle):
+    """분실 전 품목 순번과 일반 파티의 배정 차례를 유지한다. 대여 배정표는 잔존분만 센다."""
     recipients = battle.get(RECIPIENTS)
-    players = sorted(battle["participants"])
-    positions = {}
+    players = sorted(battle[PARTICIPANTS])
+    positions, retained = {}, {}
     cursor = 0
     for roll in battle[ROLLS]:
         key = roll[MATERIAL]
-        numbers = []
-        for _ in range(roll[raw_stock.QUANTITY]):
+        losses = roll.get(LOSS_ROLLS)
+        count = len(losses) if losses is not None else roll[raw_stock.QUANTITY]
+        delivered = 0
+        for index in range(count):
             sequence = positions.get(key, 0) + 1
             positions[key] = sequence
-            owner = players[cursor % len(players)] if recipients is None else recipients[key][sequence-1]
+            owner = players[cursor % len(players)]
             cursor += 1
-            if owner == pid:
-                numbers.append(sequence)
-        if numbers:
-            yield roll, numbers
+            lost = losses is not None and losses[index] < LOSS_THRESHOLD
+            if not lost:
+                delivered += 1
+                if recipients is not None:
+                    offset = retained.get(key, 0)
+                    owner = recipients[key][offset]
+                    retained[key] = offset + 1
+            yield roll, sequence, owner, lost
+        if delivered != roll[raw_stock.QUANTITY]:
+            raise ValueError("도주 분실 수량을 확인하세요.")
+
+
+def allocated(battle, pid):
+    current, numbers = None, []
+    for roll, sequence, owner, lost in distribution(battle):
+        if lost or owner != pid:
+            continue
+        if current is not roll:
+            if numbers:
+                yield current, numbers
+            current, numbers = roll, []
+        numbers.append(sequence)
+    if numbers:
+        yield current, numbers
 
 
 def grant(data, battle, pid, materials, now):

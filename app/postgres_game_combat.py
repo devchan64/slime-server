@@ -974,6 +974,9 @@ def loot(battle: dict, outcome: str) -> dict:
                   if world_drops.SNAPSHOT in battle else hunt_drops.release()[4])
         if species in policy[hunt_drops.DIFFICULTY_BY_SPECIES]:
             drop = hunt_drops.adjusted(drop, species, battle[DISSECTION_LEVEL], policy=policy)
+    surrender = outcome == game_states.BATTLE_SURRENDER
+    track_loss = surrender and world_drops.FINISHES in battle
+    lost = {}
     coins, materials, rolls = 0, {}, []
     for unit in battle[UNITS]:
         if unit[SIDE] != ENEMY_SIDE or unit[HP]:
@@ -985,19 +988,29 @@ def loot(battle: dict, outcome: str) -> dict:
         coins += drop[COINS]
         for item in drop[hunt_drops.MATERIALS]:
             roll, qty = hunt_drops.roll_material(
-                item, surrendered=outcome == game_states.BATTLE_SURRENDER, draw=secrets.randbelow,
+                item, surrendered=surrender and not track_loss, draw=secrets.randbelow,
             )
             key = item[hunt_drops.MATERIAL_ID]
             rolls.append(dict(unitId=unit[ID], materialId=key, roll=roll, quantity=qty))
             if world_drops.FINISHES in battle:
                 rolls[-1].update(preservation=preservation, speciesId=unit[APPEARANCE])
+            if track_loss:
+                draws = [secrets.randbelow(hunt_drops.BASIS_POINTS) for _ in range(qty)]
+                missing = sum(value < world_drops.LOSS_THRESHOLD for value in draws)
+                qty -= missing
+                rolls[-1].update(lossRolls=draws, quantity=qty)
+                if missing:
+                    lost[key] = lost.get(key, 0) + missing
             if qty:
                 materials[key] = materials.get(key, 0) + qty
     battle[LOOT_ROLLS] = rolls
-    return dict(
+    result = dict(
         battleId=battle[ID],
         result=outcome,
         xp=0,
         coins=coins,
         materials=[dict(materialId=k, quantity=v) for k, v in materials.items()],
     )
+    if track_loss:
+        result[world_drops.LOST_MATERIALS] = [dict(materialId=k, quantity=v) for k, v in sorted(lost.items())]
+    return result

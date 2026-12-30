@@ -212,18 +212,20 @@ def settle_party(db, players, field, world, battle, outcome, now):
     count = len(ids)
     killed = sum(u["side"]==game_states.ENEMY_SIDE and not u["hp"] for u in battle["units"])
     items = {pid:{} for pid in ids}
-    cursor = 0
-    for roll in battle["lootRolls"]:
-        for _ in range(roll["quantity"]):
-            bag = items[ids[cursor % count]]
-            key = roll["materialId"]
-            bag[key] = bag.get(key,0)+1
-            cursor += 1
+    losses = {pid: {} for pid in ids}
+    for roll, _, owner, lost in world_drops.distribution(battle):
+        bag = losses[owner] if lost else items[owner]
+        key = roll[world_drops.MATERIAL]
+        bag[key] = bag.get(key, 0) + 1
     awards = {}
     for i,pid in enumerate(ids):
         coins = killed*((battle["drops"]["coins"]+count-1-i)//count)
         awards[pid] = dict(result, coins=coins,
             materials=[dict(materialId=k,quantity=q) for k,q in sorted(items[pid].items())])
+        if world_drops.LOST_MATERIALS in result:
+            awards[pid][world_drops.LOST_MATERIALS] = [
+                dict(materialId=k, quantity=q) for k, q in sorted(losses[pid].items())
+            ]
         grant_result(db,players[pid],field,monster,battle,outcome,awards[pid],now)
     battle.update(status=game_states.BATTLE_FINISHED,result=outcome,lootResult=awards,finishedAt=now)
     battle.pop("spectatorMessages",None)

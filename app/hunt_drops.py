@@ -8,6 +8,7 @@ import yaml
 from slime_engine.costs import BASIS_POINTS, scale_amount
 
 from app.content_release import collect
+from app.domain.world_drops import LOSS_THRESHOLD as SURRENDER_LOSS_CHANCE
 
 DIFFICULTY_BY_SPECIES = "difficultyBySpecies"
 EFFICIENCY_BY_DIFFICULTY = "efficiencyBasisPointsByDifficulty"
@@ -15,7 +16,6 @@ MATERIALS = "materials"
 MATERIAL_ID = "materialId"
 MINIMUM_QUANTITY = "minimum"
 MAXIMUM_QUANTITY = "maximum"
-SURRENDER_LOSS_CHANCE = BASIS_POINTS // 2
 DROP_CHANCE = "chanceBasisPoints"
 FIXED_DROP_CHANCE = "fixedDropChance"
 

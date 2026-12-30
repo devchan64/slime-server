@@ -68,3 +68,28 @@ class WorldDrops(TestCase):
         self.assertEqual([(r["preservation"], r["itemSequences"]) for r in rows],
                          [("intact", [2]), ("normal", [3])])
         self.assertNotIn("worldResearchEvidence", self.data)
+
+    def test_surrender_preserves_rotation_and_maps_survivors_to_support_dice(self):
+        from unittest.mock import patch
+        from app.postgres_game_combat import loot
+
+        self.battle.update(participants=["z", "a"], drops=dict(coins=1, materials=[
+            dict(materialId="hide", chanceBasisPoints=10000, minimum=2, maximum=2)
+        ]))
+        self.battle["dissectionSnapshot"]["policy"]["difficultyBySpecies"] = {}
+        for i, unit in enumerate(self.battle["units"]):
+            drops.record_finish(self.battle, dict(id="a"), unit, i, ("ATTACK", "SKILL")[i], 3, None)
+        with patch("app.postgres_game_combat.secrets.randbelow", side_effect=[0, 0, 4999, 5000, 0, 0, 9999, 0]):
+            result = loot(self.battle, "SURRENDER")
+        self.assertEqual(result["lostMaterials"], [dict(materialId="hide", quantity=2)])
+        self.assertEqual(result["materials"], [dict(materialId="hide", quantity=2)])
+        self.assertEqual([(n, pid, lost) for _, n, pid, lost in drops.distribution(self.battle)],
+                         [(1, "a", True), (2, "z", False), (3, "a", False), (4, "z", True)])
+        self.battle["worldDropRecipients"] = dict(hide=["support", "a"])
+        origin, = drops.support_origins(self.battle, "support")
+        self.assertEqual((origin["unitId"], origin["itemSequences"], origin["preservation"]), ("x", [2], "intact"))
+        self.battle["worldBattleActors"] = ["a"]
+        drops.grant(self.data, self.battle, "a", [dict(materialId="hide", quantity=1)], 42)
+        sample = self.data["worldResearchEvidence"]["wolf"]
+        self.assertEqual(sample["sample"]["itemSequence"], 3)
+        self.assertNotIn("undamaged", sample)
