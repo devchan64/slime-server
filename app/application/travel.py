@@ -1,6 +1,7 @@
 """채널 이동·통행증 발급·스토리 전이를 같은 영수증 경계에서 처리한다."""
 
 from app import story_fields
+from app.domain import world_channels
 from app.domain import story_regions
 from app.domain import achievement_codes
 from hashlib import sha256 as digest256
@@ -42,6 +43,8 @@ def source(db, player, maps):
     row = db.execute(
         """SELECT map_definition_id FROM game.channel_directory WHERE channel_id=%s""", (player["channel"],)
     ).fetchone()
+    require(world_channels.accepts(data, player["channel"]), rule_codes.INVALID_CONNECTION,
+            "캐릭터와 출발 채널의 시즌이 다릅니다.", 403)
     field = row and maps.get(row["map_definition_id"])
     require(field and field.get("view"), rule_codes.WORLD_UNAVAILABLE, "맵 설정을 확인하세요.")
     require(story_fields.belongs_to_story(data, field["name"]), rule_codes.STORY_MAP_LOCKED,
@@ -183,7 +186,8 @@ def execute(token, maps, body, kind, guard=None):
                 "해당 시즌에서 이용할 수 없는 맵입니다.",
                 403,
             )
-            channels[dest] = dest
+            destination_channel = world_channels.channel_for(data, dest)
+            channels[destination_channel] = dest
         rows = db.execute(
             """SELECT c.id,c.data,d.map_definition_id FROM game.channels c
             JOIN game.channel_directory d ON d.channel_id=c.id WHERE c.id=ANY(%s) ORDER BY c.id FOR UPDATE OF c""",
@@ -207,7 +211,7 @@ def execute(token, maps, body, kind, guard=None):
             account_field_points.require_field_action(db, player, now)
             from app.postgres_game_population import check_seat
 
-            check_seat(db, dest, now)
+            check_seat(db, destination_channel, now)
             target = maps[dest]
             if target.get("town"):
                 require(
@@ -221,7 +225,7 @@ def execute(token, maps, body, kind, guard=None):
             data.pop("spectatedBattleId", None)
             data.update(position=arrival, lastPosition=arrival, lastMapId=dest, movedAt=now)
             data.pop("scoutingRepeatHistory", None)
-            enter_channel(player, dest)
+            enter_channel(player, destination_channel)
             result = {"mapId": dest, "position": arrival}
         elif kind == world_commands.PERMIT:
             result = issue(player, field, maps, guard, body, now)

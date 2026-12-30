@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app import field_story, story_fields
+from app.domain import world_channels
 from app.domain import story_regions
 from app.story_playback import release as garam_release
 from app.story_release import map_ids
@@ -69,7 +70,8 @@ def listing(token=Depends(access_token)):
     with connect() as db:
         _, player, _ = selected_roster(db, lock_session(db, token))
         return [entry for entry in channels(db, database_time(db))
-                if story_fields.belongs_to_story(player["data"], entry["mapDefinitionId"])]
+                if world_channels.accepts(player["data"], entry["id"])
+                and story_fields.belongs_to_story(player["data"], entry["mapDefinitionId"])]
 
 
 @router.post("/v1/channels/joins")

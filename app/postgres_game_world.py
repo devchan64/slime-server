@@ -1,4 +1,5 @@
 """잠금 맵과 발행 대상 원장에서 기본 채널을 구성한다."""
+from app.domain import world_channels
 from app.domain import game_states, encounter_arenas
 from app.domain.spawn_count import COUNT, PLACEMENT, PLACEMENT_RANDOM, PLACEMENT_TYPE, roll_spawn_count, spawn_bounds
 from app.domain.battle_footprint import SIZE
@@ -252,6 +253,9 @@ def load_worlds(fields_out=None):
 
 
 def initialize(db, worlds):
+    from app.costume_policy import policy
+
+    worlds = world_channels.initial_channels(worlds, policy()[0])
     created = 0
     with db.transaction():
         db.execute("SELECT pg_advisory_xact_lock(73102)")
@@ -260,10 +264,12 @@ def initialize(db, worlds):
         registered = {row["channel_id"]: row["map_definition_id"] for row in directory}
         number = 1
         for name, world in sorted(worlds.items()):
+            map_id = world["mapDefinitionId"]
             created += db.execute("INSERT INTO game.channels(id,data) VALUES (%s,%s) ON CONFLICT DO NOTHING",
                                   (name, Jsonb(world))).rowcount
             data = db.execute("SELECT data FROM game.channels WHERE id=%s FOR UPDATE", (name,)).fetchone()["data"]
-            if (registered.get(name, name) != name or data.get("mapDefinitionId") != name
+            if (registered.get(name, map_id) != map_id or data.get("mapDefinitionId") != map_id
+                    or any(data.get(key) != world.get(key) for key in (world_channels.WORLD, world_channels.SEASON))
                     or not isinstance(data.get("monsters"), list) or "format" in data):
                 raise ValueError(f"기존 채널 형식 불일치 {name}")
             if name in registered:
@@ -271,7 +277,7 @@ def initialize(db, worlds):
             while f"a{number}" in addresses:
                 number += 1
             db.execute("INSERT INTO game.channel_directory(channel_id,map_definition_id,address) VALUES (%s,%s,%s)",
-                       (name, name, f"a{number}"))
+                       (name, map_id, f"a{number}"))
             number += 1
     return created
 

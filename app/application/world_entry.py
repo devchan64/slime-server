@@ -1,5 +1,6 @@
 """캐릭터 생성·월드 전이와 접속 회복을 플레이어 잠금 아래 처리한다."""
 
+from app.domain import world_channels
 from app.domain.battle_stats import MAIN_HAND, LONGSWORD_TECHNIQUE
 from app.domain import story_regions
 from app.domain.battle_stats import PHYSICAL_ACTIVITY
@@ -72,7 +73,10 @@ WORLD_START_POINTS = 5
 
 def create(db, pid, body, fields, now, *, trace=False, saenyeok=False, field_book=None, account_primary=True, dedicated=False):
     """계정 기본 행만 FP를 초기화한다. 추가 캐릭터는 소유 등록 후 입장할 때 공유 잔액을 쓴다."""
+    from app.application.costumes import policy
+
     profile = initial()
+    scope = world_channels.scope(policy()[0]) if dedicated else {}
     if dedicated:
         require(not account_primary and not (trace or saenyeok or field_book) and WORLD_START in fields,
                 rule_codes.WORLD_UNAVAILABLE, "전용 캐릭터 시작 도시를 확인하세요.")
@@ -98,11 +102,13 @@ def create(db, pid, body, fields, now, *, trace=False, saenyeok=False, field_boo
     field = fields.get(name)
     require(body.expectedVersion == 0, rule_codes.STALE_STATE, "생성 버전을 확인하세요.")
     require(field and point(pos) in field["cells"], rule_codes.WORLD_UNAVAILABLE, "시작 맵을 확인하세요.")
+    channel = world_channels.channel_prefix(scope) + name if dedicated else None
     row = db.execute(
         """SELECT c.id FROM game.channels c JOIN game.channel_directory d ON d.channel_id=c.id
-        WHERE d.map_definition_id=%s AND c.data->>'mapDefinitionId'=d.map_definition_id
+        WHERE d.map_definition_id=%s AND (CASE WHEN %s::text IS NULL THEN NOT starts_with(c.id,%s) ELSE c.id=%s END)
+          AND c.data->>'mapDefinitionId'=d.map_definition_id
           AND c.data->>'status'='OPEN' ORDER BY c.id LIMIT 1 FOR UPDATE OF c""",
-        (name,),
+        (name, channel, world_channels.PREFIX, channel),
     ).fetchone()
     require(row, rule_codes.WORLD_UNAVAILABLE, "시작 채널을 초기화하세요.")
     start = datetime.fromtimestamp(now, SEOUL)
@@ -156,7 +162,7 @@ def create(db, pid, body, fields, now, *, trace=False, saenyeok=False, field_boo
         ],
     )
     if dedicated:
-        data.update(openWorldOnly=True, playMode=game_states.WORLD_STORY, storyProloguePending=False,
+        data.update(**scope, openWorldOnly=True, playMode=game_states.WORLD_STORY, storyProloguePending=False,
                     cpGeneral=0, cpSeasonal=WORLD_START_POINTS)
     if trace:
         data[story_regions.STORY_ID] = story_regions.TRACE
@@ -164,8 +170,6 @@ def create(db, pid, body, fields, now, *, trace=False, saenyeok=False, field_boo
     elif field_book:
         data[story_regions.STORY_ID] = field_book
         data["achievementSeasonId"] = field_book
-    from app.application.costumes import policy
-
     costumes = policy()[1]
     key = profile["costumeId"]
     require(key == costumes["defaultCostumeId"], rule_codes.INVALID_STATE, "기본 의상 설정을 확인하세요.")
@@ -309,6 +313,8 @@ def transition(db, player, kind, body, fields, now):
         ).fetchone()
         require(found, rule_codes.NOT_FOUND, "채널을 확인하세요.", 404)
         destination = found["channel_id"]
+    require(world_channels.accepts(data, destination) and world_channels.accepts(data, player["channel"]),
+            rule_codes.INVALID_CONNECTION, "현재 모드와 시즌의 채널을 선택하세요.", 403)
     rows = db.execute(
         """SELECT c.id,d.map_definition_id,c.data->>'status' AS status
         FROM game.channels c JOIN game.channel_directory d ON c.id=d.channel_id
