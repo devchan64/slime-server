@@ -5,12 +5,12 @@ from functools import lru_cache
 
 import yaml
 
-from app.content_release import collect
+from app.local_world_release import SERIES_FILE, runtime_files
 
 
 @lru_cache(maxsize=1)
 def policy():
-    files = collect()
-    return json.loads(files["deploy/world-series.json"]), yaml.safe_load(files["ledger/items/costumes.yaml"])[
+    files = runtime_files()
+    return json.loads(files[SERIES_FILE]), yaml.safe_load(files["ledger/items/costumes.yaml"])[
         "data"
     ]
