@@ -85031,9 +85031,9 @@
             "row": 14
           },
           "return": {
-            "mapId": "boar-ridge",
+            "mapId": "starwell",
             "column": 16,
-            "row": 14
+            "row": 3
           }
         },
         "inspections": {
@@ -85292,23 +85292,23 @@
         "regions": {
           "entry": {
             "position": {
-              "mapId": "boar-ridge",
-              "column": 18,
-              "row": 16
+              "mapId": "starwell",
+              "column": 10,
+              "row": 10
             },
             "label": "이동 · 별우물 · 베라의 면담 자리"
           }
         },
         "positions": {
           "record": {
-            "mapId": "boar-ridge",
-            "column": 18,
-            "row": 16
+            "mapId": "starwell",
+            "column": 10,
+            "row": 10
           },
           "mark": {
-            "mapId": "boar-ridge",
-            "column": 18,
-            "row": 16
+            "mapId": "starwell",
+            "column": 10,
+            "row": 10
           }
         }
       },
@@ -85518,28 +85518,28 @@
         "regions": {
           "entry": {
             "position": {
-              "mapId": "boar-ridge",
-              "column": 18,
-              "row": 14
+              "mapId": "starwell",
+              "column": 21,
+              "row": 16
             },
             "label": "이동 · 별우물 · 마엘의 별도 면담실"
           }
         },
         "positions": {
           "meet": {
-            "mapId": "boar-ridge",
-            "column": 18,
-            "row": 14
+            "mapId": "starwell",
+            "column": 21,
+            "row": 16
           },
           "compare": {
-            "mapId": "boar-ridge",
-            "column": 16,
-            "row": 14
+            "mapId": "starwell",
+            "column": 20,
+            "row": 10
           },
           "scope": {
-            "mapId": "boar-ridge",
-            "column": 16,
-            "row": 14
+            "mapId": "starwell",
+            "column": 20,
+            "row": 10
           }
         },
         "inspections": {
