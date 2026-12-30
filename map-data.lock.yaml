@@ -402,7 +402,7 @@ files:
 - path: assets/maps/terrain/battlefields/dawn-overlook-field-4.yaml
   sha256: 4e560026b66f0430ec7a11a676ba27187e51f9b75cd1dbcd3def3d50527c4ce6
 - path: assets/maps/terrain/battlefields/dawn-overlook-field-5.yaml
-  sha256: 08108c5d282e977e17c119e27f38308cb34d6265187e593729659e202766d133
+  sha256: 4593bb384c690c4b8f5abf538dc85546f7da7ed9d1a9abc69c4b3116ca5c821a
 - path: assets/maps/terrain/battlefields/dawn-overlook-field-6.yaml
   sha256: 0a23699d1ea7b24d88527e314b9fad7122591774e94776fac94c1637e1d8e0de
 - path: assets/maps/terrain/battlefields/dry-creek-field-1.yaml
