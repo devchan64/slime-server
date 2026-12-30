@@ -41466,12 +41466,12 @@
             "s08": "art-499",
             "s09": "art-499",
             "s10": "art-499",
-            "s11": "art-500",
-            "s12": "art-500",
-            "s13": "art-500",
-            "s14": "art-500",
-            "s15": "art-500",
-            "s16": "art-500",
+            "s11": "art-499",
+            "s12": "art-499",
+            "s13": "art-499",
+            "s14": "art-499",
+            "s15": "art-499",
+            "s16": "art-499",
             "s17": "text-only",
             "s18": "text-only",
             "s19": "art-502",
@@ -41536,11 +41536,6 @@
           "kind": "scene",
           "alt": "녹색 두건의 핀이 돌아보고 줄 끝에서 붉은 조끼의 오토가 손을 든다.",
           "asset": "cs-garam-ep03-art-499-main"
-        },
-        "art-500": {
-          "kind": "scene",
-          "alt": "빈 멜빵이 무릎 위에서 천천히 풀린다.",
-          "asset": "cs-garam-ep03-art-500-main"
         },
         "art-502": {
           "kind": "scene",
@@ -45274,11 +45269,11 @@
             "s05": "art-586",
             "s06": "art-586",
             "s07": "art-586",
-            "s08": "art-588",
-            "s09": "art-588",
-            "s10": "art-588",
-            "s11": "art-588",
-            "s12": "art-588",
+            "s08": "art-586",
+            "s09": "art-586",
+            "s10": "art-586",
+            "s11": "art-586",
+            "s12": "art-586",
             "s13": "text-only",
             "s14": "text-only",
             "s15": "art-590",
@@ -45360,11 +45355,6 @@
           "kind": "scene",
           "alt": "지휘 자리 앞에서 드렌이 가람을 본다.",
           "asset": "cs-garam-ep03-art-586-main"
-        },
-        "art-588": {
-          "kind": "scene",
-          "alt": "가람이 한 집의 두 번 걸음을 묻자 드렌이 고개를 갸웃한다.",
-          "asset": "cs-garam-ep03-art-588-main"
         },
         "art-590": {
           "kind": "scene",
@@ -58333,9 +58323,9 @@
         "illustrations": {
           "screens": {
             "s02": "art-187",
-            "s03": "art-188",
-            "s04": "art-188",
-            "s05": "art-188",
+            "s03": "art-187",
+            "s04": "art-187",
+            "s05": "art-187",
             "s06": "art-189",
             "s07": "art-189",
             "s08": "art-189",
@@ -58345,10 +58335,10 @@
             "s12": "art-190",
             "s13": "art-190",
             "s14": "art-190",
-            "s15": "art-192",
-            "s16": "art-192",
-            "s17": "art-192",
-            "s18": "art-192",
+            "s15": "art-190",
+            "s16": "art-190",
+            "s17": "art-190",
+            "s18": "art-190",
             "s19": "art-193",
             "s20": "art-193",
             "s21": "art-193",
@@ -58413,11 +58403,6 @@
           "alt": "현지 담당이 정비할 항목 옆에 압수한 표식을 놓는다.",
           "asset": "cs-garam-ep04-art-187-main"
         },
-        "art-188": {
-          "kind": "scene",
-          "alt": "하제가 문가에 의자를 옮긴다.",
-          "asset": "cs-garam-ep04-art-188-main"
-        },
         "art-189": {
           "kind": "scene",
           "alt": "인계 후 육로를 보는 일행 앞에 서로 다른 깃발이 멀리 보인다.",
@@ -58427,11 +58412,6 @@
           "kind": "scene",
           "alt": "라온이 걸음을 늦추고 가람이 옆으로 따라붙는다.",
           "asset": "cs-garam-ep04-art-190-main"
-        },
-        "art-192": {
-          "kind": "scene",
-          "alt": "가람이 품께로 손을 가져가고 라온은 어색하게 웃는다.",
-          "asset": "cs-garam-ep04-art-192-main"
         },
         "art-193": {
           "kind": "scene",
@@ -128987,10 +128967,6 @@
       "path": "assets/story/illustrations/garam/ep03-survivors/cs-garam-ep03-art-499-main.webp",
       "sha256": "84590f8df8f8aa874f5e3b623320ecd4fc7bb68197005f87c6be2e7b4030ab9d"
     },
-    "cs-garam-ep03-art-500-main": {
-      "path": "assets/story/illustrations/garam/ep03-survivors/cs-garam-ep03-art-500-main.webp",
-      "sha256": "b3c4c0c2499ad68587a521f8fb75aab84b169d4cc2f975cbdb677cd434daf284"
-    },
     "cs-garam-ep03-art-502-main": {
       "path": "assets/story/illustrations/garam/ep03-survivors/cs-garam-ep03-art-502-main.webp",
       "sha256": "a9012d57d32c029f5d703d716c31839984d8a74f3275ab46ab9393ee84ba7fa3"
@@ -129174,10 +129150,6 @@
     "cs-garam-ep03-art-586-main": {
       "path": "assets/story/illustrations/garam/ep03-survivors/cs-garam-ep03-art-586-main.webp",
       "sha256": "ab1df78938812b84de0b6aae4170c9736995681a766bfad898dea07135763cbe"
-    },
-    "cs-garam-ep03-art-588-main": {
-      "path": "assets/story/illustrations/garam/ep03-survivors/cs-garam-ep03-art-588-main.webp",
-      "sha256": "9e6b5d0d8d9365ac136da49d9a25aacaadc7dd2484e1d5ccf2db8cf45bc98021"
     },
     "cs-garam-ep03-art-590-main": {
       "path": "assets/story/illustrations/garam/ep03-survivors/cs-garam-ep03-art-590-main.webp",
@@ -129807,10 +129779,6 @@
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-187-main.webp",
       "sha256": "1b02571e7fcadf7ee29973b528b5d90be0de582ea414e496db7f073f3d1a6327"
     },
-    "cs-garam-ep04-art-188-main": {
-      "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-188-main.webp",
-      "sha256": "a11a201d02e2c96bbe60b6eb24c035a20319b74bd4959c896336b4b7f521a719"
-    },
     "cs-garam-ep04-art-189-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-189-main.webp",
       "sha256": "f10cf8c0d9b82e030ce73884c76e3c72b25fd7a0a519f2ee9512d14718155a9c"
@@ -129818,10 +129786,6 @@
     "cs-garam-ep04-art-190-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-190-main.webp",
       "sha256": "d7b9448fc07949540f4bffe54bda8039eb565cf2a55b897530bf5e7bcde1c84a"
-    },
-    "cs-garam-ep04-art-192-main": {
-      "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-192-main.webp",
-      "sha256": "64c6910a4f43683ada6e75b72569bdf7c9952a9018c684db35d111931fb8a23a"
     },
     "cs-garam-ep04-art-193-main": {
       "path": "assets/story/illustrations/garam/ep04-divided-roads/cs-garam-ep04-art-193-main.webp",
