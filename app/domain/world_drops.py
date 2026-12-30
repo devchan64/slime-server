@@ -6,11 +6,13 @@ from slime_engine.costs import BASIS_POINTS
 from app.domain import encounter_arenas, game_states, raw_stock
 from app.domain.battle_footprint import APPEARANCE, ID
 from app.domain.battle_stats import HP
+from app.domain.world_hunt_fields import (
+    FINISHES, DROPS, MATERIALS, CHANCE, EVIDENCE, ENGAGEMENT, KILL, SAMPLE, UNDAMAGED,
+)
 from app.domain.battle_skills import SKILL_ID
 
 SNAPSHOT = "dissectionSnapshot"
 LEVEL = "dissectionLevel"
-FINISHES = "worldFinishes"
 SKILLS = "skills"
 LOCKS = "skillUseLocks"
 OPERATOR = "operatorId"
@@ -56,9 +58,6 @@ def record_finish(battle, actor, target, sequence, action, damage, skill):
 PRESERVE = "preserve_strike"
 PRESERVE_COST = 4
 ACTION_ID = "actionId"
-DROPS = "drops"
-MATERIALS = "materials"
-CHANCE = "chanceBasisPoints"
 MAP_ID = "mapId"
 MONSTER_ID = "monsterId"
 STORY_SCENE = "storySceneId"
@@ -100,11 +99,6 @@ UNIT = "unitId"
 SPECIES = "speciesId"
 ACTORS = "worldBattleActors"
 RECIPIENTS = "worldDropRecipients"
-EVIDENCE = "worldResearchEvidence"
-ENGAGEMENT = "engagement"
-KILL = "kill"
-SAMPLE = "sample"
-UNDAMAGED = "undamaged"
 
 
 LOSS_THRESHOLD = BASIS_POINTS // 2
@@ -157,6 +151,7 @@ def allocated(battle, pid):
 
 def grant(data, battle, pid, materials, now):
     """최종 지급분만 배치화한다. 직접 행동이 없는 동료와 소유자 보관함에는 연구를 부여하지 않는다."""
+    from app.domain import world_research
     from app.domain.battle_footprint import UNITS
 
     direct = pid in battle.get(ACTORS, ())
@@ -166,10 +161,7 @@ def grant(data, battle, pid, materials, now):
         for unit in battle[UNITS]:
             if unit["side"] != game_states.ENEMY_SIDE:
                 continue
-            record = evidence.setdefault(unit[APPEARANCE], {})
-            record.setdefault(ENGAGEMENT, origin)
-            if unit[ID] in battle[FINISHES]:
-                record.setdefault(KILL, dict(origin, unitId=unit[ID]))
+            world_research.encounter(data, battle, unit, origin)
     remaining = {item[MATERIAL]: item[raw_stock.QUANTITY] for item in materials}
     for roll, numbers in allocated(battle, pid):
         key = roll[MATERIAL]
@@ -181,8 +173,10 @@ def grant(data, battle, pid, materials, now):
         raw_stock.credit(data, key, len(numbers), raw_stock.BATTLE, battle[ID], preservation=quality)
         batch = data[raw_stock.BATCHES][key][-1]
         batch.update(unitId=roll[UNIT], speciesId=species, itemSequences=numbers, direct=direct)
+        if direct:
+            evidence[species].setdefault(world_research.LOOT, {}).setdefault(key, dict(origin, unitId=roll[UNIT]))
         if direct and quality in (raw_stock.NORMAL, raw_stock.INTACT):
-            sample = dict(origin, unitId=roll[UNIT], materialId=key, itemSequence=numbers[0])
+            sample = dict(origin, unitId=roll[UNIT], materialId=key, itemSequence=numbers[0], preservation=quality)
             evidence[species].setdefault(SAMPLE, sample)
             if quality == raw_stock.INTACT:
                 evidence[species].setdefault(UNDAMAGED, sample)

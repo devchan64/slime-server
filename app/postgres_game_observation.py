@@ -33,7 +33,8 @@ from app.combat_stats import SKILLS
 from slime_engine.field_spawn import in_safe_zone
 from app.domain.vitality import SPAWN
 from app.rule_errors import require
-from app.domain import game_states
+from app.domain import game_states, world_research
+from app.field_monster_view import SPECIES_ID
 from app.domain.health_precision import read_health_hundredths
 from app.domain.rewards import COINS, apply_currency_reward
 
@@ -271,6 +272,7 @@ def scout(db, player, world, fields, field, mid, now):
                   expiresAt=now + policy[VALID_SECONDS], fpCost=policy[FP_COST])
     if success:
         template = field[FIELD_SLOTS][mid][ENCOUNTER]
+        world_research.observe(data, field, template[SPECIES_ID], field[MAP_NAME], monster[INSTANCE_ID], now, monster=monster)
         encounter = template | {ENEMY_COUNT: encounter_count(data, field[MAP_NAME], monster, template)}
         band = count_band(encounter[ENEMY_COUNT], policy[COUNT_MINIMUMS])
         result[COUNT_BAND] = dict(minimumCount=band.minimum, maximumCount=band.maximum)

@@ -319,6 +319,17 @@ def transition(db, player, kind, body, fields, now, *, track_world=None):
         from app.postgres_game_hunting import hunt
 
         return hunt(data, body.encounterId, now, str(body.requestId))
+    if kind == world_commands.RESEARCH_REPORT:
+        from app.application import guild
+        from app.application.world_access import require_current_world
+        from app.domain import world_guild
+
+        require_current_world(player)
+        guild.city_for(db, fields, player, body.facilityId, now)
+        earned = world_guild.report_research(data, body.speciesId, now)
+        require(earned, rule_codes.INVALID_STATE, "연구 완료와 최초 보고 여부를 확인하세요.")
+        season_goals.record_guild_threshold(db, player, earned, now)
+        return dict(researchReport=dict(speciesId=body.speciesId, guildPointsEarned=earned, reportedAt=now))
     if kind == world_commands.TRACK:
         return tracking.inspect_track(db, player, track_world, fields, body, now)
     if kind == world_commands.COSTUME:

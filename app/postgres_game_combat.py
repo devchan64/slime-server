@@ -29,7 +29,7 @@ from app.combat_stats import (
     DURABILITY, LONGSWORD_TECHNIQUE, PHYSICAL_ACTIVITY, SLOTS, player_stats as player_stats,
 )
 from app import hunt_drops, rule_codes
-from app.domain import battle_stance, field_points, story_regions, world_drops, world_mutations
+from app.domain import battle_stance, field_points, story_regions, world_drops, world_mutations, world_research
 from app.domain.player import DATA
 from app.domain import battle_priorities, game_states, habitat_skills, spore_snail
 
@@ -490,6 +490,10 @@ def record_action(battle, actor, action, target=None, *, motion="melee", damage=
     if unit.get(SIDE) == ALLY_SIDE:
         action_effects(followup=followup, damage=damage or 0, finish=finish, on_hit=notify_hit)
     sequence = battle.get("actionCount", 0)
+    if world_drops.FINISHES in battle and unit[SIDE] == ENEMY_SIDE and action in world_research.ACTION_TYPES:
+        seen = unit.setdefault(world_research.SEEN, [])
+        if action not in seen:
+            seen.append(action)
     entry = dict(actorIndex=actor, action=action, turnId=battle[TURN_ID])
     if ap_before is not None:
         remaining = battle[UNITS][actor][AP]

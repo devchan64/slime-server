@@ -308,6 +308,19 @@ def substitute(body: Substitute, request: Request, token=Depends(access_token)):
     return execute(token, request.app.state.fields, body, world_commands.SUBSTITUTE_HUNT)
 
 
+RESEARCH_REPORT_PATH = "/v1/world/research-reports"
+
+
+class ResearchReport(Command):
+    facilityId: str = Field(min_length=1, max_length=100)
+    speciesId: str = Field(min_length=1, max_length=100)
+
+
+@router.post(RESEARCH_REPORT_PATH)
+def report_research(body: ResearchReport, request: Request, token=Depends(access_token)):
+    return execute(token, request.app.state.fields, body, world_commands.RESEARCH_REPORT)
+
+
 class Track(Command):
     toolInstanceId: str | None = Field(default=None, min_length=1, max_length=100)
     trackId: str = Field(pattern=r"^[a-f0-9]{64}$")

@@ -219,13 +219,16 @@ def snapshot(db, session, player):
     from app.runtime_fields import runtime_fields
 
     now = database_time(db)
+    fields = world_fields.for_player(runtime_fields(), data)
     if story_regions.is_world_player(data):
         from app.application import tracking
-        from app.domain import world_guild
-        me[world_guild.PUBLIC] = world_guild.overview(data, now)
+        from app.domain import world_guild, world_research
+        from app.domain import world_hunt_fields
+        materials = catalog()[world_hunt_fields.MATERIALS] if data.get(world_hunt_fields.EVIDENCE) else {}
+        notes = world_research.notebook(data, fields=fields, materials=materials)
+        me[world_guild.PUBLIC] = dict(world_guild.overview(data, now), research=notes)
         me[tracking.PUBLIC] = list(tracking.offers(data, world, now))
     map_id = row["map_definition_id"]
-    fields = world_fields.for_player(runtime_fields(), data)
     field = fields.get(map_id, {})
     view = field_story.visible_map(data, field.get("view", {}))
     if view:

@@ -7,7 +7,7 @@ from app.combat_stats import LOADOUT, SLOTS, DURABILITY
 from app.domain.equipment_slots import ACCESSORY_SLOTS, TOOL, ITEM_SLOT
 from app.postgres_game_inventory import owned, entry, INSTANCE_ID as GEAR_ID, DEFINITION_ID, STATE_VERSION
 from app.application.world_access import require_current_world
-from app.domain import field_points, game_states, world_channels, world_season, world_guild
+from app.domain import field_points, game_states, world_channels, world_season, world_guild, world_research
 from app.domain.battle_footprint import POSITION
 from app.domain.field_encounter import INSTANCE_ID, MONSTERS
 from app.domain.season_goals import Goal
@@ -137,6 +137,7 @@ def inspect_track(db, player, world, fields, body, now):
             if body.toolInstanceId:
                 record_lens(db, player, world, body, now)
                 receipt.update(toolInstanceId=body.toolInstanceId)
+            world_research.observe(data, fields[world[MAP]], trace[SPECIES_ID], world[MAP], body.trackId, now)
             season_goals.record(db, player, Goal.SURVEYS, world[MAP], now)
             earned = world_guild.record_survey(data, now, str(body.requestId), world[MAP])
             receipt.update(guildPointsEarned=earned)

@@ -279,6 +279,12 @@ python -m app.choice_outage_admin restore --world "$WORLD_ID" --season "$TARGET_
 
 복구 후 선택 기한은 기존 기한과 복구 후 7일 중 늦은 시각이다. 다음 시즌으로 넘어가면 미입장 캐릭터에 한해 남은 기간만 부여한다. 단순 미접속, 이미 확정한 선택, 삭제한 캐릭터는 이 명령의 보정 대상에서 제외한다.
 
+### 월드 연구 수첩
+
+`GET /v1/game/state`의 `me.worldGuild.research`는 종별 필수 증거와 확인한 항목을 구분한다. 정밀 추적 또는 정찰 성공으로 관찰하고 직접 참여한 전투에서 교전·처치·표본을 기록한다. 표본 기록은 재료를 소모하지 않는다.
+
+연구 완료 후 해당 도시 시민권이 있는 캐릭터로 길드 입구에서 `POST /v1/world/research-reports`를 호출한다. 예를 들어 `facilityId="iseulon-guild"`, `speciesId="slime"`과 새 UUID인 `requestId`, 현재 플레이어 버전인 `expectedVersion`을 보낸다. 최초 보고 1점은 보고한 시즌에만 반영한다. 다음 시즌에도 보고 여부는 유지된다.
+
 ### 월드 필드 변이
 
 새 월드 일반 개체에 한해 생성 시 변이를 한 번 추첨한다. 필드와 전투 유닛의 선택 필드 `worldMutation`에는 경화 `harden`, 탄성 `elastic`, 흡수 `absorb` 중 하나가 들어간다. 예를 들어 경화 개체가 직접 피해 10을 처음 받으면 7을 적용하고 전투 유닛에 `hardeningSpent=true`를 기록한다. 기존 개체는 재출현 전까지 유지한다.

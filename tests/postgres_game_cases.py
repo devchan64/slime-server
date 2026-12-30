@@ -976,6 +976,8 @@ class GameTests(TestCase):
             self.assertNotIn("state", response.json())
             me = current()
         self.assertEqual(me["fp"], start-4)
+        self.assertTrue(any(entry["speciesId"] == receipt["speciesId"] and "observation" in entry["confirmed"]
+                            for entry in me["worldGuild"]["research"]))
         with patch("app.application.world_entry.database_time", return_value=now+180):
             self.assertEqual(self.client.post(route, json=body).json(), response.json())
             fresh = dict(body, expectedVersion=me["version"], requestId=str(uuid4()))
@@ -1933,7 +1935,7 @@ class GameTests(TestCase):
             initialize(db, {})
             self.assertEqual(public_number(db, series), dict(startYear=2025, annualNumber=1))
 
-    def test_world_guild_quest(self):
+    def world_guild_fixture(self):
         from datetime import datetime, timedelta
         from psycopg.types.json import Jsonb
         from app.application import costumes
@@ -1959,6 +1961,33 @@ class GameTests(TestCase):
                        (self.player, self.player))
             db.execute("UPDATE game.cognito_players SET open_world_player_id=%s WHERE player_id=%s",
                        (self.player, self.player))
+        return root
+
+    def test_world_research_report(self):
+        from psycopg.types.json import Jsonb
+        self.world_guild_fixture()
+        path = "/v1/world/research-reports"
+        body = dict(facilityId="iseulon-guild", speciesId="slime", requestId=str(uuid4()), expectedVersion=0)
+        self.assertEqual(self.client.post(path, json=body).status_code, 409)
+        record = dict(required=["observation", "engagement", "kill", "sample"],
+                      observation=dict(mapId="meadow"), engagement=dict(battleId="private"),
+                      kill=dict(battleId="private"), sample=dict(materialId="protein-jelly"))
+        with connect() as db:
+            db.execute("UPDATE game.players SET data=data||%s WHERE id=%s",
+                       (Jsonb(dict(worldResearchEvidence=dict(slime=record))), self.player))
+        response = self.client.post(path, json=body)
+        self.assertEqual(response.status_code, 200, response.text[:300])
+        self.assert_equivalent_response(response.json(), self.client.post(path, json=body).json())
+        guild = response.json()["state"]["me"]["worldGuild"]
+        self.assertEqual(guild["points"], 1)
+        self.assertTrue(guild["research"][0]["reportedAt"])
+        self.assertNotIn("private", str(guild))
+        duplicate = dict(body, requestId=str(uuid4()), expectedVersion=1)
+        self.assertEqual(self.client.post(path, json=duplicate).status_code, 409)
+
+    def test_world_guild_quest(self):
+        from psycopg.types.json import Jsonb
+        root = self.world_guild_fixture()
         path = root+"main-events/main-trade-route-first-delivery/"
         result = self.client.post(path+"accept", json=dict(npcId="iseulon-registrar", expectedVersion=0))
         self.assertEqual(result.status_code, 200, result.text[:300])
@@ -3629,8 +3658,11 @@ class GameTests(TestCase):
         batch, = saved["rawMaterialBatches"]["timber"]
         self.assertEqual((batch["preservation"], batch["direct"], batch["itemSequences"]), ("intact",True,[1,2,3]))
         evidence = saved["worldResearchEvidence"]["blob"]
-        self.assertEqual(set(evidence), {"engagement","kill","sample","undamaged"})
+        self.assertEqual(set(evidence), {"engagement","kill","sample","undamaged","required","version","receivedMaterials"})
         self.assertEqual(evidence["sample"]["battleId"], bid)
+        self.assertEqual(evidence["required"], ["observation","engagement","kill","sample"])
+        self.assertEqual(evidence["receivedMaterials"]["timber"]["battleId"], bid)
+        self.assertEqual(evidence["version"], 1)
 
     def test_world_substitute_quality(self):
         from app.postgres_game_achievements import settle_battle

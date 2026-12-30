@@ -83,3 +83,24 @@ def overview(data, now):
                 surveyDays=days, remainingDays=REQUIRED_DAYS-len(days) if active else None,
                 weekEndsAt=end if active else None,
                 awards=sorted(ledger[AWARDS].values(), key=lambda item: item[EARNED], reverse=True))
+
+RESEARCH_REPORT = "researchReport"
+
+
+def report_research(data, species, now):
+    """최초 보고 표시는 수첩에 남기고 공적은 보고 시점의 시즌에만 적립한다."""
+    from app.domain import world_drops, world_research
+
+    if not story_regions.is_world_player(data) or not world_season.active(data, now):
+        return 0
+    entry = data.get(world_drops.EVIDENCE, {}).get(species)
+    if not entry or world_research.REPORTED in entry or not world_research.complete(entry):
+        return 0
+    ledger = current_ledger(data)
+    key = f"{RESEARCH_REPORT}:{species}"
+    if key in ledger[AWARDS]:
+        return 0
+    ledger[AWARDS][key] = dict(activity=RESEARCH_REPORT, points=1, sourceId=species, earnedAt=now)
+    data[LEDGER] = ledger
+    entry[world_research.REPORTED] = now
+    return 1

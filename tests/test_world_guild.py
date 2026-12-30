@@ -58,3 +58,38 @@ class WorldGuildTests(TestCase):
         view = guild.overview(self.data, MONDAY+2)
         self.assertEqual(view["points"], 5)
         self.assertEqual([award["activity"] for award in view["awards"]], ["seasonGuildQuest"])
+
+    def test_research_evidence_survives_criteria_changes_and_report_is_permanent(self):
+        from app.domain import world_research as research
+        self.data.update(openWorldOnly=True, playMode="WORLD_STORY")
+        field = dict(species=dict(slime=dict(name="슬라임", englishName="Slime")),
+                     drops=dict(slime=dict(materials=[dict(chanceBasisPoints=1)])))
+        for source in ("one", "two"):
+            research.observe(self.data, field, "slime", "meadow", source, MONDAY, monster=dict(worldMutation="harden"))
+            field["drops"]["slime"]["materials"] = []
+        entry = self.data["worldResearchEvidence"]["slime"]
+        self.assertEqual(entry["observation"]["sourceId"], "one")
+        entry.update(engagement=dict(battleId="a"), kill=dict(battleId="a"))
+        self.assertEqual(guild.report_research(self.data, "slime", MONDAY), 0)
+        view, = research.notebook(self.data)
+        self.assertFalse(view["complete"])
+        self.assertEqual(view["mutations"], ["harden"])
+        self.assertEqual(view["confirmed"], ["observation", "engagement", "kill"])
+        entry.update(sample=dict(battleId="b"))
+        self.assertEqual(guild.report_research(self.data, "slime", MONDAY), 1)
+        end = MONDAY + world_season.DURATION
+        self.data.update(worldSeasonId="second", worldSeasonStartsAt=end)
+        self.assertEqual(guild.report_research(self.data, "slime", end), 0)
+        self.assertEqual(guild.overview(self.data, end)["points"], 0)
+        self.assertEqual(research.notebook(self.data)[0]["reportedAt"], MONDAY)
+
+    def test_species_without_drops_does_not_require_sample(self):
+        from app.domain import world_research as research
+        field = dict(drops=dict(bird=dict(materials=[])))
+        research.observe(self.data, field, "bird", "meadow", "source", MONDAY)
+        self.assertEqual(research.notebook(self.data), [])
+        self.data.update(openWorldOnly=True, playMode="WORLD_STORY")
+        research.observe(self.data, field, "bird", "meadow", "source", MONDAY)
+        entry = self.data["worldResearchEvidence"]["bird"]
+        entry.update(engagement=dict(battleId="a"), kill=dict(battleId="a"))
+        self.assertTrue(research.complete(entry))
