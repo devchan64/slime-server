@@ -7,7 +7,7 @@ from uuid import uuid4
 
 from psycopg.types.json import Jsonb
 from app.channel_jobs import database_time
-from app.postgres_game_combat import FORMAT, eligible, start, player_stats
+from app.postgres_game_combat import FORMAT, FP_PAYER_ID, eligible, start, player_stats
 from app.postgres_game_movement import fit_spawns
 from app.postgres_game_support import deploy_party
 from slime_engine.field_encounter import within_field_range
@@ -82,6 +82,7 @@ def begin(players, ids, field, monster, now):
         data.pop("spectatorResult",None)
     battle.update(units=allies+enemies,participants=ids,partyId=party_id,actorIndex=0,
                   status=game_states.BATTLE_PREPARING,ready=[],votes=[],preparationDeadline=now+30)
+    battle[FP_PAYER_ID] = ids[0]
     fit_spawns(battle)
     return battle
 
@@ -97,7 +98,7 @@ def cancel(world, reservation, players):
 
 
 def reservation(db, player, field, world, body, kind, now):
-    from app.application.battle_turn import save_world
+    from app.application.battle_turn import charge_leader_turn, save_world
     pid, data = player["id"], player["data"]
     require(data["version"]==body.expectedVersion,rule_codes.STALE_STATE,"플레이어 버전을 확인하세요.")
     key = data.get("partyId")
@@ -118,6 +119,7 @@ def reservation(db, player, field, world, body, kind, now):
         if len(ids)==1:
             battle = begin(players,ids,field,monster,now)
             battle.update(status=game_states.BATTLE_ACTIVE)
+            charge_leader_turn(db, player, battle, now)
         else:
             rid = str(uuid4())
             reservations[rid] = dict(id=rid,partyId=key,monsterId=monster["id"],members=ids,
@@ -226,7 +228,7 @@ def settle_party(db, players, field, world, battle, outcome, now):
 
 
 def command(db, player, field, world, battle, action, now):
-    from app.application.battle_turn import perform
+    from app.application.battle_turn import charge_leader_turn, perform
     from app.postgres_game_tactics import exact_hp
     from app.domain.health_precision import write_health_hundredths
     ids = battle["participants"]
@@ -247,6 +249,7 @@ def command(db, player, field, world, battle, action, now):
             battle["ready"].append(pid)
         if set(battle["ready"])==set(ids):
             battle["status"]=game_states.BATTLE_ACTIVE
+            charge_leader_turn(db, players[ids[0]], battle, now)
     else:
         require(battle["status"]==game_states.BATTLE_ACTIVE or action.type==game_states.SURRENDER_ACTION,
                 rule_codes.BATTLE_PREPARING,"다른 참가자를 기다리고 있습니다.")
@@ -257,7 +260,7 @@ def command(db, player, field, world, battle, action, now):
                 battle["votes"].append(pid)
             outcome = game_states.BATTLE_SURRENDER if set(battle["votes"])==set(ids) else None
         else:
-            outcome = perform(db,player,field,world,battle,action,now)
+            outcome = perform(db, player, field, world, battle, action, now, leader=players[ids[0]])
         for unit in battle["units"][:len(ids)]:
             write_health_hundredths(players[unit["id"]]["data"],exact_hp(unit),unit["maxHp"])
         if outcome:

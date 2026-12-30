@@ -44,12 +44,12 @@ class VitalityTests(unittest.TestCase):
 
     def test_login_and_elapsed_time(self):
         data = dict(
-            fp=798, fpFractionHundredths=80, fpPrecisionPolicyVersion=2, fpLoginDate=None, fpUpdatedAt=0
+            fp=598, fpFractionHundredths=80, fpPrecisionPolicyVersion=2, fpLoginDate=None, fpUpdatedAt=0
         )
-        self.assertTrue(recover(data, 70))
-        grant_login_points(data, "2026-01-01", 70)
-        grant_login_points(data, "2026-01-01", 75)
-        self.assertEqual((data["fp"], data["fpUpdatedAt"]), (999, 60))
-        self.assertTrue(recover(data, 125))
-        self.assertEqual((data["fp"], data["fpUpdatedAt"], data["fpFractionHundredths"]), (1000, 125, 0))
-        self.assertFalse(recover(data, 124))
+        self.assertTrue(recover(data, 190))
+        grant_login_points(data, "2026-01-01", 190)
+        grant_login_points(data, "2026-01-01", 195)
+        self.assertEqual((data["fp"], data["fpUpdatedAt"]), (999, 180))
+        self.assertTrue(recover(data, 365))
+        self.assertEqual((data["fp"], data["fpUpdatedAt"], data["fpFractionHundredths"]), (1000, 365, 0))
+        self.assertFalse(recover(data, 364))

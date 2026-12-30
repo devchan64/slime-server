@@ -6,6 +6,7 @@ from app import rule_codes
 from app.application.sessions import lock_roster, lock_session, switch_selection
 from app.channel_jobs import database_time
 from app.rule_errors import require
+from app.repositories.players import PLAYER_ID
 
 
 def me(db, token):
@@ -17,6 +18,14 @@ def me(db, token):
         session, player, _ = lock_roster(db, token)
         session["user_id"] = player["id"]
     return dict(ok=True, **session)
+
+
+def register_story_character(db, owner_id, season_id, player):
+    """추가 캐릭터를 생성한 트랜잭션에서 계정에 연결한다. 실패 시 생성과 선택도 취소된다."""
+    db.execute(
+        "INSERT INTO game.story_characters(owner_id,season_id,player_id) VALUES (%s,%s,%s)",
+        (owner_id, season_id, player[PLAYER_ID]),
+    )
 
 
 def delete_world_character(db, body, token):
@@ -55,22 +64,11 @@ def delete_world_character(db, body, token):
     ).fetchone()
     require(not loan, rule_codes.INVALID_STATE, "대여가 종료된 뒤 삭제하세요.")
     if current == world:
-        source = [
-            r
-            for r in rows
-            if not r["data"].get("openWorldOnly")
-            and r["data"]["achievementSeasonId"] == data.get("fpSourceSeason")
-        ]
+        current = next((row for row in rows if row["id"] == owner), None)
         require(
-            len(source) == 1 and not source[0]["active"] and not source[0]["data"].get("battleId"),
+            current and not current["active"] and not current["data"].get("battleId"),
             rule_codes.INVALID_STATE,
-            "복귀할 시즌 캐릭터를 확인하세요.",
-        )
-        current = source[0]
-        fp = ("fp", "fpLoginDate", "fpUpdatedAt", "fpPrecisionPolicyVersion", "fpFractionHundredths")
-        db.execute(
-            "UPDATE game.players SET data=data || %s WHERE id=%s",
-            (Jsonb({k: data[k] for k in fp if k in data}), current["id"]),
+            "복귀할 기본 캐릭터를 확인하세요.",
         )
         switch_selection(db, session, current)
     db.execute("DELETE FROM game.guild_recruitments WHERE owner_player_id=%s", (target,))

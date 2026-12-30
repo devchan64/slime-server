@@ -1,13 +1,23 @@
 from unittest import TestCase
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from types import SimpleNamespace
 
-from app.postgres_game_combat import loot, turn
+from app.postgres_game_combat import charge_turn, loot, turn
 from app.postgres_game_encounter import respawn
 from app.rule_errors import RuleError
 
 
 class CombatTests(TestCase):
+    def test_invalid_charge_record_keeps_balance_and_recovery_clock(self):
+        points = dict(fp=8, fpUpdatedAt=0, fpLoginDate=None)
+        leader = dict(id="leader", data=points.copy())
+        for marker in (dict(fpPayerId="other"), dict(fpChargedTurnId=4)):
+            battle = dict(status="ACTIVE", turnId=3, units=[dict(id="leader")],
+                          participants=["leader"], **marker)
+            with self.subTest(marker=marker), self.assertRaises(RuleError):
+                charge_turn(battle, leader, 180)
+            self.assertEqual(leader["data"], points)
+
     def test_auto_step_fallback_and_blocked_route(self):
         from app.postgres_game_combat import player_auto_step
         hero=dict(id="me",side="ally",hp=4,maxHp=10,ap=4,position=dict(column=0,row=0),range=[1,1])
@@ -70,6 +80,30 @@ class CombatTests(TestCase):
             player["data"]["position"]["column"] = 2
             aggro(None,player,field,dict(monsters=monsters),1)
             self.assertEqual(engage.call_args.args[4]["id"],"b")
+
+    def test_aggro_charges_account_after_terrain_debt(self):
+        from app.application import account_field_points, battle_turn
+
+        db = Mock()
+        owner = dict(id="owner", data=dict(fp=-1, fpUpdatedAt=1, fpLoginDate=None))
+        player = dict(id="child", channel="sample", data=dict(
+            position=dict(column=2, row=0), mode="FIELD", attributes={"body": 1}, hp=10,
+        ))
+        account_field_points.bind_account(db, owner["id"], player, [owner, player])
+        field = dict(slots={"b": dict(group={"aggroRange": 2})},
+                     spawn=dict(startPoint=dict(column=0, row=0), safeRadius=1))
+        monster = dict(id="b", monsterInstanceId="b", position=dict(column=3, row=0),
+                       disposition="AGGRESSIVE", state="AVAILABLE")
+        battle = dict(id="sample", status="ACTIVE", turnId=1,
+                      units=[dict(id="child")], participants=["child"])
+        with (patch.object(battle_turn, "start", return_value=battle),
+              patch.object(battle_turn, "deploy"), patch.object(battle_turn, "save_world")):
+            battle_turn.aggro(db, player, field, dict(monsters=[monster]), 1)
+        self.assertEqual(owner["data"]["fp"], -2)
+        self.assertEqual((battle["fpPayerId"], battle["fpChargedTurnId"]), ("child", 1))
+        battle_turn.charge_leader_turn(db, player, battle, 1)
+        self.assertEqual(owner["data"]["fp"], -2)
+        self.assertNotIn("fp", player["data"])
 
 
 class SpectatorProjectionTests(TestCase):

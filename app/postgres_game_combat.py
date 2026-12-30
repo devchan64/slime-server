@@ -29,6 +29,8 @@ from app.combat_stats import (
     DURABILITY, LONGSWORD_TECHNIQUE, PHYSICAL_ACTIVITY, SLOTS, player_stats as player_stats,
 )
 from app import hunt_drops, rule_codes
+from app.domain import field_points
+from app.domain.player import DATA
 from app.domain import battle_priorities, game_states, habitat_skills, spore_snail
 
 from app import escort_ai, story_companions as companions
@@ -80,6 +82,10 @@ LOOT_ROLLS = "lootRolls"
 ACTOR_INDEX = "actorIndex"
 SKILL_USES = "skillUses"
 TURN_ID = "turnId"
+PARTICIPANTS = "participants"
+FP_PAYER_ID = "fpPayerId"
+FP_CHARGED_TURN = "fpChargedTurnId"
+TURN_FP_COST = 1
 ROUND_STARTED = "roundStarted"
 CONTINUING_TURN = "continuingTurn"
 BATTLE_STATUS = "status"
@@ -354,6 +360,27 @@ def start(player, field, monster, now, *, party=False):
     data.pop("spectatedBattleId", None)
     data.update(mode=game_states.PLAYER_IN_BATTLE, battleId=battle["id"])
     return battle
+
+
+def charge_turn(battle: dict, leader: dict, now: float) -> None:
+    """새로 열린 진행자 턴의 비용만 정산한다. 호출자가 진행자 데이터에 계정 FP를 연결한다."""
+    if battle[BATTLE_STATUS] != BATTLE_ACTIVE or battle.get(ACTOR_INDEX, 0) != 0:
+        return
+    payer = battle[PARTICIPANTS][0]
+    current = battle[TURN_ID]
+    charged = battle.get(FP_CHARGED_TURN, 0)
+    require(
+        payer == leader[ID] == battle[UNITS][0][ID] == battle.get(FP_PAYER_ID, payer)
+        and type(current) is int and type(charged) is int and 0 <= charged <= current and current > 0,
+        BATTLE_REVIEW, BATTLE_GUIDANCE,
+    )
+    if charged == current:
+        return
+    data = leader[DATA]
+    field_points.recover(data, now)
+    data[field_points.BALANCE] -= TURN_FP_COST
+    battle[FP_PAYER_ID] = payer
+    battle[FP_CHARGED_TURN] = current
 
 
 def starts_round(battle: dict) -> bool:

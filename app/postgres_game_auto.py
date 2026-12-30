@@ -6,6 +6,7 @@ from app.rule_errors import RuleError
 from app.channel_jobs import database_time
 from app.postgres_game_combat import FORMAT, compatible_battle, player_auto_step
 from app.battle_commands import Action
+from app.application import account_field_points
 from app.application.player_events import publish
 from app.application.battle_turn import perform, persist_battle, stop_auto
 
@@ -49,6 +50,9 @@ def advance(db, fields, row, *, cancel=False):
             or world.get("status") != game_states.CHANNEL_OPEN):
         stop_auto(battle)
     else:
+        # 계정 행이 다른 명령에 잠겨 있으면 턴과 예약 시각을 유지하고 다음 검사에서 다시 시도한다.
+        if not account_field_points.lock_battle_account(db, player):
+            return False
         action = Action(battleId=battle["id"], turnId=battle["turnId"], endTurn=False,
                         **player_auto_step(battle))
         outcome = perform(db, player, field, world, battle, action, now)

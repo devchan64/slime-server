@@ -3,7 +3,7 @@
 import math
 from datetime import datetime
 
-from slime_engine.recovery import SECONDS_PER_MINUTE as SECONDS_PER_MINUTE, recovery_window
+from slime_engine.recovery import SECONDS_PER_MINUTE
 
 BALANCE = "fp"
 UPDATED_AT = "fpUpdatedAt"
@@ -11,9 +11,11 @@ LOGIN_DATE = "fpLoginDate"
 FRACTION = "fpFractionHundredths"
 PRECISION_VERSION = "fpPrecisionPolicyVersion"
 LOGIN_DATE_FORMAT = "%Y-%m-%d"
-DAILY_POINTS = 200
+DAILY_POINTS = 400
 FP_MAX = 1000
-FP_PER_MINUTE = 1
+MINUTES_PER_FP = 3
+RECOVERY_SECONDS = MINUTES_PER_FP * SECONDS_PER_MINUTE
+FP_PER_MINUTE = 1 / MINUTES_PER_FP
 FIELD_POINT_PRECISION_VERSION = 2
 FIELD_POINT_FRACTION_SCALE = 100
 
@@ -77,12 +79,16 @@ def recover(data, now):
     if type(now) not in (int, float) or not math.isfinite(now) or now < 0:
         raise ValueError("필드포인트 서버 시각이 올바르지 않습니다.")
     changed = initialize(data, now)
-    window = recovery_window(data[UPDATED_AT], now)
-    if not window.minutes:
+    if data[BALANCE] == FP_MAX and now > data[UPDATED_AT]:
+        # 상한에서 대기한 시간은 다음 소비 직후의 회복에 쓰지 않는다.
+        data[UPDATED_AT] = now
+        return True
+    elapsed = int((now - data[UPDATED_AT]) // RECOVERY_SECONDS)
+    if elapsed <= 0:
         return changed
-    credit_points(data, window.minutes * FP_PER_MINUTE, now)
+    credit_points(data, elapsed, now)
     if data[BALANCE] < FP_MAX:
-        data[UPDATED_AT] = window.settled_at
+        data[UPDATED_AT] += elapsed * RECOVERY_SECONDS
     return True
 
 
@@ -91,18 +97,18 @@ def credit_points(data: dict, amount: int, now: float) -> None:
     data[BALANCE] = min(FP_MAX, data[BALANCE] + amount)
     clear_capped_point_fraction(data)
     if data[BALANCE] == FP_MAX:
-        data[UPDATED_AT] = now
+        data[UPDATED_AT] = max(data[UPDATED_AT], now)
 
 
 def grant_login_points(data: dict, day: str, now: float) -> None:
     """시간 회복을 먼저 반영한 뒤 서버 영업일마다 한 번 지급한다."""
-    if data[LOGIN_DATE] != day:
+    if data[LOGIN_DATE] is None or data[LOGIN_DATE] < day:
         data[LOGIN_DATE] = day
         credit_points(data, DAILY_POINTS, now)
 
 
 def recovery_view(data, now):
-    """조회는 사본에서 분 단위 회복을 계산한다. 실제 잔액 정산은 기존 명령에 맡긴다."""
+    """조회는 사본에서 3분 단위 회복을 계산한다. 실제 잔액 정산은 기존 명령에 맡긴다."""
     view = dict(fp=data[BALANCE], fpMax=FP_MAX, fpNextChargeAt=None)
     if UPDATED_AT not in data or LOGIN_DATE not in data:
         return view
@@ -110,5 +116,5 @@ def recovery_view(data, now):
     recover(projected, now)
     view[BALANCE] = projected[BALANCE]
     if projected[BALANCE] < FP_MAX:
-        view["fpNextChargeAt"] = projected[UPDATED_AT] + SECONDS_PER_MINUTE
+        view["fpNextChargeAt"] = projected[UPDATED_AT] + RECOVERY_SECONDS
     return view

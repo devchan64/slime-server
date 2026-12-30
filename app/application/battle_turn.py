@@ -8,9 +8,13 @@ from uuid import uuid4
 from psycopg.types.json import Jsonb
 
 from app import rule_codes, story_first_hunt
+from app.application import account_field_points
 from app.battle_commands import Action
 from app.postgres_game_battle_view import attach_final_action
 from app.postgres_game_combat import (
+    ACTOR_INDEX,
+    TURN_ID,
+    charge_turn,
     ENEMY_SIDE,
     eligible,
     loot,
@@ -46,6 +50,16 @@ def save_world(db, channel, world):
     db.execute("UPDATE game.channels SET data=%s WHERE id=%s", (Jsonb(world), channel))
 
 
+def charge_leader_turn(db, leader, battle, now):
+    """진행자가 아닌 참가자의 요청으로 턴이 열려도 진행자 계정과 전투를 함께 정산한다."""
+    if battle.get(ACTOR_INDEX, 0) != 0:
+        return
+    require(account_field_points.lock_battle_account(db, leader), rule_codes.PARTY_LOCKED,
+            "진행자 계정 상태가 변경 중입니다. 다시 시도하세요.")
+    with account_field_points.for_command(db, leader):
+        charge_turn(battle, leader, now)
+
+
 def engage(db, player, field, world, monster, now, fields=None):
     require(
         can_engage(monster, field),
@@ -54,6 +68,7 @@ def engage(db, player, field, world, monster, now, fields=None):
     )
     battle = start(player, field, monster, now)
     deploy(db, player, battle, now, fields or {})
+    charge_leader_turn(db, player, battle, now)
     db.execute(
         "INSERT INTO game.battles(id,channel,data) VALUES (%s,%s,%s)",
         (battle["id"], player["channel"], Jsonb(battle)),
@@ -158,8 +173,10 @@ def settle(db, player, field, world, battle, outcome, now):
     save_world(db, player["channel"], world)
 
 
-def perform(db, player, field, world, battle, action, now):
+def perform(db, player, field, world, battle, action, now, *, leader=None):
+    """행동자는 현재 참가자다. 실시간 파티에서는 잠근 진행자도 넘겨 다음 자기 턴 비용을 정산한다."""
     data = player["data"]
+    previous_turn = battle[TURN_ID]
     automatic = action.type == game_states.ACTION_AUTO_TURN
     if automatic:
         require(action.turnId == battle["turnId"], rule_codes.STALE_TURN, "현재 턴을 확인하세요.")
@@ -190,6 +207,9 @@ def perform(db, player, field, world, battle, action, now):
         if not automatic or outcome or not battle.get("continuingTurn"):
             break
         require(hero["ap"] < before, rule_codes.INVALID_AUTOMATION, "행동력 소모를 확인하세요.")
+    # 패배 처리 중에도 턴 번호가 증가할 수 있다. 실제 다음 턴이 열린 경우만 정산한다.
+    if not outcome and battle[TURN_ID] != previous_turn:
+        charge_leader_turn(db, player if leader is None else leader, battle, now)
     return outcome
 
 

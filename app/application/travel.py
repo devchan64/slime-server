@@ -8,6 +8,7 @@ from uuid import uuid4
 from app import postgres_game_story as story
 from app import rule_codes, world_commands, field_story, saenyeok_story, trace_story
 from app.story_engine.runtime import Context, Venue
+from app.application import account_field_points
 from app.application.player_view import snapshot
 from app.application.receipts import RESULT, previous_command
 from app.application.sessions import lock_roster
@@ -155,7 +156,8 @@ def execute(token, maps, body, kind, guard=None):
                 require(not player["active"] and data["mode"] == game_states.PLAYER_LOBBY
                         and not data.get("partyId") and not data.get("battleId"),
                         rule_codes.PLAYER_BUSY, "진행 중인 접속을 확인하세요.")
-                result = story.ENGINE.execute(Context(player,db),body,Venue.LOBBY,session=session,owner=garam)
+                with account_field_points.for_command(db, player):
+                    result = story.ENGINE.execute(Context(player,db),body,Venue.LOBBY,session=session,owner=garam)
                 return save_story_or_travel(db,session,player,kind,result,rid,digest,database_time(db))
         field = source(db, player, maps)
         channels = {player["channel"]: field["name"]}
@@ -198,6 +200,7 @@ def execute(token, maps, body, kind, guard=None):
 
         settle(player, maps, now)
         if kind == world_commands.TRANSITION:
+            account_field_points.require_field_action(db, player, now)
             from app.postgres_game_population import check_seat
 
             check_seat(db, dest, now)
@@ -219,7 +222,8 @@ def execute(token, maps, body, kind, guard=None):
         elif kind == world_commands.PERMIT:
             result = issue(player, field, maps, guard, body, now)
         else:
-            result = story.act(db, player, field, body, now, maps)
+            with account_field_points.for_command(db, player):
+                result = story.act(db, player, field, body, now, maps)
         sync_town(data, maps, now)
         return save_story_or_travel(db, session, player, kind, result, rid, digest, now)
 
