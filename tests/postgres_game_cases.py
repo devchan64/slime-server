@@ -323,7 +323,10 @@ class GameTests(TestCase):
         selection = dict(fromPlayerId=self.player, generation=self.client.get(roster).json()["generation"],
                          seasonId="initial", mode="WORLD_STORY", nickname="wanderer")
         with patch("app.application.world_equipment.catalog", return_value={}):
+            blocked = self.client.get(roster).json()
+            self.assertEqual(blocked["worldCreation"], dict(seasonActive=True, equipmentReady=False))
             self.assertEqual(self.client.post(roster, json=selection).status_code, 409)
+            self.assertEqual(self.client.get(roster).json(), blocked)
         spec = series["seasons"]["initial"]
         completed = costumes.required_scenes(spec["storyId"], spec["sceneCount"])
         with connect() as db:
@@ -332,9 +335,12 @@ class GameTests(TestCase):
         with patch("app.application.world_equipment.catalog", return_value={}):
             self.assertEqual(self.client.post(roster, json=selection).status_code, 409)
         self.enable_world_staff()
+        self.assertEqual(self.client.get(roster).json()["worldCreation"], dict(seasonActive=True, equipmentReady=True))
         chosen = self.client.post(roster, json=selection)
         self.assertEqual(chosen.status_code, 200, chosen.text[:300])
         self.assertNotEqual(chosen.json()["user_id"], self.player)
+        with patch("app.application.world_equipment.catalog", return_value={}):
+            self.assertIsNone(self.client.get(roster).json()["worldCreation"])
         state = self.client.get("/v1/game/state").json()
         with connect() as db:
             items = db.execute("""SELECT definition_id,equipped_slot FROM game.equipment_instances

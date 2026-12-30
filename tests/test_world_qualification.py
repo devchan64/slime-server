@@ -100,6 +100,30 @@ class WorldQualificationTests(TestCase):
             self.assertTrue(status["unlocked"])
             self.assertEqual(status["worldStartingPoints"], dict(cp=3, sp=3))
 
+    def test_creation_notice_does_not_gate_existing_characters_or_read_inactive_gear(self):
+        from app import postgres_game_players as players
+        from app.domain import world_season
+
+        start = 313200
+        owner = dict(open_world_player_id=None)
+        with patch.object(costumes, "policy", return_value=(self.series, {})), patch.object(
+                players, "database_time") as clock, patch.object(players.world_equipment, "definition") as gear:
+            self.assertIsNone(players.world_creation_status(None, owner))
+            self.series.update(serviceStatus="OPEN")
+            self.assertIsNone(players.world_creation_status(None, dict(open_world_player_id="bound")))
+            clock.assert_not_called()
+            clock.return_value = start
+            self.assertFalse(players.world_creation_status(None, owner)["seasonActive"])
+            self.series.update(worldSeasonStartsAt=start, worldSeasonPolicyVersion=1)
+            for clock.return_value in (start-1, start+world_season.DURATION):
+                self.assertFalse(players.world_creation_status(None, owner)["seasonActive"])
+            gear.assert_not_called()
+            clock.return_value = start
+            gear.return_value = None
+            self.assertEqual(players.world_creation_status(None, owner), dict(seasonActive=True, equipmentReady=False))
+            gear.return_value = dict(version=1)
+            self.assertEqual(players.world_creation_status(None, owner), dict(seasonActive=True, equipmentReady=True))
+
     def test_cumulative_points(self):
         from app.application.world_points import points
         for total, boundaries in ((413, (69, 252, 413)), (10, (4, 7, 10))):

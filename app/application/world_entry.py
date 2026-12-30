@@ -150,6 +150,8 @@ def create(db, pid, body, fields, now, *, trace=False, saenyeok=False, field_boo
     if dedicated:
         require(not account_primary and not (trace or saenyeok or field_book) and WORLD_START in fields,
                 rule_codes.WORLD_UNAVAILABLE, "전용 캐릭터 시작 도시를 확인하세요.")
+        staff = world_equipment.definition()
+        require(staff, rule_codes.WORLD_UNAVAILABLE, "시작 장비를 준비 중입니다.", 409)
         profile = world_profile(fields, body.starting_points)
     if saenyeok:
         field_book = story_regions.SAENYEOK
@@ -210,8 +212,6 @@ def create(db, pid, body, fields, now, *, trace=False, saenyeok=False, field_boo
     ).fetchone()
     require(player, rule_codes.PLAYER_EXISTS, "이 계정에는 이미 플레이어가 있습니다.")
     if dedicated:
-        staff = world_equipment.definition()
-        require(staff, rule_codes.WORLD_UNAVAILABLE, "시작 장비를 준비 중입니다.", 409)
         world_equipment.grant(db, pid, data, now, staff)
     for slot, key in profile["equipment"].items():
         spec = catalog()["craft"][key]

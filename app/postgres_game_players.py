@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, Header
 from pydantic import BaseModel, ConfigDict, Field
 
 from app import rule_codes
-from app.application import characters, world_points
+from app.application import characters, world_points, world_equipment
 from app.application.costumes import world_qualification
 from app.application.player_view import material_label as material_label
 from app.application.player_view import report_loot as report_loot
@@ -49,6 +49,28 @@ def profile(token=Depends(access_token)):
         return dict(ok=True, playerId=player["id"], nickname=player["data"]["name"])
 
 
+def creation_season_active(series, now):
+    from app.domain import world_season
+
+    try:
+        return world_season.active(series, now)
+    except ValueError:
+        return False
+
+
+def world_creation_status(db, current):
+    """신규 생성 조건만 안내한다. 이미 보유한 캐릭터의 선택과 삭제에는 적용하지 않는다."""
+    from app.application.costumes import policy
+
+    if current["open_world_player_id"]:
+        return None
+    series = policy()[0]
+    if series["serviceStatus"] != game_states.SERIES_OPEN:
+        return None
+    active = creation_season_active(series, database_time(db))
+    return dict(seasonActive=active, equipmentReady=active and world_equipment.definition() is not None)
+
+
 @router.get("/v2/players/me/story-characters")
 def roster(token=Depends(access_token)):
     with connect() as db:
@@ -56,6 +78,7 @@ def roster(token=Depends(access_token)):
         return dict(
             playerId=current["id"],
             generation=session["generation"],
+            worldCreation=world_creation_status(db, current),
             unplayedWorldCharacters=[
                 dict(seasonId=season, created=False, name=None,
                      worldSeries=world_qualification(dict(data=dict(achievementSeasonId=season))))
@@ -115,7 +138,6 @@ def select_world_character(db, session, current, rows, body, request):
     """명단 잠금 안에서 소유와 자격을 재검사한다. 생성·계정 연결·선택은 함께 롤백된다."""
     from app.application.world_entry import create
     from app.application.costumes import policy
-    from app.domain import world_season
 
     require(policy()[0]["serviceStatus"] == game_states.SERIES_OPEN,
             rule_codes.WORLD_SERIES_PREPARING, "오픈월드는 준비 중입니다.", 403)
@@ -142,11 +164,7 @@ def select_world_character(db, session, current, rows, body, request):
         creation = SimpleNamespace(nickname=body.nickname.strip(), expectedVersion=0,
                                    source_story=body.seasonId, starting_points=access[world_points.POINTS])
         now = database_time(db)
-        try:
-            active = world_season.active(policy()[0], now)
-        except ValueError:
-            active = False
-        require(active, rule_codes.WORLD_SEASON_CLOSED, "전용 캐릭터를 생성할 수 있는 시즌이 아닙니다.", 409)
+        require(creation_season_active(policy()[0], now), rule_codes.WORLD_SEASON_CLOSED, "전용 캐릭터를 생성할 수 있는 시즌이 아닙니다.", 409)
         target = create(db, str(uuid4()), creation, request.app.state.fields, now,
                         account_primary=False, dedicated=True)
         characters.bind_world_character(db, owner, target)
