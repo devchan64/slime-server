@@ -10,6 +10,30 @@ from app.application.sessions import lock_roster
 from app.application.reward_inbox import reward_scope
 from app.longsword_identifiers import project_longsword_identifiers
 from app.rule_errors import require
+from app.application.world_access import require_season_action
+from app.channel_jobs import database_time
+from app.domain import story_regions, world_channels, world_season
+from app.application.story_completion import SEASON_FIELD
+
+SAVE_SCOPE_KEYS = (SEASON_FIELD, story_regions.OPEN_WORLD, world_channels.WORLD,
+                   world_channels.SEASON, world_season.START, world_season.VERSION)
+# 필드명은 서버 상수로만 구성한다. 기존 스토리 저장본에는 전용 모드 표시가 없다.
+SAVE_SCOPE_SQL = "jsonb_build_object(" + ", ".join(
+    f"'{key}',coalesce(payload->'player'->'{key}','false'::jsonb)"
+    if key == story_regions.OPEN_WORLD else f"'{key}',payload->'player'->'{key}'"
+    for key in SAVE_SCOPE_KEYS
+) + ")"
+
+
+def save_scope(data):
+    scope = {key: data.get(key) for key in SAVE_SCOPE_KEYS}
+    scope[story_regions.OPEN_WORLD] = data.get(story_regions.OPEN_WORLD, False)
+    return scope
+
+
+def require_save_season(connection, player):
+    if player["data"].get(story_regions.OPEN_WORLD):
+        require_season_action(player, database_time(connection))
 
 
 def capture_player_save_slot(connection, player_record, slot_name, saved_at):
@@ -43,6 +67,7 @@ def capture_player_save_slot(connection, player_record, slot_name, saved_at):
 def lock_save_slot_owner(connection, token):
     _, player, _ = lock_roster(connection, token)
     require(not player["active"], rule_codes.PLAYER_BUSY, "기존 월드 세션 종료 후 이용하세요.")
+    require_save_season(connection, player)
     return player
 
 
@@ -50,7 +75,7 @@ def lock_approved_restore_payload(connection, owner_id, revision):
     """관리자 복구 트랜잭션의 입력만 검증한다. 재산 정산이나 적용 권한을 부여하지 않는다."""
     row = connection.execute(
         """
-        SELECT request.payload FROM game.players AS owner
+        SELECT request.payload,owner.data,owner.channel FROM game.players AS owner
         JOIN game.player_restore_requests AS request ON request.owner_id=owner.id
         WHERE owner.id=%s AND request.revision=%s AND request.status='APPROVED'
           AND owner.data->>'achievementSeasonId'=request.payload->'player'->>'achievementSeasonId'
@@ -59,4 +84,7 @@ def lock_approved_restore_payload(connection, owner_id, revision):
         (owner_id, revision),
     ).fetchone()
     require(row, rule_codes.SAVE_SLOT_CHANGED, "현재 캐릭터의 승인된 복구 신청이 없습니다.")
+    require(save_scope(row["data"]) == save_scope(row["payload"]["player"]),
+            rule_codes.SAVE_SLOT_CHANGED, "현재 시즌의 복구 자료만 사용할 수 있습니다.")
+    require_save_season(connection, row)
     return project_longsword_identifiers(row["payload"])

@@ -1784,6 +1784,40 @@ class GameTests(TestCase):
             self.assertEqual(rows[0]["status"], "PENDING")
             self.assertEqual(rows[0]["payload"]["player"]["coins"], 21)
 
+    def test_world_save_season_isolation(self):
+        from app.application import costumes, save_slots
+        from app.rule_errors import RuleError
+        from app.domain import world_season
+
+        self.world_guild_fixture()
+        url = "/v2/players/me/save-slots"
+        slot = url + "/manual1"
+        review = slot + "/restore-requests"
+        empty = dict(expectedRevision=None)
+        self.assertEqual(self.client.put(slot, json=empty).status_code, 200)
+        revision = self.client.get(url).json()["slots"][0]["revision"]
+        old = dict(expectedRevision=revision)
+        self.assertEqual(self.client.post(review, json=old).status_code, 200)
+        series = costumes.policy()[0]
+        with connect() as db:
+            db.execute("UPDATE game.player_restore_requests SET status='APPROVED' WHERE owner_id=%s", (self.player,))
+            payload = save_slots.lock_approved_restore_payload(db, self.player, revision)
+            self.assertEqual(payload["player"]["worldSeasonId"], "first")
+            db.execute("""UPDATE game.players SET channel='ow:sample:second:iseulon',
+                       data=data||'{"worldSeasonId":"second"}'::jsonb WHERE id=%s""", (self.player,))
+        series.update(worldSeasonId="second")
+        current = self.client.get(url).json()
+        self.assertEqual(current["slots"], [])
+        self.assertEqual(current["requests"], [])
+        self.assertEqual(self.client.post(review, json=old).status_code, 409)
+        with connect() as db, self.assertRaises(RuleError):
+            save_slots.lock_approved_restore_payload(db, self.player, revision)
+        self.assertEqual(self.client.put(slot, json=old).status_code, 409)
+        self.assertEqual(self.client.put(slot, json=empty).status_code, 200)
+        self.assertNotEqual(self.client.get(url).json()["slots"][0]["revision"], revision)
+        with patch.object(save_slots, "database_time", return_value=world_season.schedule(series)["endsAt"]):
+            self.assertEqual(self.client.get(url).status_code, 409)
+
     def test_save_isolation(self):
         other = self.legacy_player()
         url = "/v1/game/save-slots"
