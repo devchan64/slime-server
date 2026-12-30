@@ -1,5 +1,5 @@
 """도시별 시민권 가격과 길드 매입. 가격 기준은 한국 시각 매일 04시다."""
-from app.domain import raw_stock
+from app.domain import raw_stock, story_regions
 from app.domain import item_codes
 from app.domain import facility_codes
 from app.domain.rewards import COINS, apply_currency_reward, pay_cost
@@ -135,11 +135,13 @@ def materials(data):
     policy = policies()["guild-material-prices"]
     items = []
     for stock in ("materials", "refinedMaterials"):
-        for key in data.get(stock, {}):
+        for key, count_in_bag in data.get(stock, {}).items():
             count = raw_stock.available(data, key, stock)
             if count > 0 and key in catalog()[stock]:
                 items.append(dict(materialId=key, quantity=count, nameTranslations=names(catalog()[stock][key]),
                                   unitPriceP=sale_quote(key, 1)["unitPriceP"]))
+                if stock == item_codes.RAW_STOCK and story_regions.is_world_player(data):
+                    items[-1].update(rawBatches=raw_stock.batches(data, key), totalQuantity=count_in_bag)
     return dict(playerVersion=data["version"], policyVersion=policy[POLICY_VERSION],
                 maximumQuantity=policy["maximumQuantity"], items=sorted(items, key=lambda r: r["materialId"]))
 
@@ -149,7 +151,19 @@ def sell(db, player, facility, body, now, digest):
     require(q["policyVersion"] == body.policyVersion and q["unitPriceP"] == body.unitPriceP,
             rule_codes.STATE_CHANGED, "매입가를 확인하세요.")
     data = player["data"]
-    debit(data, group(body.materialId), body.materialId, body.quantity)
+    stock = group(body.materialId)
+    if body.rawBatch is None:
+        debit(data, stock, body.materialId, body.quantity)
+    else:
+        selected = body.rawBatch
+        require(stock == item_codes.RAW_STOCK and story_regions.is_world_player(data),
+                rule_codes.GUILD_SALE_REJECTED, "월드 원물만 배치를 지정할 수 있습니다.")
+        try:
+            raw_stock.consume_selected(data, body.materialId, body.quantity, batch_id=selected.batchId,
+                                       version=selected.version, source=selected.source)
+        except ValueError:
+            require(False, rule_codes.STATE_CHANGED, "판매할 원물 배치를 다시 확인하세요.")
+        q.update(rawBatch=selected.model_dump())
     data[COINS] = apply_currency_reward(data[COINS], q["totalPriceP"])
     rid = str(body.requestId)
     receipt = dict(saleId=str(uuid4()), requestId=rid, facilityId=facility, completedAt=now, **q)

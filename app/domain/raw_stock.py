@@ -137,3 +137,25 @@ def set_protection(data, key, batch_id, version, quantity, protected):
     row[VERSION] += 1
     if legacy:
         data.setdefault(BATCHES, {})[key] = rows
+
+
+def consume_selected(data, key, quantity, *, batch_id, version, source):
+    """품목·출처·버전이 일치한 지정 배치 하나에서만 차감한다. 미달분은 대체하지 않는다."""
+    rows = _checked(data, key)
+    if rows is None:
+        if batch_id != LEGACY or version != 1 or source != LEGACY:
+            raise ValueError("기존 원물의 출처가 변경됐습니다.")
+        consume(data, key, quantity)
+        return
+    row = next((entry for entry in rows if entry[BATCH_ID] == batch_id), None)
+    if (not row or row[VERSION] != version or row[SOURCE] != source
+            or not can_consume(_free(row), quantity)):
+        raise ValueError("선택한 원물 배치를 다시 확인하세요.")
+    row[QUANTITY] -= quantity
+    row[VERSION] += 1
+    if not row[QUANTITY]:
+        rows.remove(row)
+    stock = data[item_codes.RAW_STOCK]
+    stock[key] -= quantity
+    if not stock[key]:
+        del stock[key]

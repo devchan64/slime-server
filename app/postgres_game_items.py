@@ -317,7 +317,16 @@ def city_result(rid: UUID, kind: CityKind, token: Token):
         return inventory_queries.city_result(db, rid, kind, token)
 
 
+class SaleBatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    batchId: str = Field(min_length=1, max_length=100)
+    version: int = Field(strict=True, ge=1)
+    source: str = Field(min_length=1, max_length=50)
+
+
 class Sale(Command):
+    # 기존 자동 선택 거래의 요청 해시를 보존한다.
+    rawBatch: SaleBatch | None = Field(default=None, exclude_if=lambda value: value is None)
     materialId: str = Field(min_length=1, max_length=100)
     quantity: int = Field(strict=True, ge=1)
     policyVersion: int = Field(strict=True, ge=1)

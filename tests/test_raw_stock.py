@@ -59,3 +59,24 @@ class RawStockTests(TestCase):
         self.assertEqual(protected["reservedQuantity"], 1)
         self.assertEqual(data["rawMaterialBatches"]["hide"][-1]["source"], "legacy")
         self.assertEqual(data["materials"]["hide"], 5)
+
+    def test_explicit_sale_never_fills_from_other_batches(self):
+        data = dict(openWorldOnly=True)
+        raw_stock.credit(data, "hide", 4, raw_stock.BATTLE, "fight")
+        raw_stock.credit(data, "hide", 2, raw_stock.PARCEL, "gift")
+        first, second = data["rawMaterialBatches"]["hide"]
+        selection = dict(batch_id=second["batchId"], version=1, source="parcel")
+        before = deepcopy(data)
+        with self.assertRaises(ValueError):
+            raw_stock.consume_selected(data, "hide", 3, **selection)
+        self.assertEqual(data, before)
+        raw_stock.consume_selected(data, "hide", 1, **selection)
+        self.assertEqual((first["quantity"], second["quantity"], data["materials"]["hide"]), (4,1,5))
+        with self.assertRaises(ValueError):
+            raw_stock.consume_selected(data, "hide", 1, **selection)
+
+    def test_automatic_sale_keeps_previous_receipt_input(self):
+        from app.postgres_game_items import Sale
+        sale = Sale(requestId="11111111-1111-4111-8111-111111111111", expectedVersion=0,
+                    materialId="hide", quantity=1, unitPriceP=1, policyVersion=1)
+        self.assertNotIn("rawBatch", sale.model_dump_json())

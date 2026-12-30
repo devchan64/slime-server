@@ -3577,7 +3577,16 @@ class GameTests(TestCase):
         estimate = self.client.get(workshop+"refining-quote", params=refine).json()
         self.assertEqual(estimate["quote"]["inputQuantity"], 4)
         self.assertEqual(estimate["quote"]["ownedQuantity"], 4)
-        self.assertEqual(self.client.get(guild+"materials").json()["items"][0]["quantity"], 4)
+        item = self.client.get(guild+"materials").json()["items"][0]
+        self.assertEqual((item["quantity"], item["totalQuantity"]), (4, 7))
+        locked, free = item["rawBatches"]
+        selection = dict(batchId=free["batchId"], version=free["version"], source=free["source"])
+        for invalid in (dict(selection, version=10), dict(selection, source="parcel"),
+                        dict(batchId=locked["batchId"], version=locked["version"], source=locked["source"])):
+            wrong = dict(sale, quantity=1, rawBatch=invalid, requestId=str(uuid4()), expectedVersion=before["version"])
+            rejected = self.client.post(guild+"material-sales", json=wrong)
+            self.assertEqual(rejected.json()["code"], "STATE_CHANGED", rejected.text[:250])
+        sale["rawBatch"] = selection
         refine["quoteToken"] = estimate["quoteToken"]
         gate = Barrier(2)
 
