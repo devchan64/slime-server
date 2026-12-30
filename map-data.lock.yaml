@@ -437,6 +437,8 @@ files:
   sha256: 160fa3eb9111ad34a7a067210c534a6d6b7c0463391d81e8ac8ed2f99ea5b11e
 - path: assets/maps/terrain/battlefields/dry-creek-field-4.yaml
   sha256: 87cf95d1488ed9680314e6709f280be10234741e59efd4c5116bac05b6b4df79
+- path: assets/maps/terrain/battlefields/dry-creek-field-5.yaml
+  sha256: b5fce634906175998244139426de297b3a1d177647a1be00b8d2fd1eb8cb43da
 - path: assets/maps/terrain/battlefields/granary-flats-field-1.yaml
   sha256: 28b0c15edecfcb1ea3e7f93d183229f3c2e6316fbfdb61e27efa20d688b3b0df
 - path: assets/maps/terrain/battlefields/granary-flats-field-2.yaml
@@ -620,7 +622,7 @@ files:
 - path: assets/maps/terrain/battlefields/windrow-road-field-4.yaml
   sha256: b4acc61a7652ab9056ad341eb9b56be28c6424a168911ac310f419a3600b356a
 - path: assets/maps/terrain/index.yaml
-  sha256: 72c1e844036a8cf89bc42f78d47d16443896590853916eacf71ba2031c1b3c3d
+  sha256: f73e0a6917b842b35abedefbf73217d282c4f1b6750d940733e71161cced2ef3
 - path: assets/maps/terrain/maps/ash-edge.yaml
   sha256: adc5f97f9d7771c112a3a8928d1c269763dd1c11fd34c470f8b0bcfcd74a56b9
 - path: assets/maps/terrain/maps/basket-road.yaml
