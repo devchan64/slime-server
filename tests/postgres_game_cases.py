@@ -3461,10 +3461,8 @@ class GameTests(TestCase):
         self.assertEqual(len(self.client.get("/v1/game/state").json()["battle"]["votes"]),1)
         self.assertEqual(issue(self.client,"SURRENDER",3)["result"],"SURRENDER")
 
-    def test_world_encounter_race(self):
-        """같은 몬스터를 노린 두 계정 중 전투가 시작된 계정만 첫 턴 비용을 낸다."""
+    def world_encounter_pair(self):
         from datetime import datetime, timedelta
-        from threading import Barrier
         from psycopg.types.json import Jsonb
         from app.costume_policy import policy
         from app.domain import world_season
@@ -3499,6 +3497,84 @@ class GameTests(TestCase):
                 db.execute("UPDATE game.cognito_players SET open_world_player_id=%s WHERE player_id=%s",
                            (pid,owner["id"]))
 
+        return peer, name, channel
+
+    def test_world_guild_loan_combat(self):
+        """두 계정의 스토리 캐릭터를 제외하고 현 시즌 모집에서 전투 정산까지 확인한다."""
+        from psycopg.types.json import Jsonb
+        from app.postgres_game_world import initialize
+
+        peer, name, channel = self.world_encounter_pair()
+        entrance = dict(column=12, row=13)
+        self.client.app.state.fields["iseulon"] = dict(
+            facilities=[dict(facilityId="iseulon-guild", entrance=entrance)])
+        with connect() as db:
+            initialize(db, dict(iseulon=dict(mapDefinitionId="iseulon", version=0, status="OPEN", monsters=[])))
+            rows = db.execute("""SELECT p.id,s.owner_id FROM game.players p
+                JOIN game.story_characters s ON s.player_id=p.id WHERE p.channel=%s""", (channel,)).fetchall()
+            for row in rows:
+                pid = row["id"]
+                citizenship = dict(playerId=pid, cityId="iseulon", source="initial", startsAt=0, expiresAt=4102444800)
+                db.execute("UPDATE game.players SET channel=%s,data=data||%s WHERE id=%s",
+                           ("ow:race:first:iseulon", Jsonb(dict(position=entrance, citizenships=[citizenship])), pid))
+                db.execute("""INSERT INTO game.guild_recruitments(owner_player_id,city_id,registered_at)
+                    VALUES (%s,'iseulon',1)""", (row["owner_id"],))
+            source = next(row for row in rows if row["owner_id"] != self.player)
+
+        def clear_recruitments():
+            ids = [row[key] for row in rows for key in ("id", "owner_id")]
+            with connect() as db:
+                db.execute("DELETE FROM game.guild_recruitments WHERE owner_player_id=ANY(%s)", (ids,))
+
+        self.addCleanup(clear_recruitments)
+        guild = "/v2/game/guilds/iseulon-guild/"
+        reg = peer.post("/v1/game/guilds/iseulon-guild/registration", json=dict(registered=True, expectedVersion=0))
+        self.assertEqual(reg.status_code, 200, reg.text[:250])
+        candidates = self.client.get(guild+"party-candidates")
+        self.assertEqual(candidates.status_code, 200, candidates.text[:250])
+        self.assertEqual([r["playerId"] for r in candidates.json()["entries"]], [source["id"]])
+        path = guild+"party-members"
+        for row in rows:
+            invalid = dict(playerId=row["owner_id"], requestId=str(uuid4()), expectedVersion=0)
+            denied = self.client.post(path, json=invalid)
+            self.assertEqual(denied.json()["code"], "PARTY_CANDIDATE_UNAVAILABLE", denied.text[:250])
+        order = dict(playerId=source["id"], requestId=str(uuid4()), expectedVersion=0)
+        added = self.client.post(path, json=order)
+        self.assertEqual(added.status_code, 200, added.text[:250])
+        self.assert_equivalent_response(added.json(), self.client.post(path, json=order).json())
+        loan = added.json()["receipt"]["loanId"]
+        with connect() as db:
+            contract = db.execute("SELECT snapshot FROM game.player_loans WHERE id=%s", (loan,)).fetchone()
+            self.assertEqual(contract["snapshot"]["loanScope"], dict(worldId="race", worldSeasonId="first"))
+            # 길드에서 계약한 편성을 유지한 채 시험용 조우 옆에 진행자를 배치한다.
+            db.execute("""UPDATE game.players SET channel=%s,data=data||%s WHERE id=(
+                SELECT player_id FROM game.story_characters WHERE owner_id=%s AND selected)""",
+                (channel, Jsonb(dict(position=dict(column=1,row=0))), self.player))
+        # 지원자가 첫 행동에 적을 공격하고 재료 세 개를 모두 받도록 배치와 분배를 고정한다.
+        cells = [dict(column=x, row=0) for x in range(3)]
+        with patch("app.postgres_game_support.select_battle_positions",
+                   return_value=dict(ally=cells[:2], enemy=cells[2:])):
+            bid = self.coop_request(self.client, "encounters/reserve", monsterId="m")["battleId"]
+        state = self.client.get("/v1/game/state").json()
+        self.assertEqual(state["battle"]["units"][1]["name"], "peer")
+        with patch("app.postgres_game_combat.roll_attack_damage", return_value=10), patch(
+                "app.application.party_rewards.randbelow", return_value=0):
+            result = self.coop_request(self.client, "battle/commands",
+                                       action=dict(type="END_TURN", battleId=bid, turnId=1))
+        self.assertEqual(result["result"], "WIN")
+        for client, expected in ((self.client, 69), (peer, 70)):
+            self.assertEqual(client.get("/v1/game/state").json()["me"]["fp"], expected)
+
+        with connect() as db:
+            rewards = db.execute("SELECT materials FROM game.account_rewards WHERE owner_id=%s",
+                                 (source["owner_id"],)).fetchall()
+            self.assertEqual(rewards, [dict(materials=[dict(materialId="timber", quantity=3)])])
+
+    def test_world_encounter_race(self):
+        """같은 몬스터를 노린 두 계정 중 전투가 시작된 계정만 첫 턴 비용을 낸다."""
+        from threading import Barrier
+
+        peer, name, channel = self.world_encounter_pair()
         clients = (self.client, peer)
         gate = Barrier(2)
         path = "/v1/game/encounters/reserve"
