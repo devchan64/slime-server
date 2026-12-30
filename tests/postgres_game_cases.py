@@ -2017,6 +2017,48 @@ class GameTests(TestCase):
                        (self.player, self.player))
         return root
 
+    def test_world_first_lesson(self):
+        from psycopg.types.json import Jsonb
+
+        root = self.world_guild_fixture()
+        lesson = root + "bookshops/iseulon-bookshop/first-lesson"
+        growth = "/v2/players/me/skills"
+
+        def prepare(**values):
+            with connect() as db:
+                db.execute("UPDATE game.players SET data=data||%s WHERE id=%s", (Jsonb(values), self.player))
+
+        def saved():
+            with connect() as db:
+                return db.execute("SELECT data FROM game.players WHERE id=%s", (self.player,)).fetchone()["data"]
+
+        def submit(path, version, **values):
+            body = dict(requestId=str(uuid4()), expectedVersion=version, **values)
+            response = self.client.post(path, json=body)
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(self.client.post(path, json=body).json(), response.json())
+            return response.json()
+
+        prepare(skills={}, skillGrowthBaselines={}, coins=0, sp=4, cp=3, cpGeneral=0, cpSeasonal=3,
+                citizenships=[], skillCards={})
+        denied = self.client.post(lesson, json=dict(requestId=str(uuid4()), expectedVersion=0))
+        self.assertIn("FACILITY_ACCESS_REQUIRED", denied.text)
+        self.assertEqual(saved()["skills"], {})
+        self.client.app.state.fields["iseulon"]["facilities"].append(
+            dict(facilityId="iseulon-bookshop", entrance=dict(column=12, row=13)))
+        self.assertEqual(submit(lesson, 0)["receipt"], dict(learned=True, skillId="literacy", level=0))
+        self.assertFalse(submit(lesson, 1)["receipt"]["learned"])
+        self.assertEqual(saved()["sp"], 4)
+        submit(growth, 2, skill="literacy")
+        submit(growth, 3, skill="literacy")
+        prepare(skillCards={"sample": dict(definitionSnapshot=dict(grantsSkill="scouting", literacyRequired=2))})
+        submit("/v1/accounts/me/skill-cards/sample/use", 4)
+        submit(growth, 5, skill="scouting")
+        self.assertFalse(submit(lesson, 6)["receipt"]["learned"])
+        data = saved()
+        self.assertEqual(data["skills"], dict(literacy=2, scouting=1))
+        self.assertEqual((data["sp"], data["coins"], data["skillCards"]), (0, 0, {}))
+
     def test_world_delivery(self):
         from psycopg.types.json import Jsonb
         from app.domain import world_drops
@@ -3007,7 +3049,11 @@ class GameTests(TestCase):
         b=state()["battle"]
         self.assertEqual((b["version"],b["turnId"],b["units"][0]["ap"],b["units"][-1]["hp"]),(1,1,1,8))
         body.update(requestId=str(uuid4()),expectedVersion=1)
-        for attempt in (action,dict(action,type="ATTACK")):
+        malformed = self.client.post(path, json=dict(body, action=dict(action, type="ATTACK")))
+        self.assertEqual(malformed.status_code, 409)
+        self.assertIn("INVALID_ATTACK", malformed.text)
+        self.assertEqual(state()["battle"], b)
+        for attempt in (action, dict(action, type="ATTACK", actionId=None)):
             rejected=self.client.post(path,json=dict(body,action=attempt))
             self.assertEqual(rejected.status_code,409)
             self.assertIn("INSUFFICIENT_AP",rejected.text)
