@@ -10,6 +10,7 @@ from uuid import uuid4
 import yaml
 from psycopg.types.json import Jsonb
 
+from app.application.world_access import require_current_channel
 from app.content_release import collect
 from app.postgres_game_inventory import catalog, debit
 from app.rule_errors import require
@@ -26,6 +27,7 @@ def facilities():
 
 
 def visit(db, fields, player, facility, kind="workshop"):
+    require_current_channel(player)
     spec = facilities().get(facility)
     require(spec and spec["kind"] == kind, rule_codes.FACILITY_NOT_FOUND, "시설을 확인하세요.", 404)
     city = spec["cityId"]

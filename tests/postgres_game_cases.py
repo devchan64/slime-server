@@ -3499,6 +3499,74 @@ class GameTests(TestCase):
 
         return peer, name, channel
 
+    def test_world_material_race(self):
+        """같은 가죽 전량을 매각·정제에 동시에 요청해 한 거래만 잔고에 반영하는지 확인한다."""
+        from threading import Barrier
+        from psycopg.types.json import Jsonb
+        from app.postgres_game_world import initialize
+        from app.domain import world_season
+
+        self.world_encounter_pair()
+        # 두 견적이 동시에 유효하도록 시험 지도에서만 시설 입구를 겹친다.
+        entrance = dict(column=12, row=13)
+        self.client.app.state.fields["iseulon"] = dict(facilities=[
+            dict(facilityId="iseulon-guild", entrance=entrance),
+            dict(facilityId="iseulon-workshop", entrance=entrance)])
+        with connect() as db:
+            initialize(db, dict(iseulon=dict(mapDefinitionId="iseulon", version=0, status="OPEN", monsters=[])))
+            pid = db.execute("SELECT player_id FROM game.story_characters WHERE owner_id=%s AND selected",
+                             (self.player,)).fetchone()["player_id"]
+            citizen = dict(playerId=pid, cityId="iseulon", source="initial", startsAt=0, expiresAt=4102444800)
+            stock = dict(position=entrance, citizenships=[citizen], materials=dict(hide=4), coins=100)
+            before = db.execute("UPDATE game.players SET channel=%s,data=data||%s WHERE id=%s RETURNING data",
+                                ("ow:race:first:iseulon", Jsonb(stock), pid)).fetchone()["data"]
+        guild = "/v1/game/guilds/iseulon-guild/"
+        workshop = "/v1/game/workshops/iseulon-workshop/"
+        # 세션이 살아 있어도 다른 시즌으로 교체되면 시설 조회에서 이전 재고를 보내지 않는다.
+        from app.costume_policy import policy
+        series, _ = policy()
+        with patch.dict(series, worldSeasonId="second"):
+            for path in (guild+"materials", guild+"material-quote?materialId=hide&quantity=4",
+                         workshop+"refining-quote?collectionId=hide&grade=low&quantity=2"):
+                denied = self.client.get(path)
+                self.assertEqual(denied.status_code, 403, denied.text[:250])
+                self.assertEqual(denied.json()["code"], "WORLD_UNAVAILABLE")
+        quote = self.client.get(guild+"material-quote", params=dict(materialId="hide", quantity=4)).json()
+        sale = {k:quote[k] for k in ("materialId", "quantity", "policyVersion", "unitPriceP")}
+        refine = dict(collectionId="hide", grade="low", quantity=2)
+        estimate = self.client.get(workshop+"refining-quote", params=refine).json()
+        self.assertEqual(estimate["quote"]["inputQuantity"], 4)
+        refine["quoteToken"] = estimate["quoteToken"]
+        gate = Barrier(2)
+
+        def submit(entry):
+            path, args = entry
+            body = dict(args, requestId=str(uuid4()), expectedVersion=before["version"])
+            gate.wait(timeout=10)
+            return path, body, self.client.post(path, json=body)
+
+        with ThreadPoolExecutor(2) as pool:
+            results = list(pool.map(submit, [(guild+"material-sales", sale), (workshop+"refining-contracts", refine)]))
+        self.assertCountEqual([r.status_code for _,_,r in results], [200,409], [r.text[:250] for _,_,r in results])
+        winner, loser = sorted(results, key=lambda result: result[2].status_code)
+        self.assertEqual(loser[2].json()["code"], "STALE_STATE")
+        path, body, accepted = winner
+        sold = path == guild+"material-sales"
+        end = world_season.schedule(before)["endsAt"]
+        with patch("app.application.item_operations.database_time", return_value=end):
+            self.assertEqual(self.client.post(path, json=body).json(), accepted.json())
+            new = dict(body, requestId=str(uuid4()), expectedVersion=before["version"]+1)
+            self.assertEqual(self.client.post(path, json=new).json()["code"], "WORLD_SEASON_CLOSED")
+        with connect() as db:
+            after = db.execute("SELECT data FROM game.players WHERE id=%s", (pid,)).fetchone()["data"]
+            sales = db.execute("SELECT id FROM game.guild_material_sales WHERE owner_player_id=%s", (pid,)).fetchall()
+            orders = db.execute("SELECT id FROM game.refining_contracts WHERE owner_player_id=%s", (pid,)).fetchall()
+        self.assertEqual((len(sales), len(orders)), (1,0) if sold else (0,1))
+        self.assertEqual(after["version"], before["version"]+1)
+        self.assertNotIn("hide", after["materials"])
+        delta = quote["totalPriceP"] if sold else -estimate["quote"]["costP"]
+        self.assertEqual(after["coins"], before["coins"]+delta)
+
     def test_world_guild_loan_combat(self):
         """두 계정의 스토리 캐릭터를 제외하고 현 시즌 모집에서 전투 정산까지 확인한다."""
         from psycopg.types.json import Jsonb
