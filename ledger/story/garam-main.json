@@ -93291,6 +93291,21 @@
             "mapId": "root-trail",
             "column": 15,
             "row": 18
+          },
+          "inspection-depth": {
+            "mapId": "root-trail",
+            "column": 17,
+            "row": 16
+          },
+          "inspection-stone": {
+            "mapId": "root-trail",
+            "column": 19,
+            "row": 14
+          },
+          "inspection-water": {
+            "mapId": "root-trail",
+            "column": 17,
+            "row": 19
           }
         },
         "inspections": {

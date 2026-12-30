@@ -2,7 +2,7 @@
 import logging
 import secrets
 from app.story_fields import STORY_LAYOUTS
-from app import story_monsters
+from app import story_monsters, story_inspection_sites
 from app.domain.encounter_arenas import FIELD_ARENAS, REGION_ARENAS, position_candidates
 from app.domain.battle_footprint import POSITION
 from enum import StrEnum
@@ -373,6 +373,8 @@ def _project_graph(context: Context):
         result["targets"] = [{"id": k, "label": bindings["inspections"][k]["label"]} for k in step["targets"]]
         findings = ordered_findings(step, data["garamPlayback"].get(FINDINGS, {}))
         result[FINDINGS] = findings
+        sites = story_inspection_sites.inspection_sites(step, bindings)
+        story_inspection_sites.project_visit(result, data["garamPlayback"], sites, findings)
         if len(findings) == len(step["targets"]):
             result["action"] = FINISH_INSPECTION
     elif op == codes.INTERACT:
@@ -446,6 +448,7 @@ def advance(data, event, value=None, *, now=None):
         _, _, state, _ = start_scene(snapshot, saved, scene, review_fields=entry_fields)
     if state.completed or step.get("nextScene") or not story_depot.stage_at(scene, step["id"], graph.steps):
         saved.pop(story_depot.MAZE, None)
+    saved.pop(story_inspection_sites.VISIT, None)
     saved.update(sceneId=scene, checkpoint=state.save_story_checkpoint(), findings={})
 
 
@@ -658,6 +661,9 @@ def _execute_graph(context: Context, body):
             saved.setdefault(EVIDENCE, {})[f"{scene}/{step['id']}"] = findings
             return {}
         require(action in step["targets"] and action not in findings, INVALID_TARGET, "조사 대상을 확인하세요.")
+        sites = story_inspection_sites.inspection_sites(step, bindings)
+        if sites and story_inspection_sites.select_visit(saved, sites, action, region[POSITION]):
+            return {}
         finding = bindings["inspections"][action]["finding"]
         saved[FINDINGS] = {**findings, action: finding}
         return {"finding": finding}
