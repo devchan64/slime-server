@@ -519,8 +519,10 @@ class GameTests(TestCase):
         target = chosen.json()["user_id"]
         with patch.dict(series, worldSeasonId="second", worldSeasonStartsAt=schedule["endsAt"]):
             parcel, claim = self.check_world_transition(target, used, fields, worlds, series)
+        generation = self.client.get(roster).json()["generation"]
+        self.assertGreater(generation, chosen.json()["generation"])
         deleted = self.client.post(roster + "/open-world/delete", json=dict(
-            fromPlayerId=target, characterId=target, generation=chosen.json()["generation"], confirmation="wanderer"))
+            fromPlayerId=target, characterId=target, generation=generation, confirmation="wanderer"))
         self.assertEqual(deleted.status_code, 200, deleted.text[:300])
         self.assertEqual(deleted.json()["user_id"], self.player)
         for base in ("/v2/accounts/me/parcels", "/v1/game/guilds/iseulon/parcels"):
@@ -767,6 +769,47 @@ class GameTests(TestCase):
                                          (pid,)).fetchone())
         return used
 
+    def confirm_from_replacement_session(self, path, orders):
+        """기존 기기가 인증을 통과한 직후 새 기기로 로그인하고 잠금 이후의 재인증을 검증한다."""
+        from threading import Barrier, Event
+        from app.application import sessions
+
+        previous_device = TestClient(self.client.app)
+        self.addCleanup(previous_device.close)
+        previous_device.headers.update(self.client.headers)
+        authenticated = Event()
+        resume = Event()
+        authenticate = sessions.authenticate
+        ready = Barrier(2)
+
+        def pause_first_authentication(db, token):
+            session = authenticate(db, token)
+            if not authenticated.is_set():
+                authenticated.set()
+                if not resume.wait(timeout=20):
+                    raise TimeoutError("새 기기 로그인 대기 시간 초과")
+            return session
+
+        def submit_choice(order):
+            ready.wait(timeout=10)
+            return self.client.post(path, json=order)
+
+        with patch.object(sessions, "authenticate", pause_first_authentication), ThreadPoolExecutor(max_workers=3) as pool:
+            previous = pool.submit(previous_device.post, path, json=orders[0])
+            try:
+                self.assertTrue(authenticated.wait(timeout=10))
+                self.login()
+                attempts = [pool.submit(submit_choice, order) for order in orders]
+            finally:
+                resume.set()
+            rejected = previous.result(timeout=20)
+            self.assertEqual(rejected.status_code, 401)
+            self.assertEqual(rejected.json()["code"], "SESSION_EXPIRED")
+            responses = [attempt.result(timeout=20) for attempt in attempts]
+        for order in orders:
+            self.assertEqual(previous_device.post(path, json=order).status_code, 401)
+        return responses
+
     def check_world_transition(self, pid, used, fields, worlds, series):
         from app.application import season_start, season_points, inheritance_choice
         from app.postgres_game_world import initialize
@@ -818,17 +861,8 @@ class GameTests(TestCase):
             for change in (dict(skip=True), dict(instanceIds=[]), dict(expectedVersion=0), dict(instanceIds=[used, used])):
                 self.assertEqual(self.client.post(path, json=dict(body, **change)).status_code, 409)
             # 서로 다른 요청 번호로 같은 장비를 동시에 확정한다. 승자의 재전송만 영수증을 받는다.
-            from threading import Barrier
-            ready = Barrier(2)
-
-            def submit_choice(order):
-                ready.wait(timeout=10)
-                return self.client.post(path, json=order)
-
             orders = [body, dict(body, requestId=str(uuid4()), instanceIds=list(reversed(selected)))]
-            with ThreadPoolExecutor(max_workers=2) as pool:
-                attempts = [pool.submit(submit_choice, order) for order in orders]
-                responses = [attempt.result(timeout=20) for attempt in attempts]
+            responses = self.confirm_from_replacement_session(path, orders)
             self.assertCountEqual([response.status_code for response in responses], [200, 409])
             for order, response in zip(orders, responses):
                 replay = self.client.post(path, json=order)
