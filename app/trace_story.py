@@ -228,7 +228,7 @@ def owns_story(data):
 
 def require_garam_clear(session, roster):
     """기존 선택 캐릭터의 재입장과 장면 명령도 소유 계정의 해금을 확인한다."""
-    from app.application.costumes import unlocks_character_stories
+    from app.application.story_completion import unlocks_character_stories
 
     owner = next((row for row in roster if row["id"] == session["user_id"]), None)
     require(unlocks_character_stories(owner), rule_codes.STORY_LOCKED, "가람편을 먼저 완료하세요.", 403)

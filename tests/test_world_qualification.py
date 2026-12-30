@@ -29,8 +29,9 @@ class WorldQualificationTests(TestCase):
         self.series["serviceStatus"] = "OPEN"
         self.data["garamPlayback"]["completedScenes"] = ["sample-SC0002"] * 2
         status = self.view()
-        self.assertFalse(status["qualified"])
-        self.assertFalse(status["unlocked"])
+        self.assertTrue(status["qualified"])
+        self.assertTrue(status["unlocked"])
+        self.assertEqual(status["worldStartingPoints"], dict(cp=3, sp=3))
         self.assertEqual(status["progress"]["percent"], 50)
         self.assertEqual([row["id"] for row in status["remaining"]], ["first"])
 
@@ -53,7 +54,7 @@ class WorldQualificationTests(TestCase):
         self.assertEqual(rejected.exception.status, 403)
         db.execute.assert_not_called()
 
-    def test_creation_uses_owned_completion_and_binds_one_slot(self):
+    def test_creation_without_story_and_binds_one_slot(self):
         from types import SimpleNamespace
         from unittest.mock import Mock
         from app import postgres_game_players as players
@@ -74,15 +75,12 @@ class WorldQualificationTests(TestCase):
         with patch.object(costumes, "policy", return_value=(self.series, {})), \
                 patch.object(players, "database_time", return_value=313200), \
                 patch.object(world_entry, "create", return_value=target) as create:
-            self.data["garamPlayback"]["completedScenes"].pop()
-            with self.assertRaises(RuleError):
-                players.select_world_character(*args)
-            db.execute.assert_not_called()
-            self.data["garamPlayback"]["completedScenes"].append("sample-SC0002")
+            self.data["garamPlayback"]["completedScenes"].clear()
             self.assertEqual(players.select_world_character(*args)["season_id"], "@world")
             self.assertEqual(session["generation"], 2)
             self.assertEqual(create.call_args.args[2].nickname, "World")
             self.assertEqual(create.call_args.kwargs, dict(account_primary=False, dedicated=True))
+            self.assertEqual(create.call_args.args[2].starting_points, dict(cp=3, sp=3))
             self.player["open_world_player_id"] = "new"
             with self.assertRaises(RuleError):
                 players.select_world_character(*args)
@@ -92,3 +90,46 @@ class WorldQualificationTests(TestCase):
             self.assertEqual(players.select_world_character(
                 db, session, self.player, [self.player, target], body, request)["id"], "new")
             create.assert_called_once()
+
+    def test_all_world_characters_can_start_without_playback(self):
+        self.series["serviceStatus"] = "OPEN"
+        for name in ("initial", "trace", "saenyeok", "feinn"):
+            self.data = dict(achievementSeasonId=name)
+            self.player["data"] = self.data
+            status = self.view()
+            self.assertTrue(status["unlocked"])
+            self.assertEqual(status["worldStartingPoints"], dict(cp=3, sp=3))
+
+    def test_cumulative_points(self):
+        from app.application.world_points import points
+        for total, boundaries in ((413, (69, 252, 413)), (10, (4, 7, 10))):
+            for count in range(total+1):
+                early, middle, final = (int(count >= n) for n in boundaries)
+                self.assertEqual(points(count, total, garam=total == 413),
+                                 dict(cp=3+early+final, sp=3+middle+final))
+
+    def test_story_profile_is_unchanged_by_world_bonus(self):
+        from app.application import world_entry
+        from copy import deepcopy
+        original = world_entry.initial()
+        before = deepcopy(original)
+        with patch.object(world_entry, "initial", return_value=original), patch.object(
+                world_entry, "safe_start_position", return_value={}):
+            fields = dict(iseulon={})
+            for points in (dict(cp=3, sp=3), dict(cp=4, sp=3), dict(cp=4, sp=4), dict(cp=5, sp=5)):
+                profile = world_entry.world_profile(fields, points)
+                self.assertEqual((profile["cp"], profile["sp"]), (points["cp"], points["sp"]))
+                self.assertEqual(original, before)
+
+    def test_each_extra_story_uses_its_own_route(self):
+        from app import field_story, trace_story
+        scenes = dict(first={}, middle={}, last={})
+        book = dict(revision="sample", routes=[dict(choices=[], scenes=list(scenes))], scenes=scenes)
+        for season in ("trace", "saenyeok", "feinn"):
+            for index, balances in enumerate(((3, 3), (4, 3), (4, 4), (5, 5))):
+                progress = dict(index=index, choices=[], revision="sample")
+                self.player["data"] = dict(achievementSeasonId=season, characterStoryId=season,
+                                           fieldStoryProgress={season: progress})
+                with patch.object(field_story, "release", return_value=book), patch.object(
+                        trace_story, "achievement_progress", return_value=dict(completed=index, total=3)):
+                    self.assertEqual(self.view()["worldStartingPoints"], dict(cp=balances[0], sp=balances[1]))

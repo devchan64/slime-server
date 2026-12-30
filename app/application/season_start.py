@@ -1,4 +1,5 @@
 """마감 영수증과 현재 시즌의 시작 채널을 대조해 동일 캐릭터를 승계 대기 상태로 옮긴다."""
+from app.application import world_equipment, world_points, costumes
 from psycopg.errors import LockNotAvailable
 from psycopg.types.json import Jsonb
 
@@ -12,7 +13,7 @@ from app.player_rest import BATTLE_ID, MODE
 from app.rule_errors import RuleError
 from app.repositories.choice_outages import effective_window
 
-PRESERVED = ("citizenships", "costumeAppearance", "ownedCostumes", "achievements",
+PRESERVED = (world_points.STORY, "citizenships", "costumeAppearance", "ownedCostumes", "achievements",
              "achievementSeasonId", "seasonTransitions", "victoryRewardMigration", "speciesHuntMigration")
 PLAYER = "player_id"
 OWNER = "owner_id"
@@ -21,9 +22,9 @@ NAME = "name"
 LIMIT = 32
 
 
-def next_character(pid, old, series, fields, now, previous):
+def next_character(pid, old, series, fields, now, previous, points=None):
     """시즌 성장과 소지품은 새 프로필로 시작한다. 실제 접속 전에는 일일 보상을 지급하지 않는다."""
-    data = starting_data(pid, old[NAME], world_profile(fields), now, story_pending=False)
+    data = starting_data(pid, old[NAME], world_profile(fields, points), now, story_pending=False)
     data.update({key: old[key] for key in PRESERVED if key in old})
     data.update(world_channels.scope(series))
     data.update({key: series[key] for key in (world_season.START, world_season.VERSION)})
@@ -119,16 +120,25 @@ def prepare(db, series, fields, row):
         ORDER BY id FOR UPDATE OF e NOWAIT""", (pid,)).fetchall()
     if not snapshot or snapshot["equipment"] != items or any(item["reservation_id"] for item in items):
         return False
-    if previous and items:
+    if previous and not world_equipment.untouched(items, pid, old):
         # 미입장 상태인데 소유 장비가 생겼다면 이전 후보와 합치지 않고 원천을 확인한다.
         return False
-    fresh = next_character(pid, old, series, fields, now, previous)
+    staff = world_equipment.definition()
+    if not staff:
+        return False
+    source_story = old.get(world_points.STORY)
+    story = db.execute("""
+        SELECT p.id,p.data FROM game.story_characters c JOIN game.players p ON p.id=c.player_id
+        WHERE c.owner_id=%s AND c.season_id=%s""", (owner, source_story)).fetchone()
+    points = costumes.world_qualification(story).get(world_points.POINTS) if story else None
+    fresh = next_character(pid, old, series, fields, now, previous, points)
     db.execute("""
         INSERT INTO game.world_season_starts
         (world_id,source_season_id,target_season_id,owner_id,player_id,prepared_at,source_state,starting_state)
         VALUES (%s,%s,%s,%s,%s,%s,%s,%s)""", (world,source,target,owner,pid,now,Jsonb(old),Jsonb(fresh)))
     db.execute("""UPDATE game.equipment_instances SET retired_at=%s,equipped_slot=NULL,state_version=state_version+1
                   WHERE owner_player_id=%s AND retired_at IS NULL""", (now,pid))
+    world_equipment.grant(db, pid, fresh, now, staff)
     db.execute("DELETE FROM game.guild_recruitments WHERE owner_player_id=%s", (pid,))
     db.execute("UPDATE game.players SET channel=%s,epoch=epoch+1,head=0,data=%s WHERE id=%s",
                (channel,Jsonb(fresh),pid))

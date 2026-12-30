@@ -49,6 +49,17 @@ WEAPON_REVIEW = "WEAPON_REVIEW_REQUIRED"
 WEAPON_GUIDANCE = "주무기와 장착 기록이 일치하지 않습니다. 관리자에게 장비 이력 대조를 요청하세요."
 
 
+TOTAL_WEIGHT = "total"
+
+
+def equipment_weight(db, pid):
+    return db.execute(
+        """SELECT coalesce(sum((definition_snapshot->>'weightG')::bigint),0) AS total
+                          FROM game.equipment_instances WHERE owner_player_id=%s AND retired_at IS NULL""",
+        (pid,),
+    ).fetchone()[TOTAL_WEIGHT]
+
+
 def bag(data, include_refining=False):
     entries = []
     weight = unknown = 0

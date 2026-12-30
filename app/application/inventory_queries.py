@@ -10,7 +10,7 @@ from app.domain.equipment_slots import ITEM_SLOT, compatible_slots
 from app.repositories.players import PLAYER_ID
 from app.postgres_game_documents import permit_summary
 from app.postgres_game_inventory import (
-    CRAFT_RESULT, INSTANCE_ID, ROW_ID, bag, catalog, display, owned, summarize_bag_weight,
+    CRAFT_RESULT, INSTANCE_ID, ROW_ID, equipment_weight, bag, catalog, display, owned, summarize_bag_weight,
 )
 from app.postgres_game_tactics import equipment_ap_summary
 from app.rule_errors import require
@@ -30,7 +30,6 @@ EQUIPMENT_SELECT = f"""
 EQUIPMENT_PAGE_SIZE = 50
 EQUIPMENT_PAGE = EQUIPMENT_SELECT + f" AND item.id>%s ORDER BY item.id LIMIT {EQUIPMENT_PAGE_SIZE + 1}"
 EQUIPPED_SLOT_COLUMN = "equipped_slot"
-TOTAL_WEIGHT = "total"
 EQUIPPED_ITEMS = EQUIPMENT_SELECT + " AND item.equipped_slot IS NOT NULL"
 EQUIPPED_SLOT = "equippedSlot"
 
@@ -72,11 +71,7 @@ def equipment(db, token, after, includeRefining):
     _, player, _ = lock_roster(db, token)
     rows = db.execute(EQUIPMENT_PAGE, (player[PLAYER_ID], str(after) if after else "")).fetchall()
     slots = db.execute(EQUIPPED_ITEMS, (player[PLAYER_ID],))
-    weight = db.execute(
-        """SELECT coalesce(sum((definition_snapshot->>'weightG')::bigint),0) AS total
-                          FROM game.equipment_instances WHERE owner_player_id=%s AND retired_at IS NULL""",
-        (player[PLAYER_ID],),
-    ).fetchone()[TOTAL_WEIGHT]
+    weight = equipment_weight(db, player[PLAYER_ID])
     from app.runtime_fields import runtime_fields
 
     now = database_time(db)

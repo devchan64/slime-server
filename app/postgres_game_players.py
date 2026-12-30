@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, Header
 from pydantic import BaseModel, ConfigDict, Field
 
 from app import rule_codes
-from app.application import characters
+from app.application import characters, world_points
 from app.application.costumes import world_qualification
 from app.application.player_view import material_label as material_label
 from app.application.player_view import report_loot as report_loot
@@ -56,6 +56,12 @@ def roster(token=Depends(access_token)):
         return dict(
             playerId=current["id"],
             generation=session["generation"],
+            unplayedWorldCharacters=[
+                dict(seasonId=season, created=False, name=None,
+                     worldSeries=world_qualification(dict(data=dict(achievementSeasonId=season))))
+                for season in story_regions.EXTRA_STORIES
+                if not any(r["data"].get("achievementSeasonId") == season for r in rows)
+            ],
             characters=[
                 dict(
                     characterId=r["id"],
@@ -126,11 +132,15 @@ def select_world_character(db, session, current, rows, body, request):
     else:
         source = next((r for r in rows if not r["data"].get(story_regions.OPEN_WORLD)
                        and r["data"]["achievementSeasonId"] == body.seasonId), None)
-        require(source and world_qualification(source)["unlocked"],
-                rule_codes.WORLD_SERIES_LOCKED, "선택한 스토리의 엔딩까지 완료하세요.", 403)
+        if not source and body.seasonId in story_regions.EXTRA_STORIES:
+            source = dict(data=dict(achievementSeasonId=body.seasonId))
+        access = world_qualification(source) if source else None
+        require(access and access["unlocked"],
+                rule_codes.WORLD_SERIES_LOCKED, "선택한 캐릭터를 확인하세요.", 403)
         require(body.nickname and body.nickname.strip() and body.nickname.isprintable(),
                 rule_codes.PLAYER_REQUIRED, "전용 캐릭터 이름을 입력하세요.")
-        creation = SimpleNamespace(nickname=body.nickname.strip(), expectedVersion=0)
+        creation = SimpleNamespace(nickname=body.nickname.strip(), expectedVersion=0,
+                                   source_story=body.seasonId, starting_points=access[world_points.POINTS])
         now = database_time(db)
         try:
             active = world_season.active(policy()[0], now)

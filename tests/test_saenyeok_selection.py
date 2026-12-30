@@ -2,7 +2,7 @@ from unittest import TestCase
 from unittest.mock import patch
 from types import SimpleNamespace
 
-from app.application.costumes import garam_completed
+from app.application.story_completion import garam_completed
 from app.postgres_game_players import select
 from app.rule_errors import RuleError
 
@@ -16,7 +16,7 @@ class SaenyeokSelectionTest(TestCase):
         self.session = dict(user_id="owner", generation=1)
         self.body = SimpleNamespace(fromPlayerId="owner", generation=1, mode="SEASON", seasonId="saenyeok", nickname=None)
         series = dict(seasons=dict(initial=dict(storyId="sample", sceneCount=2)))
-        policy = patch("app.application.costumes.policy", return_value=(series, {}))
+        policy = patch("app.application.story_completion.policy", return_value=(series, {}))
         policy.start()
         self.addCleanup(policy.stop)
 

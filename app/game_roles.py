@@ -81,6 +81,8 @@ def grant_game_roles(db, api, worker):
             "SELECT ON game.world_equipment_snapshots",
             "SELECT ON game.world_tool_use",
             "UPDATE(channel,epoch) ON game.players",
+            "INSERT(id,owner_player_id,definition_id,definition_version,definition_snapshot,"
+            "current_durability,max_durability,created_at,origin_contract_id) ON game.equipment_instances",
             "UPDATE(retired_at,equipped_slot) ON game.equipment_instances",
             "SELECT(owner_player_id), DELETE ON game.guild_recruitments",
             "SELECT, INSERT ON game.world_season_awards",
@@ -102,7 +104,7 @@ def grant_game_roles(db, api, worker):
             "SELECT, INSERT ON game.city_tax_snapshots",
             "SELECT ON game.live_auto_connections, game.hunt_ledger",
             "SELECT(player_id) ON game.cognito_players",
-            "SELECT(player_id,owner_id) ON game.story_characters",
+            "SELECT(player_id,owner_id,season_id) ON game.story_characters",
             "SELECT, UPDATE(current_durability,state_version) ON game.equipment_instances",
             "INSERT ON game.equipment_history, game.events, game.rewards, game.hunt_ledger",
             "SELECT(player,epoch,seq,created), DELETE ON game.events",

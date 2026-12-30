@@ -13,6 +13,8 @@ from app.domain.action_points import ACTION_POINTS
 SKILL_CARD_PATH = "ledger/items/skillcards.yaml"
 LEDGER_DATA = "data"
 CARD_DEFINITIONS = "cards"
+WORLD_STARTER = "worldStarterEquipment"
+EQUIPMENT_INDEX = "equipment/index.yaml"
 TRACE_STARTER = "traceStarterEquipment"
 TRACE_STARTER_PATH = "equipment/trace-starter.yaml"
 
@@ -41,7 +43,7 @@ def catalog():
         for grade, output in item["outputs"].items()
     }
     items = entries("equipment", "index.yaml", "items")
-    for key in read("equipment/index.yaml")["closedSupplyItemIds"]:
+    for key in read(EQUIPMENT_INDEX)["closedSupplyItemIds"]:
         items.pop(key, None)
     starter = read(TRACE_STARTER_PATH)
     actions = current_actions(yaml.safe_load(files["ledger/skills/actions.yaml"])["data"]["actions"])
@@ -61,6 +63,7 @@ def catalog():
         "refinedMaterials": refined,
         "consumables": goods,
         "craft": items,
+        WORLD_STARTER: read(EQUIPMENT_INDEX).get(WORLD_STARTER, {}),
         TRACE_STARTER: starter,
         "collections": collections,
         "refining": read("refining/policy.yaml"),

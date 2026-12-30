@@ -11,7 +11,7 @@ from app import rule_codes
 from app.repositories.choice_outages import effective_window
 from app.rule_errors import require
 from app.domain.equipment_slots import ITEM_SLOT, compatible_slots
-from app.postgres_game_inventory import bag, catalog, entry, KNOWN_WEIGHT
+from app.postgres_game_inventory import bag, equipment_weight, catalog, entry, KNOWN_WEIGHT
 from app.postgres_game_tactics import equipment_ap_summary, EFFECTIVE_MAX_AP
 
 CAPACITY = "capacityG"
@@ -201,7 +201,7 @@ def loadout_preview(db, player, selected, result):
             if slot:
                 slots[slot] = entry(item)
     summary = bag(data, True)
-    fits = summary[KNOWN_WEIGHT]+result[WEIGHT] <= summary[CAPACITY]
+    fits = summary[KNOWN_WEIGHT] + equipment_weight(db, player["id"]) + result[WEIGHT] <= summary[CAPACITY]
     ap = equipment_ap_summary(data,slots,rules)[EFFECTIVE_MAX_AP] if len(slots)==len(selected) else None
     return dict(fitsBag=fits, maxAp=ap, sourceSeasonId=data[world_season.INHERITANCE][world_season.SOURCE],
                 targetSeasonId=data[world_channels.SEASON])

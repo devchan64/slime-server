@@ -1,73 +1,22 @@
 """계정 의상 지급과 월드 접근 조건을 함께 검증한다."""
 
-from functools import lru_cache
+from app.application.story_completion import (
+    DEVELOPER_CHECKPOINT, SEASON_FIELD, completion_records,
+    required_scenes as required_scenes, garam_completed as garam_completed,
+    unlocks_character_stories as unlocks_character_stories,
+)
 
 from psycopg.types.json import Jsonb
 
 from app import rule_codes
+from app.application import world_points
 from app.account_ownership import account_owner
 from app.costume_policy import policy
 from app.rule_errors import require
-from app.domain import game_states, achievement_codes, story_regions
+from app.domain import game_states, story_regions
 
 
 COSTUME_VALUE = "valueP"
-
-
-SEASON_FIELD = "achievementSeasonId"
-DEVELOPER_CHECKPOINT = "developerStoryCheckpoint"
-
-
-@lru_cache(maxsize=16)
-def required_scenes(story_id, total):
-    return tuple(f"{story_id}-SC{i:04}" for i in range(1, total + 1))
-
-
-def completion_records(player, spec):
-    data = player["data"]
-    season = data[SEASON_FIELD]
-    saved = data.get("garamPlayback") or {}
-    completed = set(saved.get("completedScenes", []))
-    story = data.get("storyPrologue")
-    if (
-        isinstance(story, dict)
-        and story.get("storyId") == spec["storyId"]
-        and not story.get("developerStoryReview")
-        and (
-            "developerRehearsalSource" not in story
-            and story.get("completionScope") == dict(playerId=player["id"], seasonId=season)
-        )
-    ):
-        completed.update(story.get("completedScenes", []))
-    required = required_scenes(spec["storyId"], spec["sceneCount"])
-    return saved, story, completed, required
-
-
-REVIEW_GARAM_CLEAR = "reviewGaramClearOwner"
-
-
-def unlocks_character_stories(player):
-    """후속 캐릭터에만 로컬 클리어 등록을 인정한다. 업적과 지급 조건은 변경하지 않는다."""
-    if not player:
-        return False
-    data = player["data"]
-    if (data.get(SEASON_FIELD) != achievement_codes.INITIAL_SEASON or data.get(story_regions.OPEN_WORLD)
-            or DEVELOPER_CHECKPOINT in data or story_regions.REGION_REVIEW in data):
-        return False
-    return data.get(REVIEW_GARAM_CLEAR) == player["id"] or garam_completed(player)
-
-
-def garam_completed(player):
-    """오픈월드 서비스 개방 여부와 독립적으로 가람 본편 전체 완료를 확인한다."""
-    data = player["data"]
-    if (data.get(SEASON_FIELD) != achievement_codes.INITIAL_SEASON or data.get(story_regions.OPEN_WORLD)
-            or DEVELOPER_CHECKPOINT in data or story_regions.REGION_REVIEW in data):
-        return False
-    spec = policy()[0]["seasons"].get(achievement_codes.INITIAL_SEASON)
-    if not spec or not spec["sceneCount"]:
-        return False
-    _, _, completed, required = completion_records(player, spec)
-    return completed.issuperset(required)
 
 
 def access(player):
@@ -78,44 +27,8 @@ def access(player):
         "오픈월드는 준비 중입니다.",
         403,
     )
-    data = player["data"]
-    season = data.get(SEASON_FIELD)
-    result = dict(
-        seasonId=season,
-        serviceStatus=game_states.SERIES_OPEN,
-        qualified=True,
-        unlocked=True,
-        reason=None,
-        remaining=[],
-        progress=None,
-    )
-    if data.get("openWorldOnly") and data.get(game_states.PLAY_MODE) == game_states.WORLD_STORY:
-        return result
-    spec = series["seasons"].get(season)
-    require(
-        spec and spec["episodes"] and DEVELOPER_CHECKPOINT not in data,
-        rule_codes.WORLD_SERIES_LOCKED,
-        "스토리 완료 기록을 확인하세요.",
-        403,
-    )
-    saved, story, completed, required = completion_records(player, spec)
-    total = len(required)
-    require(set(required) <= completed, rule_codes.WORLD_SERIES_LOCKED, "현재 스토리를 모두 완료하세요.", 403)
-    result["progress"] = dict(
-        number=spec["number"],
-        storyId=spec["storyId"],
-        completed=total,
-        total=total,
-        percent=100,
-        endingReached=(
-            saved.get("sceneId") == required[-1]
-            or bool(
-                story
-                and story.get("stage") == game_states.STORY_COMPLETE
-                and story.get("sceneId") == required[-1]
-            )
-        ),
-    )
+    result = world_qualification(player)
+    require(result["unlocked"], rule_codes.WORLD_SERIES_LOCKED, "캐릭터를 확인하세요.", 403)
     return result
 
 
@@ -186,7 +99,7 @@ SERIES_UNVERIFIED = "UNVERIFIED"
 
 
 def world_qualification(player):
-    """서비스 공개 여부와 별도로 정식 플레이 기록만 판정한다. 전용 캐릭터는 생성 자격을 만들지 않는다."""
+    """스토리 완료 여부는 시작 포인트에만 반영한다."""
     series, _ = policy()
     data = player["data"]
     season = data.get(SEASON_FIELD)
@@ -196,11 +109,16 @@ def world_qualification(player):
     if data.get(story_regions.OPEN_WORLD):
         result.update(qualified=True, unlocked=status == game_states.SERIES_OPEN, reason=None)
         return result
+    if season not in world_points.STORIES or DEVELOPER_CHECKPOINT in data or story_regions.REGION_REVIEW in data:
+        result.update(reason=SERIES_UNVERIFIED)
+        return result
+    result.update(qualified=True, unlocked=status == game_states.SERIES_OPEN, reason=None)
+    if season in story_regions.EXTRA_STORIES:
+        result[world_points.POINTS] = world_points.extra_points(data, season)
+        return result
+    result[world_points.POINTS] = world_points.points()
     spec = series["seasons"].get(season)
     if not spec or not spec["episodes"] or not spec["sceneCount"]:
-        return result
-    if DEVELOPER_CHECKPOINT in data or story_regions.REGION_REVIEW in data or season != achievement_codes.INITIAL_SEASON:
-        result.update(reason=SERIES_UNVERIFIED)
         return result
     _, _, completed, required = completion_records(player, spec)
     count = len(completed.intersection(required))
@@ -210,10 +128,9 @@ def world_qualification(player):
         if not completed.issuperset(required[start:end]):
             result["remaining"].append(dict(id=episode["id"], ko=episode["ko"], en=episode["en"]))
         start = end
-    qualified = count == len(required) and start == len(required)
-    result.update(qualified=qualified, unlocked=qualified and status == game_states.SERIES_OPEN,
-                  reason=None if qualified else SERIES_INCOMPLETE,
-                  progress=dict(number=spec["number"], storyId=spec["storyId"], completed=count,
+    consecutive = next((i for i, scene in enumerate(required) if scene not in completed), len(required))
+    result[world_points.POINTS] = world_points.points(consecutive, len(required), garam=True)
+    result.update(progress=dict(number=spec["number"], storyId=spec["storyId"], completed=count,
                                 total=len(required), percent=count * 100 // len(required),
                                 endingReached=required[-1] in completed))
     return result

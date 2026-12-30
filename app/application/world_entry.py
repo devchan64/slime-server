@@ -29,6 +29,7 @@ from app.channel_jobs import database_time
 from app.content_release import collect
 from app.repositories import season_goals
 from app.db import connect
+from app.application import world_equipment, world_points
 from app.postgres_game_inventory import STARTER_SOURCE, catalog, history, refresh
 from app.postgres_game_maps import safe_start_position
 from app.postgres_game_population import check_seat
@@ -72,13 +73,13 @@ def daily_points(data, now):
 
 WORLD_START = "iseulon"
 WORLD_SPEAKING = "speaking"
-WORLD_START_POINTS = 5
 
 
-def world_profile(fields):
+def world_profile(fields, points=None):
+    points = points or world_points.points()
     return dict(initial(), startMapId=WORLD_START, startPosition=safe_start_position(fields[WORLD_START]),
                 citizenshipCityId=WORLD_START, skills={PHYSICAL_ACTIVITY: 1, WORLD_SPEAKING: 0},
-                cp=WORLD_START_POINTS, sp=WORLD_START_POINTS, coins=0, equipment={}, battleSkillLoadout=[])
+                cp=points[world_points.CP], sp=points[world_points.SP], coins=0, equipment={}, battleSkillLoadout=[])
 
 
 def starting_data(pid, nickname, profile, now, *, story_pending):
@@ -146,7 +147,7 @@ def create(db, pid, body, fields, now, *, trace=False, saenyeok=False, field_boo
     if dedicated:
         require(not account_primary and not (trace or saenyeok or field_book) and WORLD_START in fields,
                 rule_codes.WORLD_UNAVAILABLE, "전용 캐릭터 시작 도시를 확인하세요.")
-        profile = world_profile(fields)
+        profile = world_profile(fields, body.starting_points)
     if saenyeok:
         field_book = story_regions.SAENYEOK
     if trace:
@@ -177,6 +178,7 @@ def create(db, pid, body, fields, now, *, trace=False, saenyeok=False, field_boo
     require(row, rule_codes.WORLD_UNAVAILABLE, "시작 채널을 초기화하세요.")
     data = starting_data(pid, body.nickname, profile, now, story_pending=not (trace or field_book))
     if dedicated:
+        data[world_points.STORY] = body.source_story
         data.update({key: policy()[0][key] for key in (world_season.START, world_season.VERSION)})
         # 시작 CP는 일반 잔고에만 반영한다. 길드의 누적 업적 CP와 일일 지급 기록에서는 제외한다.
         data.update(**scope, openWorldOnly=True, playMode=game_states.WORLD_STORY, storyProloguePending=False)
@@ -204,6 +206,10 @@ def create(db, pid, body, fields, now, *, trace=False, saenyeok=False, field_boo
         (pid, row["id"], Jsonb(data), now),
     ).fetchone()
     require(player, rule_codes.PLAYER_EXISTS, "이 계정에는 이미 플레이어가 있습니다.")
+    if dedicated:
+        staff = world_equipment.definition()
+        require(staff, rule_codes.WORLD_UNAVAILABLE, "시작 장비를 준비 중입니다.", 409)
+        world_equipment.grant(db, pid, data, now, staff)
     for slot, key in profile["equipment"].items():
         spec = catalog()["craft"][key]
         source = (STARTER_SOURCE if slot == MAIN_HAND else f"starter-{slot}:") + pid

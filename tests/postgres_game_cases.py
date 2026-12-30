@@ -284,6 +284,13 @@ class GameTests(TestCase):
         self.login()
         self.assertEqual(self.client.get("/v1/auth/me").json()["user_id"], owner)
 
+    def enable_world_staff(self):
+        staff = dict(name="연습용 스태프", englishName="Training staff", description="훈련용",
+                     slot="main_hand", category="staff", version=1, weightG=500, maxDurability=20,
+                     referencePriceP=0, statBonus=dict(attackFlat=0, defenseFlat=0))
+        rules = dict(worldStarterEquipment={"training-staff": staff}, craft={})
+        self.enterContext(patch("app.application.world_equipment.catalog", return_value=rules))
+
     def test_zz_world_character_lifecycle(self):
         """일회용 DB에서만 개방 설정과 완주 기록을 주입해 전용 채널과 시즌 경계를 확인한다."""
         from psycopg.types.json import Jsonb
@@ -315,16 +322,24 @@ class GameTests(TestCase):
         roster = "/v2/players/me/story-characters"
         selection = dict(fromPlayerId=self.player, generation=self.client.get(roster).json()["generation"],
                          seasonId="initial", mode="WORLD_STORY", nickname="wanderer")
-        self.assertEqual(self.client.post(roster, json=selection).status_code, 403)
+        with patch("app.application.world_equipment.catalog", return_value={}):
+            self.assertEqual(self.client.post(roster, json=selection).status_code, 409)
         spec = series["seasons"]["initial"]
         completed = costumes.required_scenes(spec["storyId"], spec["sceneCount"])
         with connect() as db:
             db.execute("UPDATE game.players SET data=data || %s WHERE id=%s",
                        (Jsonb(dict(garamPlayback=dict(completedScenes=completed))), self.player))
+        with patch("app.application.world_equipment.catalog", return_value={}):
+            self.assertEqual(self.client.post(roster, json=selection).status_code, 409)
+        self.enable_world_staff()
         chosen = self.client.post(roster, json=selection)
         self.assertEqual(chosen.status_code, 200, chosen.text[:300])
         self.assertNotEqual(chosen.json()["user_id"], self.player)
         state = self.client.get("/v1/game/state").json()
+        with connect() as db:
+            items = db.execute("""SELECT definition_id,equipped_slot FROM game.equipment_instances
+                WHERE owner_player_id=%s AND retired_at IS NULL""", (chosen.json()["user_id"],)).fetchall()
+            self.assertEqual(items, [dict(definition_id="training-staff", equipped_slot=None)])
         self.assertEqual(state["channel"]["id"], "ow:sample:first:iseulon")
         self.assertEqual((state["me"]["cp"], state["me"]["sp"]), (5, 5))
         self.assertEqual((state["me"]["cpGeneral"], state["me"]["cpSeasonal"]), (5, 0))
@@ -387,6 +402,17 @@ class GameTests(TestCase):
             report = account_statement(db, "sample", "first", self.player)
             self.assertEqual(report["goals"]["cities"], dict(count=1, required=3, points=0))
             self.assertEqual(account_statement(db, "sample", "next", self.player)["goals"]["cities"]["count"], 0)
+
+        # 완주한 가람의 보너스를 미플레이 캐릭터에 넘기지 않는다.
+        choices = self.client.get(roster).json()
+        self.assertCountEqual([item["seasonId"] for item in choices["unplayedWorldCharacters"]],
+                              ["trace", "saenyeok", "feinn"])
+        unplayed = dict(selection, seasonId="feinn", generation=choices["generation"])
+        fresh = self.client.post(roster, json=unplayed)
+        self.assertEqual(fresh.status_code, 200, fresh.text[:300])
+        me = self.client.get("/v1/game/state").json()["me"]
+        self.assertEqual((me["cp"], me["sp"], me["cpGeneral"], me["cpSeasonal"]), (3, 3, 3, 0))
+        self.assertEqual(len(self.client.get(roster).json()["characters"]), 2)
 
     def check_equipment_preview(self, pid):
         from app.postgres_game_inventory import catalog
@@ -467,7 +493,7 @@ class GameTests(TestCase):
                 receipt = inheritance_choice.confirm(db, self.player, player, skip)
                 self.assertEqual(receipt["instanceIds"], [])
                 self.assertIsNone(db.execute("""SELECT id FROM game.equipment_instances
-                    WHERE owner_player_id=%s AND retired_at IS NULL""", (pid,)).fetchone())
+                    WHERE owner_player_id=%s AND retired_at IS NULL AND definition_id<>'training-staff'""", (pid,)).fetchone())
             for change in (dict(skip=True), dict(instanceIds=[]), dict(expectedVersion=0), dict(instanceIds=[used, used])):
                 self.assertEqual(self.client.post(path, json=dict(body, **change)).status_code, 409)
             response = self.client.post(path, json=body)
@@ -476,7 +502,7 @@ class GameTests(TestCase):
             self.assertEqual(self.client.post(path, json=dict(body, requestId=str(uuid4()))).status_code, 409)
         with connect() as db:
             rows = db.execute("""SELECT id,current_durability,equipped_slot FROM game.equipment_instances
-                                 WHERE owner_player_id=%s AND retired_at IS NULL""", (pid,)).fetchall()
+                                 WHERE owner_player_id=%s AND retired_at IS NULL AND definition_id<>'training-staff'""", (pid,)).fetchall()
             self.assertCountEqual(rows,[dict(id=used,current_durability=12,equipped_slot=None),
                                         dict(id=lens["instanceId"],current_durability=17,equipped_slot=None)])
 
@@ -1432,6 +1458,7 @@ class GameTests(TestCase):
         return root
 
     def test_account_season_award(self):
+        self.enable_world_staff()
         from psycopg.types.json import Jsonb
         from app.application import season_points
         from app.repositories import world_seasons
@@ -1549,7 +1576,7 @@ class GameTests(TestCase):
             saved = db.execute("SELECT data,channel FROM game.players WHERE id=%s",(current,)).fetchone()
             self.assertEqual(saved["channel"], "ow:award:two:iseulon")
             fresh = saved["data"]
-            self.assertEqual([fresh[k] for k in ("name","version","cp","sp","coins")],["traveler",43,5,5,0])
+            self.assertEqual([fresh[k] for k in ("name","version","cp","sp","coins")],["traveler",43,3,3,0])
             self.assertEqual(fresh["worldInheritance"]["sourceSeasonId"],"one")
             self.assertEqual(fresh["citizenships"],old["citizenships"])
             self.assertEqual(fresh["costumeAppearance"],old["costumeAppearance"])
