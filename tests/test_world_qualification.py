@@ -193,15 +193,66 @@ class WorldQualificationTests(TestCase):
                 self.assertEqual((profile["cp"], profile["sp"]), (points["cp"], points["sp"]))
                 self.assertEqual(original, before)
 
-    def test_each_extra_story_uses_its_own_route(self):
-        from app import field_story, trace_story
-        scenes = dict(first={}, middle={}, last={})
-        book = dict(revision="sample", routes=[dict(choices=[], scenes=list(scenes))], scenes=scenes)
-        for season in ("trace", "saenyeok", "feinn"):
-            for index, balances in enumerate(((3, 3), (4, 3), (4, 4), (5, 5))):
-                progress = dict(index=index, choices=[], revision="sample")
-                self.player["data"] = dict(achievementSeasonId=season, characterStoryId=season,
-                                           fieldStoryProgress={season: progress})
-                with patch.object(field_story, "release", return_value=book), patch.object(
-                        trace_story, "achievement_progress", return_value=dict(completed=index, total=3)):
-                    self.assertEqual(self.view()["worldStartingPoints"], dict(cp=balances[0], sp=balances[1]))
+    def test_roster_and_creation_use_only_selected_story_progress(self):
+        """다른 스토리가 완결된 계정에서도 선택한 저장본의 단계만 생성 요청에 전달한다."""
+        from copy import deepcopy
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        from app import field_story, postgres_game_players as players, trace_story
+        from app.application import world_entry
+        from app.domain import story_regions
+
+        start = 313200
+        self.series.update(serviceStatus="OPEN", worldSeasonStartsAt=start, worldSeasonPolicyVersion=1)
+        self.series["seasons"]["initial"].update(sceneCount=413, episodes=[dict(id="all", end=413, ko="전체", en="All")])
+        scenes = costumes.required_scenes("sample", 413)
+        path = list(scenes[:10])
+        book = dict(revision="sample", routes=[dict(choices=[], scenes=path)], scenes={key:{} for key in path})
+        self.enterContext(patch.object(costumes, "policy", return_value=(self.series, {})))
+        self.enterContext(patch.object(players, "database_time", return_value=start))
+        self.enterContext(patch.object(field_story, "release", return_value=book))
+        self.enterContext(patch.object(trace_story, "route", return_value=path))
+        self.enterContext(patch.object(trace_story, "release", return_value=book["scenes"]))
+        create = self.enterContext(patch.object(world_entry, "create"))
+        request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(fields={})))
+        db = Mock()
+        db.execute.return_value.rowcount = 1
+
+        def saved_story(season, stage):
+            if season == "initial":
+                count = (0, 69, 252, 413)[stage]
+                return dict(achievementSeasonId=season, garamPlayback=dict(completedScenes=list(scenes[:count])))
+            data = dict(achievementSeasonId=season, characterStoryId=season)
+            index = (0, 4, 7, 10)[stage]
+            if season == story_regions.TRACE:
+                progress = {trace_story.SCENE:path[index] if index < len(path) else None, trace_story.ENDING:path[-1]}
+                data[trace_story.PROGRESS] = progress
+            else:
+                data[field_story.PROGRESS] = {season:dict(revision="sample", choices=[], index=index)}
+            return data
+
+        expected = (dict(cp=3, sp=3), dict(cp=4, sp=3), dict(cp=4, sp=4), dict(cp=5, sp=5))
+        for season in ("initial", *story_regions.EXTRA_STORIES):
+            for stage, points in enumerate(expected):
+                with self.subTest(season=season, stage=stage):
+                    owner_stage = stage if season == "initial" else 3
+                    owner = dict(id="sample", active=False, open_world_player_id=None,
+                                 data=saved_story("initial", owner_stage))
+                    rows = [owner]
+                    if season != "initial":
+                        rows.append(dict(id=season, data=saved_story(season, stage)))
+                    source = rows[-1]
+                    original = deepcopy(source["data"])
+                    status = players.roster_access(source)
+                    self.assertTrue(status["unlocked"])
+                    self.assertEqual(status["worldStartingPoints"], points)
+                    body = players.Selection(mode="WORLD_STORY", seasonId=season, nickname="World",
+                                             fromPlayerId="sample", generation=1)
+                    session = dict(user_id="sample", generation=1)
+                    create.return_value = dict(id="new", data=dict(openWorldOnly=True), active=False)
+                    create.reset_mock()
+                    players.select_world_character(db, session, owner, rows, body, request)
+                    create.assert_called_once()
+                    creation = create.call_args.args[2]
+                    self.assertEqual((creation.source_story, creation.starting_points), (season, points))
+                    self.assertEqual(source["data"], original)
