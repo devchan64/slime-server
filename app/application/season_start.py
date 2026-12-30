@@ -123,7 +123,7 @@ def prepare(db, series, fields, row, staff):
         ORDER BY id FOR UPDATE OF e NOWAIT""", (pid,)).fetchall()
     if not snapshot or snapshot["equipment"] != items or any(item["reservation_id"] for item in items):
         return False
-    if previous and not world_equipment.untouched(items, pid, old):
+    if previous and not world_equipment.untouched(db, items, pid, old):
         # 미입장 상태인데 소유 장비가 생겼다면 이전 후보와 합치지 않고 원천을 확인한다.
         return False
     source_story = old.get(world_points.STORY)

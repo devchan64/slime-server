@@ -1905,6 +1905,20 @@ class GameTests(TestCase):
             receipt, = db.execute("SELECT * FROM game.world_season_starts WHERE owner_id=%s",(owner,)).fetchall()
             self.assertEqual(receipt["source_state"]["coins"],900)
             self.assertEqual(receipt["starting_state"],fresh)
+            staff, = db.execute("""SELECT e.*, false AS transferred FROM game.equipment_instances e
+                                   WHERE owner_player_id=%s AND retired_at IS NULL""", (current,)).fetchall()
+            untouched = season_start.world_equipment.untouched
+            self.assertTrue(untouched(db, [staff], current, fresh))
+            self.assertTrue(untouched(db, [], current, dict(fresh, worldSeasonId="legacy")))
+            with db.transaction(force_rollback=True):
+                db.execute("UPDATE game.equipment_instances SET retired_at=%s WHERE id=%s", (end, staff["id"]))
+                self.assertFalse(untouched(db, [], current, fresh))
+            self.assertFalse(untouched(db, [staff, staff], current, fresh))
+            for change in (dict(state_version=3), dict(current_durability=19), dict(max_durability=21),
+                           dict(definition_version=2), dict(equipped_slot="main_hand"), dict(transferred=True),
+                           dict(origin_contract_id="starter-world:award:one:" + str(current))):
+                with self.subTest(change=change):
+                    self.assertFalse(untouched(db, [staff | change], current, fresh))
         with worker_connection() as worker:
             # 사용 근거가 미결인 캐릭터는 미접속 만료로 전환하지 않는다.
             self.assertFalse(season_start.unclaimed_start(worker,"award","two",owner,current,fresh))
