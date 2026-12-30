@@ -45,7 +45,8 @@ from app.story_engine import (
     start_story_playback,
 )
 from app.story_engine.player import FINISH_INSPECTION
-from app.story_release import HOLD_PICTURE, SPEAKERS, portraits, story_root
+from app.story_engine.pictures import HOLD_PICTURE, TEXT_ONLY, reading_turn
+from app.story_release import SPEAKERS, portraits, story_root
 from slime_engine.spawn import select_battle_positions
 from app.domain.health_precision import display_health_ceiling, read_health_hundredths
 
@@ -335,18 +336,17 @@ def _project_graph(context: Context):
         actor = result["actor"]
         result["actor"] = roles.get(actor, actor)
         result["speakerPortrait"] = portrait(result["actor"])
-    turns = []
-    for line in narration:
-        turn = dict(speaker=line["actor"], line=line["text"], speakerPortrait=portrait(line["actor"]))
-        if line.get("picture") in doc["scenes"][scene].get("pictures", {}):
-            image = doc["scenes"][scene]["pictures"][line["picture"]]
-            turn["propImage"] = dict(url=image_url(image["asset"], doc), alt=image["alt"], kind="scene")
-        turns.append(turn)
-    if turns:
-        result["readingTurns"] = turns
+    pictures = doc["scenes"][scene].get("pictures", {})
+    if narration:
+        result["readingTurns"] = [
+            reading_turn(line, pictures, portrait, lambda asset: image_url(asset, doc))
+            for line in narration
+        ]
     picture_id = scene_picture(bindings, state.step_id, data.get("garamPlayback", {}))
-    picture = doc["scenes"][scene].get("pictures", {}).get(picture_id)
-    if not escort and picture and picture.get("asset"):
+    picture = pictures.get(picture_id)
+    if picture_id == TEXT_ONLY:
+        result.update(textOnly=True)
+    elif not escort and picture and picture.get("asset"):
         result["illustration"] = {"url": image_url(picture["asset"], doc), "alt": picture["alt"]}
     if step["op"] == codes.SHOW:
         result["url"] = image_url(step["asset"], doc)

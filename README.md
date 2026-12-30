@@ -669,3 +669,20 @@ PostgreSQL 필드 캐릭터의 현지 시민권과 도시 에셋이 필요하다
 서버 루트에서 설치한다. `requirements.txt`는 `vendor/`에 포함된 Wheel을 직접 지정한다. 엔진 저장소나 별도 패키지 인덱스가 필요하지 않다. 다른 Python 의존성은 기존처럼 pip로 설치한다. Docker와 개발 환경 setup은 설치 전에 엔진 경로와 체크섬을 확인하고 설치 후에는 Wheel과 설치된 소스를 대조한다. 수동 설치 예시의 `--repair` 옵션은 Linux 가상환경 전용이다.
 
 엔진을 변경할 때는 원본 저장소의 배포 절차에 따라 `python/build_wheel.py`를 실행한다. 검증된 Wheel 한 개와 `SHA256SUMS`, `engine_distribution.py`를 함께 교체하고 `requirements.txt`의 파일명을 맞춘다. 가상환경에 다시 설치한 뒤 `python -m unittest discover -s tests`와 `bash scripts/test_postgres.sh`를 실행한다. 격자와 전투 계산은 `slime_engine`에서, 서버 규칙은 `app.domain`에서 직접 가져온다.
+
+### 짧은 지문과 대사를 그림 없이 표시하기
+
+`bindings.illustrations.screens`의 단계 또는 `bindings.narration`의 개별 발화에 예약값 `text-only`를 지정한다. 단계 지시는 해당 단계 전체에 적용되며 발화별 그림이 우선한다. 개별 발화 지시는 다음 발화로 이어지지 않는다. 다음 예에서 첫 두 줄은 화자와 글만 보이고 마지막 줄에 문 그림이 나타난다.
+
+```json
+{
+  "illustrations": {"screens": {"arrival": "door"}},
+  "narration": {"arrival": [
+    {"op":"say", "actor":"지문", "text":"발소리가 멎었다.", "picture":"text-only"},
+    {"op":"say", "actor":"안내인", "text":"여기예요.", "picture":"text-only"},
+    {"op":"say", "actor":"지문", "text":"문이 열렸다."}
+  ]}
+}
+```
+
+`door`는 장면 팔레트에 등록한다. `text-only`는 팔레트나 에셋 잠금에 등록하지 않는다. 응답의 `textOnly: true`는 해당 화면의 기본 삽화와 초상화를 숨긴다. 기존 그림 생략과 단계별 `hold`의 상속 규칙은 유지한다.
