@@ -1,7 +1,7 @@
 """오픈월드 공적은 캐릭터별 시즌 원장에서만 합산한다. 주간 기준은 한국 시간 월요일이다."""
 from datetime import datetime, timedelta
 
-from app.domain import world_channels, world_season
+from app.domain import story_regions, world_channels, world_season
 
 LEDGER = "worldGuildLedger"
 PUBLIC = "worldGuild"
@@ -10,6 +10,8 @@ AWARDS = "awards"
 POINTS = "points"
 EARNED = "earnedAt"
 WEEKLY_SURVEY = "weeklySurvey"
+QUEST = "guildQuest"
+SEASON_QUEST = "seasonGuildQuest"
 REQUIRED_DAYS = 2
 FORMAL = 30
 RANKS = (0, 10, FORMAL, 70, 150)
@@ -31,6 +33,23 @@ def current_ledger(data):
 
 def total(ledger):
     return sum(entry[POINTS] for entry in ledger[AWARDS].values())
+
+
+def record_quest(data, now, instance_id, *, seasonal):
+    """일반·시즌 분류가 겹쳐도 같은 의뢰 인스턴스에는 하나의 지급 키만 사용한다."""
+    if not story_regions.is_world_player(data):
+        return 0
+    if not world_season.active(data, now) or not instance_id:
+        raise ValueError("길드 의뢰의 시즌과 정산 근거를 확인하세요.")
+    ledger = current_ledger(data)
+    key = f"{QUEST}:{instance_id}"
+    if key in ledger[AWARDS]:
+        return 0
+    points = 5 if seasonal else 2
+    ledger[AWARDS][key] = dict(activity=SEASON_QUEST if seasonal else QUEST, points=points,
+                               earnedAt=now, sourceId=instance_id)
+    data[LEDGER] = ledger
+    return points
 
 
 def record_survey(data, now, request_id, field_id):

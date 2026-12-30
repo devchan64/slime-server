@@ -1,7 +1,9 @@
 """방문한 NPC, 플레이어 소유권과 저장 버전을 한 트랜잭션에서 검사한다."""
 from app.application.world_access import require_season_action
 from app.domain import game_states
-from app.domain import world_season
+from app.domain import world_season, world_guild, facility_codes, story_regions
+from app.repositories import season_goals
+from .main_records import MainEventProgress
 from . import event_actions
 from app import rule_codes
 from contextlib import contextmanager
@@ -26,7 +28,7 @@ from app.rule_errors import require, RuleError
 from .event_actions import (
     Action, COMPLETE_EVENT,
 )
-from .content import NPC_DEFINITION_CATALOG
+from .content import NPC_DEFINITION_CATALOG, resolve_city_facility
 from .guild_training import GUILD_TRAINING_DEFINITION, process_guild_training
 from .main_event_catalog import localize_main_event_text
 from .main_event_progress import process_main_event
@@ -143,6 +145,31 @@ def timed_list(npc: str, request: Request, token: Token, offset: int = Query(0, 
                     nextOffset=end if end < len(rows) else None, **capacity(player, now))
 
 
+def guild_quest_award(db, player, key, row, timed, now):
+    """완료 전이가 보상을 확정한 뒤 발급자 소속과 수령 당시 사본을 검사한다."""
+    if not story_regions.is_world_player(player["data"]):
+        return
+    seasonal = False
+    if timed:
+        offer = TimedEventProgress.model_validate(row).offerSnapshot
+        instance = offer.offerId
+        definition = offer.definitionSnapshot
+        seasonal = definition.type == event_actions.SEASON_EVENT
+        giver = definition.giverNpcId
+    elif key == GUILD_TRAINING_DEFINITION.eventId:
+        # 해부 수업은 캐릭터당 한 번뿐이며 별도의 인스턴스 ID가 없다.
+        instance = key
+        giver = GUILD_TRAINING_DEFINITION.npcId
+    else:
+        main = MainEventProgress.model_validate(row)
+        instance = main.instanceId
+        giver = main.definitionSnapshot.giverNpcId
+    facility = resolve_city_facility(NPC_DEFINITION_CATALOG.npcs[giver].facilityId)
+    if facility.kind == facility_codes.GUILD:
+        earned = world_guild.record_quest(player["data"], now, instance, seasonal=seasonal)
+        season_goals.record_guild_threshold(db, player, earned, now)
+
+
 def update(key, action, body, token, fields, timed=False, language="ko"):
     with locked(token, timed) as (db, session, player, now):
         npc = npc_visit(db, fields, player, body.npcId)
@@ -156,14 +183,16 @@ def update(key, action, body, token, fields, timed=False, language="ko"):
             entry = project_timed_event_entry(fields, data, pid, progress.offerSnapshot, progress, now, body.npcId, language)
         else:
             if key == GUILD_TRAINING_DEFINITION.eventId:
-                process_guild_training(data, pid, npc.facilityId, body.npcId, citizens, now,
+                row = process_guild_training(data, pid, npc.facilityId, body.npcId, citizens, now,
                                        complete_training_requested=action == COMPLETE_EVENT)
             else:
-                process_main_event(data, pid, key, body.npcId, citizens, now, complete_event_requested=action == COMPLETE_EVENT)
+                row = process_main_event(data, pid, key, body.npcId, citizens, now, complete_event_requested=action == COMPLETE_EVENT)
             entry = next(r for r in project_event_journal(data, pid) if r["eventId"] == key)
         if data["version"] != before:
             require_season_action(player, now)
             require(body.expectedVersion == before, rule_codes.STATE_CHANGED, "플레이어 버전을 확인하세요.")
+            if action == COMPLETE_EVENT:
+                guild_quest_award(db, player, key, row, timed, now)
             data.update(version=before, lastUserActivityAt=now)
             publish(db, session, player, now)
         return dict(entry=entry, state=snapshot(db, session, player))

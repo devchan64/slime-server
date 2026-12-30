@@ -38,3 +38,23 @@ class WorldGuildTests(TestCase):
             self.assertEqual(guild.overview(self.data, MONDAY)["rankAt"], rank)
         self.assertIsNone(guild.overview(self.data, MONDAY)["nextAt"])
         self.assertEqual(guild.overview(dict(self.data, worldId="other"), MONDAY)["points"], 0)
+
+    def test_quest_giver_selects_only_guild_awards(self):
+        from app.postgres_game_events.api import guild_quest_award
+        from app.postgres_game_events.timed_event_records import (
+            TIMED_EVENT_DEFINITION_CATALOG, TIMED_EVENT_DELIVERY_SECONDS,
+        )
+        self.data.update(playMode="WORLD_STORY", openWorldOnly=True)
+        for definition in TIMED_EVENT_DEFINITION_CATALOG.events.values():
+            offer_id = f"{definition.type}:one:{definition.eventId}"
+            offer = dict(offerId=offer_id, playerId="hero", periodId="one", policyVersion=1,
+                         definitionSnapshot=definition, startsAt=MONDAY, endsAt=MONDAY+DAY)
+            deadline = MONDAY if definition.type == "random" else MONDAY+DAY
+            row = dict(offerSnapshot=offer, acceptedAt=MONDAY, deliveryDeadline=deadline+TIMED_EVENT_DELIVERY_SECONDS,
+                       completedAt=MONDAY+1, coinsGranted=definition.reward.moneyP,
+                       consumedMaterials={item.itemId:item.quantity for item in definition.objective.items})
+            for _ in range(2):
+                guild_quest_award(None, dict(id="hero", data=self.data), offer_id, row, True, MONDAY+1)
+        view = guild.overview(self.data, MONDAY+2)
+        self.assertEqual(view["points"], 5)
+        self.assertEqual([award["activity"] for award in view["awards"]], ["seasonGuildQuest"])

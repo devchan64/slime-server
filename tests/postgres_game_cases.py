@@ -354,6 +354,7 @@ class GameTests(TestCase):
         self.check_world_tracking(chosen.json()["user_id"])
         self.assertEqual(self.client.post("/v1/chat/tickets").status_code, 200)
         schedule = me["worldSeason"]
+        self.assertEqual((schedule["startYear"], schedule["annualNumber"]), (monday.year, 1))
         self.assertEqual(schedule["endsAt"] - schedule["startsAt"], 112 * 86400)
         current = self.client.get("/v1/game/state").json()["me"]
         with patch("app.application.world_entry.database_time", return_value=schedule["endsAt"]):
@@ -1080,6 +1081,71 @@ class GameTests(TestCase):
         offers = self.client.get(root+"npcs/iseulon-registrar/main-events?language=en&includeDestination=true")
         self.assertEqual(offers.status_code,200,offers.text)
         return root
+
+    def test_annual_world_season_numbers(self):
+        from datetime import datetime
+        from app.domain import world_season
+        from app.postgres_game_world import initialize
+        from app.repositories.world_seasons import public_number
+
+        start = int(datetime(2023, 9, 11, tzinfo=world_season.SEOUL).timestamp())
+        series = dict(worldId="annual", serviceStatus="OPEN", worldSeasonPolicyVersion=1)
+        with connect() as db, patch("app.costume_policy.policy", return_value=(series, {})):
+            for n, (year, number) in enumerate(((2023,1),(2024,1),(2024,2),(2024,3),(2024,4),(2025,1))):
+                series.update(worldSeasonId=f"cycle-{n}", worldSeasonStartsAt=start+n*world_season.DURATION)
+                for _ in range(2):
+                    initialize(db, {})
+                    self.assertEqual(public_number(db, series), dict(startYear=year, annualNumber=number))
+            series["worldSeasonPolicyVersion"] = 2
+            with self.assertRaises(ValueError):
+                initialize(db, {})
+            series.update(worldId="independent", worldSeasonId="other")
+            initialize(db, {})
+            self.assertEqual(public_number(db, series), dict(startYear=2025, annualNumber=1))
+
+    def test_world_guild_quest(self):
+        from datetime import datetime, timedelta
+        from psycopg.types.json import Jsonb
+        from app.application import costumes
+        from app.domain import world_season
+        from app.postgres_game_world import initialize
+
+        root = self.quest_fixture()
+        today = datetime.now(world_season.SEOUL)
+        monday = (today - timedelta(days=today.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
+        scope = dict(worldId="sample", worldSeasonId="first", worldSeasonStartsAt=int(monday.timestamp()),
+                     worldSeasonPolicyVersion=1)
+        series, outfits = costumes.policy()
+        series = dict(series, **scope, serviceStatus="OPEN")
+        for module in ("app.costume_policy", "app.application.costumes"):
+            self.enterContext(patch(module + ".policy", return_value=(series, outfits)))
+        channel = "ow:sample:first:iseulon"
+        with connect() as db:
+            initialize(db, {"iseulon": dict(mapDefinitionId="iseulon", version=0, status="OPEN", monsters=[])})
+            data = dict(scope, openWorldOnly=True, playMode="WORLD_STORY")
+            db.execute("UPDATE game.players SET channel=%s,data=data||%s WHERE id=%s",
+                       (channel, Jsonb(data), self.player))
+            db.execute("INSERT INTO game.story_characters(owner_id,season_id,player_id,selected) VALUES (%s,'@world',%s,true)",
+                       (self.player, self.player))
+            db.execute("UPDATE game.cognito_players SET open_world_player_id=%s WHERE player_id=%s",
+                       (self.player, self.player))
+        path = root+"main-events/main-trade-route-first-delivery/"
+        result = self.client.post(path+"accept", json=dict(npcId="iseulon-registrar", expectedVersion=0))
+        self.assertEqual(result.status_code, 200, result.text[:300])
+        self.assertEqual(result.json()["state"]["me"]["worldGuild"]["points"], 0)
+        with connect() as db:
+            db.execute("UPDATE game.players SET data=jsonb_set(data,'{position}',%s) WHERE id=%s",
+                       (Jsonb(dict(column=13,row=13)), self.player))
+        command = dict(npcId="iseulon-grocer", expectedVersion=1)
+        stale = self.client.post(path+"complete", json=dict(command, expectedVersion=0))
+        self.assertEqual(stale.status_code, 409)
+        for _ in range(2):
+            result = self.client.post(path+"complete", json=command)
+            self.assertEqual(result.status_code, 200, result.text[:300])
+            guild = result.json()["state"]["me"]["worldGuild"]
+            self.assertEqual(guild["points"], 2)
+            self.assertEqual(len(guild["awards"]), 1)
+            self.assertEqual(guild["awards"][0]["activity"], "guildQuest")
 
     def test_zz_city_quests(self):
         root = self.quest_fixture()

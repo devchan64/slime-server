@@ -1,6 +1,7 @@
 """잠금 맵과 발행 대상 원장에서 기본 채널을 구성한다."""
 from app import world_fields
-from app.domain import world_channels
+from app.domain import world_channels, world_season
+from app.repositories import world_seasons
 from app.domain import game_states, encounter_arenas
 from app.domain.spawn_count import COUNT, PLACEMENT, PLACEMENT_RANDOM, PLACEMENT_TYPE, roll_spawn_count, spawn_bounds
 from app.domain.battle_footprint import SIZE
@@ -279,6 +280,8 @@ def initialize(db, worlds):
     created = 0
     with db.transaction():
         db.execute("SELECT pg_advisory_xact_lock(73102)")
+        if worlds is not templates and world_season.START in series:
+            world_seasons.register(db, series)
         directory = db.execute("SELECT * FROM game.channel_directory").fetchall()
         addresses = {row["address"] for row in directory}
         registered = {row["channel_id"]: row["map_definition_id"] for row in directory}

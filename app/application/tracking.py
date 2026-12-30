@@ -91,6 +91,5 @@ def inspect_track(db, player, world, fields, body, now):
             season_goals.record(db, player, Goal.SURVEYS, world[MAP], now)
             earned = world_guild.record_survey(data, now, str(body.requestId), world[MAP])
             receipt.update(guildPointsEarned=earned)
-            if earned and world_guild.total(data[world_guild.LEDGER]) >= world_guild.FORMAL:
-                season_goals.record(db, player, Goal.GUILD, player["id"], now)
+            season_goals.record_guild_threshold(db, player, earned, now)
     return {RECEIPT: receipt}
