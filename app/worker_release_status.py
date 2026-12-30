@@ -2,7 +2,8 @@
 import json
 import os
 from uuid import uuid4
-from app.content_release import collect, fingerprint, legacy_story_layout
+from app.content_release import fingerprint, legacy_story_layout
+from app.local_world_release import runtime_files
 from app.story_live import story_structure
 from app.story_release import STORY_PATH, unique_object
 
@@ -17,7 +18,7 @@ def worker_fingerprint(files: dict[str, bytes]) -> str:
 
 
 CONFIG_LOADER_SCHEMA_VERSION = 27 if os.environ.get("SLIME_MAP_ASSET_ROOT") else 26
-CONFIG_CONTENT_FINGERPRINT = worker_fingerprint(collect())
+CONFIG_CONTENT_FINGERPRINT = worker_fingerprint(runtime_files())
 
 WORKER_HEARTBEAT_MAX_AGE_SECONDS=10
 WORKER_PROCESS_IDENTITY_VALUE="community:" + str(uuid4())

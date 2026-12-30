@@ -6,7 +6,8 @@ import yaml
 
 from app.domain.swordplay import current_actions
 from app.domain.equipment_slots import REQUIRED_TOOL, TOOL, ITEM_SLOT
-from app.content_release import collect
+from app.content_release import ROOT, collect
+from app.local_world_release import apply_local_world
 from app.domain.action_points import ACTION_POINTS
 
 
@@ -27,7 +28,7 @@ def cards() -> dict:
 
 @lru_cache(maxsize=1)
 def catalog():
-    files = collect()
+    files = apply_local_world(ROOT, collect())
 
     def read(path):
         return yaml.safe_load(files["ledger/items/" + path])["data"]
