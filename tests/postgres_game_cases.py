@@ -1756,6 +1756,8 @@ class GameTests(TestCase):
                     worldSeasonPolicyVersion=1, playMode="WORLD_STORY")
         end = data["worldSeasonStartsAt"] + world_season.DURATION
         path = "/v1/world/season-points"
+        waiting = dict(balance=0, awards=[], pendingSeasons=[
+            dict(worldId="award", seasonId="one", startYear=1970, annualNumber=1)])
         with connect() as db:
             world_seasons.register(db, data)
             db.execute("INSERT INTO game.players(id,data) VALUES (%s,'{}')", (owner,))
@@ -1799,13 +1801,35 @@ class GameTests(TestCase):
             with self.assertRaises(RuntimeError), worker.transaction():
                 season_points.award(worker,dict(world_id="award",season_id="one",owner_id=owner))
                 raise RuntimeError("rollback")
-            self.assertEqual(self.client.get(path).json(), dict(balance=0, awards=[]))
+            self.assertEqual(self.client.get(path).json(), waiting)
             with api_connection() as db:
                 self.assertEqual(preview(db, player, []), dict(settlementPending=True))
             with connect() as db:
                 db.execute("SELECT id FROM game.equipment_instances WHERE id=%s FOR UPDATE", (gear,))
                 self.assertEqual(season_points.tick(worker), 0)
                 self.assertEqual(self.client.get(path).json()["balance"], 0)
+            with connect() as db:
+                db.execute("""INSERT INTO game.world_season_evidence VALUES
+                    ('award','one',%s,%s,'surveys','late',%s)""", (owner, current, end))
+            with self.assertLogs(level="ERROR"):
+                self.assertEqual(season_points.tick(worker), 0)
+            with connect() as db:
+                self.assertIsNone(db.execute("SELECT 1 FROM game.world_season_awards WHERE owner_id=%s",
+                                             (owner,)).fetchone())
+                db.execute("""DELETE FROM game.world_season_evidence WHERE owner_id=%s AND player_id=%s
+                              AND goal='surveys' AND source_id='late'""", (owner, current))
+            freeze = season_points.freeze_candidates
+
+            def fail_after_freeze(*args):
+                freeze(*args)
+                raise ValueError("장비 원본 저장 직후 장애")
+
+            with patch.object(season_points, "freeze_candidates", side_effect=fail_after_freeze), self.assertLogs(level="ERROR"):
+                self.assertEqual(season_points.tick(worker), 0)
+            self.assertEqual(self.client.get(path).json(), waiting)
+            with connect() as db:
+                self.assertIsNone(db.execute("SELECT 1 FROM game.world_equipment_snapshots WHERE owner_id=%s",
+                                             (owner,)).fetchone())
             self.assertEqual(season_points.tick(worker), 1)
         with worker_connection() as worker:
             self.assertEqual(season_points.tick(worker), 0)
@@ -1826,6 +1850,7 @@ class GameTests(TestCase):
                 db.execute("SELECT usage_records FROM game.world_equipment_snapshots")
         result = self.client.get(path).json()
         self.assertEqual(result["balance"], 50)
+        self.assertNotIn("pendingSeasons", result)
         award, = result["awards"]
         self.assertEqual(award["total"], 50)
         self.assertEqual(award["goals"]["cities"]["count"], 3)

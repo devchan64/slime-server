@@ -1,4 +1,8 @@
 """승인된 성과를 원천 시즌별로 한 번 적립한다. 지급 영수증 자체가 계정의 입금 원장이다."""
+import logging
+from math import isfinite
+
+from psycopg import IntegrityError
 from psycopg.errors import LockNotAvailable
 from psycopg.types.json import Jsonb
 
@@ -15,6 +19,9 @@ WORLD = "world_id"
 SEASON = "season_id"
 OWNER = "owner_id"
 GOAL = "goal"
+PLAYER = "player_id"
+CONFIRMED = "confirmed_at"
+SOURCE = "source_id"
 TOTAL = "total"
 STATEMENT = "statement"
 LIMIT = 32
@@ -31,6 +38,17 @@ def pending(db, now):
             SELECT 1 FROM game.world_season_awards a WHERE
             (a.world_id,a.season_id,a.owner_id)=(w.world_id,w.season_id,c.owner_id))
         ORDER BY w.world_id,w.season_id,c.owner_id""", (now,)).fetchall()
+
+
+def valid_evidence(row, characters, source, now):
+    """마감 후 결과가 확정되는 진행 전투만 종료 시각 이후의 근거를 허용한다."""
+    if row[PLAYER] not in characters or row[GOAL] not in Goal or not row[SOURCE].strip():
+        return False
+    if row[GOAL] == Goal.GUILD and row[SOURCE] != row[PLAYER]:
+        return False
+    confirmed = row[CONFIRMED]
+    return (isfinite(confirmed) and source[world_seasons.START] <= confirmed <= now
+            and (confirmed < source[world_seasons.END] or row[GOAL] == Goal.VICTORIES))
 
 
 def award(db, key):
@@ -51,7 +69,7 @@ def award(db, key):
         return existing[STATEMENT]
     now = database_time(db)
     source = db.execute("""
-        SELECT starts_at,policy_version FROM game.world_seasons
+        SELECT starts_at,ends_at,policy_version FROM game.world_seasons
         WHERE world_id=%s AND season_id=%s AND ends_at<=%s""", (world, season, now)).fetchone()
     if not source:
         return None
@@ -73,7 +91,8 @@ def award(db, key):
         SELECT player_id,goal,source_id,confirmed_at FROM game.world_season_evidence
         WHERE world_id=%s AND season_id=%s AND owner_id=%s
         ORDER BY goal,source_id,player_id""", identity).fetchall()
-    if any(row["player_id"] not in characters or row[GOAL] not in Goal for row in evidence):
+    if any(not valid_evidence(row, characters, source, now) for row in evidence):
+        logging.error("시즌 실적 근거 불일치 world=%s season=%s owner=%s", world, season, owner)
         return None
     active = [dict(id=pid, data=data) for pid, data in characters.items() if story_regions.is_world_player(data)]
     if len(active) > 1:
@@ -93,9 +112,14 @@ def tick(db):
     for key in pending(db, database_time(db)):
         try:
             with db.transaction():
-                if award(db, key) is not None:
-                    completed += 1
+                result = award(db, key)
+            completed += int(result is not None)
         except LockNotAvailable:
+            continue
+        except (IntegrityError, RuleError, ValueError, KeyError, TypeError, IndexError) as error:
+            # 장비 원본과 지급 영수증을 함께 롤백한 뒤 다른 계정의 정산을 계속한다.
+            logging.error("시즌 포인트 정산 보류 world=%s season=%s owner=%s reason=%s",
+                          key[WORLD], key[SEASON], key[OWNER], type(error).__name__)
             continue
         if completed >= LIMIT:
             break
@@ -103,15 +127,37 @@ def tick(db):
 
 
 def history(db, owner):
-    rows = db.execute("""
-        SELECT a.statement,a.awarded_at,w.world_id,w.season_id,w.start_year,w.annual_number
-        FROM game.world_season_awards a JOIN game.world_seasons w USING(world_id,season_id)
-        WHERE a.owner_id=%s ORDER BY w.starts_at DESC,w.world_id""", (owner,)).fetchall()
-    orders = db.execute("""SELECT price,receipt FROM game.world_shop_orders WHERE owner_id=%s
-                           ORDER BY (receipt->>'purchasedAt')::double precision DESC,request_id""", (owner,)).fetchall()
-    spent = sum(order["price"] for order in orders)
-    purchases = dict(purchases=[order["receipt"] for order in orders]) if orders else {}
-    return dict(balance=sum(row[STATEMENT][TOTAL] for row in rows)-spent, **purchases, awards=[
-        dict(worldId=row[WORLD], seasonId=row[SEASON], startYear=row[world_seasons.YEAR],
-             annualNumber=row[world_seasons.NUMBER], awardedAt=row["awarded_at"], **row[STATEMENT])
-        for row in rows])
+    """동일한 조회 시점으로 지급·미정산·구매를 구분한다. 대기 건은 잔액에 포함하지 않는다."""
+    snapshot = db.execute("""
+        WITH owned AS (
+            SELECT DISTINCT p.data->>'worldId' AS world_id, p.data->>'worldSeasonId' AS season_id
+            FROM game.story_characters c JOIN game.players p ON p.id=c.player_id
+            WHERE c.owner_id=%s AND p.data ? 'worldSeasonId'
+        ), seasons AS (
+            SELECT w.world_id,w.season_id,w.start_year,w.annual_number,w.starts_at,
+                   a.statement,a.awarded_at
+            FROM game.world_seasons w
+            LEFT JOIN game.world_season_awards a ON a.world_id=w.world_id AND a.season_id=w.season_id
+                AND a.owner_id=%s
+            LEFT JOIN owned o ON o.world_id=w.world_id AND o.season_id=w.season_id
+            WHERE a.owner_id IS NOT NULL OR (o.world_id IS NOT NULL AND w.ends_at<=%s)
+        )
+        SELECT (SELECT jsonb_agg(s ORDER BY s.starts_at DESC,s.world_id) FROM seasons s) AS seasons,
+               (SELECT jsonb_agg(receipt ORDER BY (receipt->>'purchasedAt')::double precision DESC,request_id)
+                FROM game.world_shop_orders WHERE owner_id=%s) AS purchases,
+               (SELECT coalesce(sum(price),0) FROM game.world_shop_orders WHERE owner_id=%s) AS spent
+        """, (owner, owner, database_time(db), owner, owner)).fetchone()
+    awards, waiting = [], []
+    for row in snapshot["seasons"] or []:
+        identity = dict(worldId=row[WORLD], seasonId=row[SEASON], startYear=row[world_seasons.YEAR],
+                        annualNumber=row[world_seasons.NUMBER])
+        if row[STATEMENT] is None:
+            waiting.append(identity)
+        else:
+            awards.append(dict(identity, awardedAt=row["awarded_at"], **row[STATEMENT]))
+    result = dict(balance=sum(item[TOTAL] for item in awards)-snapshot["spent"], awards=awards)
+    if waiting:
+        result.update(pendingSeasons=waiting)
+    if snapshot["purchases"]:
+        result.update(purchases=snapshot["purchases"])
+    return result
