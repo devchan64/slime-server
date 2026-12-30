@@ -103,6 +103,7 @@ SPEAKERS = {
     "모라": "mora", "라온": "raon", "다온": "daon", "서린": "seorin",
     "미레": "mire", "브루노": "mugyeom", "로엔": "roen", "세르크": "serk",
     "다미": "dami", "이든": "eden", "포로1": "prisoner",
+    "시루": "siru", "마엘": "mael", "토빈": "damho", "세온": "seon", "테사": "tesa",
 }
 
 
