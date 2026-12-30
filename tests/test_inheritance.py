@@ -65,3 +65,19 @@ class InheritanceTests(TestCase):
                        dict(definition_snapshot=dict(slot="main_hand")),dict(created_at=31)):
             with self.assertRaises(ValueError):
                 verify(battle,gear | change)
+
+    def test_same_tool_used_in_battle_and_survey_has_one_latest_source(self):
+        from app.domain.inheritance import usage_order
+        gear = dict(id="lens", definition_snapshot=dict(weightG=180), origin_contract_id="craft",
+                    definition_id="survey-lens",definition_version=2,reservation_id=None,
+                    current_durability=17,max_durability=40)
+        usage = dict(used_items=[dict(instanceId="lens",definitionId="survey-lens")],needs_review=False)
+        battle = dict(usage,battle_id="fight",completed_at=2)
+        survey = dict(usage,survey_id="task",completed_at=3)
+        for records, expected, excluded in (([survey,battle],"surveyId","battleId"),
+                                            ([survey,dict(battle,completed_at=4)],"battleId","surveyId")):
+            result = compare([gear], sorted(records,key=usage_order), {"survey-lens":dict(version=2)}, ["lens"])
+            candidate, = result["candidates"]
+            self.assertIn(expected,candidate)
+            self.assertNotIn(excluded,candidate)
+            self.assertEqual(result["selectedWeightG"],180)

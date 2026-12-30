@@ -10,6 +10,13 @@ DEFINITION = "definitionId"
 USED = "used_items"
 CANDIDATE = "candidate"
 HOLD = "review"
+SURVEY = "survey_id"
+BATTLE = "battle_id"
+COMPLETED = "completed_at"
+
+
+def usage_order(row):
+    return row[COMPLETED], row.get(BATTLE, ""), row.get(SURVEY, "")
 
 
 def compare(equipment, records, catalog, selected):
@@ -18,7 +25,7 @@ def compare(equipment, records, catalog, selected):
     for record in records:
         for item in record[USED]:
             if not record[REVIEW]:
-                uses[item[ITEM]] = (item[DEFINITION], record["battle_id"], record["completed_at"])
+                uses[item[ITEM]] = (item[DEFINITION], record)
     candidates = []
     for row in equipment:
         iid = row["id"]
@@ -26,13 +33,14 @@ def compare(equipment, records, catalog, selected):
         if (iid not in uses or row["origin_contract_id"].startswith(STARTER)
                 or any(spec.get(field) for field in BUNDLE_FIELDS)):
             continue
-        definition, battle, completed = uses[iid]
+        definition, record = uses[iid]
+        source = dict(surveyId=record[SURVEY]) if SURVEY in record else dict(battleId=record[BATTLE])
         weight = spec.get(WEIGHT)
         valid_weight = type(weight) is int and weight > 0
         current = catalog.get(definition)
         review = (not valid_weight or not current or current.get("version") != row["definition_version"]
                   or definition != row["definition_id"] or row["reservation_id"] is not None)
-        candidates.append(dict(instanceId=iid, definitionId=definition, battleId=battle, completedAt=completed,
+        candidates.append(dict(instanceId=iid, definitionId=definition, **source, completedAt=record[COMPLETED],
                                nameTranslations=dict(ko=spec.get("name",definition), en=spec.get("englishName",definition)),
                                weightG=weight if valid_weight else None, status=HOLD if review else CANDIDATE,
                                currentDurability=row["current_durability"], maxDurability=row["max_durability"]))

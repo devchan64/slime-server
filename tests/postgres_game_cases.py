@@ -407,7 +407,11 @@ class GameTests(TestCase):
 
         response = self.client.post(path,json=dict(instanceIds=[used]))
         self.assertEqual(response.status_code,200,response.text[:300])
-        item, = response.json()["candidates"]
+        items = response.json()["candidates"]
+        self.assertEqual(len(items),2)
+        item, = [row for row in items if "battleId" in row]
+        lens, = [row for row in items if "surveyId" in row]
+        self.assertEqual(lens["weightG"],180)
         self.assertEqual((item["instanceId"], item["currentDurability"]), (used,12))
         self.assertEqual(response.json()["selectedWeightG"],spec["weightG"])
         for ids in ([used,used],[other]):
@@ -447,10 +451,12 @@ class GameTests(TestCase):
             enter = dict(requestId=str(uuid4()), expectedVersion=me["version"])
             self.assertEqual(self.client.post("/v1/world/enter", json=enter).status_code, 409)
         preview = self.client.post("/v1/world/equipment-preview", json=dict(instanceIds=[used])).json()
-        self.assertTrue(preview["fitsBag"] and preview["candidates"][0]["canEquip"])
+        self.assertTrue(preview["fitsBag"] and all(row["canEquip"] for row in preview["candidates"]))
+        lens, = [row for row in preview["candidates"] if "surveyId" in row]
+        selected = [used,lens["instanceId"]]
         self.assertIsNotNone(preview["maxAp"])
         path = "/v1/world/inheritance"
-        body = dict(characterId=pid, instanceIds=[used], sourceSeasonId="first", targetSeasonId="second",
+        body = dict(characterId=pid, instanceIds=selected, sourceSeasonId="first", targetSeasonId="second",
                     expectedVersion=me["version"], requestId=str(uuid4()), skip=False)
         with patch.object(inheritance_choice, "database_time", return_value=now), patch.object(
                 inheritance_choice, "policy", return_value=(series, {})):
@@ -469,9 +475,10 @@ class GameTests(TestCase):
             self.assertEqual(self.client.post(path, json=body).json(), response.json())
             self.assertEqual(self.client.post(path, json=dict(body, requestId=str(uuid4()))).status_code, 409)
         with connect() as db:
-            row, = db.execute("""SELECT id,current_durability,equipped_slot FROM game.equipment_instances
+            rows = db.execute("""SELECT id,current_durability,equipped_slot FROM game.equipment_instances
                                  WHERE owner_player_id=%s AND retired_at IS NULL""", (pid,)).fetchall()
-            self.assertEqual(row, dict(id=used, current_durability=12, equipped_slot=None))
+            self.assertCountEqual(rows,[dict(id=used,current_durability=12,equipped_slot=None),
+                                        dict(id=lens["instanceId"],current_durability=17,equipped_slot=None)])
 
 
         self.check_season_shop(pid, series, now)
@@ -535,7 +542,7 @@ class GameTests(TestCase):
                     deadline = end + (7 if prepared is None else 6 if prepared == start+1 else 5)*DAY
                     self.assertEqual(preview["choiceEndsAt"],deadline)
                     self.assertEqual(preview["sourceSeasonId"],"first")
-                    self.assertEqual(preview["candidates"][0]["instanceId"],used)
+                    self.assertIn(used,[item["instanceId"] for item in preview["candidates"]])
                     self.assertEqual(season_equipment.preview(db,player,[],now=deadline)["candidates"],[])
                     body = InheritanceChoice(characterId=pid, instanceIds=[used], sourceSeasonId="first",
                         targetSeasonId="third",expectedVersion=player["data"]["version"],requestId=str(uuid4()),skip=False)
@@ -756,6 +763,19 @@ class GameTests(TestCase):
             ledger["awards"] = {str(n): dict(activity="report", earnedAt=now, points=1, sourceId=str(n))
                                 for n in range(29)}
             db.execute("UPDATE game.players SET data=data||%s WHERE id=%s", (Jsonb(dict(worldGuildLedger=ledger)), pid))
+        from app.postgres_game_inventory import catalog, refresh
+        spec = catalog()["craft"]["survey-lens"]
+        lenses = [str(uuid4()),str(uuid4())]
+        with connect() as db:
+            for number, iid in enumerate(lenses,1):
+                db.execute("""INSERT INTO game.equipment_instances
+                    (id,owner_player_id,definition_id,definition_version,definition_snapshot,current_durability,
+                     max_durability,created_at,origin_contract_id,equipped_slot)
+                    VALUES (%s,%s,'survey-lens',%s,%s,17,40,1,%s,%s)""",
+                    (iid,pid,spec["version"],Jsonb(spec),str(uuid4()),f"accessory_{number}"))
+            player = db.execute("SELECT id,data FROM game.players WHERE id=%s",(pid,)).fetchone()
+            refresh(db,player)
+            db.execute("UPDATE game.players SET data=%s WHERE id=%s",(Jsonb(player["data"]),pid))
         for sequence, earned in ((2, 0), (3, 1)):
             approved = monday + (sequence-2)*86400
             trace.update(sequence=sequence, createdAt=approved, expiresAt=approved+180)
@@ -767,8 +787,19 @@ class GameTests(TestCase):
                 me = current()
                 command = dict(expectedVersion=me["version"], requestId=str(uuid4()),
                                trackId=me["nearbyTracks"][0]["trackId"], precise=True)
+                if sequence == 2:
+                    self.assertEqual([item["instanceId"] for item in me["nearbyTracks"][0]["surveyLenses"]],lenses)
+                    command.update(toolInstanceId=lenses[1])
+                    for changes in (dict(precise=False),dict(toolInstanceId=str(uuid4()))):
+                        self.assertEqual(self.client.post(route,json=dict(command,**changes)).status_code,409)
                 result = self.client.post(route, json=command)
                 self.assertEqual(result.status_code, 200, result.text[:300])
+                if sequence == 2:
+                    self.assertEqual(result.json()["tracking"]["toolInstanceId"],lenses[1])
+                    latest = current()
+                    self.assertNotIn("surveyLenses",latest["nearbyTracks"][0])
+                    repeat = dict(command,requestId=str(uuid4()),expectedVersion=latest["version"],toolInstanceId=lenses[0])
+                    self.assertEqual(self.client.post(route,json=repeat).status_code,409)
                 self.assertEqual(result.json()["tracking"]["guildPointsEarned"], earned)
                 self.assertEqual(self.client.post(route, json=command).json(), result.json())
                 self.assertEqual(current()["worldGuild"]["points"], 29+earned)
@@ -776,6 +807,8 @@ class GameTests(TestCase):
             evidence = db.execute("""SELECT source_id FROM game.world_season_evidence
                                      WHERE player_id=%s AND goal='guild'""", (pid,)).fetchall()
             self.assertEqual(evidence, [dict(source_id=pid)])
+            uses = db.execute("SELECT instance_id FROM game.world_tool_use WHERE player_id=%s",(pid,)).fetchall()
+            self.assertEqual(uses,[dict(instance_id=lenses[1])])
 
     def check_world_extension(self, player_id, fields):
         from app import world_fields

@@ -309,6 +309,7 @@ def substitute(body: Substitute, request: Request, token=Depends(access_token)):
 
 
 class Track(Command):
+    toolInstanceId: str | None = Field(default=None, min_length=1, max_length=100)
     trackId: str = Field(pattern=r"^[a-f0-9]{64}$")
     precise: bool = Field(strict=True)
 

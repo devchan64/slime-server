@@ -3,6 +3,9 @@ from hashlib import sha256
 
 from slime_engine.geometry import grid_distance
 from app import rule_codes, world_tracks
+from app.combat_stats import LOADOUT, SLOTS, DURABILITY
+from app.domain.equipment_slots import ACCESSORY_SLOTS, TOOL, ITEM_SLOT
+from app.postgres_game_inventory import owned, entry, INSTANCE_ID as GEAR_ID, DEFINITION_ID, STATE_VERSION
 from app.application.world_access import require_current_world
 from app.domain import field_points, game_states, world_channels, world_season, world_guild
 from app.domain.battle_footprint import POSITION
@@ -26,6 +29,42 @@ KIND = "traceKind"
 DIRECTION = "direction"
 GROUP = "groupMinimum"
 FIXED = "fixed"
+LENS = "survey-lens"
+EQUIPPED = "equipped_slot"
+RESERVED = "reservation_id"
+SNAPSHOT = "definition_snapshot"
+
+
+def lenses(data):
+    slots = data.get(LOADOUT, {}).get(SLOTS, {})
+    for index, slot in enumerate(ACCESSORY_SLOTS, 1):
+        item = slots.get(slot)
+        if item and item.get(DEFINITION_ID) == LENS and item.get(GEAR_ID) and item.get(DURABILITY, 0) > 0:
+            yield slot, index, item
+
+
+def lock_lens(db, player, body):
+    """장비 잠금 대기 후에도 승인 시각을 다시 읽도록 작업 시각 판정 전에 호출한다."""
+    require(body.precise, rule_codes.INVALID_EQUIPMENT, "정밀 조사에서만 관찰 렌즈를 사용할 수 있습니다.")
+    selected = next(((slot, item) for slot, _, item in lenses(player["data"])
+                     if item[GEAR_ID] == body.toolInstanceId), None)
+    require(selected, rule_codes.INVALID_EQUIPMENT, "장착한 관찰 렌즈를 선택하세요.")
+    slot, item = selected
+    row = owned(db, player["id"], body.toolInstanceId)
+    require(row[EQUIPPED] == slot and row[RESERVED] is None and row[SNAPSHOT][ITEM_SLOT] == TOOL
+            and entry(row) == item, rule_codes.INVALID_EQUIPMENT, "렌즈 상태를 다시 확인하세요.")
+
+
+def record_lens(db, player, world, body, now):
+    data = player["data"]
+    slot, _, item = next(row for row in lenses(data) if row[2][GEAR_ID] == body.toolInstanceId)
+    db.execute("""INSERT INTO game.world_tool_use
+        (world_id,season_id,player_id,request_id,track_id,map_id,completed_at,
+         instance_id,definition_id,equipped_slot,state_version)
+        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+        (data[world_channels.WORLD],data[world_channels.SEASON],player["id"],body.requestId,
+         body.trackId,world[MAP],now,item[GEAR_ID],item[DEFINITION_ID],slot,item[STATE_VERSION]))
+
 
 
 def lock_channel(db, player):
@@ -59,10 +98,15 @@ def offers(data, world, now):
     reads = data.get(READS, {})
     for key, trace in nearby(data, world, now):
         paid = reads.get(key, {}).get(PAID, 0)
-        yield dict(trackId=key, position=trace[POSITION], traceKind=trace[KIND],
+        offer = dict(trackId=key, position=trace[POSITION], traceKind=trace[KIND],
                    freshUntil=trace[world_tracks.CREATED]+FRESH_SECONDS, clearUntil=trace[world_tracks.CREATED]+CLEAR_SECONDS,
                    expiresAt=trace[world_tracks.EXPIRES], fixed=trace[FIXED],
                    quickCost=max(0, QUICK-paid), preciseCost=PRECISE-paid)
+        if paid < PRECISE:
+            tools = [dict(instanceId=item[GEAR_ID], slotNumber=index) for _, index, item in lenses(data)]
+            if tools:
+                offer.update(surveyLenses=tools)
+        yield offer
 
 
 def inspect_track(db, player, world, fields, body, now):
@@ -74,6 +118,8 @@ def inspect_track(db, player, world, fields, body, now):
     paid = reads.get(body.trackId, {}).get(PAID, 0)
     total = max(paid, PRECISE if body.precise else QUICK)
     cost = total - paid
+    require(not body.toolInstanceId or cost > 0, rule_codes.INVALID_EQUIPMENT,
+            "재열람에는 관찰 렌즈를 사용할 수 없습니다.")
     field_points.recover(data, now)
     require(data[field_points.BALANCE] >= cost, rule_codes.INSUFFICIENT_FP, "추적에 필요한 FP가 부족합니다.")
     data[field_points.BALANCE] -= cost
@@ -88,6 +134,9 @@ def inspect_track(db, player, world, fields, body, now):
         if definition:
             receipt.update(nameTranslations=dict(ko=definition[NAME], en=definition[ENGLISH_NAME]))
         if cost:
+            if body.toolInstanceId:
+                record_lens(db, player, world, body, now)
+                receipt.update(toolInstanceId=body.toolInstanceId)
             season_goals.record(db, player, Goal.SURVEYS, world[MAP], now)
             earned = world_guild.record_survey(data, now, str(body.requestId), world[MAP])
             receipt.update(guildPointsEarned=earned)

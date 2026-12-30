@@ -89,6 +89,17 @@ def current_items(db, player, selected, *, freeze=False):
         SELECT battle_id,completed_at,used_items,needs_review FROM game.world_equipment_use
         WHERE world_id=%s AND season_id=%s AND player_id=%s ORDER BY completed_at,battle_id""",
         (data[world_channels.WORLD], data[world_channels.SEASON], pid)).fetchall()
+    surveys = db.execute("""
+        SELECT request_id::text AS survey_id,completed_at,map_id,track_id,instance_id,definition_id,
+               equipped_slot,state_version FROM game.world_tool_use
+        WHERE world_id=%s AND season_id=%s AND player_id=%s""",
+        (data[world_channels.WORLD], data[world_channels.SEASON], pid)).fetchall()
+    for survey in surveys:
+        tool = dict(instanceId=survey["instance_id"], definitionId=survey[DEFINITION],
+                    slot=survey[EQUIPPED], stateVersion=survey[VERSION])
+        rows.append(dict(survey_id=survey[inheritance.SURVEY], completed_at=survey[inheritance.COMPLETED],
+                         map_id=survey["map_id"], track_id=survey["track_id"], used_items=[tool], needs_review=False))
+    rows.sort(key=inheritance.usage_order)
     query = """
         SELECT e.*, EXISTS (SELECT 1 FROM game.world_equipment_transfers t
                              WHERE t.instance_id=e.id) AS transferred

@@ -60,7 +60,8 @@ def verified_action(battle, pid, battle_id, at, victory, owned):
 def reconstruct(db, row, world, season):
     pid = row[PLAYER]
     owned = {item[ID]:item for item in row[equipment.EQUIPMENT]}
-    records = {record[BATTLE]:record for record in row[RECORDS]}
+    records = {record[BATTLE]:record for record in row[RECORDS] if BATTLE in record}
+    surveys = [record for record in row[RECORDS] if inheritance.SURVEY in record]
     victories = {event["source_id"]:event["confirmed_at"] for event in row["statement"]["evidence"]
                  if event[PLAYER] == pid and event["goal"] == Goal.VICTORIES.value}
     missing = {key:at for key, at in victories.items() if key not in records}
@@ -83,7 +84,7 @@ def reconstruct(db, row, world, season):
         records[battle_id] = record
         recovered.append(record)
     eligible = [gear for gear in owned.values() if not gear[equipment.TRANSFERRED]]
-    ordered = sorted(records.values(), key=lambda item:(item[COMPLETED],item[BATTLE]))
+    ordered = sorted([*records.values(), *surveys], key=inheritance.usage_order)
     result = inheritance.compare(eligible,ordered,equipment.catalog()[equipment.CRAFT],[])
     if result[equipment.UNDER_REVIEW] or any(item[STATUS] != inheritance.CANDIDATE for item in result[CANDIDATES]):
         raise ValueError("장비 정의 또는 사용 근거 확인이 더 필요합니다.")

@@ -386,7 +386,7 @@ def transition(db, player, kind, body, fields, now, *, track_world=None):
 
 def execute(token, fields, body, kind):
     rid = str(body.requestId)
-    digest = sha256((kind + ":" + body.model_dump_json()).encode()).hexdigest()
+    digest = sha256((kind + ":" + body.model_dump_json(exclude_none=kind == world_commands.TRACK)).encode()).hexdigest()
     with connect() as db:
         session = lock_session(db, token)
         player = None
@@ -415,7 +415,11 @@ def execute(token, fields, body, kind):
             if kind == world_commands.TRACK:
                 return prior[RESULT]
             return prior[RESULT] if player is None else replay_state(player, prior[RESULT])
-        track_world = tracking.lock_channel(db, player) if kind == world_commands.TRACK else None
+        track_world = None
+        if kind == world_commands.TRACK:
+            track_world = tracking.lock_channel(db, player)
+            if body.toolInstanceId:
+                tracking.lock_lens(db, player, body)
         now = database_time(db)
         if player is not None:
             require_season_action(player, now)
