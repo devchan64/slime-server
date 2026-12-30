@@ -92022,7 +92022,7 @@
             "id": "road",
             "op": "interact",
             "next": "s05",
-            "label": "고정 바위까지 경로와 예상 FP를 확인하고 이동한다",
+            "label": "고정 바위에서 앞길을 살핀다",
             "action": "road",
             "objective": "고정 바위까지 경로와 예상 FP를 확인하고 이동한다",
             "at": "road"
