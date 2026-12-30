@@ -395,6 +395,7 @@ python -m app.postgres_accounts --create visitor --existing "$ISSUER" "$SUBJECT_
 
 - `POST /v1/auth/community/login`과 `POST /v1/auth/session`은 계정 ID를 반환한다. 게임 API의 `GET /v1/auth/me`는 선택된 플레이어 ID와 자체 운영 세션 세대를 반환한다.
 - 게임 채널을 초기화한 뒤 새 계정으로 `POST /v2/players/me`에 `nickname`, UUID `requestId`, `expectedVersion: 0`을 전송한다. 시작 장비와 시민권 등은 `deploy/initial-player.json`을 따른다. 커뮤니티 샘플에 사용한 계정과 분리한다.
+- 전용 필드 캐릭터는 생성할 때 `fieldStoryEquipment`에서 해당 편의 장비만 받는다. 페인은 훈련용 장창을 주무기에, 훈련용 갑옷을 몸통에 장착하고 시작한다. 기존 캐릭터를 다시 선택해도 지급하거나 장착 상태를 바꾸지 않는다. `starterEquipment`에 정의한 장비는 제작 목록에 추가되지 않는다.
 - 오픈월드의 기본 배포 설정은 `PREPARING`이다. 격리된 시즌 검사에서는 `deploy/world-series.json`의 설정을 테스트 프로세스에서만 대체한다. `worldId`, `worldSeasonId`, `worldSeasonStartsAt`(한국 시간 월요일 0시의 정수 Unix 초), `worldSeasonPolicyVersion`(양의 정수)을 설정한다. 전용 캐릭터 생성 시 일정을 고정하고 `me.worldSeason`으로 시작·종료 시각과 정책 버전을 제공한다. 시즌은 시작 시각부터 112일이며 종료 시각은 포함하지 않는다.
 - `POST /v1/world/enter`에 새 요청 UUID와 생성 결과의 버전을 보낸다. 최초 생성 또는 월드 입장 시 한국 날짜 기준 계정당 하루 한 번 400 FP를 지급한다. 모든 스토리와 오픈월드가 잔액과 회복 시각을 공유한다. 접속 여부와 관계없이 3분마다 1 FP씩 최대 1,000 FP까지 회복한다. `GET /v1/game/state`로 현재 상태를 확인한다. 채널별 기본 정원은 100명이며 `SLIME_CHANNEL_CAPACITY`로 설정한다. `SLIME_RESPAWN_MULTIPLIER`의 기본값은 1이다. 2 이상의 정수를 지정하면 접속 인원에 따라 리젠 속도가 정원에서 해당 배율까지 선형으로 증가한다. 자리를 예약한 미접속 전투 참가자는 속도 계산에서 제외한다.
 - `POST /v2/players/me/attributes`의 `attribute`로 능력치에 CP를 배분하고 `POST /v2/players/me/skills`의 `skill`로 보유 스킬에 SP를 사용한다. 양쪽 모두 새 `requestId`와 최신 `expectedVersion`이 필요하다.

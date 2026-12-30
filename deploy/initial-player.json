@@ -11,7 +11,25 @@
     "main_hand": "training-longsword",
     "body": "training-armor"
   },
+  "fieldStoryEquipment": {
+    "feinn": {
+      "main_hand": "training-spear",
+      "body": "training-armor"
+    }
+  },
   "starterEquipment": {
+    "training-spear": {
+      "version": 1,
+      "name": "훈련용 장창",
+      "englishName": "Training Spear",
+      "description": "거리와 찌르는 자세를 익히도록 끝을 둥글게 다듬은 나무 장창.",
+      "category": "spear",
+      "slot": "main_hand",
+      "referencePriceP": 0,
+      "maxDurability": 30,
+      "weightG": 1500,
+      "statBonus": {"attackFlat": 0, "defenseFlat": 0}
+    },
     "training-armor": {
       "version": 1,
       "name": "훈련용 갑옷",

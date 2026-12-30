@@ -3,7 +3,9 @@ from app import world_fields
 from app.application import tracking
 
 from app.domain import world_channels, world_season
-from app.domain.battle_stats import MAIN_HAND, LONGSWORD_TECHNIQUE
+from app.domain.battle_stats import CATEGORY, EQUIPMENT, LONGSWORD, LONGSWORD_TECHNIQUE, MAIN_HAND
+from app.combat_stats import SKILLS
+from app.longsword_identifiers import BATTLE_SKILL_LOADOUT
 from app.domain import story_regions
 from app.domain.battle_stats import PHYSICAL_ACTIVITY
 from app import trace_story, field_story, story_fields, saenyeok_story
@@ -52,7 +54,9 @@ SEOUL = ZoneInfo("Asia/Seoul")
 
 
 STARTER_EQUIPMENT = "starterEquipment"
+FIELD_STORY_EQUIPMENT = "fieldStoryEquipment"
 CRAFT_EQUIPMENT = "craft"
+STARTER_SLOT_SOURCE = "starter-{slot}:"
 
 
 def starting_equipment(profile, rules):
@@ -69,10 +73,12 @@ def initial():
     profile = json.loads(collect()["deploy/initial-player.json"])
     rules = catalog()
     equipment = starting_equipment(profile, rules)
+    loadouts = (profile[EQUIPMENT], *profile.get(FIELD_STORY_EQUIPMENT, {}).values())
     if (
-        not set(profile["skills"]) <= rules["skillIndex"]["includes"]["skills"].keys()
-        or not set(profile["battleSkillLoadout"]) <= profile["skills"].keys()
-        or any(slot not in compatible_slots(equipment[key][ITEM_SLOT]) for slot, key in profile["equipment"].items())
+        not set(profile[SKILLS]) <= rules["skillIndex"]["includes"][SKILLS].keys()
+        or not set(profile[BATTLE_SKILL_LOADOUT]) <= profile[SKILLS].keys()
+        or any(key not in equipment or slot not in compatible_slots(equipment[key][ITEM_SLOT])
+               for loadout in loadouts for slot, key in loadout.items())
     ):
         raise ValueError("시작 스킬과 장비를 확인하세요.")
     return profile
@@ -180,7 +186,8 @@ def create(db, pid, body, fields, now, *, trace=False, saenyeok=False, field_boo
         origin = start[story_fields.PLACES][0]
         profile = dict(profile, startMapId=origin[field_story.MAP],
                        startPosition=dict(column=origin[field_story.COLUMN],row=origin[field_story.ROW]),
-                       skills={PHYSICAL_ACTIVITY: 1}, battleSkillLoadout=[], equipment={})
+                       skills={PHYSICAL_ACTIVITY: 1}, battleSkillLoadout=[],
+                       equipment=profile.get(FIELD_STORY_EQUIPMENT, {}).get(field_book, {}))
     name = profile["startMapId"]
     pos = profile["startPosition"]
     field = fields.get(name)
@@ -228,9 +235,11 @@ def create(db, pid, body, fields, now, *, trace=False, saenyeok=False, field_boo
     if dedicated:
         world_equipment.grant(db, pid, data, now, staff)
     equipment = starting_equipment(profile, catalog())
-    for slot, key in profile["equipment"].items():
+    for slot, key in profile[EQUIPMENT].items():
         spec = equipment[key]
-        source = (STARTER_SOURCE if slot == MAIN_HAND else f"starter-{slot}:") + pid
+        # 첫 호위가 지급 출처로 연습용 롱소드를 찾아 검술 습득 후 장착한다.
+        lesson_sword = slot == MAIN_HAND and spec[CATEGORY] == LONGSWORD
+        source = (STARTER_SOURCE if lesson_sword else STARTER_SLOT_SOURCE.format(slot=slot)) + pid
         item = db.execute(
             """INSERT INTO game.equipment_instances(id,owner_player_id,definition_id,
             definition_version,definition_snapshot,current_durability,max_durability,created_at,
@@ -245,7 +254,7 @@ def create(db, pid, body, fields, now, *, trace=False, saenyeok=False, field_boo
                 spec["maxDurability"],
                 now,
                 source,
-                None if slot == MAIN_HAND and LONGSWORD_TECHNIQUE not in data["skills"] else slot,
+                None if lesson_sword and LONGSWORD_TECHNIQUE not in data[SKILLS] else slot,
             ),
         ).fetchone()
         history(db, item, "ACQUIRED", source, now)
