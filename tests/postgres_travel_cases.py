@@ -1,11 +1,22 @@
+import os
 from types import SimpleNamespace
-from app.rule_errors import RuleError
 from unittest import TestCase, skipUnless
+from unittest.mock import patch
+from uuid import uuid4
 
+from psycopg import sql
+
+from app import arrival_payment, story_fields
+from app.db import connect, migrate
 from app.map_asset_source import MAP_ASSET_ROOT_DIRECTORY
 from app.postgres_game_field import can_step, loaded_fields
 from app.postgres_game_maps import INITIAL_MAPS, safe_start_position
 from app.postgres_game_story import act, advance, release, view
+from app.rule_errors import RuleError
+
+
+STORY_STEPS_DB = "story_steps_test"
+STORY_STEP_SECONDS = 60
 
 
 class TravelTests(TestCase):
@@ -72,8 +83,18 @@ class TravelTests(TestCase):
         self.assertEqual(visited, INITIAL_MAPS)
         reachable = {}
         for name, field in maps.items():
-            first = field["connections"][0]
+            if field["connections"]:
+                first = field["connections"][0]
+            else:
+                # 단일 지도 스토리는 출구 대신 실제 시작 장소에서 탐색한다.
+                owner = story_fields.owner(name)
+                self.assertIsNotNone(owner, name)
+                pack = story_fields.packs()[owner]
+                self.assertEqual(set(pack[story_fields.FIELDS]), {name})
+                first = pack[story_fields.PLACES][0]
+                self.assertEqual(first["mapId"], name)
             queue = [(first["column"], first["row"])]
+            self.assertIn(queue[0], field["cells"], name)
             cells = set(queue)
             for x, y in queue:
                 for a, b in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)):
@@ -85,6 +106,9 @@ class TravelTests(TestCase):
             for gate in field["connections"]:
                 self.assertIn((gate["column"], gate["row"]), cells, (name, gate["id"]))
             reachable[name] = cells
+        for pack in story_fields.packs().values():
+            for place in pack[story_fields.PLACES]:
+                self.assertIn((place["column"], place["row"]), reachable[place["mapId"]], place)
         from app.story_first_hunt import DESTINATIONS, Stop
         for stop, (name, x, y) in DESTINATIONS.items():
             self.assertIn(name, visited)
@@ -138,13 +162,23 @@ class TravelTests(TestCase):
                             self.assertEqual(building["facilityKind"], "residence")
 
     def test_story_steps(self):
+        # 도착 보상 원장과 회수 식량 운송 경로까지 실제 명령에서 확인한다.
+        with connect() as admin:
+            admin.autocommit = True
+            admin.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(STORY_STEPS_DB)))
+        self.enterContext(patch.dict(os.environ, DB_NAME=STORY_STEPS_DB))
+        migrate()
+        db = self.enterContext(connect())
+        maps = loaded_fields()
         for option in (0, -1):
             data = dict(achievementSeasonId="initial", achievements={}, seasonalAchievements={}, coins=0,
                         cp=0, cpGeneral=0, cpSeasonal=0, sp=0, cpLedger=[], spLedger=[],
+                        skills=dict(physical_activity=1, literacy=1),
                         attributes=dict(body=6, intellect=1, spirit=1), hp=30, fp=200, fpUpdatedAt=0,
                         fpLoginDate=None)
+            player = dict(id=str(uuid4()), data=data)
             seen = set()
-            for _ in range(11000):
+            for index in range(11000):
                 step = view(data)
                 seen.add(step["sceneId"])
                 if step["status"] == "COMPLETED":
@@ -169,7 +203,7 @@ class TravelTests(TestCase):
                         self.assertNotIn("next", stage["current"])
                     if step["stepId"] == "step-06":
                         self.assertEqual([cue["actor"] for cue in stage["history"] if cue["op"] == "appear"],
-                                         ["세르크", "카일"])
+                                         ["세르크", "도윤"])
                 if step.get("action") == "TAKE_COMPASS":
                     names = {"ko": "이슬 초원", "en": "Dew Meadow"}
                     fields = {"meadow": {"worldV2": {"nameTranslations": names}}}
@@ -185,14 +219,18 @@ class TravelTests(TestCase):
                     advance(data, "battle", "victory")
                     continue
                 act(
-                    None,
-                    {"data": data},
-                    {"name": pos["mapId"]},
+                    db, player, {"name": pos["mapId"]},
                     SimpleNamespace(action=action, stepRequestId=step["requestId"], requestId=step["requestId"]),
-                    0,
+                    index * STORY_STEP_SECONDS, maps,
                 )
             self.assertEqual(step["status"], "COMPLETED")
             self.assertEqual(seen, set(release()[1]))
+            # 빈 예산의 첫 도착 보상은 두 경로 모두 각자의 미지급 건으로 남는다.
+            payment = db.execute(arrival_payment.ROW, (player["id"], *arrival_payment.KEY)).fetchone()
+            self.assertIsNotNone(payment)
+            self.assertEqual(payment["status"], "PENDING")
+            cart = data["garamPlayback"]["recoveredGrainCart"]
+            self.assertLessEqual(cart["arrivedAt"], cart["distributedAt"])
 
 
     def walk_depot(self, data, step):
