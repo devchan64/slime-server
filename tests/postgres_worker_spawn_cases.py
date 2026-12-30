@@ -83,6 +83,22 @@ class WorkerSpawnTests(TestCase):
             self.assertEqual(self.scan(), updated)
             self.assertEqual(draw.call_count, 2)
 
+    def test_world_habitat_traces_survive_new_worker_connection(self):
+        self.world.update(worldSeasonId="first", worldSeasonEndsAt=FUTURE, spawnVersion=CURRENT)
+        self.field.update(cells={(x, y) for x in range(5) for y in range(5)}, edges=set(),
+                          slots={m["id"]: dict(encounter=dict(speciesId="field-rabbit"))
+                                 for m in self.world[MONSTERS]})
+        self.save_fixture()
+        with connect() as db:
+            db.execute("INSERT INTO game.players(id,channel,data) VALUES (%s,%s,%s)",
+                       (self.name, self.name, Jsonb(dict(mode=states.PLAYER_FIELD))))
+        saved = self.scan()
+        for monster in saved[MONSTERS]:
+            trace, = monster["worldTracks"]["traces"]
+            self.assertEqual((trace["sequence"], trace["groupMinimum"]), (1, 2))
+            self.assertEqual(trace["expiresAt"] - trace["createdAt"], 180)
+        self.assertEqual(self.scan(), saved)
+
     def test_same_version_preserves_instances_and_individual_counts(self):
         self.world[SPAWN_VERSION] = CURRENT
         self.save_fixture()

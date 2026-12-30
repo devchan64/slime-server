@@ -1,5 +1,5 @@
 """채널 임대를 검증한 뒤 한 트랜잭션 안에서 회복·재생성·배회를 처리한다."""
-from app import world_fields
+from app import world_fields, world_tracks
 from app.domain import world_channels
 
 from psycopg.types.json import Jsonb
@@ -7,7 +7,6 @@ from psycopg.types.json import Jsonb
 from app import channel_jobs
 from app.application.battle_turn import recover_defeated, respawn
 from app.db import worker_channel_transaction
-from app.field_movement import roam
 from app.postgres_game_world import SPAWN_VERSION, refresh_spawn_version
 from app.domain import game_states
 
@@ -55,7 +54,7 @@ def tick_field(session, channel, field, *, refresh_only=False):
                 changed = refresh_channel_spawn(db, channel, world, field, now) or changed
                 if not refresh_only:
                     changed = respawn(world, field, now) or changed
-                    changed = roam(world, field, now) or changed
+                    changed = world_tracks.advance(world, field, now) or changed
             if changed:
                 world["version"] += 1
                 db.execute("UPDATE game.channels SET data=%s WHERE id=%s", (Jsonb(world), channel))
