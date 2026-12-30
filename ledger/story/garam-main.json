@@ -82799,33 +82799,33 @@
         "regions": {
           "entry": {
             "position": {
-              "mapId": "crystal-cut",
-              "column": 18,
-              "row": 12
+              "mapId": "jaeul-road",
+              "column": 29,
+              "row": 16
             },
             "label": "이동 · 재울 밖 · 폐쇄 지점과 옛 대기장"
           }
         },
         "positions": {
           "road": {
-            "mapId": "crystal-cut",
-            "column": 18,
-            "row": 10
+            "mapId": "jaeul-road",
+            "column": 29,
+            "row": 16
           },
           "trace": {
-            "mapId": "crystal-cut",
-            "column": 16,
-            "row": 10
+            "mapId": "jaeul-road",
+            "column": 27,
+            "row": 15
           },
           "hall": {
-            "mapId": "crystal-cut",
-            "column": 14,
-            "row": 10
+            "mapId": "jaeul-road",
+            "column": 25,
+            "row": 16
           },
           "water": {
-            "mapId": "crystal-cut",
-            "column": 14,
-            "row": 15
+            "mapId": "jaeul-road",
+            "column": 24,
+            "row": 20
           }
         },
         "inspections": {
@@ -82843,16 +82843,16 @@
         "encounters": {
           "beast": {
             "label": "대기장에 접근한 마물을 막는다",
-            "mapId": "crystal-cut",
+            "mapId": "jaeul-road",
             "encounterPosition": {
-              "column": 14,
-              "row": 11
+              "column": 25,
+              "row": 18
             },
             "returnPosition": {
-              "column": 14,
-              "row": 11
+              "column": 25,
+              "row": 18
             },
-            "battlefieldId": "crystal-cut-field-3",
+            "battlefieldId": "wind-hills-field-1",
             "opponents": [
               {
                 "ko": "야생 짐승",
@@ -83138,51 +83138,51 @@
         "regions": {
           "entry": {
             "position": {
-              "mapId": "crystal-cut",
-              "column": 18,
-              "row": 10
+              "mapId": "jaeul-sluice",
+              "column": 24,
+              "row": 3
             },
             "label": "이동 · 재울 밖 지하 입구 · 첫 공동"
           }
         },
         "positions": {
           "arrive": {
-            "mapId": "crystal-cut",
-            "column": 18,
-            "row": 10
+            "mapId": "jaeul-sluice",
+            "column": 24,
+            "row": 3
           },
           "mark": {
-            "mapId": "crystal-cut",
-            "column": 18,
-            "row": 10
+            "mapId": "jaeul-sluice",
+            "column": 24,
+            "row": 3
           },
           "walk": {
-            "mapId": "crystal-cut",
-            "column": 16,
-            "row": 10
+            "mapId": "jaeul-sluice",
+            "column": 24,
+            "row": 8
           },
           "level": {
-            "mapId": "crystal-cut",
-            "column": 14,
-            "row": 11
+            "mapId": "jaeul-sluice",
+            "column": 19,
+            "row": 9
           },
           "record": {
-            "mapId": "crystal-cut",
-            "column": 14,
-            "row": 11
+            "mapId": "jaeul-sluice",
+            "column": 19,
+            "row": 9
           }
         },
         "encounters": {
           "beast": {
             "label": "첫 공동에서 관측할 자리를 확보한다",
-            "mapId": "crystal-cut",
+            "mapId": "jaeul-sluice",
             "encounterPosition": {
-              "column": 14,
-              "row": 10
+              "column": 22,
+              "row": 9
             },
             "returnPosition": {
-              "column": 14,
-              "row": 10
+              "column": 22,
+              "row": 9
             },
             "battlefieldId": "crystal-cut-field-2",
             "opponents": [
@@ -83544,33 +83544,33 @@
         "regions": {
           "entry": {
             "position": {
-              "mapId": "crystal-cut",
-              "column": 16,
-              "row": 10
+              "mapId": "jaeul-sluice",
+              "column": 14,
+              "row": 9
             },
             "label": "이동 · 높은 선반길 · 귀환 발판"
           }
         },
         "positions": {
           "walk": {
-            "mapId": "crystal-cut",
+            "mapId": "jaeul-sluice",
             "column": 14,
-            "row": 10
+            "row": 9
           },
           "clear": {
-            "mapId": "crystal-cut",
+            "mapId": "jaeul-sluice",
             "column": 14,
-            "row": 10
+            "row": 9
           },
           "observe": {
-            "mapId": "crystal-cut",
-            "column": 14,
-            "row": 11
+            "mapId": "jaeul-sluice",
+            "column": 9,
+            "row": 9
           },
           "return": {
-            "mapId": "crystal-cut",
-            "column": 14,
-            "row": 15
+            "mapId": "jaeul-sluice",
+            "column": 7,
+            "row": 10
           }
         },
         "inspections": {
@@ -83872,28 +83872,28 @@
         "regions": {
           "entry": {
             "position": {
-              "mapId": "crystal-cut",
-              "column": 14,
-              "row": 10
+              "mapId": "jaeul-sluice",
+              "column": 7,
+              "row": 13
             },
             "label": "이동 · 낮은 통로 · 마른 회랑과 집수 공간"
           }
         },
         "positions": {
           "reach": {
-            "mapId": "crystal-cut",
-            "column": 14,
-            "row": 11
+            "mapId": "jaeul-sluice",
+            "column": 7,
+            "row": 13
           },
           "flow": {
-            "mapId": "crystal-cut",
-            "column": 14,
-            "row": 15
+            "mapId": "jaeul-sluice",
+            "column": 7,
+            "row": 19
           },
           "dry": {
-            "mapId": "crystal-cut",
-            "column": 14,
-            "row": 15
+            "mapId": "jaeul-sluice",
+            "column": 11,
+            "row": 20
           }
         },
         "inspections": {
@@ -83906,14 +83906,14 @@
         "encounters": {
           "charge": {
             "label": "높은 통로를 막은 큰 마물을 상대한다",
-            "mapId": "crystal-cut",
+            "mapId": "jaeul-sluice",
             "encounterPosition": {
-              "column": 16,
-              "row": 14
+              "column": 17,
+              "row": 20
             },
             "returnPosition": {
-              "column": 16,
-              "row": 14
+              "column": 17,
+              "row": 20
             },
             "battlefieldId": "crystal-cut-field-1",
             "opponents": [
@@ -84184,33 +84184,33 @@
         "regions": {
           "entry": {
             "position": {
-              "mapId": "crystal-cut",
-              "column": 12,
-              "row": 16
+              "mapId": "jaeul-sluice",
+              "column": 20,
+              "row": 18
             },
             "label": "이동 · 수문 관측점 · 높은 점검로에서 지상까지"
           }
         },
         "positions": {
           "walk": {
-            "mapId": "crystal-cut",
-            "column": 14,
-            "row": 16
+            "mapId": "jaeul-sluice",
+            "column": 20,
+            "row": 18
           },
           "gate": {
-            "mapId": "crystal-cut",
-            "column": 14,
+            "mapId": "jaeul-sluice",
+            "column": 20,
             "row": 15
           },
           "back": {
-            "mapId": "crystal-cut",
-            "column": 14,
-            "row": 15
+            "mapId": "jaeul-sluice",
+            "column": 24,
+            "row": 4
           },
           "tell": {
-            "mapId": "crystal-cut",
-            "column": 14,
-            "row": 15
+            "mapId": "jaeul-road",
+            "column": 24,
+            "row": 20
           }
         },
         "inspections": {
@@ -84433,18 +84433,18 @@
         "regions": {
           "entry": {
             "position": {
-              "mapId": "crystal-cut",
-              "column": 14,
-              "row": 16
+              "mapId": "jaeul",
+              "column": 4,
+              "row": 10
             },
             "label": "이동 · 재울 · 주민의 표지와 지도 대조 자리"
           }
         },
         "positions": {
           "maps": {
-            "mapId": "crystal-cut",
-            "column": 14,
-            "row": 15
+            "mapId": "jaeul",
+            "column": 8,
+            "row": 10
           }
         },
         "inspections": {
@@ -84757,23 +84757,23 @@
         "regions": {
           "entry": {
             "position": {
-              "mapId": "crystal-cut",
-              "column": 14,
-              "row": 15
+              "mapId": "jaeul-road",
+              "column": 29,
+              "row": 16
             },
             "label": "이동 · 재울 외부 작업 구간 · 높은 인수 접점"
           }
         },
         "positions": {
           "people": {
-            "mapId": "crystal-cut",
-            "column": 12,
-            "row": 15
+            "mapId": "jaeul-road",
+            "column": 29,
+            "row": 16
           },
           "receive": {
-            "mapId": "crystal-cut",
-            "column": 12,
-            "row": 15
+            "mapId": "jaeul-road",
+            "column": 25,
+            "row": 16
           }
         },
         "inspections": {
@@ -84942,12 +84942,12 @@
             "options": [
               {
                 "id": "low",
-                "next": "s10",
+                "next": "visitLow",
                 "label": "낮은 구획의 물길부터 보러 간다"
               },
               {
                 "id": "high",
-                "next": "s14",
+                "next": "visitHigh",
                 "label": "높은 귀환 발판부터 보러 간다"
               }
             ]
@@ -85122,6 +85122,24 @@
             "actor": "샛별"
           },
           {
+            "id": "visitLow",
+            "op": "interact",
+            "next": "s10",
+            "label": "낮은 구획의 물길을 먼저 확인한다",
+            "action": "visitLow",
+            "objective": "낮은 구획의 물길을 먼저 확인한다",
+            "at": "toLow"
+          },
+          {
+            "id": "visitHigh",
+            "op": "interact",
+            "next": "s14",
+            "label": "높은 귀환 발판을 먼저 확인한다",
+            "action": "visitHigh",
+            "objective": "높은 귀환 발판을 먼저 확인한다",
+            "at": "toHigh"
+          },
+          {
             "id": "end",
             "op": "complete",
             "nextScene": "CS-GARAM-SC0262"
@@ -85168,54 +85186,56 @@
             "toLow": "art-062",
             "handle": "art-057",
             "return": "art-063",
-            "toHigh": "art-061"
+            "toHigh": "art-061",
+            "visitLow": "art-060",
+            "visitHigh": "art-060"
           }
         },
         "regions": {
           "entry": {
             "position": {
-              "mapId": "crystal-cut",
-              "column": 12,
-              "row": 15
+              "mapId": "jaeul-sluice",
+              "column": 24,
+              "row": 9
             },
             "label": "이동 · 높은 점검로 · 수문 옆 적재실과 두 관측점"
           }
         },
         "positions": {
           "road": {
-            "mapId": "crystal-cut",
-            "column": 12,
-            "row": 15
+            "mapId": "jaeul-sluice",
+            "column": 24,
+            "row": 9
           },
           "handle": {
-            "mapId": "crystal-cut",
-            "column": 10,
+            "mapId": "jaeul-sluice",
+            "column": 20,
             "row": 15
           },
           "first": {
-            "mapId": "crystal-cut",
-            "column": 11,
-            "row": 16
+            "mapId": "jaeul-sluice",
+            "column": 20,
+            "row": 15
           },
           "toHigh": {
-            "mapId": "crystal-cut",
-            "column": 11,
-            "row": 16
+            "mapId": "jaeul-sluice",
+            "column": 20,
+            "row": 10
           },
           "toLow": {
-            "mapId": "crystal-cut",
-            "column": 11,
-            "row": 16
+            "mapId": "jaeul-sluice",
+            "column": 20,
+            "row": 19
           },
           "return": {
-            "mapId": "crystal-cut",
-            "column": 10,
-            "row": 19
+            "mapId": "jaeul-sluice",
+            "column": 20,
+            "row": 15
           },
           "open": {
-            "mapId": "crystal-cut",
-            "column": 10,
-            "row": 19
+            "mapId": "jaeul-sluice",
+            "column": 20,
+            "row": 15
           }
         },
         "inspections": {
@@ -85228,14 +85248,14 @@
         "encounters": {
           "guard": {
             "label": "옆 적재실의 마물을 막는다",
-            "mapId": "crystal-cut",
+            "mapId": "jaeul-sluice",
             "encounterPosition": {
-              "column": 11,
-              "row": 16
+              "column": 17,
+              "row": 15
             },
             "returnPosition": {
-              "column": 11,
-              "row": 16
+              "column": 17,
+              "row": 15
             },
             "battlefieldId": "crystal-cut-field-4",
             "opponents": [
@@ -85286,7 +85306,9 @@
         "open",
         "s30",
         "s31",
-        "s32"
+        "s32",
+        "visitLow",
+        "visitHigh"
       ],
       "pictures": {
         "art-057": {
