@@ -70,7 +70,7 @@ class WorldQualificationTests(TestCase):
         request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(fields={})))
         body = players.Selection(mode="WORLD_STORY", seasonId="initial", nickname=" World ",
                                  fromPlayerId="sample", generation=1)
-        target = dict(id="new", data=dict(openWorldOnly=True), active=False)
+        target = dict(id="new", data=dict(openWorldOnly=True, worldId="main", worldSeasonId="initial"), active=False)
         args = db, session, self.player, [self.player], body, request
         with patch.object(costumes, "policy", return_value=(self.series, {})), \
                 patch.object(players, "database_time", return_value=313200), \
@@ -87,6 +87,15 @@ class WorldQualificationTests(TestCase):
             create.assert_called_once()
             body.nickname = None
             body.seasonId = "open_world"
+            with patch.dict(self.series, worldSeasonId="next"), patch.object(players.world_equipment, "definition", return_value=None):
+                status = players.roster_access(target)
+                self.assertTrue(status["transitionPending"] and status["equipmentPending"])
+                self.assertFalse(status["unlocked"])
+                with self.assertRaises(RuleError) as rejected:
+                    players.select_world_character(db, session, self.player, [self.player, target], body, request)
+                self.assertEqual(rejected.exception.code, "WORLD_SEASON_CLOSED")
+                self.assertEqual(session["generation"], 2)
+            self.assertTrue(players.roster_access(target)["unlocked"])
             self.assertEqual(players.select_world_character(
                 db, session, self.player, [self.player, target], body, request)["id"], "new")
             create.assert_called_once()

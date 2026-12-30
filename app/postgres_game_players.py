@@ -4,7 +4,7 @@ from typing import Literal
 from uuid import uuid4
 from types import SimpleNamespace
 from fastapi import Request
-from app.domain import story_regions, game_states
+from app.domain import story_regions, game_states, world_channels
 from app.channel_jobs import database_time
 from app import trace_story
 
@@ -58,6 +58,21 @@ def creation_season_active(series, now):
         return False
 
 
+def transition_pending(data, series):
+    """이전 시즌의 전용 캐릭터는 전환 영수증이 반영되기 전까지 선택하지 않는다."""
+    return any(data.get(key) != value for key, value in world_channels.scope(series).items())
+
+
+def roster_access(row):
+    from app.application.costumes import policy
+
+    access = world_qualification(row)
+    data = row["data"]
+    if data.get(story_regions.OPEN_WORLD) and access["unlocked"] and transition_pending(data, policy()[0]):
+        access.update(unlocked=False, transitionPending=True, equipmentPending=world_equipment.definition() is None)
+    return access
+
+
 def world_creation_status(db, current):
     """신규 생성 조건만 안내한다. 이미 보유한 캐릭터의 선택과 삭제에는 적용하지 않는다."""
     from app.application.costumes import policy
@@ -96,7 +111,7 @@ def roster(token=Depends(access_token)):
                     created=True,
                     worldBound=r["open_world_player_id"] == r["id"],
                     dedicated=bool(r["data"].get(story_regions.OPEN_WORLD)),
-                    worldSeries=world_qualification(r),
+                    worldSeries=roster_access(r),
                 )
                 for r in rows
             ],
@@ -150,6 +165,8 @@ def select_world_character(db, session, current, rows, body, request):
         target = next((r for r in rows if r["id"] == bound and r["season_id"] == WORLD_SLOT), None)
         require(target and body.seasonId == WORLD_CHOICE and body.nickname is None,
                 rule_codes.STATE_CHANGED, "기존 전용 캐릭터를 선택하세요.", 409)
+        require(not transition_pending(target["data"], policy()[0]), rule_codes.WORLD_SEASON_CLOSED,
+                "시즌 전환이 끝나면 캐릭터 목록을 다시 불러오세요.", 409)
         require(not target["active"], rule_codes.PLAYER_BUSY, "기존 접속을 종료하세요.")
     else:
         source = next((r for r in rows if not r["data"].get(story_regions.OPEN_WORLD)

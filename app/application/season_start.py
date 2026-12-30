@@ -1,4 +1,7 @@
 """마감 영수증과 현재 시즌의 시작 채널을 대조해 동일 캐릭터를 승계 대기 상태로 옮긴다."""
+import logging
+
+from psycopg import IntegrityError
 from app.application import world_equipment, world_points, costumes
 from psycopg.errors import LockNotAvailable
 from psycopg.types.json import Jsonb
@@ -69,7 +72,7 @@ def unclaimed_start(db, world, season, owner, pid, old):
     return bool(row and row["starting_state"].get(world_season.INHERITANCE) == old[world_season.INHERITANCE])
 
 
-def prepare(db, series, fields, row):
+def prepare(db, series, fields, row, staff):
     """준비 영수증, 이전 장비 사용 종료, 새 채널 커서와 프로필을 한 번에 커밋한다."""
     pid, owner, source = row[PLAYER], row[OWNER], row[SOURCE_ID]
     scope = world_channels.scope(series)
@@ -123,9 +126,6 @@ def prepare(db, series, fields, row):
     if previous and not world_equipment.untouched(items, pid, old):
         # 미입장 상태인데 소유 장비가 생겼다면 이전 후보와 합치지 않고 원천을 확인한다.
         return False
-    staff = world_equipment.definition()
-    if not staff:
-        return False
     source_story = old.get(world_points.STORY)
     story = db.execute("""
         SELECT p.id,p.data FROM game.story_characters c JOIN game.players p ON p.id=c.player_id
@@ -151,11 +151,25 @@ def tick(db, fields):
         return 0
     scope = world_channels.scope(series)
     completed = 0
-    for row in pending(db, scope[world_channels.WORLD], scope[world_channels.SEASON]):
+    world, target = scope[world_channels.WORLD], scope[world_channels.SEASON]
+    rows = pending(db, world, target)
+    if not rows:
+        return 0
+    staff = world_equipment.definition()
+    if not staff:
+        logging.warning("시즌 전환 시작 장비 미등록 world=%s target=%s pending=%d", world, target, len(rows))
+        return 0
+    for row in rows:
         try:
             with db.transaction():
-                completed += int(prepare(db, series, fields, row))
+                prepared = prepare(db, series, fields, row, staff)
+            completed += int(prepared)
         except LockNotAvailable:
+            continue
+        except (IntegrityError, RuleError, ValueError, KeyError, TypeError, IndexError) as error:
+            # 이 캐릭터의 쓰기를 모두 취소한 뒤 다음 계정을 진행한다. 연결 장애는 상위로 전파한다.
+            logging.error("시즌 전환 보류 world=%s source=%s target=%s player=%s reason=%s",
+                          world, row[SOURCE_ID], target, row[PLAYER], type(error).__name__)
             continue
         if completed >= LIMIT:
             break

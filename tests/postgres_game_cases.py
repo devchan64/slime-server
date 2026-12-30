@@ -1856,6 +1856,14 @@ class GameTests(TestCase):
             self.assertEqual(season_start.tick(worker,fields),0)
             with connect() as db:
                 db.execute("UPDATE game.equipment_instances SET current_durability=11 WHERE id=%s",(gear,))
+            with patch.object(season_start.world_equipment, "definition", return_value=None), self.assertLogs(level="WARNING"):
+                self.assertEqual(season_start.tick(worker, fields), 0)
+            with patch.object(season_start.world_equipment, "grant", side_effect=ValueError("장비 지급 오류")), self.assertLogs(level="ERROR"):
+                self.assertEqual(season_start.tick(worker, fields), 0)
+            with connect() as db:
+                self.assertIsNone(db.execute("SELECT 1 FROM game.world_season_starts WHERE player_id=%s", (current,)).fetchone())
+                self.assertIsNone(db.execute("SELECT retired_at FROM game.equipment_instances WHERE id=%s", (gear,)).fetchone()["retired_at"])
+                self.assertEqual(db.execute("SELECT data FROM game.players WHERE id=%s", (current,)).fetchone()["data"]["version"], 42)
             self.assertEqual(season_start.tick(worker,fields),1)
             self.assertEqual(season_start.tick(worker,fields),0)
         with connect() as db:
