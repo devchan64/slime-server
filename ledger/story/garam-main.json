@@ -91600,38 +91600,38 @@
           },
           "westFirst": {
             "mapId": "grove",
-            "column": 17,
+            "column": 13,
             "row": 12
           },
           "rightLast": {
             "mapId": "grove",
-            "column": 17,
+            "column": 13,
             "row": 12
           },
           "eastLast": {
             "mapId": "grove",
-            "column": 15,
+            "column": 17,
             "row": 12
           },
           "rightFirst": {
             "mapId": "grove",
-            "column": 15,
-            "row": 12
+            "column": 17,
+            "row": 14
           },
           "eastFirst": {
             "mapId": "grove",
-            "column": 13,
+            "column": 17,
             "row": 12
           },
           "leftLast": {
             "mapId": "grove",
-            "column": 13,
+            "column": 17,
             "row": 12
           },
           "westLast": {
             "mapId": "grove",
             "column": 13,
-            "row": 14
+            "row": 12
           },
           "map": {
             "mapId": "grove",
