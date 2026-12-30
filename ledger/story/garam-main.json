@@ -82483,9 +82483,9 @@
         "regions": {
           "entry": {
             "position": {
-              "mapId": "crystal-cut",
-              "column": 16,
-              "row": 12
+              "mapId": "jaeul",
+              "column": 4,
+              "row": 10
             },
             "label": "이동 · 재울 입구 · 주민 인계 자리"
           }
@@ -82500,24 +82500,24 @@
         },
         "positions": {
           "arrive": {
-            "mapId": "crystal-cut",
-            "column": 16,
-            "row": 12
+            "mapId": "jaeul",
+            "column": 4,
+            "row": 10
           },
           "meet": {
-            "mapId": "crystal-cut",
-            "column": 16,
-            "row": 12
+            "mapId": "jaeul",
+            "column": 4,
+            "row": 10
           },
           "work": {
-            "mapId": "crystal-cut",
-            "column": 18,
-            "row": 12
+            "mapId": "jaeul",
+            "column": 10,
+            "row": 10
           },
           "record": {
-            "mapId": "crystal-cut",
-            "column": 18,
-            "row": 12
+            "mapId": "jaeul",
+            "column": 10,
+            "row": 10
           }
         },
         "inspections": {
