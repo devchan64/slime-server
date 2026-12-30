@@ -15,6 +15,7 @@ from app.postgres_game import channel_id, load_world
 from app.postgres_game_api import create_game_api
 from app.postgres_worker import advance_channel, tick
 
+EQUIPMENT_INDEX_PATH = "ledger/items/equipment/index.yaml"
 LOCKED_WORLDS_DB = "locked_worlds_test"
 
 
@@ -288,8 +289,50 @@ class GameTests(TestCase):
         staff = dict(name="연습용 스태프", englishName="Training staff", description="훈련용",
                      slot="main_hand", category="staff", version=1, weightG=500, maxDurability=20,
                      referencePriceP=0, statBonus=dict(attackFlat=0, defenseFlat=0))
-        rules = dict(worldStarterEquipment={"training-staff": staff}, craft={})
+        import yaml
+        from app import item_catalog
+
+        # 배포 입력 사본만 바꾼 뒤 공유 캐시에 남기지 않고 실제 로더를 거친다.
+        files = dict(item_catalog.collect())
+        index = yaml.safe_load(files[EQUIPMENT_INDEX_PATH])
+        index["data"]["worldStarterEquipment"] = {"training-staff": staff}
+        files[EQUIPMENT_INDEX_PATH] = yaml.safe_dump(index).encode()
+        with patch.object(item_catalog, "collect", return_value=files):
+            rules = item_catalog.catalog.__wrapped__()
+        self.assertNotIn("training-staff", rules["craft"])
         self.enterContext(patch("app.application.world_equipment.catalog", return_value=rules))
+
+    def check_unplayed_world_choices(self, roster, selection):
+        """가람 첫 장면 전에도 모든 전용 캐릭터를 생성하고 삭제 후 원래 저장본으로 복귀한다."""
+        def story_data():
+            with connect() as db:
+                return db.execute("SELECT data FROM game.players WHERE id=%s", (self.player,)).fetchone()["data"]
+
+        original = story_data()
+        for season in ("initial", "trace", "saenyeok", "feinn"):
+            with self.subTest(season=season):
+                choices = self.client.get(roster).json()
+                self.assertEqual(len(choices["characters"]), 1)
+                request = dict(selection, seasonId=season, generation=choices["generation"])
+                chosen = self.client.post(roster, json=request)
+                self.assertEqual(chosen.status_code, 200, chosen.text[:300])
+                target = chosen.json()["user_id"]
+                self.assertEqual(self.client.post(roster, json=request).status_code, 409)
+                with connect() as db:
+                    data = db.execute("SELECT data FROM game.players WHERE id=%s", (target,)).fetchone()["data"]
+                    gear = db.execute("""SELECT definition_id,equipped_slot FROM game.equipment_instances
+                        WHERE owner_player_id=%s AND retired_at IS NULL""", (target,)).fetchall()
+                self.assertEqual(gear, [dict(definition_id="training-staff", equipped_slot=None)])
+                self.assertEqual(data["worldSourceStory"], season)
+                self.assertEqual((data["cp"], data["sp"], data["cpGeneral"], data["cpSeasonal"]), (3, 3, 3, 0))
+                self.assertEqual(data["skills"], dict(physical_activity=1, speaking=0))
+                self.assertEqual(data["citizenships"][0]["cityId"], "iseulon")
+                deleted = self.client.post(roster + "/open-world/delete", json=dict(
+                    fromPlayerId=target, characterId=target, generation=chosen.json()["generation"],
+                    confirmation=request["nickname"]))
+                self.assertEqual(deleted.status_code, 200, deleted.text[:300])
+                self.assertEqual(deleted.json()["user_id"], self.player)
+                self.assertEqual(story_data(), original)
 
     def test_zz_world_character_lifecycle(self):
         """일회용 DB에서만 개방 설정과 완주 기록을 주입해 전용 채널과 시즌 경계를 확인한다."""
@@ -327,6 +370,9 @@ class GameTests(TestCase):
             self.assertEqual(blocked["worldCreation"], dict(seasonActive=True, equipmentReady=False))
             self.assertEqual(self.client.post(roster, json=selection).status_code, 409)
             self.assertEqual(self.client.get(roster).json(), blocked)
+        self.enable_world_staff()
+        self.check_unplayed_world_choices(roster, selection)
+        selection["generation"] = self.client.get(roster).json()["generation"]
         spec = series["seasons"]["initial"]
         completed = costumes.required_scenes(spec["storyId"], spec["sceneCount"])
         with connect() as db:
@@ -334,7 +380,6 @@ class GameTests(TestCase):
                        (Jsonb(dict(garamPlayback=dict(completedScenes=completed))), self.player))
         with patch("app.application.world_equipment.catalog", return_value={}):
             self.assertEqual(self.client.post(roster, json=selection).status_code, 409)
-        self.enable_world_staff()
         self.assertEqual(self.client.get(roster).json()["worldCreation"], dict(seasonActive=True, equipmentReady=True))
         chosen = self.client.post(roster, json=selection)
         self.assertEqual(chosen.status_code, 200, chosen.text[:300])
