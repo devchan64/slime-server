@@ -23,7 +23,6 @@ EXCESS_G = "excessWeightG"
 EXCESS_COUNT = "excessItems"
 FITS = "fitsBag"
 WEIGHT = "selectedWeightG"
-PREPARED = "preparedAt"
 
 
 def restore(db, player, item, now):
@@ -34,7 +33,7 @@ def restore(db, player, item, now):
         WHERE id=%s AND owner_player_id=%s AND retired_at=%s AND equipped_slot IS NULL
           AND reservation_id IS NULL AND state_version=%s AND definition_snapshot=%s
           AND current_durability=%s AND max_durability=%s AND definition_id=%s AND definition_version=%s
-        RETURNING id""", (item["id"],player["id"],pending[PREPARED],item["state_version"]+1,
+        RETURNING id""", (item["id"],player["id"],pending[world_season.PREPARED],item["state_version"]+1,
                           Jsonb(item[SNAPSHOT]),item[DURABILITY],item["max_durability"],
                           item[DEFINITION],item[ITEM_VERSION])).fetchone()
     require(restored, rule_codes.STATE_CHANGED, "승계 장비의 상태가 변경되었습니다.")
@@ -68,7 +67,7 @@ def confirm(db, owner, player, body):
     require(world_season.active(data, now) and world_season.schedule(data)==world_season.schedule(policy()[0]),
             rule_codes.WORLD_SEASON_CLOSED, "승계 대상 시즌이 종료되었습니다.")
     try:
-        result = season_equipment.preview(db, player, selected)
+        result = season_equipment.preview(db, player, selected, now=now)
     except ValueError as exc:
         raise RuleError(rule_codes.INVALID_EQUIPMENT, "승계 후보를 확인하세요.") from exc
     require(not result[PENDING] and not result[season_equipment.UNDER_REVIEW]

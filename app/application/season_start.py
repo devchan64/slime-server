@@ -1,4 +1,4 @@
-"""마감 영수증과 직후 시즌의 시작 채널을 대조해 동일 캐릭터를 승계 대기 상태로 옮긴다."""
+"""마감 영수증과 현재 시즌의 시작 채널을 대조해 동일 캐릭터를 승계 대기 상태로 옮긴다."""
 from psycopg.errors import LockNotAvailable
 from psycopg.types.json import Jsonb
 
@@ -6,9 +6,9 @@ from app.application.characters import require_settled_contracts
 from app.application.world_entry import WORLD_START, starting_data, world_profile
 from app.channel_jobs import database_time
 from app.costume_policy import policy
-from app.domain import game_states, story_regions, world_channels, world_season
+from app.domain import game_states, inheritance, story_regions, world_channels, world_season
 from app.domain.player import VERSION
-from app.player_rest import BATTLE_ID
+from app.player_rest import BATTLE_ID, MODE
 from app.rule_errors import RuleError
 
 PRESERVED = ("citizenships", "costumeAppearance", "ownedCostumes", "achievements",
@@ -28,20 +28,41 @@ def next_character(pid, old, series, fields, now):
     data.update({key: series[key] for key in (world_season.START, world_season.VERSION)})
     data.update(openWorldOnly=True, playMode=game_states.WORLD_STORY, version=old[VERSION]+1,
                 equipmentLoadout=dict(version=1, slots={}))
-    data[world_season.INHERITANCE] = {world_season.SOURCE: old[world_channels.SEASON], "preparedAt": now}
+    data[world_season.INHERITANCE] = world_season.choice_window(
+        old[world_channels.SEASON], world_season.schedule(old)["endsAt"], now, old.get(world_season.INHERITANCE))
     return data
 
 
 def pending(db, world, target):
     return db.execute("""
-        SELECT s.owner_id,s.player_id,s.season_id FROM game.world_equipment_snapshots s
+        SELECT s.owner_id,s.player_id,s.season_id,old.ends_at,old.policy_version FROM game.world_equipment_snapshots s
         JOIN game.world_seasons old USING(world_id,season_id)
-        JOIN game.world_seasons new ON new.world_id=s.world_id AND new.starts_at=old.ends_at
+        JOIN game.world_seasons new ON new.world_id=s.world_id AND new.starts_at>=old.ends_at
         JOIN game.players p ON p.id=s.player_id AND p.data->>'worldSeasonId'=s.season_id
         WHERE s.world_id=%s AND new.season_id=%s AND p.data @> '{"openWorldOnly":true}'
           AND NOT EXISTS (SELECT 1 FROM game.world_season_starts r WHERE
             (r.world_id,r.target_season_id,r.owner_id)=(s.world_id,new.season_id,s.owner_id))
         ORDER BY s.owner_id""", (world,target)).fetchall()
+
+
+def unclaimed_start(db, world, season, owner, pid, old):
+    """입장 전의 원본 준비 영수증과 선택 미확정을 함께 확인한다."""
+    if old.get(MODE) != game_states.PLAYER_LOBBY:
+        return False
+    row = db.execute("""
+        SELECT s.starting_state FROM game.world_season_starts s
+        JOIN game.world_equipment_snapshots snap
+          ON (snap.world_id,snap.owner_id,snap.player_id)=(s.world_id,s.owner_id,s.player_id)
+         AND snap.season_id=%s
+        WHERE (s.world_id,s.target_season_id,s.owner_id,s.player_id)=(%s,%s,%s,%s)
+          AND NOT snap.usage_under_review
+          AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(snap.candidates) item
+                          WHERE item->>'status' IS DISTINCT FROM %s)
+          AND NOT EXISTS (SELECT 1 FROM game.world_inheritance_choices c
+              WHERE (c.world_id,c.target_season_id,c.owner_id)=(s.world_id,s.target_season_id,s.owner_id))
+        """, (old[world_season.INHERITANCE].get(world_season.SOURCE), world, season, owner, pid,
+              inheritance.CANDIDATE)).fetchone()
+    return bool(row and row["starting_state"].get(world_season.INHERITANCE) == old[world_season.INHERITANCE])
 
 
 def prepare(db, series, fields, row):
@@ -58,7 +79,10 @@ def prepare(db, series, fields, row):
     old = player["data"]
     if (not story_regions.is_world_player(old) or old.get(world_channels.WORLD) != world
             or old.get(world_channels.SEASON) != source or old.get(BATTLE_ID)
-            or old.get(world_season.INHERITANCE) or old.get(world_season.BATTLE_HOLD)):
+            or old.get(world_season.BATTLE_HOLD) or old.get(world_season.VERSION) != row["policy_version"]):
+        return False
+    previous = old.get(world_season.INHERITANCE)
+    if previous and not unclaimed_start(db, world, source, owner, pid, old):
         return False
     registration = db.execute("""
         SELECT 1 FROM game.world_seasons w JOIN game.channels c ON c.id=%s
@@ -68,7 +92,7 @@ def prepare(db, series, fields, row):
         FOR UPDATE OF c NOWAIT""",
         (channel,world,target,series[world_season.START],series[world_season.VERSION],
          game_states.CHANNEL_OPEN,WORLD_START)).fetchone()
-    if not registration or world_season.schedule(old)["endsAt"] != series[world_season.START]:
+    if not registration or world_season.schedule(old)["endsAt"] != row["ends_at"]:
         return False
     now = database_time(db)
     if not world_season.active(series, now):
@@ -87,6 +111,9 @@ def prepare(db, series, fields, row):
         FROM game.equipment_instances e WHERE owner_player_id=%s AND retired_at IS NULL
         ORDER BY id FOR UPDATE OF e NOWAIT""", (pid,)).fetchall()
     if not snapshot or snapshot["equipment"] != items or any(item["reservation_id"] for item in items):
+        return False
+    if previous and items:
+        # 미입장 상태인데 소유 장비가 생겼다면 이전 후보와 합치지 않고 원천을 확인한다.
         return False
     fresh = next_character(pid, old, series, fields, now)
     db.execute("""

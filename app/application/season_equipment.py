@@ -122,11 +122,12 @@ def freeze_candidates(db, owner, player, now):
          Jsonb(result[CANDIDATES]), result[UNDER_REVIEW], Jsonb(equipment), Jsonb(records)))
 
 
-def preview(db, player, selected):
+def preview(db, player, selected, *, now=None):
     """시즌 마감 이후에는 정산 중인 목록을 빈 후보로 확정하지 않는다."""
     data = player["data"]
     pending = data.get(world_season.INHERITANCE)
-    if not pending and database_time(db) < world_season.schedule(data)["endsAt"]:
+    now = database_time(db) if now is None else now
+    if not pending and now < world_season.schedule(data)["endsAt"]:
         result, _, _ = current_items(db, player, selected)
         return dict(result, frozenAt=None, settlementPending=False)
     snapshot = db.execute('''
@@ -136,8 +137,12 @@ def preview(db, player, selected):
          player["id"])).fetchone()
     if not snapshot:
         return dict(settlementPending=True)
-    result = inheritance.selection(snapshot[CANDIDATES], snapshot["usage_under_review"], selected)
+    expired = bool(pending and pending.get(world_season.RECOVERY) and now >= pending[world_season.DEADLINE])
+    result = inheritance.selection([] if expired else snapshot[CANDIDATES], snapshot["usage_under_review"], selected)
     if pending:
+        result.update(choiceExpired=expired or pending.get(world_season.LOST, False),
+                      choiceEndsAt=pending.get(world_season.DEADLINE, world_season.schedule(data)["endsAt"]),
+                      recovery=pending.get(world_season.RECOVERY, False))
         result.update(loadout_preview(db, player, selected, result))
     return dict(result, frozenAt=snapshot["frozen_at"], settlementPending=False)
 

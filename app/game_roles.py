@@ -73,6 +73,7 @@ def grant_game_roles(db, api, worker):
             "SELECT, DELETE ON game.battle_preparation_deadlines",
         )),
         (worker, (
+            "SELECT(world_id,target_season_id,owner_id) ON game.world_inheritance_choices",
             "SELECT, INSERT ON game.world_season_starts",
             "SELECT ON game.world_equipment_snapshots",
             "UPDATE(channel,epoch) ON game.players",

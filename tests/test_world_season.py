@@ -64,3 +64,35 @@ class WorldSeasonTests(TestCase):
                 self.assertEqual(record["operatorReviewAt"], self.end + 600)
                 self.assertEqual(record["nextReviewAt"], self.end + next_day * 86400)
                 self.assertNotIn("result", record)
+
+
+class ChoiceWindowTests(TestCase):
+    def test_absent_player_cannot_reopen_an_expired_selection(self):
+        start = world_season.DURATION
+        end = start + world_season.DURATION
+        first = world_season.choice_window("one", start, end-7*86400)
+        self.assertEqual(first["choiceEndsAt"], end)
+        self.assertFalse(first["recovery"])
+        later = world_season.choice_window("two", end, end+300, first)
+        self.assertEqual(later["sourceSeasonId"], "two")
+        self.assertTrue(later["previousChoiceExpired"])
+
+    def test_late_preparation_preserves_the_remainder_only(self):
+        start = world_season.DURATION
+        end = start + world_season.DURATION
+        first = world_season.choice_window("one", start, end-2*86400)
+        later = world_season.choice_window("two", end, end+300, first)
+        self.assertEqual(later["choiceEndsAt"], end+300+5*86400)
+        self.assertEqual(later["preparedAt"], end-2*86400)
+        self.assertEqual(later["sourceSeasonId"], "one")
+        self.assertTrue(later["recovery"])
+        following = end+world_season.DURATION
+        expired = world_season.choice_window("three", following, following, later)
+        self.assertEqual(expired["sourceSeasonId"], "three")
+        self.assertFalse(expired["recovery"])
+
+    def test_entire_missed_settlement_has_seven_days_from_recovery(self):
+        now = world_season.DURATION*3
+        result = world_season.choice_window("one", world_season.DURATION, now)
+        self.assertEqual(result["choiceEndsAt"], now+7*86400)
+        self.assertTrue(result["recovery"])

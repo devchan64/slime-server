@@ -435,6 +435,7 @@ class GameTests(TestCase):
                     (id,source_key,player_id,owner_id,content_hash,attachments,attachment_scopes,sent_at,expires_at,status)
                     VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,'STORED')""",
                     (parcel,parcel,pid,self.player,'1'*64,Jsonb(attachments),Jsonb(scopes),now-120,now+DURATION+86400))
+        self.check_recovery_windows(pid, used, series, fields, worlds)
         with worker_connection() as worker, patch.object(season_points, "database_time", return_value=now), patch.object(
                 season_start, "database_time", return_value=now), patch.object(season_start, "policy", return_value=(series, {})):
             season_points.tick(worker)
@@ -493,6 +494,58 @@ class GameTests(TestCase):
                 self.assertEqual(self.client.post(path, json=skip).status_code, 200)
             self.check_later_parcel(pid, parcel, later, body, receipt)
         return parcel, body
+
+    def check_recovery_windows(self, pid, used, series, fields, worlds):
+        from app.application import season_points, season_start, season_equipment, inheritance_choice
+        from app.domain.world_season import DURATION, DAY
+        from app.postgres_game_entry import InheritanceChoice
+        from app.postgres_game_world import initialize
+
+        start = series["worldSeasonStartsAt"]
+        end = start + DURATION
+        for prepared in (start, end-2*DAY, None):
+            with connect() as db, db.transaction(force_rollback=True):
+                with patch.dict(series, worldSeasonId="third", worldSeasonStartsAt=end):
+                    initialize(db, worlds)
+                db.execute("SET LOCAL ROLE sample_worker")
+                if prepared is not None:
+                    with patch.object(season_points,"database_time",return_value=prepared), patch.object(
+                            season_start,"database_time",return_value=prepared), patch.object(
+                            season_start,"policy",return_value=(series,{})):
+                        season_points.tick(db)
+                        self.assertGreaterEqual(season_start.tick(db,fields),1)
+                with patch.dict(series,worldSeasonId="third",worldSeasonStartsAt=end), patch.object(
+                        season_points,"database_time",return_value=end), patch.object(
+                        season_start,"database_time",return_value=end), patch.object(
+                        season_start,"policy",return_value=(series,{})), patch.object(
+                        inheritance_choice,"policy",return_value=(series,{})):
+                    season_points.tick(db)
+                    self.assertGreaterEqual(season_start.tick(db,fields),1)
+                    self.assertEqual(season_start.tick(db,fields),0)
+                    db.execute("SET LOCAL ROLE sample_api")
+                    player = db.execute("SELECT * FROM game.players WHERE id=%s FOR UPDATE",(pid,)).fetchone()
+                    preview = season_equipment.preview(db,player,[],now=end)
+                    if prepared == start:
+                        self.assertTrue(preview["choiceExpired"])
+                        self.assertEqual(preview["candidates"],[])
+                        self.assertEqual(preview["sourceSeasonId"],"second")
+                        continue
+                    deadline = end + (7 if prepared is None else 5)*DAY
+                    self.assertEqual(preview["choiceEndsAt"],deadline)
+                    self.assertEqual(preview["sourceSeasonId"],"first")
+                    self.assertEqual(preview["candidates"][0]["instanceId"],used)
+                    self.assertEqual(season_equipment.preview(db,player,[],now=deadline)["candidates"],[])
+                    body = InheritanceChoice(characterId=pid, instanceIds=[used], sourceSeasonId="first",
+                        targetSeasonId="third",expectedVersion=player["data"]["version"],requestId=str(uuid4()),skip=False)
+                    from app.rule_errors import RuleError
+                    with patch.object(inheritance_choice,"database_time",return_value=deadline), self.assertRaises(RuleError):
+                        inheritance_choice.confirm(db,self.player,player,body)
+                    with patch.object(inheritance_choice,"database_time",return_value=deadline-1):
+                        saved = inheritance_choice.confirm(db,self.player,player,body)
+                        self.assertEqual(saved["instanceIds"],[used])
+                        self.assertEqual(inheritance_choice.confirm(db,self.player,player,body),saved)
+                    self.assertEqual(db.execute("SELECT current_durability FROM game.equipment_instances WHERE id=%s AND retired_at IS NULL",
+                                                (used,)).fetchone()["current_durability"],12)
 
     def check_parcel_transition(self, pid, parcel, now):
         from app.application import costumes, parcels, mailbox
@@ -1416,6 +1469,9 @@ class GameTests(TestCase):
             receipt, = db.execute("SELECT * FROM game.world_season_starts WHERE owner_id=%s",(owner,)).fetchall()
             self.assertEqual(receipt["source_state"]["coins"],900)
             self.assertEqual(receipt["starting_state"],fresh)
+        with worker_connection() as worker:
+            # 사용 근거가 미결인 캐릭터는 미접속 만료로 전환하지 않는다.
+            self.assertFalse(season_start.unclaimed_start(worker,"award","two",owner,current,fresh))
 
     def test_annual_world_season_numbers(self):
         from datetime import datetime

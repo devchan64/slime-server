@@ -38,3 +38,23 @@ def active(record, now, *, random_offer=False):
 
 def allows(data, now, *, random_offer=False):
     return not data.get(story_regions.OPEN_WORLD) or active(data, now, random_offer=random_offer)
+
+
+PREPARED = "preparedAt"
+DEADLINE = "choiceEndsAt"
+RECOVERY = "recovery"
+LOST = "previousChoiceExpired"
+MINIMUM_CHOICE_TIME = 7 * DAY
+
+
+def choice_window(source, source_end, available_at, previous=None):
+    """정산이 지연되면 실제 준비 시각부터 7일을 보장한다. 단순 미접속은 연장하지 않는다."""
+    ordinary_end = source_end + DURATION
+    if previous:
+        # 구형 준비 기록도 최초 준비 시각으로만 복원한다. 시즌마다 7일을 다시 부여하지 않는다.
+        previous_end = previous.get(DEADLINE, max(source_end, previous[PREPARED] + MINIMUM_CHOICE_TIME))
+        if previous_end > source_end:
+            return dict(previous, choiceEndsAt=available_at + (previous_end-source_end), recovery=True)
+    deadline = max(ordinary_end, available_at + MINIMUM_CHOICE_TIME)
+    return {SOURCE: source, PREPARED: available_at, DEADLINE: deadline,
+            RECOVERY: deadline > ordinary_end, LOST: bool(previous)}
