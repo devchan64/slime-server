@@ -90651,9 +90651,9 @@
         "regions": {
           "entry": {
             "position": {
-              "mapId": "meadow",
-              "column": 15,
-              "row": 13
+              "mapId": "boar-ridge",
+              "column": 16,
+              "row": 30
             },
             "label": "이동 · 별우물 · 신병 문의처와 피해자 지원 접점"
           }
@@ -90663,9 +90663,9 @@
         },
         "positions": {
           "check": {
-            "mapId": "meadow",
-            "column": 13,
-            "row": 13
+            "mapId": "boar-ridge",
+            "column": 16,
+            "row": 30
           }
         },
         "inspections": {
