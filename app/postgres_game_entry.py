@@ -308,6 +308,32 @@ def substitute(body: Substitute, request: Request, token=Depends(access_token)):
     return execute(token, request.app.state.fields, body, world_commands.SUBSTITUTE_HUNT)
 
 
+DELIVERY_OPEN_PATH = "/v1/world/deliveries/open"
+DELIVERY_SUBMIT_PATH = "/v1/world/deliveries/submit"
+
+
+class DeliveryOpen(Command):
+    facilityId: str = Field(min_length=1, max_length=100)
+
+
+class DeliverySubmit(DeliveryOpen):
+    day: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    worldId: str = Field(min_length=1, max_length=100)
+    worldSeasonId: str = Field(min_length=1, max_length=100)
+    materialId: str = Field(min_length=1, max_length=100)
+    preservation: Literal["normal", "intact"]
+
+
+@router.post(DELIVERY_OPEN_PATH)
+def delivery_open(body: DeliveryOpen, request: Request, token=Depends(access_token)):
+    return execute(token, request.app.state.fields, body, world_commands.DELIVERY_OPEN)
+
+
+@router.post(DELIVERY_SUBMIT_PATH)
+def delivery_submit(body: DeliverySubmit, request: Request, token=Depends(access_token)):
+    return execute(token, request.app.state.fields, body, world_commands.DELIVERY_SUBMIT)
+
+
 RESEARCH_REPORT_PATH = "/v1/world/research-reports"
 
 

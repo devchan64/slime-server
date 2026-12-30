@@ -223,10 +223,11 @@ def snapshot(db, session, player):
     if story_regions.is_world_player(data):
         from app.application import tracking
         from app.domain import world_guild, world_research
-        from app.domain import world_hunt_fields
-        materials = catalog()[world_hunt_fields.MATERIALS] if data.get(world_hunt_fields.EVIDENCE) else {}
+        from app.domain import world_delivery, world_hunt_fields
+        materials = catalog()[world_hunt_fields.MATERIALS]
         notes = world_research.notebook(data, fields=fields, materials=materials)
-        me[world_guild.PUBLIC] = dict(world_guild.overview(data, now), research=notes)
+        delivery = world_delivery.overview(data, player["id"], now, materials)
+        me[world_guild.PUBLIC] = dict(world_guild.overview(data, now), research=notes, delivery=delivery)
         me[tracking.PUBLIC] = list(tracking.offers(data, world, now))
     map_id = row["map_definition_id"]
     field = fields.get(map_id, {})

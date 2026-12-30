@@ -135,6 +135,7 @@ def batches(data, key):
                      protected=False, reservedQuantity=0)] if count else []
     return [dict(batchId=row[BATCH_ID], version=row[VERSION], quantity=row[QUANTITY],
                  source=row[SOURCE], protected=row[PROTECTED], reservedQuantity=row[RESERVED],
+                 deliveryQuantity=delivery_quantity(data, row, data.get(OWNER)),
                  direct=row.get(DIRECT, False), preservation=row.get(PRESERVATION, UNKNOWN), availableQuantity=_free(row)) for row in rows]
 
 
@@ -185,3 +186,30 @@ def consume_selected(data, key, quantity, *, batch_id, version, source):
     stock[key] -= quantity
     if not stock[key]:
         del stock[key]
+
+
+FIRST_RECIPIENT = "firstRecipient"
+OWNER = "worldRawOwner"
+TRANSFERRED = "transferred"
+
+
+def delivery_quantity(data, row, owner):
+    """직접 지급 시 기록한 시즌과 최초 수령자가 맞는 자유분만 허용한다."""
+    from app.domain import world_channels
+
+    if (not owner or data.get(OWNER) != owner or row.get(FIRST_RECIPIENT) != owner
+            or not story_regions.is_world_player(data) or row.get(SOURCE) != BATTLE
+            or row.get(DIRECT) is not True or not row.get(SOURCE_ID) or not row.get(SEQUENCES)
+            or row.get(TRANSFERRED) is not False or row.get(PRESERVATION) not in (NORMAL, INTACT)
+            or not all(data.get(key) and data[key] == row.get(key)
+                       for key in (world_channels.WORLD, world_channels.SEASON))):
+        return 0
+    return _free(row)
+
+
+def delivery_rows(data, key, quality, owner):
+    for row in _checked(data, key) or ():
+        if row.get(PRESERVATION) == quality:
+            count = delivery_quantity(data, row, owner)
+            if count:
+                yield row, count

@@ -1963,6 +1963,47 @@ class GameTests(TestCase):
                        (self.player, self.player))
         return root
 
+    def test_world_delivery(self):
+        from psycopg.types.json import Jsonb
+        from app.domain import world_drops
+        self.world_guild_fixture()
+        self.client.app.state.fields["moss-clearing"] = dict(
+            slots=dict(m=dict(encounter=dict(speciesId="slime"))),
+            drops=dict(slime=dict(materials=[dict(materialId=k, chanceBasisPoints=7000)
+                                             for k in ("protein-jelly", "moss-shell")])))
+        with connect() as db:
+            data = db.execute("SELECT data FROM game.players WHERE id=%s", (self.player,)).fetchone()["data"]
+            for key in ("protein-jelly", "moss-shell"):
+                battle = dict(id=str(uuid4()), units=[dict(id="x", side="enemy", appearance="slime")],
+                              worldBattleActors=[self.player], participants=[self.player], worldFinishes=dict(x={}),
+                              lootRolls=[dict(unitId="x", speciesId="slime", materialId=key, quantity=1, preservation="intact")])
+                world_drops.grant(data, battle, self.player, [dict(materialId=key, quantity=1)], 1)
+            db.execute("UPDATE game.players SET data=%s WHERE id=%s", (Jsonb(data), self.player))
+        body = dict(facilityId="iseulon-guild", requestId=str(uuid4()), expectedVersion=0)
+        path = "/v1/world/deliveries/"
+        opened = self.client.post(path+"open", json=body)
+        self.assertEqual(opened.status_code, 200, opened.text[:240])
+        board = opened.json()["state"]["me"]["worldGuild"]["delivery"]
+        self.assertEqual(len(board["choices"]), 2)
+        orders = [dict(body, expectedVersion=1, requestId=str(uuid4()), worldId="sample", worldSeasonId="first",
+                       day=board["day"], materialId=item["materialId"], preservation="intact") for item in board["choices"]]
+        def send(order):
+            return self.client.post(path+"submit", json=order)
+        stale = send(dict(orders[0], day="2000-01-01", requestId=str(uuid4())))
+        self.assertEqual(stale.status_code, 409)
+        with ThreadPoolExecutor(2) as pool:
+            replies = list(pool.map(send, orders))
+        self.assertEqual(sorted(r.status_code for r in replies), [200, 409])
+        index = next(i for i, reply in enumerate(replies) if reply.status_code == 200)
+        receipt = replies[index].json()["deliveryReceipt"]
+        self.assertEqual(send(orders[index]).json()["deliveryReceipt"], receipt)
+        self.assertEqual(receipt["guildPointsEarned"], 1)
+        with connect() as db:
+            saved = db.execute("SELECT data FROM game.players WHERE id=%s", (self.player,)).fetchone()["data"]
+        self.assertEqual(sum(saved["materials"].values()), 3)
+        self.assertEqual(saved["coins"], data["coins"])
+        self.assertEqual(len(saved["worldGuildLedger"]["awards"]), 1)
+
     def test_world_research_report(self):
         from psycopg.types.json import Jsonb
         self.world_guild_fixture()

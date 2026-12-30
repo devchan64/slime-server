@@ -319,6 +319,10 @@ def transition(db, player, kind, body, fields, now, *, track_world=None):
         from app.postgres_game_hunting import hunt
 
         return hunt(data, body.encounterId, now, str(body.requestId))
+    if kind in (world_commands.DELIVERY_OPEN, world_commands.DELIVERY_SUBMIT):
+        from app.application import world_delivery
+
+        return world_delivery.command(db, player, fields, body, now, kind)
     if kind == world_commands.RESEARCH_REPORT:
         from app.application import guild
         from app.application.world_access import require_current_world

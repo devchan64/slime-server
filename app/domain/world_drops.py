@@ -151,7 +151,7 @@ def allocated(battle, pid):
 
 def grant(data, battle, pid, materials, now):
     """최종 지급분만 배치화한다. 직접 행동이 없는 동료와 소유자 보관함에는 연구를 부여하지 않는다."""
-    from app.domain import world_research
+    from app.domain import world_channels, world_research
     from app.domain.battle_footprint import UNITS
 
     direct = pid in battle.get(ACTORS, ())
@@ -174,6 +174,9 @@ def grant(data, battle, pid, materials, now):
         batch = data[raw_stock.BATCHES][key][-1]
         batch.update(unitId=roll[UNIT], speciesId=species, itemSequences=numbers, direct=direct)
         if direct:
+            if data.get(world_channels.WORLD) and data.get(world_channels.SEASON):
+                data[raw_stock.OWNER] = pid
+                batch.update(world_channels.scope(data), firstRecipient=pid, transferred=False)
             evidence[species].setdefault(world_research.LOOT, {}).setdefault(key, dict(origin, unitId=roll[UNIT]))
         if direct and quality in (raw_stock.NORMAL, raw_stock.INTACT):
             sample = dict(origin, unitId=roll[UNIT], materialId=key, itemSequence=numbers[0], preservation=quality)
