@@ -1,5 +1,5 @@
 """방문한 NPC, 플레이어 소유권과 저장 버전을 한 트랜잭션에서 검사한다."""
-from app.application.world_access import require_season_action
+from app.application.world_access import require_current_world, require_season_action
 from app.domain import game_states
 from app.domain import world_season, world_guild, facility_codes, story_regions
 from app.repositories import season_goals
@@ -18,7 +18,6 @@ from app import postgres_game_story, story_confirmations
 from app.db import connect
 from app.postgres_game_achievements import prepare
 from app.postgres_game_city import facilities, visit
-from app.application.costumes import policy
 from app.application.player_events import publish
 from app.postgres_game_items import Version
 from app.postgres_game_players import access_token
@@ -58,10 +57,8 @@ class Event(Version):
 def locked(token, timed=False):
     with connect() as db:
         session, player, _ = lock_roster(db, token)
-        data = player["data"]
         if timed:
-            require(data.get("playMode") == game_states.WORLD_STORY and policy()[0]["serviceStatus"] == game_states.SERIES_OPEN,
-                    rule_codes.INVALID_STATE, "기간 의뢰는 오픈월드에서만 이용할 수 있습니다.", 403)
+            require_current_world(player)
         try:
             yield db, session, player, database_time(db)
         except ValueError as exc:

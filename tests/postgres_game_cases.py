@@ -1966,6 +1966,7 @@ class GameTests(TestCase):
         self.assertTrue(any(c["mapDefinitionId"]=="meadow" for c in self.client.get("/v1/channels").json()))
         with connect() as db:
             row=db.execute("SELECT data FROM game.players WHERE id=%s",(self.player,)).fetchone()["data"]
+            self.assertEqual(row["equipmentLoadout"]["slots"]["body"]["definitionId"], "training-armor")
             self.assertNotIn("main_hand", row["equipmentLoadout"]["slots"])
             from app.story_first_hunt import equip_training_sword, teach, CUT
             from app.rule_errors import RuleError
@@ -1980,8 +1981,17 @@ class GameTests(TestCase):
             row.update(cp=1, cpGeneral=1)
             db.execute("UPDATE game.players SET data=%s WHERE id=%s", (Jsonb(row), self.player))
             self.assertEqual(row["citizenships"][0]["playerId"],self.player)
-            self.assertEqual(db.execute("SELECT count(*) AS n FROM game.equipment_history WHERE owner_player_id=%s",
-                                        (self.player,)).fetchone()["n"],2)
+            # 갑옷은 지급과 동시에 착용하고 검은 수업 후 장착한다. 재시도해도 장착 이력은 한 건이다.
+            events = db.execute(
+                """SELECT item.definition_id, event.event_kind FROM game.equipment_history AS event
+                   JOIN game.equipment_instances AS item ON item.id=event.instance_id
+                   WHERE event.owner_player_id=%s""", (self.player,)
+            ).fetchall()
+            self.assertCountEqual(
+                [(event["definition_id"], event["event_kind"]) for event in events],
+                [("training-armor", "ACQUIRED"), ("training-longsword", "ACQUIRED"),
+                 ("training-longsword", "EQUIPPED")],
+            )
 
         cmd("/v1/game/rest/start",5)
         resting = state()["me"]["fieldRest"]
@@ -2166,12 +2176,12 @@ class GameTests(TestCase):
         self.assertEqual([b["batchId"] for b in data["productionBatches"]],[bandage["batchId"]])
         self.assertNotIn("tanned-leather-low",data["refinedMaterials"])
 
-    @patch("app.postgres_game_events.api.policy",return_value=({"serviceStatus":"OPEN"},))
     @patch("app.postgres_game_events.timed_event_availability.secrets.randbelow",return_value=0)
-    def test_zz_city_timed_quests(self, draw, policy):
+    def test_zz_city_timed_quests(self, draw):
         from app.postgres_game_world import initialize
         from psycopg.types.json import Jsonb
         from time import time
+        scope = self.open_world_schedule()
         now = int(time())
         pos = dict(column=12,row=13)
         self.client.app.state.fields = {"stonewarm": dict(
@@ -2186,6 +2196,19 @@ class GameTests(TestCase):
             initialize(db,dict(stonewarm=dict(mapDefinitionId="stonewarm",version=0,status="OPEN",monsters=[])))
             db.execute("INSERT INTO game.players(id,channel,data) VALUES (%s,'stonewarm',%s)",(self.player,Jsonb(data)))
         root = "/v1/game/"
+        # 모드 표시만 있는 스토리 저장본에서는 노출 기록도 만들면 안 된다.
+        self.assertEqual(self.client.get(root+"timed-events").status_code, 403)
+        self.assertEqual(self.client.get(root+"npcs/stonewarm-factor/timed-events").status_code, 403)
+        draw.assert_not_called()
+        from app.domain import world_channels
+        data.update(openWorldOnly=True, **scope)
+        with connect() as db:
+            self.bind_world_slot(db)
+            db.execute("UPDATE game.players SET data=%s WHERE id=%s", (Jsonb(data), self.player))
+        self.assertEqual(self.client.get(root+"timed-events").status_code, 403)
+        with connect() as db:
+            db.execute("UPDATE game.players SET channel=%s WHERE id=%s",
+                       (world_channels.channel_for(data, "stonewarm"), self.player))
         offers = self.client.get(root+"npcs/stonewarm-factor/timed-events?language=en")
         self.assertEqual(offers.status_code,200,offers.text)
         entry = offers.json()["entries"][0]
@@ -2528,14 +2551,11 @@ class GameTests(TestCase):
             initialize(db, {})
             self.assertEqual(public_number(db, series), dict(startYear=2025, annualNumber=1))
 
-    def world_guild_fixture(self):
+    def open_world_schedule(self):
         from datetime import datetime, timedelta
-        from psycopg.types.json import Jsonb
         from app.application import costumes
         from app.domain import world_season
-        from app.postgres_game_world import initialize
 
-        root = self.quest_fixture()
         today = datetime.now(world_season.SEOUL)
         monday = (today - timedelta(days=today.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
         scope = dict(worldId="sample", worldSeasonId="first", worldSeasonStartsAt=int(monday.timestamp()),
@@ -2544,16 +2564,27 @@ class GameTests(TestCase):
         series = dict(series, **scope, serviceStatus="OPEN")
         for module in ("app.costume_policy", "app.application.costumes"):
             self.enterContext(patch(module + ".policy", return_value=(series, outfits)))
+        return scope
+
+    def bind_world_slot(self, db):
+        db.execute("INSERT INTO game.story_characters(owner_id,season_id,player_id,selected) VALUES (%s,'@world',%s,true)",
+                   (self.player, self.player))
+        db.execute("UPDATE game.cognito_players SET open_world_player_id=%s WHERE player_id=%s",
+                   (self.player, self.player))
+
+    def world_guild_fixture(self):
+        from app.postgres_game_world import initialize
+        from psycopg.types.json import Jsonb
+
+        root = self.quest_fixture()
+        scope = self.open_world_schedule()
         channel = "ow:sample:first:iseulon"
         with connect() as db:
             initialize(db, {"iseulon": dict(mapDefinitionId="iseulon", version=0, status="OPEN", monsters=[])})
             data = dict(scope, openWorldOnly=True, playMode="WORLD_STORY")
             db.execute("UPDATE game.players SET channel=%s,data=data||%s WHERE id=%s",
                        (channel, Jsonb(data), self.player))
-            db.execute("INSERT INTO game.story_characters(owner_id,season_id,player_id,selected) VALUES (%s,'@world',%s,true)",
-                       (self.player, self.player))
-            db.execute("UPDATE game.cognito_players SET open_world_player_id=%s WHERE player_id=%s",
-                       (self.player, self.player))
+            self.bind_world_slot(db)
         return root
 
     def world_workshop_close_fixture(self):

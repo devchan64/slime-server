@@ -59,8 +59,15 @@ def creation_season_active(series, now):
 
 
 def transition_pending(data, series):
-    """이전 시즌의 전용 캐릭터는 전환 영수증이 반영되기 전까지 선택하지 않는다."""
-    return any(data.get(key) != value for key, value in world_channels.scope(series).items())
+    """시즌 전환이 끝나기 전이거나 저장 일정이 유효하지 않으면 선택 세대를 유지한다."""
+    from app.domain import world_season
+
+    try:
+        if any(data.get(key) != value for key, value in world_channels.scope(series).items()):
+            return True
+        return world_season.schedule(data) != world_season.schedule(series)
+    except ValueError:
+        return True
 
 
 def roster_access(row):

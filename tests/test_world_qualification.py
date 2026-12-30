@@ -109,7 +109,8 @@ class WorldQualificationTests(TestCase):
         request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(fields={})))
         body = players.Selection(mode="WORLD_STORY", seasonId="initial", nickname=" World ",
                                  fromPlayerId="sample", generation=1)
-        target = dict(id="new", data=dict(openWorldOnly=True, worldId="main", worldSeasonId="initial"), active=False)
+        target = dict(id="new", data=dict(openWorldOnly=True, worldId="main", worldSeasonId="initial",
+                                         worldSeasonStartsAt=313200, worldSeasonPolicyVersion=1), active=False)
         args = db, session, self.player, [self.player], body, request
         with patch.object(costumes, "policy", return_value=(self.series, {})), \
                 patch.object(players, "database_time", return_value=313200), \
@@ -134,6 +135,19 @@ class WorldQualificationTests(TestCase):
                     players.select_world_character(db, session, self.player, [self.player, target], body, request)
                 self.assertEqual(rejected.exception.code, "WORLD_SEASON_CLOSED")
                 self.assertEqual(session["generation"], 2)
+            # 같은 시즌 ID를 다시 사용해도 저장 당시의 일정과 정책이 일치해야 한다.
+            for change in (dict(worldSeasonStartsAt=918000), dict(worldSeasonPolicyVersion=2),
+                           dict(worldSeasonStartsAt=None), dict(worldSeasonPolicyVersion=True)):
+                with self.subTest(change=change), patch.dict(target["data"], change), patch.object(
+                        players.world_equipment, "definition", return_value={"version": 1}):
+                    status = players.roster_access(target)
+                    self.assertFalse(status["unlocked"])
+                    self.assertTrue(status["transitionPending"])
+                    self.assertFalse(status["equipmentPending"])
+                    with self.assertRaises(RuleError) as rejected:
+                        players.select_world_character(db, session, self.player, [self.player, target], body, request)
+                    self.assertEqual(rejected.exception.code, "WORLD_SEASON_CLOSED")
+                    self.assertEqual(session["generation"], 2)
             self.assertTrue(players.roster_access(target)["unlocked"])
             self.assertEqual(players.select_world_character(
                 db, session, self.player, [self.player, target], body, request)["id"], "new")
