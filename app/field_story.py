@@ -130,6 +130,13 @@ def visible_map(data, node):
     return view
 
 
+def dialogue_line(line):
+    result = dict(actor=line.get("speaker"), text=line["text"])
+    if line.get(PICTURE) == TEXT_ONLY:
+        result.update(textOnly=True)
+    return result
+
+
 def view(data):
     try:
         _, _, step, target, away = context(data)
@@ -144,7 +151,7 @@ def view(data):
                   characterStory=key(data), traceChapter=step[story.CHAPTER],tracePlace=label,traceTravel=away,
                   traceSamples=step[story.BAG],traceTrap=None if away else step.get(story.FEEDBACK),
                   traceQuestion=None if away else step.get(story.PROMPT), traceLines=[] if away else [
-                      dict(actor=line.get("speaker"),text=line["text"]) for line in step.get(story.LINES,[])],
+                      dialogue_line(line) for line in step.get(story.LINES,[])],
                   traceJourney=dict(completed=step["completed"],total=step["total"],captures=step[story.VICTORIES],
                                     endingReached=step[story.STAGE]==story.END,choices=step[story.CHOICES]),
                   companions=[{k:v for k,v in member.items() if k != companions.HEALTH}

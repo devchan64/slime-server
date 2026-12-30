@@ -12,6 +12,13 @@ from app.rule_errors import RuleError
 
 
 class FieldStoryTest(TestCase):
+    def test_dialogue_picture_applies_only_to_its_line(self):
+        line = dict(speaker="화자", text="대사")
+        expected = dict(actor="화자", text="대사")
+        self.assertEqual(field_story.dialogue_line(dict(line, picture="text-only")),
+                         dict(expected, textOnly=True))
+        self.assertEqual(field_story.dialogue_line(line), expected)
+
     def setUp(self):
         self.pack = dict(fields={"sample": dict(names={"ko": "표본"})},
                          places=[dict(mapId="sample", column=2, row=1)],
