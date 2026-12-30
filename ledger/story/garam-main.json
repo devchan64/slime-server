@@ -89852,18 +89852,18 @@
         "regions": {
           "entry": {
             "position": {
-              "mapId": "meadow",
-              "column": 13,
-              "row": 15
+              "mapId": "starwell",
+              "column": 25,
+              "row": 20
             },
             "label": "이동 · 별우물 · 독립 수선 담당의 인계 자리"
           }
         },
         "positions": {
           "check": {
-            "mapId": "meadow",
-            "column": 15,
-            "row": 15
+            "mapId": "starwell",
+            "column": 22,
+            "row": 10
           }
         },
         "inspections": {
@@ -90245,9 +90245,9 @@
         "regions": {
           "entry": {
             "position": {
-              "mapId": "meadow",
-              "column": 15,
-              "row": 15
+              "mapId": "starwell",
+              "column": 11,
+              "row": 19
             },
             "label": "이동 · 별우물 · 관측 기록 자리"
           }
@@ -90257,14 +90257,14 @@
         },
         "positions": {
           "compare": {
-            "mapId": "meadow",
-            "column": 15,
-            "row": 13
+            "mapId": "starwell",
+            "column": 11,
+            "row": 19
           },
           "ask": {
-            "mapId": "meadow",
-            "column": 15,
-            "row": 13
+            "mapId": "starwell",
+            "column": 11,
+            "row": 19
           }
         },
         "inspections": {
