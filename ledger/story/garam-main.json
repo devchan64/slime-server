@@ -100529,7 +100529,8 @@
             "op": "say",
             "next": "s13",
             "text": "제가 늦었습니까?",
-            "actor": "구출자170"
+            "actor": "구출자170",
+            "at": "otherFirst"
           },
           {
             "id": "s13",
@@ -100733,12 +100734,12 @@
           },
           "listedFirst": {
             "mapId": "lantern-wood",
-            "column": 14,
-            "row": 12
+            "column": 18,
+            "row": 14
           },
           "otherLast": {
             "mapId": "lantern-wood",
-            "column": 14,
+            "column": 16,
             "row": 14
           },
           "otherFirst": {
@@ -100754,7 +100755,7 @@
           "extra": {
             "mapId": "lantern-wood",
             "column": 16,
-            "row": 12
+            "row": 14
           },
           "clear": {
             "mapId": "lantern-wood",
