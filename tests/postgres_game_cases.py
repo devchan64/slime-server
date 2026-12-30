@@ -3461,6 +3461,72 @@ class GameTests(TestCase):
         self.assertEqual(len(self.client.get("/v1/game/state").json()["battle"]["votes"]),1)
         self.assertEqual(issue(self.client,"SURRENDER",3)["result"],"SURRENDER")
 
+    def test_world_encounter_race(self):
+        """같은 몬스터를 노린 두 계정 중 전투가 시작된 계정만 첫 턴 비용을 낸다."""
+        from datetime import datetime, timedelta
+        from threading import Barrier
+        from psycopg.types.json import Jsonb
+        from app.costume_policy import policy
+        from app.domain import world_season
+        from app.postgres_game_world import initialize
+
+        peer, name = self.coop_pair()
+        today = datetime.now(world_season.SEOUL)
+        monday = (today - timedelta(days=today.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
+        series, outfits = policy()
+        scope = dict(worldId="race", worldSeasonId="first", worldSeasonStartsAt=int(monday.timestamp()),
+                     worldSeasonPolicyVersion=1)
+        series = dict(series, serviceStatus="OPEN", **scope)
+        for module in ("app.costume_policy", "app.application.costumes"):
+            self.enterContext(patch(module + ".policy", return_value=(series, outfits)))
+        channel = "ow:race:first:" + name
+        with connect() as db:
+            world = db.execute("SELECT data FROM game.channels WHERE id=%s", (name,)).fetchone()["data"]
+            world["parties"] = {}
+            initialize(db, {name: world})
+            owners = db.execute("SELECT id,data FROM game.players WHERE channel=%s", (name,)).fetchall()
+            self.assertEqual(len(owners), 2)
+            for owner in owners:
+                pid = str(uuid4())
+                data = dict(owner["data"], openWorldOnly=True, playMode="WORLD_STORY", **scope)
+                data.pop("partyId")
+                db.execute("""UPDATE game.players SET data=(data-'partyId')||jsonb_build_object(
+                    'fp',70,'fpUpdatedAt',extract(epoch FROM clock_timestamp()),'fpLoginDate',NULL)
+                    WHERE id=%s""", (owner["id"],))
+                db.execute("INSERT INTO game.players(id,channel,data) VALUES (%s,%s,%s)", (pid,channel,Jsonb(data)))
+                db.execute("""INSERT INTO game.story_characters(owner_id,season_id,player_id,selected)
+                    VALUES (%s,'@world',%s,true)""", (owner["id"],pid))
+                db.execute("UPDATE game.cognito_players SET open_world_player_id=%s WHERE player_id=%s",
+                           (pid,owner["id"]))
+
+        clients = (self.client, peer)
+        gate = Barrier(2)
+        path = "/v1/game/encounters/reserve"
+
+        def reserve(client):
+            body = dict(requestId=str(uuid4()), expectedVersion=0, monsterId="m")
+            gate.wait(timeout=10)
+            return body, client.post(path, json=body)
+
+        with ThreadPoolExecutor(2) as pool:
+            results = list(pool.map(reserve, clients))
+        self.assertCountEqual([r.status_code for _,r in results], [200,409],
+                              [r.text[:250] for _,r in results])
+        for client, (body, response) in zip(clients, results):
+            won = response.status_code == 200
+            if won:
+                self.assertEqual(client.post(path, json=body).json(), response.json())
+            else:
+                self.assertEqual(response.json()["code"], "ENCOUNTER_BUSY")
+            state = client.get("/v1/game/state").json()
+            self.assertEqual(state["me"]["fp"], 69 if won else 70)
+            self.assertEqual(bool(state["battle"]), won)
+        with connect() as db:
+            battles = db.execute("SELECT id FROM game.battles WHERE channel=%s", (channel,)).fetchall()
+            self.assertEqual(len(battles), 1)
+            balances = db.execute("SELECT data->'fp' AS fp FROM game.players WHERE channel=%s", (name,)).fetchall()
+            self.assertCountEqual([r["fp"] for r in balances], [69,70])
+
     def test_coop_concurrent_reservation_and_lost_connection(self):
         from app.postgres_game_stream import consume, delivery
         peer,_=self.coop_pair()
@@ -3573,6 +3639,28 @@ class GameTests(TestCase):
             self.assertEqual(state["me"]["mode"],"FIELD")
             self.assertIsNone(state["battle"])
             self.assertEqual(state["monsters"][0]["state"],"AVAILABLE")
+            self.assertEqual(state["me"].get("fp", 0), 0)
+
+        # 준비 만료 후 같은 조우를 다시 열어 마지막 준비와 다음 진행자 턴의 비용을 구분한다.
+        bid = self.coop_request(peer, "encounters/ready", reservationId=reserve())["battleId"]
+
+        def balances():
+            return tuple(client.get("/v1/game/state").json()["me"].get("fp", 0)
+                         for client in (self.client, peer))
+
+        def act(client, kind, turn):
+            action = dict(type=kind, turnId=turn, battleId=bid)
+            self.coop_request(client, "battle/commands", action=action)
+
+        act(self.client, "READY", 1)
+        self.assertEqual(balances(), (0, 0))
+        act(peer, "READY", 1)
+        self.assertEqual(balances(), (-1, 0))
+        act(self.client, "END_TURN", 1)
+        self.assertEqual(balances(), (-1, 0))
+        with patch("app.postgres_game_combat.roll_attack_damage", return_value=2):
+            act(peer, "END_TURN", 2)
+        self.assertEqual(balances(), (-2, 0))
 
     def test_party_management(self):
         from psycopg.types.json import Jsonb
