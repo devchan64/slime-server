@@ -8,7 +8,22 @@
   "costumeId": "default",
   "coins": 0,
   "equipment": {
-    "main_hand": "training-longsword"
+    "main_hand": "training-longsword",
+    "body": "training-armor"
+  },
+  "starterEquipment": {
+    "training-armor": {
+      "version": 1,
+      "name": "훈련용 갑옷",
+      "englishName": "Training Armor",
+      "description": "훈련 중 몸통을 보호하도록 가죽을 덧댄 가벼운 갑옷.",
+      "category": "armor",
+      "slot": "body",
+      "referencePriceP": 0,
+      "maxDurability": 30,
+      "weightG": 1500,
+      "statBonus": {"attackFlat": 0, "defenseFlat": 1}
+    }
   },
   "attributes": {
     "body": 1,

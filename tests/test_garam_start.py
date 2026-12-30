@@ -75,3 +75,25 @@ class GaramStartTests(TestCase):
         self.assertEqual((self.data["hp"], self.data["hpFractionHundredths"]), (15, 0))
         self.assertFalse(self.data["healthRecoveryPending"])
         self.assertNotIn("soloRecoveryAt", self.data)
+
+    def test_garam_starts_with_armor_and_keeps_training_sword(self):
+        from unittest.mock import MagicMock, patch
+        from app.application import world_entry as entry
+        profile = entry.initial()
+        self.assertNotIn("training-armor", entry.catalog()["craft"])
+        db = MagicMock()
+        db.execute.return_value.fetchone.return_value = {"id": "player"}
+        fields = {profile["startMapId"]: {"cells": {entry.point(profile["startPosition"])}}}
+        with patch.object(entry, "refresh"), patch.object(entry, "history") as history:
+            entry.create(db, "player", SimpleNamespace(nickname="가람", expectedVersion=0),
+                         fields, 1700000000, account_primary=False)
+        items = [params for (sql, params), _ in db.execute.call_args_list
+                 if "INSERT INTO game.equipment_instances" in sql]
+        self.assertEqual(len(items), 2)
+        sword, armor = sorted(items, key=lambda row: row[2], reverse=True)
+        self.assertEqual((sword[2], sword[-1]), ("training-longsword", None))
+        self.assertEqual((armor[2], armor[-1]), ("training-armor", "body"))
+        self.assertEqual(armor[4].obj["name"], "훈련용 갑옷")
+        self.assertEqual(armor[4].obj["statBonus"], {"attackFlat": 0, "defenseFlat": 1})
+        self.assertEqual(armor[5:7], (30, 30))
+        self.assertEqual(history.call_count, 2)

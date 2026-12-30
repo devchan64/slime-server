@@ -51,14 +51,28 @@ from app.domain.vitality import starting_health
 SEOUL = ZoneInfo("Asia/Seoul")
 
 
+STARTER_EQUIPMENT = "starterEquipment"
+CRAFT_EQUIPMENT = "craft"
+
+
+def starting_equipment(profile, rules):
+    """시작 전용 장비는 생성 시점의 사본으로만 지급하고 제작 목록에는 넣지 않는다."""
+    crafted = rules[CRAFT_EQUIPMENT]
+    starters = profile.get(STARTER_EQUIPMENT, {})
+    if starters.keys() & crafted.keys():
+        raise ValueError("시작 전용 장비와 제작 장비 ID가 겹칩니다.")
+    return crafted | starters
+
+
 @lru_cache(maxsize=1)
 def initial():
     profile = json.loads(collect()["deploy/initial-player.json"])
     rules = catalog()
+    equipment = starting_equipment(profile, rules)
     if (
         not set(profile["skills"]) <= rules["skillIndex"]["includes"]["skills"].keys()
         or not set(profile["battleSkillLoadout"]) <= profile["skills"].keys()
-        or any(slot not in compatible_slots(rules["craft"][key][ITEM_SLOT]) for slot, key in profile["equipment"].items())
+        or any(slot not in compatible_slots(equipment[key][ITEM_SLOT]) for slot, key in profile["equipment"].items())
     ):
         raise ValueError("시작 스킬과 장비를 확인하세요.")
     return profile
@@ -213,8 +227,9 @@ def create(db, pid, body, fields, now, *, trace=False, saenyeok=False, field_boo
     require(player, rule_codes.PLAYER_EXISTS, "이 계정에는 이미 플레이어가 있습니다.")
     if dedicated:
         world_equipment.grant(db, pid, data, now, staff)
+    equipment = starting_equipment(profile, catalog())
     for slot, key in profile["equipment"].items():
-        spec = catalog()["craft"][key]
+        spec = equipment[key]
         source = (STARTER_SOURCE if slot == MAIN_HAND else f"starter-{slot}:") + pid
         item = db.execute(
             """INSERT INTO game.equipment_instances(id,owner_player_id,definition_id,
