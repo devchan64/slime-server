@@ -98392,13 +98392,13 @@
         "positions": {
           "compare": {
             "mapId": "lantern-wood",
-            "column": 15,
-            "row": 16
+            "column": 16,
+            "row": 18
           },
           "handover": {
             "mapId": "lantern-wood",
-            "column": 15,
-            "row": 16
+            "column": 16,
+            "row": 18
           }
         },
         "inspections": {
