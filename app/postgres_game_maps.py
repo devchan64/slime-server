@@ -97,6 +97,7 @@ EXPEDITION_MAPS = frozenset({
     "clover-bank", "mill-ridge", "salt-flat", "dry-creek", "crystal-cut",
     "root-trail", "moss-clearing", "lantern-wood", "ash-edge", "cinder-path",
     "old-boundary-gate", "dawn-overlook",
+    "whiteridge-pass", "whiteridge", "windknot-road", "windknot",
 })
 INITIAL_MAPS = EARLY_MAPS | EXPEDITION_MAPS
 STORY_PROGRESS = "garamPlayback"

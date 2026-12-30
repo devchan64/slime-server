@@ -57,6 +57,15 @@ class ExpeditionTests(TestCase):
             self.assertEqual(saved["sceneId"], THIRD_START)
             self.assertEqual(saved["choices"], before["garamPlayback"]["choices"])
 
+    def test_salt_flat_extensions_follow_the_same_expedition_gate(self):
+        for destination in ("whiteridge-pass", "whiteridge", "windknot-road", "windknot"):
+            with self.subTest(destination=destination):
+                self.assertIn(destination, EXPEDITION_MAPS)
+                self.assertFalse(unlocked_destination({}, destination))
+                cleared = {"garamPlayback": {"completedScenes": [SECOND_END]}}
+                self.assertTrue(unlocked_destination(cleared, destination))
+                self.assertFalse(unlocked_destination(dict(cleared, characterStoryId="trace"), destination))
+
     def test_gates_require_completion(self):
         for area in EXPEDITION_MAPS:
             for history in ([], ["CS-GARAM-SC0068"], SECOND_END, None):
