@@ -10,6 +10,8 @@ data:
       saltford: cities/saltford.yaml
       waterknot: cities/waterknot.yaml
       potpass: cities/potpass.yaml
+      windknot: cities/windknot.yaml
+      whiteridge: cities/whiteridge.yaml
     facilities:
       iseulon-guild: facilities/iseulon-guild.yaml
       iseulon-bookshop: facilities/iseulon-bookshop.yaml
@@ -38,3 +40,13 @@ data:
       saltford-market: facilities/saltford-market.yaml
       waterknot-market: facilities/waterknot-market.yaml
       potpass-market: facilities/potpass-market.yaml
+      windknot-guild: facilities/windknot-guild.yaml
+      windknot-bookshop: facilities/windknot-bookshop.yaml
+      windknot-inn: facilities/windknot-inn.yaml
+      windknot-workshop: facilities/windknot-workshop.yaml
+      windknot-market: facilities/windknot-market.yaml
+      whiteridge-guild: facilities/whiteridge-guild.yaml
+      whiteridge-bookshop: facilities/whiteridge-bookshop.yaml
+      whiteridge-inn: facilities/whiteridge-inn.yaml
+      whiteridge-workshop: facilities/whiteridge-workshop.yaml
+      whiteridge-market: facilities/whiteridge-market.yaml

@@ -1,0 +1,6 @@
+managementId: config.facilities.whiteridge-market
+data:
+  version: 1
+  name: 시장
+  cityId: whiteridge
+  kind: market

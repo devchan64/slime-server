@@ -2,11 +2,11 @@ schema_version: 1
 repository: slime-assets
 files:
 - path: assets/maps/battlefield_encounters.yaml
-  sha256: 3722c954f66c979466aed32ced2518c540c35c4d9d5aeb08cceef5da315dd39a
+  sha256: 31586139f7566b6971bc99eb4bcf417158cc607261c04f9b95d3a5931e6956b2
 - path: assets/maps/city_layouts/grainstead.yaml
   sha256: 1f99fcced09c8d3ac8328f058683cf1c0712918670f4415e5088dd295efe5a3b
 - path: assets/maps/city_layouts/index.yaml
-  sha256: f92cf1b8f09ce5f5af58c2df49e7bda9d4b63599fb0b1dcc7913163f2f49fe28
+  sha256: cbc1d59b32f998ab910921d15416d8445c9a84924fdb27c73ffcd86f18a5bcdb
 - path: assets/maps/city_layouts/iseulon.yaml
   sha256: 6b8aa80a1edfb294303f7bb5933cb5f7bd40188a9542262af9c3ec661c3a0ce9
 - path: assets/maps/city_layouts/potpass.yaml
@@ -19,6 +19,10 @@ files:
   sha256: 329469123378be1cc8b08f142365b19ea0b98417f59565de80a5481b3ab95db1
 - path: assets/maps/city_layouts/waterknot.yaml
   sha256: eb0219e0a48ca4bf91265da26ec88384d0d979e319971d2aa9a51e1d472346da
+- path: assets/maps/city_layouts/whiteridge.yaml
+  sha256: 269aa3f2a66ba53b395b4e831b71580daab3903300562276399a1fbfc1e22e67
+- path: assets/maps/city_layouts/windknot.yaml
+  sha256: 70a00357230e8bf3489438b085f44f3c5d749ee006201e955d6f5b32d5c3acfd
 - path: assets/maps/field_tiles/ash-edge.yaml
   sha256: 4db93ecc17d536d30cefdf7b076253f8ce350c1f7f545b7f5c3201f2b4f8acb3
 - path: assets/maps/field_tiles/basket-road.yaml
@@ -48,7 +52,7 @@ files:
 - path: assets/maps/field_tiles/grove.yaml
   sha256: 634b11a8c4888867a175e02abcdcb141a56e6d906de9b22d5b2f3bbbcac645a7
 - path: assets/maps/field_tiles/index.yaml
-  sha256: 735f8ab657ee008bf8189f247a9dfa62f04801de47eba90d10f19b47ac294dad
+  sha256: bbf143ef7fc3f286275eeb47ee45333cc43af65901942c4ab87750bcd2aa7641
 - path: assets/maps/field_tiles/lantern-wood.yaml
   sha256: 6840c1954cf1ae166dcbd28e5dd48f0f9f8dfb3161bccd7707ca796cc50c98a3
 - path: assets/maps/field_tiles/meadow.yaml
@@ -85,8 +89,12 @@ files:
   sha256: 63d653cc812291fadda0ac05700fc599abda9c797dcc39dadf1cac093be783b0
 - path: assets/maps/field_tiles/white-ledge.yaml
   sha256: 2172d07de50e995389b8995967e01bdbf1f297e613bbf801575543fd8ae02d95
+- path: assets/maps/field_tiles/whiteridge-pass.yaml
+  sha256: eb4659fadcc3743cafa2d075dd3742e25824975896418636eb672f471edf318d
 - path: assets/maps/field_tiles/wind-hills.yaml
   sha256: 704d477196937889d8806d1cbfabf21016d6f424493a9f1f1b3034fa07fd80ab
+- path: assets/maps/field_tiles/windknot-road.yaml
+  sha256: 73f78c75e32c823cb429c1c615c08c46cbacc4c56785adc425d2668473ffc6db
 - path: assets/maps/field_tiles/windrow-road.yaml
   sha256: 900b36b1f0e16376ade459e6b2a1e77c2ed3e3b707adaec6dc8d101d4908142b
 - path: assets/maps/field_waypoints/ash-edge.yaml
@@ -116,7 +124,7 @@ files:
 - path: assets/maps/field_waypoints/grove.yaml
   sha256: 425b150f88404aa544ec1a75fb72332ac3138cdf45d73eb3fe87bb78bbf39165
 - path: assets/maps/field_waypoints/index.yaml
-  sha256: c3050a51099ec7b981ae2a22bfe39c164bf1ca1953b92bdd4fa0e1d2b8db645a
+  sha256: 6aec6e463aad662a0c717432b999500d8798e800bd2881b6df398ed42d7da4e7
 - path: assets/maps/field_waypoints/lantern-wood.yaml
   sha256: 5ace50cf225f2d2fc1ce21c1c552a22a93f18ed1144b6e8e0d3d3bb90b503115
 - path: assets/maps/field_waypoints/meadow.yaml
@@ -144,7 +152,7 @@ files:
 - path: assets/maps/field_waypoints/rope-bank.yaml
   sha256: e72e8832585982dcabc70a1a89d1e40bba97328c183e79ce7195b6407586fcd8
 - path: assets/maps/field_waypoints/salt-flat.yaml
-  sha256: d6fe75e5a8295d92b90c266f5c106a05fff0fecca6bb4a96249f2138f92320c8
+  sha256: 831fb26901df06536d0a5edff2337e6d27fc68b5f69d8902a55d46482c8eb6a3
 - path: assets/maps/field_waypoints/silver-marsh.yaml
   sha256: 0ccc6a127f6c636d047466279634823919a59797a1703c5681f5263380b8aef4
 - path: assets/maps/field_waypoints/stone-slope.yaml
@@ -153,8 +161,12 @@ files:
   sha256: bddf3e24d547501bcec1089b951192cd630fe6ebc3b089694b2e9227b41c5e2c
 - path: assets/maps/field_waypoints/white-ledge.yaml
   sha256: 52a34c1529d12d285461b2a1d5fdde3f377ca0dc7839c8466a10266ad1acf157
+- path: assets/maps/field_waypoints/whiteridge-pass.yaml
+  sha256: cda6fc51b5c80bdbb6391a60d8d546636d9bfdef55e5c22273d2f23893ccddfe
 - path: assets/maps/field_waypoints/wind-hills.yaml
   sha256: bbd02ae9c85457b415eec2cb222823919548f2499be564afc40dd9014c0fdae5
+- path: assets/maps/field_waypoints/windknot-road.yaml
+  sha256: 26871e3737cfcdbfbda18d308a34dbea05e73aec27afce307eed32bf45245765
 - path: assets/maps/field_waypoints/windrow-road.yaml
   sha256: 7d6fc1742362d61c634962ea2a4552c47982f25393cce861bfefc435b69e3c16
 - path: assets/maps/map_names/ash-edge.yaml
@@ -186,7 +198,7 @@ files:
 - path: assets/maps/map_names/grove.yaml
   sha256: 792f08fbcc02bbd953be44d18be682835c4e023447eaa867fa0c4cf7777dfc36
 - path: assets/maps/map_names/index.yaml
-  sha256: 7375170285bdc025daa7ac0b1ff4631d1f4ad6e2075655b792b9619b11422a91
+  sha256: d4ddd9acc94f415a3a6257800cdf24e938259c51315dcc23937aa148d5598a06
 - path: assets/maps/map_names/iseulon.yaml
   sha256: 767b41d91615978e397774b63cf044026d5670cf3d53de733466cfdd9fa5b16b
 - path: assets/maps/map_names/lantern-wood.yaml
@@ -235,8 +247,16 @@ files:
   sha256: 7a4427b60bbbe9ee086697d6bcab45e0b93d7b57ea40a04e789c198995f1407d
 - path: assets/maps/map_names/white-ledge.yaml
   sha256: d2f2f70f4fa481ca25f4de20f7f595e9b7fecade425173c6f6535a687d94e39b
+- path: assets/maps/map_names/whiteridge-pass.yaml
+  sha256: 5f757589fdac714fd142b5fb294f1eceb1b2debc14be8d8a12344b8e2aa1f932
+- path: assets/maps/map_names/whiteridge.yaml
+  sha256: a582984c1addafc00d5f4410e985ecc9ec1299d54d139732190faf79d0bc7b20
 - path: assets/maps/map_names/wind-hills.yaml
   sha256: d2f0a86a30a83677b3a3dddf17b94b8354588557f1921251ad99fdbdad10709c
+- path: assets/maps/map_names/windknot-road.yaml
+  sha256: 5981e279c893690fef3787772b0cea0c58bfa4ed8b1716540727494c4c38bf93
+- path: assets/maps/map_names/windknot.yaml
+  sha256: ee382e9537b91eef2d070b063fdf4151b4bda14e03a2ef2838cdc16f1b1569ad
 - path: assets/maps/map_names/windrow-road.yaml
   sha256: 4ed45af17229d219419cd4a628264d7e715d85ed8af3ffb07cd7d2a965ef2901
 - path: assets/maps/map_spawns/ash-edge.yaml
@@ -266,7 +286,7 @@ files:
 - path: assets/maps/map_spawns/grove.yaml
   sha256: 085c3406e3335dce45d95f37c50446974c3ca44f0db88e1eb8025f8de0c63f65
 - path: assets/maps/map_spawns/index.yaml
-  sha256: b2c74ce2d54580570f420a60b951e41e6040b5230d981e3b560a2a305cf1df6e
+  sha256: 1bb046fe69bcd236d8a1c98de728d9ccac1406a9dd1ac9f26ca92d1445eaa2e7
 - path: assets/maps/map_spawns/lantern-wood.yaml
   sha256: c190b0490645ae489b40dc649976e2215737166ce2bb7d61cf35622e1d838aa6
 - path: assets/maps/map_spawns/meadow.yaml
@@ -303,8 +323,12 @@ files:
   sha256: 2ccb71374f78764e0300cd3ef33afe17e1f5b47755bcf860d7bb6a5ecd93781f
 - path: assets/maps/map_spawns/white-ledge.yaml
   sha256: 0cbc60ff13fb283aaa8e9326fc5452d0a392ab4183e8794673fbfc1a0c7071c8
+- path: assets/maps/map_spawns/whiteridge-pass.yaml
+  sha256: 50bb58a856bcd53ec310fb68fcd76ba807cae2fdb1b1d05d96dfdb5c2d18e1e3
 - path: assets/maps/map_spawns/wind-hills.yaml
   sha256: 19cebe7653465ae2d5d6d9256a1867d521e2a8cb58f263220c63afea564852ab
+- path: assets/maps/map_spawns/windknot-road.yaml
+  sha256: 0fe9311e580bf991bedffee44bae85f586bc4ea4a23b46fcc23e5a451f314da2
 - path: assets/maps/map_spawns/windrow-road.yaml
   sha256: ede8eda07cb6fb1be0f68be97ab6a4abd867597e40b84a38a3508f1482c0a8d8
 - path: assets/maps/sprite-display-properties.yaml
@@ -596,7 +620,7 @@ files:
 - path: assets/maps/terrain/battlefields/windrow-road-field-4.yaml
   sha256: b4acc61a7652ab9056ad341eb9b56be28c6424a168911ac310f419a3600b356a
 - path: assets/maps/terrain/index.yaml
-  sha256: d56bae1fac3a8aa110c617e64dcfd86cd67818abca31f25c492068457ed5e997
+  sha256: 72c1e844036a8cf89bc42f78d47d16443896590853916eacf71ba2031c1b3c3d
 - path: assets/maps/terrain/maps/ash-edge.yaml
   sha256: adc5f97f9d7771c112a3a8928d1c269763dd1c11fd34c470f8b0bcfcd74a56b9
 - path: assets/maps/terrain/maps/basket-road.yaml
@@ -659,9 +683,13 @@ files:
   sha256: d6dbafb50da53ced3f9e7dddc268d8e19e80f46ed8d80e3cc05570de550b5266
 - path: assets/maps/terrain/maps/white-ledge.yaml
   sha256: 507d6d4ee6f1ae948796860322f005041b1830ba4f7be93ddb39d7e42dbd3a3e
+- path: assets/maps/terrain/maps/whiteridge-pass.yaml
+  sha256: 7a537be302caf8670814c4b7f69b94899957c8cca209c7be689fe29229f76a1b
 - path: assets/maps/terrain/maps/wind-hills.yaml
   sha256: 7158552dc61022b29ee3fbafd29be6adbe8f7a482640deb3c8daff5096e51cce
+- path: assets/maps/terrain/maps/windknot-road.yaml
+  sha256: da94d33baade2afe16bc3fc34316f8cec1903702108f71c56d6d92af00090a64
 - path: assets/maps/terrain/maps/windrow-road.yaml
   sha256: cb25bc869d97a5dacf836445bf99450164f483198798a0a1824d1337791442cd
 - path: assets/maps/world-map.yaml
-  sha256: bcf36a623fc346381694dd63e3214f641302e29992b8337cec167bf1b9305c6d
+  sha256: f58e1f5febd7346f50fcd64ae49fc07066fc1716b70396f25d89babede39260b

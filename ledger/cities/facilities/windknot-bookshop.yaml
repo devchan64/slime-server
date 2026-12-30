@@ -1,0 +1,6 @@
+managementId: config.facilities.windknot-bookshop
+data:
+  version: 1
+  name: 서점
+  cityId: windknot
+  kind: bookshop

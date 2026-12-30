@@ -1,0 +1,6 @@
+managementId: config.facilities.whiteridge-bookshop
+data:
+  version: 1
+  name: 서점
+  cityId: whiteridge
+  kind: bookshop

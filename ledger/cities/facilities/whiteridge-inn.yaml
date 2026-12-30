@@ -1,0 +1,6 @@
+managementId: config.facilities.whiteridge-inn
+data:
+  version: 1
+  name: 여관
+  cityId: whiteridge
+  kind: inn

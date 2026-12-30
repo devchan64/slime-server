@@ -1,0 +1,6 @@
+managementId: config.facilities.windknot-inn
+data:
+  version: 1
+  name: 여관
+  cityId: windknot
+  kind: inn
