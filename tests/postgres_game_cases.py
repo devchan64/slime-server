@@ -371,6 +371,16 @@ class GameTests(TestCase):
         self.assertEqual(deleted.status_code, 200, deleted.text[:300])
         self.assertEqual(deleted.json()["user_id"], self.player)
 
+        from app.repositories.season_goals import account_statement
+        with connect() as db:
+            evidence = db.execute(
+                "SELECT goal,source_id FROM game.world_season_evidence WHERE player_id=%s", (target,)
+            ).fetchall()
+            self.assertEqual(evidence, [dict(goal="cities", source_id="iseulon")])
+            report = account_statement(db, "sample", "first", self.player)
+            self.assertEqual(report["goals"]["cities"], dict(count=1, required=3, points=0))
+            self.assertEqual(account_statement(db, "sample", "next", self.player)["goals"]["cities"]["count"], 0)
+
     def check_world_extension(self, player_id, fields):
         from app import world_fields
         from psycopg.types.json import Jsonb

@@ -21,6 +21,7 @@ def grant_game_roles(db, api, worker):
           AND coalesce(r.player_id,a.account_id)=t.player""")
     for role, grants in (
         (api, (
+            "SELECT, INSERT ON game.world_season_evidence",
             "SELECT ON game.story_reward_allocations, game.story_reward_issuances, game.story_reward_issuance_approvals",
             "SELECT, UPDATE(balance_p) ON game.story_reward_budgets",
             "SELECT, INSERT, UPDATE(status,paid_at) ON game.story_reward_payments",
@@ -61,6 +62,7 @@ def grant_game_roles(db, api, worker):
             "SELECT, DELETE ON game.battle_preparation_deadlines",
         )),
         (worker, (
+            "SELECT, INSERT ON game.world_season_evidence",
             # 자동전투 이벤트에도 도착 보상 상태를 표시한다. 지급과 변경은 API가 담당한다.
             "SELECT(player_id,story_id,scene_id,beat_index,amount_p,status,budget_id) ON game.story_reward_payments",
             "SELECT(id,expires_at), DELETE ON game.direct_messages",

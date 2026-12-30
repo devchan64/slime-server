@@ -26,6 +26,7 @@ from app.application.sessions import lock_session, selected_roster
 from app.application.travel import admitted
 from app.channel_jobs import database_time
 from app.content_release import collect
+from app.repositories import season_goals
 from app.db import connect
 from app.postgres_game_inventory import STARTER_SOURCE, catalog, history, refresh
 from app.postgres_game_maps import safe_start_position
@@ -366,6 +367,7 @@ def transition(db, player, kind, body, fields, now):
         recover_tower_position(data, fields[name])
         grant_trace_starter(db, player, now)
         daily_points(data, now)
+        season_goals.visit(db, player, fields[name], now)
 
 
 def execute(token, fields, body, kind):

@@ -24,6 +24,7 @@ from app.postgres_game_economy import barter, group
 from app.postgres_game_inventory import debit
 from app.postgres_game_maps import unlocked_destination
 from app.repositories.commands import record_command
+from app.repositories import season_goals
 from app.repositories.players import append_state, save_travel
 from app.rule_errors import require
 from app.waypoints import waypoint_arrival
@@ -246,6 +247,7 @@ def execute(token, maps, body, kind, guard=None):
             data.update(position=arrival, lastPosition=arrival, lastMapId=dest, movedAt=now)
             data.pop("scoutingRepeatHistory", None)
             enter_channel(player, destination_channel)
+            season_goals.visit(db, player, target, now)
             world_navigation.arrive(data, dest, departure)
             result = {"mapId": dest, "position": arrival}
         elif kind == world_commands.PERMIT:
