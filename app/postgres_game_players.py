@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app import rule_codes
 from app.application import characters
+from app.application.costumes import world_qualification
 from app.application.player_view import material_label as material_label
 from app.application.player_view import report_loot as report_loot
 from app.application.player_view import report_materials as report_materials
@@ -63,6 +64,8 @@ def roster(token=Depends(access_token)):
                     selected=r == current,
                     created=True,
                     worldBound=r["open_world_player_id"] == r["id"],
+                    dedicated=bool(r["data"].get(story_regions.OPEN_WORLD)),
+                    worldSeries=world_qualification(r),
                 )
                 for r in rows
             ],

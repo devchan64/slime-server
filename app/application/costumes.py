@@ -177,3 +177,43 @@ def equip(db, player, key):
         designId=spec["designId"],
         designVersion=spec["designVersion"],
     )
+
+
+STORY_MODE = "SEASON"
+SERIES_INCOMPLETE = "INCOMPLETE"
+SERIES_UNAVAILABLE = "CATALOG_UNAVAILABLE"
+SERIES_UNVERIFIED = "UNVERIFIED"
+
+
+def world_qualification(player):
+    """서비스 공개 여부와 별도로 정식 플레이 기록만 판정한다. 전용 캐릭터는 생성 자격을 만들지 않는다."""
+    series, _ = policy()
+    data = player["data"]
+    season = data.get(SEASON_FIELD)
+    status = series["serviceStatus"]
+    result = dict(seasonId=season, serviceStatus=status, qualified=False, unlocked=False,
+                  remaining=[], progress=None, reason=SERIES_UNAVAILABLE)
+    if data.get(story_regions.OPEN_WORLD):
+        result.update(qualified=True, unlocked=status == game_states.SERIES_OPEN, reason=None)
+        return result
+    spec = series["seasons"].get(season)
+    if not spec or not spec["episodes"] or not spec["sceneCount"]:
+        return result
+    if DEVELOPER_CHECKPOINT in data or story_regions.REGION_REVIEW in data or season != achievement_codes.INITIAL_SEASON:
+        result.update(reason=SERIES_UNVERIFIED)
+        return result
+    _, _, completed, required = completion_records(player, spec)
+    count = len(completed.intersection(required))
+    start = 0
+    for episode in spec["episodes"]:
+        end = episode["end"]
+        if not completed.issuperset(required[start:end]):
+            result["remaining"].append(dict(id=episode["id"], ko=episode["ko"], en=episode["en"]))
+        start = end
+    qualified = count == len(required) and start == len(required)
+    result.update(qualified=qualified, unlocked=qualified and status == game_states.SERIES_OPEN,
+                  reason=None if qualified else SERIES_INCOMPLETE,
+                  progress=dict(number=spec["number"], storyId=spec["storyId"], completed=count,
+                                total=len(required), percent=count * 100 // len(required),
+                                endingReached=required[-1] in completed))
+    return result

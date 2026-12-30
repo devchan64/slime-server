@@ -189,6 +189,10 @@ def snapshot(db, session, player):
     world = row["data"]
     data = player["data"]
     me = public_player_fields(data)
+    from app.application.costumes import STORY_MODE, world_qualification
+    if data.get("achievementSeasonId"):
+        me.update(worldSeries=world_qualification(player), openWorldOnly=bool(data.get(story_regions.OPEN_WORLD)),
+                  playMode=data.get(game_states.PLAY_MODE, STORY_MODE))
     from app.channel_jobs import database_time
     from app.runtime_fields import runtime_fields
 
