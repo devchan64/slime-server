@@ -123,6 +123,42 @@ class BattleViewTests(TestCase):
         self.assertEqual(self.actor["ap"], 1)
         self.assertEqual(action_log(self.saved)[-1]["apCost"], 4)
 
+    def test_world_stance_first_action_and_actual_damage(self):
+        from app.domain import battle_stance
+        action = Action(battleId=self.saved["id"], turnId=4, type="STANCE", actionId="offense")
+        with self.assertRaises(RuleError):
+            turn(self.saved, action, {})
+        self.saved.pop("storySceneId")
+        self.saved.update(worldFinishes={}, monsterInstanceId="spawn")
+        self.actor.update(attack=7, ap=4)
+        before = deepcopy(self.saved)
+        tactics = public_battle(self.saved, "hero")["tactics"]
+        offense, defense = tactics["stanceOptions"]
+        self.assertEqual((offense["apAfter"], offense["preserveAttacks"], defense["incoming"]), (3, [], 80))
+        self.assertEqual(before, self.saved)
+        for invalid in ("neutral", "other"):
+            with self.assertRaises(RuleError):
+                turn(self.saved, action.model_copy(update=dict(actionId=invalid)), {})
+            self.assertEqual(before, self.saved)
+        self.assertIsNone(turn(self.saved, action, dict(hp=8)))
+        self.assertEqual((self.actor["ap"], self.actor["stance"], self.saved["turnId"]), (3, "offense", 4))
+        self.assertEqual(public_battle(self.saved, "hero")["tactics"]["stanceOptions"], [])
+        after = deepcopy(self.saved)
+        with self.assertRaises(RuleError):
+            turn(self.saved, action.model_copy(update=dict(actionId="defense")), {})
+        self.assertEqual(after, self.saved)
+        hit = Action(battleId=self.saved["id"], turnId=4, type="ATTACK", targetId="enemy")
+        turn(self.saved, hit, dict(hp=8))
+        self.assertEqual(self.saved["units"][1]["hp"], 10 - offense["attacks"][0]["damage"])
+        self.assertEqual(self.actor["stance"], "offense")
+        self.actor.update(ap=1)
+        turn(self.saved, Action(battleId=self.saved["id"], turnId=5, type="STANCE", actionId="neutral"), {})
+        self.assertEqual((self.actor["ap"], self.saved["turnId"], self.actor["stance"]), (0, 5, "neutral"))
+        for maximum, expected in ((0, 0), (1, 2), (3, 4), (5, 6), (10, 11)):
+            self.assertEqual(battle_stance.basic_damage({}, dict(stance="offense"), maximum), expected)
+        self.assertEqual(battle_stance.basic_damage(dict(stance="offense"), dict(stance="defense"), 10), 9)
+        self.assertEqual(battle_stance.basic_damage(dict(stance="offense"), dict(stance="defense"), 10, preserve=True), 7)
+
     def test_preserve_strike_requires_world_and_only_changes_killing_blow(self):
         from app.domain import world_drops
         action = Action(battleId=self.saved["id"], turnId=4, type="ATTACK", targetId="enemy",

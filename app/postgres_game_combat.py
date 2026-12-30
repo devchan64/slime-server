@@ -29,7 +29,7 @@ from app.combat_stats import (
     DURABILITY, LONGSWORD_TECHNIQUE, PHYSICAL_ACTIVITY, SLOTS, player_stats as player_stats,
 )
 from app import hunt_drops, rule_codes
-from app.domain import field_points, story_regions, world_drops
+from app.domain import battle_stance, field_points, story_regions, world_drops
 from app.domain.player import DATA
 from app.domain import battle_priorities, game_states, habitat_skills, spore_snail
 
@@ -88,7 +88,7 @@ FP_PAYER_ID = "fpPayerId"
 FP_CHARGED_TURN = "fpChargedTurnId"
 TURN_FP_COST = 1
 ROUND_STARTED = "roundStarted"
-CONTINUING_TURN = "continuingTurn"
+CONTINUING_TURN = battle_stance.CONTINUING
 BATTLE_STATUS = "status"
 MOVE_ACTION = escort_ai.MOVE
 APPROACH_ACTION = "APPROACH"
@@ -416,6 +416,7 @@ def public_battle(battle, viewer=None, player_name=None):
                 "appearance",
                 "sizeClass",
                 "monsterVariantId",
+                battle_stance.STANCE,
                 spore_snail.PHASE,
                 spore_snail.POISON,
                 habitat_skills.HIDDEN,
@@ -461,8 +462,7 @@ def strike(battle, source, target, guard=False, defense_multiplier=1, *, preserv
     if guard and target.get(GUARDING):
         guard = sword.guard_value(target)
     maximum = hit_damage(source[ATTACK_VALUE], target[DEFENSE_VALUE], guard, defense_multiplier=defense_multiplier)
-    if preserve:
-        maximum = world_drops.preserve_damage(maximum)
+    maximum = battle_stance.basic_damage(source, target, maximum, preserve=preserve)
     damage = physical_damage(battle, source, target, maximum, roll_attack_damage)
     target["hp"] = max(0, target["hp"] - damage)
     story_duel.release_ward(battle, target)
@@ -796,6 +796,7 @@ class ActionPlan(NamedTuple):
     path: list[dict] | None = None
     secondary_index: int | None = None
     cell: dict | None = None
+    preserve: bool = False
 
 
 def prepare_action(battle: dict, action: Action) -> ActionPlan:
@@ -804,16 +805,22 @@ def prepare_action(battle: dict, action: Action) -> ActionPlan:
     projected = projected_turn(battle)
     units = projected[UNITS]
     hero = units[projected.get(ACTOR_INDEX, 0)]
+    if action.type == battle_stance.ACTION:
+        require(action.targetId is None and action.position is None and action.enabled is None
+                and battle_stance.can_switch(projected, hero, action.actionId),
+                rule_codes.INVALID_ACTION, "태세 변경은 첫 행동에 1 AP로 다른 태세를 선택하세요.")
+        return ActionPlan(fixed_cost=battle_stance.COST)
     if action.type == game_states.ACTION_ATTACK:
         require(hero.get(BASIC_ATTACK_AVAILABLE, True), rule_codes.INVALID_ATTACK, "기본 공격을 사용할 수 없습니다.")
-        preserve = action.actionId == world_drops.PRESERVE
-        require(action.actionId is None or (preserve and AP in hero and world_drops.can_preserve(projected)),
+        attack_id = getattr(action, world_drops.ACTION_ID, None)
+        preserve = attack_id == world_drops.PRESERVE
+        require(attack_id is None or (preserve and AP in hero and world_drops.can_preserve(projected)),
                 rule_codes.INVALID_ATTACK, "이 전투에서 사용할 수 없는 공격입니다.")
         cost = world_drops.PRESERVE_COST if preserve else basic_attack_cost(projected)
         require(AP not in hero or hero[AP] >= cost, rule_codes.INSUFFICIENT_AP, "행동력이 부족합니다.")
         target = next((u for u in units if u[SIDE] == ENEMY_SIDE and u[ID] == action.targetId and u[HP] > 0), None)
         require(target and in_range(hero, hero[POSITION], target), rule_codes.OUT_OF_RANGE, "공격 대상을 확인하세요.")
-        return ActionPlan(fixed_cost=cost, target_index=units.index(target))
+        return ActionPlan(fixed_cost=cost, target_index=units.index(target), preserve=preserve)
     if action.type == escort_ai.GUARD:
         require(not hero.get(sword.POLICY), rule_codes.INVALID_ACTION, "사용 가능한 방어 스킬을 선택하세요.")
         cost = guard_cost(projected)
@@ -864,7 +871,10 @@ def turn(battle: dict, action: Action, data: dict) -> str | None:
     hit = {}
     target = battle[UNITS][plan.target_index] if plan.target_index is not None else None
     hit.update(intended=target)
-    if action.type == escort_ai.GUARD:
+    switching = action.type == battle_stance.ACTION
+    if switching:
+        hero[battle_stance.STANCE] = action.actionId
+    elif action.type == escort_ai.GUARD:
         hero[GUARDING] = True
     elif action.type == game_states.ACTION_SKILL:
         skill = hero[SKILL_ACTIONS][action.actionId]
@@ -874,7 +884,7 @@ def turn(battle: dict, action: Action, data: dict) -> str | None:
     elif action.type == game_states.ACTION_ATTACK:
         target, multiplier = hit_target(battle, target)
         hit["damage"] = strike(battle, hero, target, target.get(GUARDING, False), multiplier,
-                               preserve=action.actionId == world_drops.PRESERVE)
+                               preserve=plan.preserve)
     elif plan.path:
         movement = follow_path(battle, hero, plan.path, after_step=interrupt_step)
         release_broken_links(battle)
@@ -888,13 +898,17 @@ def turn(battle: dict, action: Action, data: dict) -> str | None:
     closes_turn = action.type == game_states.ACTION_SKILL and action.actionId in sword.FINISHERS
     victim = battle[UNITS].index(target) if target is not None and not closes_turn else None
     hp_before_effects = hero[HP]
+    action_id = action.actionId if switching or action.type == game_states.ACTION_SKILL else None
     record_action(battle, battle.get(ACTOR_INDEX, 0), action.type, victim, movement=movement,
                   ap_before=ap_before if action.type != escort_ai.END_TURN else None,
-                  action_id=action.actionId if action.type in (game_states.ACTION_SKILL, game_states.ACTION_ATTACK) else None, **hit)
+                  action_id=world_drops.PRESERVE if plan.preserve else action_id, **hit)
     if hero[HP] < hp_before_effects and HP_OFFSET not in hero and len(battle.get("participants", [])) <= 1:
         current = read_health_hundredths(data)
         loss = damage_loss(current, hp_before_effects - hero[HP])
         write_health_hundredths(data, current - loss, max(1, data[HP] + 1))
+    if switching and hero[HP] and any(u[HP] for u in enemies):
+        battle[CONTINUING_TURN] = True
+        return None
     if (hero[HP] and not closes_turn
             and not getattr(action, "endTurn", True) and action.type in (MOVE_ACTION, game_states.ACTION_ATTACK, game_states.ACTION_SKILL)
             and hero.get(AP, 0) > 0 and any(u["hp"] for u in enemies)):

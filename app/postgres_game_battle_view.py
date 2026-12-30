@@ -4,7 +4,7 @@ from app.domain.battle_lighting import LIGHTING_KEYS
 from app.domain.field_terrain import MOVEMENT_VERSION
 from app.domain.battle_stats import ATTACK_VALUE, BASIC_ATTACK_AVAILABLE, DEFENSE_VALUE, hit_damage
 from app.domain.battle_stats import HEALING, effective_healing, healing_power
-from app.domain import game_states, world_drops, swordplay as sword
+from app.domain import battle_stance, game_states, world_drops, swordplay as sword
 from app.domain.battle_stats import POWER
 from app.postgres_game_tactics import open_cells, can_use_skill, skill_blocker
 from app.domain.battle_skills import DEFENSE_RATE, NAME, SKILL_ID, PROTECT, RALLY, SWAP, defense_rate
@@ -221,8 +221,7 @@ def basic_options(battle, actor, origin, *, preserve=False):
         actual, multiplier = hit_target(battle, target)
         maximum = hit_damage(actor[ATTACK_VALUE], actual[DEFENSE_VALUE], sword.guard_value(actual),
                              defense_multiplier=multiplier)
-        if preserve:
-            maximum = world_drops.preserve_damage(maximum)
+        maximum = battle_stance.basic_damage(actor, actual, maximum, preserve=preserve)
         bounds = damage_bounds(maximum, DAMAGE_RANDOM in battle)
         cost = world_drops.PRESERVE_COST if preserve else basic_attack_cost(battle)
         option = dict(targetId=target[ID], apCost=cost,
@@ -270,6 +269,23 @@ def skill_options(battle: dict, actor: dict) -> list[dict]:
     return result
 
 
+def stance_options(battle, actor):
+    """현재 위치에서 전환 직후 가능한 일반·보존 타격의 피해 범위를 사본으로 계산한다."""
+    remaining = actor[AP] - battle_stance.COST
+    result = []
+    for choice, outgoing in battle_stance.OUTGOING.items():
+        if not battle_stance.can_switch(battle, actor, choice):
+            continue
+        projected = dict(actor, stance=choice)
+        normal = basic_options(battle, projected, actor[POSITION])[1] if remaining >= basic_attack_cost(battle) else []
+        preserve = []
+        if remaining >= world_drops.PRESERVE_COST and world_drops.can_preserve(battle):
+            preserve = basic_options(battle, projected, actor[POSITION], preserve=True)[1]
+        result.append(dict(actionId=choice, outgoing=outgoing, incoming=battle_stance.INCOMING[choice],
+                           apAfter=remaining, attacks=normal, preserveAttacks=preserve))
+    return result
+
+
 def player_tactics(battle, actor, viewer, options, *, arrivals=None):
     enabled = (battle["status"] == game_states.BATTLE_ACTIVE and actor["hp"] > 0
                and actor["id"] in battle["participants"] and viewer in (None, actor["id"]))
@@ -288,6 +304,9 @@ def player_tactics(battle, actor, viewer, options, *, arrivals=None):
             tactics.update(pointActionId=sword.POINT, pointCells=open_cells(battle, actor), pointApCost=watch[AP_COST])
     if not enabled:
         return tactics
+    if world_drops.FINISHES in battle and AP in actor:
+        tactics.update(stance=actor.get(battle_stance.STANCE, battle_stance.NEUTRAL),
+                       stanceCost=battle_stance.COST, stanceOptions=stance_options(battle, actor))
     cells, attacks = basic_options(battle, actor, actor["position"])
     tactics["attackRange"] = cells
     if actor.get(AP, attack_cost) >= attack_cost:

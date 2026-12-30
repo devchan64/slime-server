@@ -3519,6 +3519,21 @@ class GameTests(TestCase):
 
         return peer, name, channel
 
+    def test_world_stance(self):
+        self.world_encounter_pair()
+        bid = self.coop_request(self.client, "encounters/reserve", monsterId="m")["battleId"]
+        initial = self.client.get("/v1/game/state").json()
+        first = initial["battle"]["tactics"]["stanceOptions"][0]
+        self.coop_request(self.client, "battle/commands",
+                          action=dict(type="STANCE", battleId=bid, turnId=1, actionId=first["actionId"], endTurn=False))
+        current = self.client.get("/v1/game/state").json()
+        battle = current["battle"]
+        self.assertEqual(current["me"]["fp"], initial["me"]["fp"])
+        self.assertEqual(battle["turnId"], 1)
+        self.assertEqual(battle["tactics"]["stance"], "offense")
+        self.assertEqual(battle["tactics"]["stanceOptions"], [])
+        self.assertEqual(battle["log"][-1]["apAfter"], first["apAfter"])
+
     def test_world_preserve_strike(self):
         self.world_encounter_pair()
         budget = self.client.get("/v1/game/equipment").json()["actionPoints"]["worldAttackBudget"]

@@ -1,5 +1,5 @@
 """공개 몬스터 원장을 전투 시작에 고정하고 난수 소모 없이 다음 행동을 선택한다."""
-from app.domain import swordplay as sword, battle_priorities, spore_snail
+from app.domain import battle_stance, swordplay as sword, battle_priorities, spore_snail
 from app.domain.action_points import AP, AP_COST, basic_attack_cost, can_accumulate_ap
 from app.domain.game_states import ACTION_ATTACK, ACTION_END_TURN, ACTION_MOVE
 from app.combat_stats import PHYSICAL_ACTIVITY, SLOTS
@@ -70,6 +70,7 @@ def attack_choice(battle: dict, actor: dict, target: dict, attacks: dict[str, di
     if actor[BASIC_ATTACK_AVAILABLE] and actor[AP] >= attack_cost and within_range(steps, *actor[ATTACK_RANGE]):
         damage = hit_damage(actor[ATTACK_VALUE], recipient[DEFENSE_VALUE], sword.guard_value(recipient),
                             defense_multiplier=factor)
+        damage = battle_stance.basic_damage(actor, recipient, damage)
         options.append(AttackOption(damage, attack_cost, PHYSICAL_ACTIVITY, ACTION_ATTACK))
 
     for key, skill in attacks.items():

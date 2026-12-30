@@ -279,6 +279,10 @@ python -m app.choice_outage_admin restore --world "$WORLD_ID" --season "$TARGET_
 
 복구 후 선택 기한은 기존 기한과 복구 후 7일 중 늦은 시각이다. 다음 시즌으로 넘어가면 미입장 캐릭터에 한해 남은 기간만 부여한다. 단순 미접속, 이미 확정한 선택, 삭제한 캐릭터는 이 명령의 보정 대상에서 제외한다.
 
+### 월드 전투 태세
+
+월드 전투에서 `tactics.stanceOptions`에 표시된 선택지를 첫 행동으로 사용할 수 있다. 예를 들어 `POST /v1/game/battle/commands` 요청의 `action`에 현재 `battleId`와 `turnId`, `type="STANCE"`, `actionId="offense"`, `endTurn=false`를 보낸다. 전환은 1 AP를 소모하고 턴을 유지한다. `neutral` 복귀와 `defense` 전환도 동일한 조건을 따른다. 공격·수비 태세는 기본 공격과 보존 타격에 적용하고 공격 스킬에는 적용하지 않는다.
+
 ### 월드 장비의 공격 비용 미리보기
 
 `GET /v1/game/equipment`의 현재·교체·해제 AP 요약은 월드 전용 캐릭터에게만 `worldAttackBudget`을 추가한다. 예를 들어 기본 4.50 AP, 장착 14,999 g인 경우 `baseHundredths=450`, `effectiveHundredths=350`이다. 보존 타격의 `preserve.reduceWeightG`는 5,000이다. 기본 최대 AP 자체가 낮으면 `missingBaseHundredths`에 부족분을 표시하며 중량 상한과 감량 필드는 생략한다. 기존 정수 AP 필드와 스토리 응답은 유지한다.

@@ -45,7 +45,7 @@ class Loadout(Command):
 class Action(BaseModel):
     model_config = ConfigDict(extra="forbid")
     type: Literal[
-        "ATTACK", "GUARD", "END_TURN", "MOVE", "SURRENDER", "SKILL", "AUTO_TURN", "AUTO_PLAY", "READY"
+        "ATTACK", "STANCE", "GUARD", "END_TURN", "MOVE", "SURRENDER", "SKILL", "AUTO_TURN", "AUTO_PLAY", "READY"
     ]
     enabled: bool | None = Field(default=None, strict=True)
     actionId: str | None = Field(default=None, max_length=80)
