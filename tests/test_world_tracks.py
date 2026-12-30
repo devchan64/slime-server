@@ -82,3 +82,24 @@ class TrackTests(TestCase):
         self.unit.update(movement=dict(mode="ROAM", interval=12))
         tracks.refresh(self.world, self.field, self.unit, pos(0,0), 2)
         self.assertEqual(tracks.active_traces(self.unit, 2), [])
+
+    def test_private_discounts_expire_and_follow_only_one_trace(self):
+        from app.application.tracking import offers
+        from app.domain import world_season
+
+        start = 313200
+        self.world.update(worldSeasonEndsAt=start+world_season.DURATION, mapDefinitionId="lake")
+        data = dict(worldId="sample", worldSeasonId="first", worldSeasonStartsAt=start,
+                    worldSeasonPolicyVersion=1, mode="FIELD", position=pos(2,2))
+        tracks.advance(self.world, self.field, start)
+        first, = offers(data, self.world, start)
+        self.assertEqual((first["freshUntil"], first["clearUntil"]), (start+30, start+90))
+        reader = dict(data, worldTrackReads={first["trackId"]: dict(paid=2, expiresAt=start+180)})
+        self.assertEqual(next(offers(reader, self.world, start))["preciseCost"], 2)
+        self.assertEqual(next(offers(data, self.world, start))["preciseCost"], 4)
+        self.assertEqual(list(offers(dict(data, mode="BATTLE"), self.world, start)), [])
+        self.assertEqual(list(offers(dict(data, position=pos(5,5)), self.world, start)), [])
+        tracks.advance(self.world, self.field, start+180)
+        second, = offers(reader, self.world, start+180)
+        self.assertNotEqual(first["trackId"], second["trackId"])
+        self.assertEqual(second["preciseCost"], 4)

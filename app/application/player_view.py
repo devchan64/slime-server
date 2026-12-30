@@ -211,6 +211,9 @@ def snapshot(db, session, player):
     from app.runtime_fields import runtime_fields
 
     now = database_time(db)
+    if story_regions.is_world_player(data):
+        from app.application import tracking
+        me[tracking.PUBLIC] = list(tracking.offers(data, world, now))
     map_id = row["map_definition_id"]
     fields = world_fields.for_player(runtime_fields(), data)
     field = fields.get(map_id, {})

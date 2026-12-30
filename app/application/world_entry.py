@@ -1,5 +1,6 @@
 """캐릭터 생성·월드 전이와 접속 회복을 플레이어 잠금 아래 처리한다."""
 from app import world_fields
+from app.application import tracking
 
 from app.domain import world_channels, world_season
 from app.domain.battle_stats import MAIN_HAND, LONGSWORD_TECHNIQUE
@@ -241,7 +242,7 @@ def lobby_position(data, field):
     return safe_start_position(field)
 
 
-def transition(db, player, kind, body, fields, now):
+def transition(db, player, kind, body, fields, now, *, track_world=None):
     data = player["data"]
     require(
         not player["active"] and not data.get("battleId"),
@@ -270,6 +271,8 @@ def transition(db, player, kind, body, fields, now):
         from app.postgres_game_hunting import hunt
 
         return hunt(data, body.encounterId, now, str(body.requestId))
+    if kind == world_commands.TRACK:
+        return tracking.inspect_track(db, player, track_world, fields, body, now)
     if kind == world_commands.COSTUME:
         from app.application.costumes import equip
 
@@ -398,7 +401,10 @@ def execute(token, fields, body, kind):
             ).hexdigest()
         prior = previous_command(db, pid, rid, digest, include_hunt=True, message="요청 ID를 확인하세요.")
         if prior:
+            if kind == world_commands.TRACK:
+                return prior[RESULT]
             return prior[RESULT] if player is None else replay_state(player, prior[RESULT])
+        track_world = tracking.lock_channel(db, player) if kind == world_commands.TRACK else None
         now = database_time(db)
         if player is not None:
             require_season_action(player, now)
@@ -408,12 +414,12 @@ def execute(token, fields, body, kind):
         else:
             if kind in (
                 world_commands.REST_START, world_commands.CHANNEL_JOIN, world_commands.FIRST_AID,
-                world_commands.EXPLORE, world_commands.SCOUT, world_commands.SUBSTITUTE_HUNT,
+                world_commands.EXPLORE, world_commands.SCOUT, world_commands.SUBSTITUTE_HUNT, world_commands.TRACK,
             ):
                 account_field_points.require_field_action(db, player, now)
             settle(player, fields, now)
             with account_field_points.for_command(db, player):
-                details = transition(db, player, kind, body, fields, now)
+                details = transition(db, player, kind, body, fields, now, track_world=track_world)
             if kind in (world_commands.EXPLORE, world_commands.SCOUT, world_commands.FIRST_AID):
                 from app.postgres_game_achievements import prepare, record_event
                 from app.postgres_game_observation import rules
@@ -443,6 +449,8 @@ def execute(token, fields, body, kind):
         )
         if details:
             result.update(details)
+        if kind == world_commands.TRACK:
+            result.pop("state")
         record_command(db, pid, rid, digest, result, now)
         return result
 

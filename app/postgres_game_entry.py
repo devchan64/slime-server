@@ -13,6 +13,7 @@ from app.story_playback import release as garam_release
 from app.story_release import map_ids
 from slime_engine.layout import CONNECTIONS, TARGET
 from app import rule_codes, world_commands
+from app.application import tracking
 from app.application.sessions import lock_session, selected_roster
 from app.application.world_entry import ENTER_WORLD as ENTER_WORLD
 from app.application.world_entry import SEOUL as SEOUL
@@ -305,3 +306,13 @@ class Substitute(Command):
 @router.post("/v1/game/substitute-hunts")
 def substitute(body: Substitute, request: Request, token=Depends(access_token)):
     return execute(token, request.app.state.fields, body, world_commands.SUBSTITUTE_HUNT)
+
+
+class Track(Command):
+    trackId: str = Field(pattern=r"^[a-f0-9]{64}$")
+    precise: bool = Field(strict=True)
+
+
+@router.post(tracking.ROUTE)
+def track(body: Track, request: Request, token=Depends(access_token)):
+    return execute(token, request.app.state.fields, body, world_commands.TRACK)

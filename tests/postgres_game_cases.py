@@ -351,6 +351,7 @@ class GameTests(TestCase):
         from app import world_fields
         if world_fields.CONNECTED.issubset(fields):
             self.check_world_extension(chosen.json()["user_id"], fields)
+        self.check_world_tracking(chosen.json()["user_id"])
         self.assertEqual(self.client.post("/v1/chat/tickets").status_code, 200)
         schedule = me["worldSeason"]
         self.assertEqual(schedule["endsAt"] - schedule["startsAt"], 112 * 86400)
@@ -374,12 +375,60 @@ class GameTests(TestCase):
         from app.repositories.season_goals import account_statement
         with connect() as db:
             evidence = db.execute(
-                "SELECT goal,source_id FROM game.world_season_evidence WHERE player_id=%s", (target,)
+                "SELECT goal,source_id FROM game.world_season_evidence WHERE player_id=%s AND goal='cities'", (target,)
             ).fetchall()
             self.assertEqual(evidence, [dict(goal="cities", source_id="iseulon")])
             report = account_statement(db, "sample", "first", self.player)
             self.assertEqual(report["goals"]["cities"], dict(count=1, required=3, points=0))
             self.assertEqual(account_statement(db, "sample", "next", self.player)["goals"]["cities"]["count"], 0)
+
+    def check_world_tracking(self, pid):
+        from psycopg.types.json import Jsonb
+        from app.channel_jobs import database_time
+
+        with connect() as db:
+            row = db.execute("""SELECT id,data FROM game.channels WHERE id LIKE 'ow:sample:first:%'
+                                AND jsonb_array_length(data->'monsters')>0 ORDER BY id LIMIT 1""").fetchone()
+            world = row["data"]
+            unit = world["monsters"][0]
+            now = database_time(db)
+            trace = dict(position=unit["position"], sequence=1, createdAt=now, expiresAt=now+180,
+                         direction="row_negative", traceKind="grass", fixed=False, speciesId="field-rabbit", groupMinimum=2)
+            unit["worldTracks"] = dict(monsterInstanceId=unit["monsterInstanceId"], traces=[trace], sequence=1)
+            db.execute("UPDATE game.channels SET data=%s WHERE id=%s", (Jsonb(world), row["id"]))
+            db.execute("UPDATE game.players SET channel=%s,data=data||%s WHERE id=%s",
+                       (row["id"], Jsonb(dict(position=unit["position"])), pid))
+
+        def current():
+            return self.client.get("/v1/game/state").json()["me"]
+
+        route = "/v1/world/tracks"
+        me = current()
+        start = me["fp"]
+        for precise, costs, charge in ((False, (2,4), 2), (True, (0,2), 2), (True, (0,0), 0)):
+            offer, = me["nearbyTracks"]
+            self.assertNotIn("speciesId", offer)
+            self.assertEqual((offer["quickCost"], offer["preciseCost"]), costs)
+            body = dict(expectedVersion=me["version"], requestId=str(uuid4()),
+                        trackId=offer["trackId"], precise=precise)
+            response = self.client.post(route, json=body)
+            self.assertEqual(response.status_code, 200, response.text[:300])
+            receipt = response.json()["tracking"]
+            self.assertEqual(receipt["fpCost"], charge)
+            self.assertEqual("speciesId" in receipt, precise)
+            self.assertNotIn("state", response.json())
+            me = current()
+        self.assertEqual(me["fp"], start-4)
+        with patch("app.application.world_entry.database_time", return_value=now+180):
+            self.assertEqual(self.client.post(route, json=body).json(), response.json())
+            fresh = dict(body, expectedVersion=me["version"], requestId=str(uuid4()))
+            self.assertEqual(self.client.post(route, json=fresh).status_code, 409)
+        with connect() as db:
+            records = db.execute("""SELECT source_id FROM game.world_season_evidence
+                                    WHERE player_id=%s AND goal='surveys'""", (pid,)).fetchall()
+            self.assertEqual(records, [dict(source_id=world["mapDefinitionId"])])
+            owner = db.execute("SELECT data FROM game.players WHERE id=%s", (self.player,)).fetchone()
+            self.assertEqual(owner["data"]["fp"], start-4)
 
     def check_world_extension(self, player_id, fields):
         from app import world_fields
