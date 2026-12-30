@@ -3,10 +3,12 @@
 from psycopg.types.json import Jsonb
 
 from app import rule_codes
+from app.domain import game_states, world_channels, world_season
 from app.application import world_navigation
 from app.application.sessions import lock_roster, lock_session, switch_selection
 from app.channel_jobs import database_time
-from app.rule_errors import require
+from app.player_rest import MODE
+from app.rule_errors import RuleError, require
 from app.repositories.players import PLAYER_ID
 
 
@@ -61,6 +63,38 @@ def require_settled_contracts(db, target, now):
         require(not pending, rule_codes.WORLD_WORKSHOP_PENDING,
                 "공방 계약을 완료하고 결과물을 수령한 뒤 삭제하세요.", 409)
 
+    reserved = db.execute("""
+        SELECT 1 FROM game.equipment_instances
+        WHERE owner_player_id=%s AND retired_at IS NULL AND reservation_id IS NOT NULL LIMIT 1""",
+        (target,)).fetchone()
+    require(not reserved, rule_codes.WORLD_SETTLEMENT_PENDING, "장비 예약 정산을 기다려 주세요.")
+
+
+def require_deletion_settled(db, target, data, now):
+    """명단 잠금 아래 마감 원본과 복구 결과를 확인한다. 단순 선택 대기는 삭제를 막지 않는다."""
+    require(not data.get(world_season.BATTLE_HOLD)
+            and data.get(MODE) not in (game_states.PLAYER_RESERVED, game_states.PLAYER_IN_BATTLE),
+            rule_codes.WORLD_SETTLEMENT_PENDING, "전투 예약과 정산이 끝난 뒤 삭제하세요.")
+    sources = set()
+    pending = data.get(world_season.INHERITANCE)
+    if pending:
+        sources.add(pending.get(world_season.SOURCE))
+    if world_season.START in data:
+        try:
+            closed = now >= world_season.schedule(data)["endsAt"]
+        except ValueError:
+            raise RuleError(rule_codes.WORLD_SETTLEMENT_PENDING, "시즌 일정을 확인하세요.") from None
+        if closed:
+            sources.add(data.get(world_channels.SEASON))
+    for season in sources:
+        snapshot = db.execute("""
+            SELECT 1 FROM game.world_equipment_snapshots s
+            LEFT JOIN game.world_equipment_reviews r USING(world_id,season_id,player_id)
+            WHERE s.world_id=%s AND s.season_id=%s AND s.player_id=%s
+              AND (NOT s.usage_under_review OR r.resolved_at IS NOT NULL)""",
+            (data.get(world_channels.WORLD), season, target)).fetchone()
+        require(snapshot, rule_codes.WORLD_SETTLEMENT_PENDING, "시즌 정산과 장비 사용 기록 확인을 기다려 주세요.")
+
 
 def delete_world_character(db, body, token):
     session, current, rows = lock_roster(db, token)
@@ -92,6 +126,7 @@ def delete_world_character(db, body, token):
     )
     now = database_time(db)
     require_settled_contracts(db, target, now)
+    require_deletion_settled(db, target, data, now)
     if current == world:
         current = next((row for row in rows if row["id"] == owner), None)
         require(

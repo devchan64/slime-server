@@ -912,6 +912,24 @@ class GameTests(TestCase):
         self.assertEqual(self.client.get(url).json()["generation"], generation)
         with connect() as db:
             db.execute("UPDATE game.player_loans SET health_state='{}' WHERE id=%s", (loan,))
+        gear = str(uuid4())
+        with connect() as db:
+            db.execute("""INSERT INTO game.equipment_instances
+                (id,owner_player_id,definition_id,definition_version,definition_snapshot,current_durability,
+                 max_durability,created_at,origin_contract_id,reservation_id)
+                 VALUES (%s,%s,'sample',1,'{}',1,1,1,%s,%s)""", (gear,target,gear,contract))
+        for reason in ("reservation", "battle"):
+            blocked = self.client.post(delete, json=body)
+            self.assertEqual(blocked.status_code, 409, reason)
+            self.assertEqual(blocked.json()["code"], "WORLD_SETTLEMENT_PENDING")
+            self.assertEqual(self.client.get(url).json()["generation"], generation)
+            with connect() as db:
+                if reason == "reservation":
+                    db.execute("UPDATE game.equipment_instances SET reservation_id=NULL WHERE id=%s", (gear,))
+                    db.execute("""UPDATE game.players SET data=data||'{"worldBattleHold":{"reason":"sample"}}'
+                                  WHERE id=%s""", (target,))
+                else:
+                    db.execute("UPDATE game.players SET data=data-'worldBattleHold' WHERE id=%s", (target,))
         result = self.client.post(delete,json=body)
         self.assertEqual(result.json(),dict(user_id=self.player,generation=generation+1))
         self.assertEqual(len(self.client.get(url).json()["characters"]),1)
@@ -1602,6 +1620,13 @@ class GameTests(TestCase):
         from app.postgres_game_entry import InheritanceChoice
         from psycopg.types.json import Jsonb
 
+        from app.application.characters import require_deletion_settled
+        from app.rule_errors import RuleError
+        with api_connection() as db:
+            data = db.execute("SELECT data FROM game.players WHERE id=%s", (pid,)).fetchone()["data"]
+            with self.assertRaises(RuleError) as blocked:
+                require_deletion_settled(db, pid, data, end)
+            self.assertEqual(blocked.exception.code, "WORLD_SETTLEMENT_PENDING")
         key = ("award","one",owner)
         now = end + DURATION - DAY
         with connect() as db, patch.object(admin,"database_time",return_value=now):
@@ -1631,6 +1656,7 @@ class GameTests(TestCase):
                 db.execute("SELECT recovered_records FROM game.world_equipment_reviews")
             player = db.execute("SELECT * FROM game.players WHERE id=%s FOR UPDATE",(pid,)).fetchone()
             self.assertEqual(player["data"]["version"],44)
+            require_deletion_settled(db, pid, player["data"], now)
             preview = season_equipment.preview(db,player,[gear],now=now)
             self.assertFalse(preview["usageUnderReview"])
             self.assertEqual(preview["usageRecoveredAt"],now)
