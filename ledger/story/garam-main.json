@@ -83272,12 +83272,12 @@
           "climb": {
             "mapId": "broken-quarry",
             "column": 18,
-            "row": 21
+            "row": 14
           },
           "meet": {
             "mapId": "broken-quarry",
             "column": 18,
-            "row": 21
+            "row": 9
           }
         },
         "inspections": {
