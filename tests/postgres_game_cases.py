@@ -468,20 +468,95 @@ class GameTests(TestCase):
         self.assertEqual(state["me"]["position"], saved)
         self.assertEqual((state["me"]["cp"], state["me"]["sp"]), (4, 4))
 
-        self.check_world_workshop(pid, field, town["map"])
+        self.check_world_city_travel(fields, pid, town, state["me"])
 
-    def check_world_workshop(self, pid, field, city):
-        """복귀한 비시민은 견적을 볼 수 있지만 계약 접수로 자원을 소비할 수 없다."""
+    def check_world_city_travel(self, fields, pid, town, me):
+        """인접 지역 출구에서 출발해 도시 안에서는 실제 이동 요청만 사용한다."""
         from psycopg.types.json import Jsonb
+
+        city = town["map"]
+        field = fields[city]
+        alternative = town["id"] + "-second"
+        with connect() as db:
+            channels = db.execute("""SELECT id,data->>'mapDefinitionId' AS map FROM game.channels
+                WHERE id LIKE 'ow:sample:first:%' AND data->>'status'='OPEN' ORDER BY id""").fetchall()
+            source, gate = next((row, g) for row in channels if not fields[row["map"]].get("town")
+                                for g in fields[row["map"]]["connections"] if g["target"] == city)
+            resources = dict(position=dict(column=gate["column"], row=gate["row"]), coins=100,
+                             materials=dict(hide=6), refinedMaterials={"tanned-leather-low": 4},
+                             citizenships=[], travelerPermits=[])
+            db.execute("UPDATE game.players SET channel=%s,data=data||%s WHERE id=%s",
+                       (source["id"], Jsonb(resources), pid))
+            db.execute("INSERT INTO game.channels(id,data) SELECT %s,data FROM game.channels WHERE id=%s",
+                       (alternative, town["id"]))
+            db.execute("INSERT INTO game.channel_directory(channel_id,map_definition_id,address) VALUES (%s,%s,'city23')",
+                       (alternative, city))
+
+        def submit(path, **args):
+            body = dict(requestId=str(uuid4()), expectedVersion=me["version"], **args)
+            return self.client.post(path, json=body)
+
+        for path, args, expected in (
+            ("/v1/maps/transitions", dict(connectionId=gate["id"]), town["id"]),
+            ("/v1/channels/joins", dict(channelId=alternative), alternative),
+            ("/v1/world/enter", {}, alternative),
+        ):
+            if not args:
+                # 저장된 위치와 채널을 유지하고 접속만 종료한 상태를 재현한다.
+                with connect() as db:
+                    db.execute("""UPDATE game.players SET data=data||'{"mode":"LOBBY"}' WHERE id=%s""", (pid,))
+            with patch("app.postgres_game_population.CAPACITY", 0):
+                refused = submit(path, **args)
+                self.assertEqual(refused.json()["code"], "CHANNEL_FULL", refused.text[:300])
+            response = submit(path, **args)
+            self.assertEqual(response.status_code, 200, response.text[:300])
+            state = response.json()["state"]
+            self.assertEqual(state["channel"]["id"], expected)
+            if expected == alternative:
+                self.assertEqual(state["me"]["position"], me["position"])
+            me = state["me"]
+            with connect() as db:
+                data = db.execute("SELECT data FROM game.players WHERE id=%s", (pid,)).fetchone()["data"]
+                self.assertEqual((data["coins"], data["travelerPermits"], data["citizenships"]), (100, [], []))
 
         facility = city + "-workshop"
         entrance = next(f["entrance"] for f in field["facilities"] if f.get("facilityId") == facility)
         shop = f"/v1/game/workshops/{facility}/"
-        resources = dict(position=entrance, coins=100, materials=dict(hide=6),
-                         refinedMaterials={"tanned-leather-low": 4}, citizenships=[])
+        self.assertEqual(self.client.get(shop+"refining-catalog").status_code, 409)
+        from time import sleep
+        for step in self.city_steps(field, me["position"], entrance):
+            sleep(0.26)
+            moved = submit("/v1/game/moves", position=step)
+            self.assertEqual(moved.status_code, 200, moved.text[:300])
+            me = moved.json()["state"]["me"]
+        self.assertEqual(me["position"], entrance)
+        self.check_world_workshop(pid, shop)
+
+    def city_steps(self, field, start, entrance):
+        from collections import deque
+        from app.field_movement import can_step
+
+        queue = deque([(start, [])])
+        seen = {(start["column"], start["row"])}
+        while queue:
+            pos, steps = queue.popleft()
+            if pos == entrance:
+                return steps
+            for dx, dy in ((0,1), (0,-1), (1,0), (-1,0)):
+                cell = pos["column"] + dx, pos["row"] + dy
+                if cell in seen or cell not in field["cells"]:
+                    continue
+                step = dict(column=cell[0], row=cell[1])
+                if can_step(field, pos, step):
+                    seen.add(cell)
+                    queue.append((step, steps + [step]))
+        self.fail("도시 입구에서 공방까지 이동할 수 없습니다.")
+
+    def check_world_workshop(self, pid, shop):
+        """복귀한 비시민은 견적을 볼 수 있지만 계약 접수로 자원을 소비할 수 없다."""
         with connect() as db:
-            before = db.execute("UPDATE game.players SET data=data||%s WHERE id=%s RETURNING data",
-                                (Jsonb(resources), pid)).fetchone()["data"]
+            before = db.execute("SELECT data FROM game.players WHERE id=%s", (pid,)).fetchone()["data"]
+            self.assertEqual(before["coins"], 100)
 
         refine = dict(collectionId="hide", quantity=2, grade="low")
         craft = dict(kind="craft", targetId="leather-vest", quantity=1,
