@@ -538,6 +538,13 @@ class GameTests(TestCase):
                              productVersion=offer["version"], price=offer["price"])
                 result = self.client.post(path, json=order)
                 self.assertEqual(result.status_code, 200, result.text[:300])
+                receipt = result.json()
+                for key in ("requestId", "worldId", "seasonId", "characterId", "costumeId", "price"):
+                    self.assertEqual(receipt[key], order[key])
+                self.assertEqual(receipt["version"], order["productVersion"])
+                self.assertEqual(receipt["quantity"], offer["quantity"])
+                self.assertEqual(receipt["balance"], order["balance"] - order["price"])
+                self.assertEqual(self.client.post(path, json=order).json(), receipt)
             deleted = self.client.post(roster + "/open-world/delete", json=dict(
                 fromPlayerId=target, characterId=target, generation=first.json()["generation"],
                 confirmation=selection["nickname"]))
