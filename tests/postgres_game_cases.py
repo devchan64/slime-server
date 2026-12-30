@@ -314,7 +314,10 @@ class GameTests(TestCase):
                 choices = self.client.get(roster).json()
                 self.assertEqual(len(choices["characters"]), 1)
                 request = dict(selection, seasonId=season, generation=choices["generation"])
-                chosen = self.client.post(roster, json=request)
+                if season == "initial":
+                    chosen = self.concurrent_world_creation(roster, request)
+                else:
+                    chosen = self.client.post(roster, json=request)
                 self.assertEqual(chosen.status_code, 200, chosen.text[:300])
                 target = chosen.json()["user_id"]
                 self.assertEqual(self.client.post(roster, json=request).status_code, 409)
@@ -335,6 +338,28 @@ class GameTests(TestCase):
                 self.assertEqual(deleted.status_code, 200, deleted.text[:300])
                 self.assertEqual(deleted.json()["user_id"], self.player)
                 self.assertEqual(story_data(), original)
+
+    def concurrent_world_creation(self, roster, request):
+        """기기 교체 중 생성 응답을 놓쳐도 명단 재조회로 한 명만 확인하고 이전 요청을 거절한다."""
+        orders = [request.copy(), request.copy()]
+        responses = self.confirm_from_replacement_session(roster, orders, refresh_generation=True)
+        self.assertCountEqual([response.status_code for response in responses], [200, 409])
+        chosen = next(response for response in responses if response.status_code == 200)
+        rejected = next(response for response in responses if response.status_code == 409)
+        self.assertEqual(rejected.json()["code"], "SESSION_EXPIRED")
+        replay = self.client.post(roster, json=orders[0])
+        self.assertEqual(replay.status_code, 409)
+        self.assertEqual(replay.json()["code"], "SESSION_EXPIRED")
+        current = self.client.get(roster).json()
+        self.assertEqual(current["generation"], orders[0]["generation"] + 1)
+        self.assertEqual(len(current["characters"]), 2)
+        with connect() as db:
+            slots = db.execute("""SELECT s.player_id FROM game.story_characters s
+                JOIN game.cognito_players a ON a.player_id=s.owner_id
+                WHERE s.owner_id=%s AND s.season_id='@world' AND s.selected
+                  AND s.player_id=a.open_world_player_id""", (self.player,)).fetchall()
+        self.assertEqual(slots, [dict(player_id=chosen.json()["user_id"])])
+        return chosen
 
     def open_world_fixture(self, world):
         """실제 지도에서 시험 월드와 기본 캐릭터를 준비한다. 개방 설정은 검사 종료 시 해제한다."""
@@ -885,7 +910,7 @@ class GameTests(TestCase):
                                          (pid,)).fetchone())
         return used
 
-    def confirm_from_replacement_session(self, path, orders):
+    def confirm_from_replacement_session(self, path, orders, *, refresh_generation=False):
         """기존 기기가 인증을 통과한 직후 새 기기로 로그인하고 잠금 이후의 재인증을 검증한다."""
         from threading import Barrier, Event
         from app.application import sessions
@@ -915,6 +940,10 @@ class GameTests(TestCase):
             try:
                 self.assertTrue(authenticated.wait(timeout=10))
                 self.login()
+                if refresh_generation:
+                    generation = self.client.get(path).json()["generation"]
+                    for order in orders:
+                        order["generation"] = generation
                 attempts = [pool.submit(submit_choice, order) for order in orders]
             finally:
                 resume.set()
