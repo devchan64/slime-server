@@ -362,6 +362,7 @@ class GameTests(TestCase):
 
         first_login = result.json()["state"]["serverTime"]
         self.assertNotIn("worldPositionRecovered", result.json())
+        self.check_world_social_boundary(me, series)
         start = fields["iseulon"]["spawn"]["startPoint"]
         self.assertEqual(me["position"], start)
         with connect() as db:
@@ -435,6 +436,47 @@ class GameTests(TestCase):
         self.assertEqual(len(self.client.get(roster).json()["characters"]), 2)
 
         self.check_world_city_return(fields, fresh.json()["user_id"], me["version"])
+
+    def check_world_social_boundary(self, me, series):
+        """같은 이슬온의 스토리 전투·대화는 월드 채널에 공개하지 않는다."""
+        from app.postgres_game_combat import FORMAT
+        from psycopg.types.json import Jsonb
+        from starlette.websockets import WebSocketDisconnect
+
+        bid = str(uuid4())
+        battle = dict(id=bid, format=FORMAT, channel="iseulon", mapId="iseulon", status="ACTIVE",
+                      participants=[self.player], monsterId="opponent", storySceneId="scene")
+        with connect() as db:
+            db.execute("INSERT INTO game.battles(id,channel,data) VALUES (%s,%s,%s)",
+                       (bid, battle["channel"], Jsonb(battle)))
+            db.execute("UPDATE game.channels SET data=data||%s WHERE id=%s",
+                       (Jsonb(dict(messages=[dict(id=bid, text="story only")])), battle["channel"]))
+        root = "/v1/game/spectating/"
+        watch = dict(requestId=str(uuid4()), expectedVersion=me["version"],
+                     battleId=bid, monsterId=battle["monsterId"])
+        state = self.client.get("/v1/game/state").json()
+        self.assertNotIn(bid, str(state))
+        denied = self.client.post(root+"join", json=watch)
+        self.assertEqual(denied.json()["code"], "SPECTATING_UNAVAILABLE", denied.text[:300])
+        self.assertEqual(self.client.get(root+bid+"/messages").status_code, 403)
+        chat = dict(requestId=str(uuid4()), expectedVersion=me["version"], battleId=bid, text="hello")
+        self.assertEqual(self.client.post(root+"messages", json=chat).status_code, 403)
+        with self.client.websocket_connect("/v1/chat/realtime") as ws:
+            ws.send_json(self.chat_hello())
+            frame = ws.receive_json()
+            self.assertEqual(frame["room"], "map:ow:sample:first:iseulon")
+            self.assertNotIn(bid, str(frame))
+        ticket = self.chat_hello()
+        with patch.dict(series, worldSeasonId="second"):
+            denied = self.client.post(root+"join", json=watch)
+            self.assertEqual(denied.json()["code"], "WORLD_UNAVAILABLE", denied.text[:300])
+            with self.assertRaises(WebSocketDisconnect):
+                with self.client.websocket_connect("/v1/chat/realtime") as ws:
+                    ws.send_json(ticket)
+                    ws.receive_json()
+        after = self.client.get("/v1/game/state").json()
+        self.assertEqual(after["me"]["version"], me["version"])
+        self.assertIsNone(after["spectating"])
 
     def check_world_city_return(self, fields, pid, version):
         """첫 접속 후 다른 도시에서 종료한 저장본을 재현한다. 시작 도시로 돌아가지 않는다."""
