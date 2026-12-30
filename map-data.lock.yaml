@@ -42,7 +42,7 @@ files:
 - path: assets/maps/field_tiles/codes.yaml
   sha256: 22aa7aac5c6b1a72a8058cdb5cb3b81f656e93168046519a018b33aa5957d1c4
 - path: assets/maps/field_tiles/crystal-cut.yaml
-  sha256: 081b4cfe7e41b208d47d76b23d02feeba546daf0b81220b433af09d657e9628a
+  sha256: d661441f717ecf72d8438efd399b15968d09af7c469f751e05208af0adf81597
 - path: assets/maps/field_tiles/dawn-overlook.yaml
   sha256: 8fe73c1d06c3804a189b6d2adbf6ec5cd1b8e449cec6d9361d454b1e57188300
 - path: assets/maps/field_tiles/dry-creek.yaml
