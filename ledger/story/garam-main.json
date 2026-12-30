@@ -89583,33 +89583,33 @@
         "regions": {
           "entry": {
             "position": {
-              "mapId": "wind-hills",
-              "column": 12,
-              "row": 11
+              "mapId": "starwell",
+              "column": 16,
+              "row": 3
             },
             "label": "이동 · 별우물 · 자료 인수처와 작은 모임방"
           }
         },
         "positions": {
           "home": {
-            "mapId": "wind-hills",
-            "column": 12,
-            "row": 11
+            "mapId": "starwell",
+            "column": 16,
+            "row": 3
           },
           "will": {
-            "mapId": "wind-hills",
-            "column": 12,
-            "row": 13
+            "mapId": "starwell",
+            "column": 10,
+            "row": 10
           },
           "keep": {
-            "mapId": "wind-hills",
-            "column": 12,
-            "row": 13
+            "mapId": "starwell",
+            "column": 10,
+            "row": 10
           },
           "room": {
-            "mapId": "wind-hills",
-            "column": 12,
-            "row": 13
+            "mapId": "starwell",
+            "column": 11,
+            "row": 19
           }
         },
         "inspections": {
