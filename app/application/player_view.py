@@ -40,7 +40,7 @@ from app.domain.vitality import PENDING, SECONDS_PER_MINUTE, SPAWN, player_healt
 PUBLIC_PLAYER_FIELDS = (
     "name", MODE, POSITION, HP, "fp", COINS, VERSION, ATTRIBUTES, SKILL_BASELINES,
     "cp", "sp", "achievementSeasonId", MAP_ID, "fieldFacing", PENDING,
-    "lastPartyDisband", "costumeAppearance",
+    "lastPartyDisband", "costumeAppearance", story_regions.WORLD_SOURCE,
 )
 
 
@@ -97,14 +97,18 @@ def visible_party(db, player, world, data):
     if party:
         rows = db.execute(
             """SELECT id,data->>'name' AS name,data->>'mode' AS mode,
-                             data->'position' AS position FROM game.players
+                             data->'position' AS position, data->>'worldSourceStory' AS "worldSourceStory"
+                             FROM game.players
                              WHERE channel=%s AND id=ANY(%s) AND data->>'partyId'=%s
                              ORDER BY id""",
             (player["channel"], party["members"], party["id"]),
         ).fetchall()
-        members = [
-            row for row in rows if row["name"] and row["position"] and row["mode"] != game_states.PLAYER_LOBBY
-        ]
+        for row in rows:
+            if not row["name"] or not row["position"] or row["mode"] == game_states.PLAYER_LOBBY:
+                continue
+            if not row.get(story_regions.WORLD_SOURCE):
+                row.pop(story_regions.WORLD_SOURCE, None)
+            members.append(row)
     return party, members
 
 

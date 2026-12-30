@@ -1,4 +1,5 @@
 """저장 전투를 변경하지 않고 참가자의 전장과 행동 선택지를 구성한다."""
+from app.domain.story_regions import WORLD_SOURCE
 from app.domain.battle_lighting import LIGHTING_KEYS
 from app.domain.field_terrain import MOVEMENT_VERSION
 from app.domain.battle_stats import ATTACK_VALUE, BASIC_ATTACK_AVAILABLE, DEFENSE_VALUE, hit_damage
@@ -344,6 +345,8 @@ def add_client_fields(view, battle, viewer, player_name, *, arrivals=None):
             view[key] = battle[key]
     for unit, raw in zip(view["units"], battle["units"], strict=True):
         ally = raw["side"] == ALLY
+        if ally and WORLD_SOURCE in raw:
+            unit[WORLD_SOURCE] = raw[WORLD_SOURCE]
         if ally and raw.get("storyCompanion"):
             unit.update(display_fields(raw))
         if not ally and raw.get(STORY_OPPONENT):

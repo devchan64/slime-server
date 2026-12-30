@@ -1,4 +1,5 @@
 """대여 계약의 전투 시작 및 종료를 전투 명령과 같은 트랜잭션으로 처리한다."""
+from app.domain.story_regions import WORLD_SOURCE
 from app.domain.vitality import maximum_health
 from app import rule_codes
 from app.domain import game_states
@@ -30,6 +31,9 @@ def deploy_party(db, player, battle, now, fields):
     hero["equipment"] = data.get("equipmentLoadout") or {"slots": {}}
     hero["maxHp"] = maximum_health(read_attribute_hundredths(data, "body"))
     hero[HP_OFFSET] = battle_health(read_health_hundredths(data)).offset
+    # 외형 출처는 동행자 AI나 스토리 권한을 부여하지 않는다.
+    if WORLD_SOURCE in data:
+        hero[WORLD_SOURCE] = data[WORLD_SOURCE]
     capture_tactics(hero, data)
     if data.get("automaticPattern"):
         from app.postgres_game_tactics import AutomaticBattlePattern
@@ -93,6 +97,8 @@ def deploy_party(db, player, battle, now, fields):
                 ),
             )
         )
+        if WORLD_SOURCE in stats:
+            allies[-1][WORLD_SOURCE] = stats[WORLD_SOURCE]
         capture_tactics(allies[-1], stats)
         if loan["source_player_id"] == NOVICE and member["sourceKind"] == game_states.LOAN_GUILD:
             equip_guild_novice(allies[-1])

@@ -15,6 +15,7 @@ EXTRA_STORIES = (TRACE, SAENYEOK, FEINN)
 STORY_ID = "characterStoryId"
 REGION_REVIEW = "storyRegionReview"
 OPEN_WORLD = "openWorldOnly"
+WORLD_SOURCE = "worldSourceStory"
 GUARD_CENTERS = "guardCenters"
 CITY_ID = "cityId"
 NODE_ID = "id"

@@ -3,7 +3,7 @@ from app.domain import achievement_codes, story_regions
 from app.rule_errors import RuleError
 
 BASE = 3
-STORY = "worldSourceStory"
+STORY = story_regions.WORLD_SOURCE
 POINTS = "worldStartingPoints"
 STORIES = (achievement_codes.INITIAL_SEASON, *story_regions.EXTRA_STORIES)
 GARAM_ENDS = (69, 252, 413)

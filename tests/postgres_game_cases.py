@@ -411,6 +411,8 @@ class GameTests(TestCase):
         fresh = self.client.post(roster, json=unplayed)
         self.assertEqual(fresh.status_code, 200, fresh.text[:300])
         me = self.client.get("/v1/game/state").json()["me"]
+        self.assertEqual(me["worldSourceStory"], "feinn")
+        self.assertEqual(me["protagonistNames"], dict(ko="wanderer", en="wanderer"))
         self.assertEqual((me["cp"], me["sp"], me["cpGeneral"], me["cpSeasonal"]), (3, 3, 3, 0))
         self.assertEqual(len(self.client.get(roster).json()["characters"]), 2)
 
@@ -471,6 +473,7 @@ class GameTests(TestCase):
             season_points.tick(worker)
             self.assertGreaterEqual(season_start.tick(worker, fields), 1)
         me = self.client.get("/v1/game/state").json()["me"]
+        self.assertEqual(me["worldSourceStory"], "initial")
         self.assertEqual(me["worldInheritance"]["sourceSeasonId"], "first")
         self.assertEqual(self.client.get("/v1/world/season-shop").status_code, 409)
         with patch("app.application.world_entry.database_time", return_value=now):
@@ -3213,9 +3216,19 @@ class GameTests(TestCase):
         from psycopg.types.json import Jsonb
 
         peer, original = self.coop_pair()
+        with connect() as db:
+            db.execute("""UPDATE game.players SET data=data||jsonb_build_object('worldSourceStory',
+                        CASE WHEN id=%s THEN 'trace' ELSE 'saenyeok' END) WHERE channel=%s""",
+                       (self.player, original))
+        members = peer.get("/v1/game/state").json()["members"]
+        self.assertCountEqual([row["worldSourceStory"] for row in members], ["trace", "saenyeok"])
         rid = self.coop_request(self.client, "encounters/reserve", monsterId="m")["reservationId"]
         bid = self.coop_request(peer, "encounters/ready", reservationId=rid)["battleId"]
         for client in (self.client, peer):
+            units = client.get("/v1/game/state").json()["battle"]["units"]
+            allies = [unit for unit in units if unit["side"] == "ally"]
+            self.assertCountEqual([unit["worldSourceStory"] for unit in allies], ["trace", "saenyeok"])
+            self.assertFalse(any(unit.get("storyCompanion") for unit in allies))
             self.coop_request(client, "battle/commands", action=dict(type="READY", battleId=bid, turnId=1))
         self.coop_request(self.client, "battle/commands", action=dict(type="END_TURN", battleId=bid, turnId=1))
         channel = "ow:sample:first:" + original

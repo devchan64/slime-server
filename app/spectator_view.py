@@ -1,4 +1,5 @@
 """관전자에게 허용된 전투 정보만 투영한다."""
+from app.domain.story_regions import WORLD_SOURCE
 
 from app.postgres_game_battle_view import (
     client_field,
@@ -61,6 +62,8 @@ def public_view(battle, name, viewer):
             position=unit["position"],
             name=unit.get("name", name) if ally else unit.get("name") or unit.get("appearance", "적"),
         )
+        if ally and WORLD_SOURCE in unit:
+            display[WORLD_SOURCE] = unit[WORLD_SOURCE]
         if ally and unit.get("storyCompanion"):
             display.update(display_fields(unit))
         if not ally:

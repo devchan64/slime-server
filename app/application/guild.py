@@ -6,6 +6,7 @@ from psycopg.errors import LockNotAvailable
 from psycopg.types.json import Jsonb
 
 from app import rule_codes
+from app.domain.story_regions import WORLD_SOURCE
 from app.application.world_access import require_current_channel, require_season_action
 from app.longsword_identifiers import BATTLE_ACTION_LOADOUT
 from app.account_ownership import account_owner
@@ -156,6 +157,7 @@ def create_contract(db, p, body, city, source, now, fields):
         "skillGrowthBaselines",
         "appearanceGroups",
         "costumeAppearance",
+        WORLD_SOURCE,
         BATTLE_ACTION_LOADOUT,
         "automaticPattern",
         "feedingAnatomy",
