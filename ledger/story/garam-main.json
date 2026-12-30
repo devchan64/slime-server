@@ -105369,9 +105369,19 @@
             "position": {
               "mapId": "wind-hills",
               "column": 14,
-              "row": 11
+              "row": 13
             },
-            "label": "이동 · 회수조 작업 구획 · 정상 시설 인계 자리"
+            "label": "이동 · 회수조 작업 구획 · 회수조가 접근하는 곳",
+            "cells": [
+              {
+                "column": 14,
+                "row": 13
+              },
+              {
+                "column": 14,
+                "row": 11
+              }
+            ]
           }
         },
         "encounters": {
