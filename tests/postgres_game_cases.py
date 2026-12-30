@@ -3421,7 +3421,9 @@ class GameTests(TestCase):
         return peer,channel
 
     def coop_request(self,client,path,**kwargs):
-        state=client.get("/v1/game/state").json()
+        current = client.get("/v1/game/state")
+        self.assertEqual(current.status_code, 200, current.text[:300])
+        state = current.json()
         version=state["battle"]["version"] if "action" in kwargs else state["me"]["version"]
         body=dict(requestId=str(uuid4()),expectedVersion=version,**kwargs)
         url="/v1/game/"+path
@@ -3516,6 +3518,35 @@ class GameTests(TestCase):
                            (pid,owner["id"]))
 
         return peer, name, channel
+
+    def test_world_direct_drop(self):
+        """실제 전투 생성 이후 스킬 잠금이 생겨도 해부 판정과 개체별 표본을 유지한다."""
+        _, _, channel = self.world_encounter_pair()
+        with connect() as db:
+            pid = db.execute("SELECT player_id FROM game.story_characters WHERE owner_id=%s AND selected",
+                             (self.player,)).fetchone()["player_id"]
+            db.execute("""UPDATE game.players SET data=jsonb_set(data,'{skills,monster_dissection}','4')
+                WHERE id=%s AND channel=%s""", (pid,channel))
+        positions = dict(ally=[dict(column=1,row=0)], enemy=[dict(column=2,row=0)])
+        with patch("app.postgres_game_combat.select_battle_positions", return_value=positions):
+            bid = self.coop_request(self.client, "encounters/reserve", monsterId="m")["battleId"]
+        with connect() as db:
+            db.execute("""UPDATE game.players SET data=jsonb_set(data,'{skillUseLocks}','{"monster_dissection":true}')
+                WHERE id=%s""", (pid,))
+        with patch("app.postgres_game_combat.roll_attack_damage", return_value=5):
+            result = self.coop_request(self.client, "battle/commands",
+                action=dict(type="ATTACK", battleId=bid, turnId=1, targetId="enemy-0"))
+        self.assertEqual(result["result"], "WIN")
+        with connect() as db:
+            battle = db.execute("SELECT data FROM game.battles WHERE id=%s", (bid,)).fetchone()["data"]
+            saved = db.execute("SELECT data FROM game.players WHERE id=%s", (pid,)).fetchone()["data"]
+        self.assertEqual(battle["dissectionSnapshot"]["operatorId"], pid)
+        self.assertEqual(battle["worldFinishes"]["enemy-0"]["attackerId"], pid)
+        batch, = saved["rawMaterialBatches"]["timber"]
+        self.assertEqual((batch["preservation"], batch["direct"], batch["itemSequences"]), ("intact",True,[1,2,3]))
+        evidence = saved["worldResearchEvidence"]["blob"]
+        self.assertEqual(set(evidence), {"engagement","kill","sample","undamaged"})
+        self.assertEqual(evidence["sample"]["battleId"], bid)
 
     def test_world_substitute_quality(self):
         from app.postgres_game_achievements import settle_battle

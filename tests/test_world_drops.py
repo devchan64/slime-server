@@ -1,0 +1,51 @@
+from unittest import TestCase
+
+from app.domain import raw_stock, world_drops as drops
+
+
+class WorldDrops(TestCase):
+    def setUp(self):
+        self.policy = dict(skillId="monster_dissection", version=2)
+        self.data = dict(openWorldOnly=True, skills=dict(monster_dissection=4))
+        self.battle = dict(id="battle", monsterInstanceId="spawn", participants=["hero"],
+                           units=[dict(id=key, side="enemy", appearance="wolf", hp=0) for key in ("x","y")],
+                           worldBattleActors=["hero"], lootRolls=[])
+        drops.freeze(self.battle, self.policy, [("hero", "hero", self.data)])
+
+    def test_operator_uses_source_id_then_unit_id(self):
+        party = [("a","z",self.data), ("c","b",self.data), ("b","b",self.data),
+                 ("d","a",dict(skills=dict(monster_dissection=6),skillUseLocks=dict(monster_dissection=True)))]
+        drops.freeze(self.battle, self.policy, party)
+        self.policy["version"] = 3
+        snap = self.battle["dissectionSnapshot"]
+        self.assertEqual((snap["operatorId"],snap["level"],snap["policy"]["version"]), ("b",4,2))
+
+    def test_mixed_finishes_and_split_keep_individual_origins(self):
+        for i, unit in enumerate(self.battle["units"]):
+            action = ("ATTACK","SKILL")[i]
+            drops.record_finish(self.battle, dict(id="hero"), unit, i, action, 3, None)
+            self.battle["lootRolls"].append(dict(unitId=unit["id"], materialId="hide", quantity=2,
+                speciesId="wolf", preservation=drops.condition(self.battle,unit)))
+        drops.grant(self.data, self.battle, "hero", [dict(materialId="hide",quantity=4)], 42)
+        rows = self.data["rawMaterialBatches"]["hide"]
+        self.assertEqual([(r["unitId"],r["preservation"]) for r in rows],[("x","intact"),("y","normal")])
+        raw_stock.set_protection(self.data,"hide",rows[0]["batchId"],1,1,True)
+        self.assertEqual([r["itemSequences"] for r in rows],[[1],[3,4],[2]])
+        raw_stock.consume(self.data,"hide",3)
+        self.assertEqual(rows[0]["itemSequences"],[2])
+        self.assertEqual(self.data["worldResearchEvidence"]["wolf"]["undamaged"]["unitId"],"x")
+
+    def test_support_and_inactive_player_do_not_get_samples(self):
+        self.battle.update(worldBattleActors=[],worldDropRecipients=dict(hide=["support","hero"]),
+            lootRolls=[dict(unitId="x",speciesId="wolf",materialId="hide",quantity=2,preservation="intact")])
+        drops.grant(self.data,self.battle,"hero",[dict(materialId="hide",quantity=1)],42)
+        self.assertNotIn("worldResearchEvidence",self.data)
+        only, = self.data["rawMaterialBatches"]["hide"]
+        self.assertEqual(only["itemSequences"],[2])
+        self.assertFalse(only["direct"])
+
+    def test_missing_new_finish_is_not_silently_downgraded(self):
+        unit = self.battle["units"][0]
+        with self.assertRaises(ValueError):
+            drops.condition(self.battle,unit)
+        self.assertEqual(drops.condition({},unit),"unrecorded")

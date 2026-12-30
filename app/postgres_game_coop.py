@@ -2,7 +2,7 @@
 from app.repositories.players import save_progress
 from app.domain.player import advance_version
 from app import rule_codes
-from app.domain import game_states, world_season
+from app.domain import game_states, world_season, world_drops
 from uuid import uuid4
 
 from psycopg.types.json import Jsonb
@@ -62,7 +62,11 @@ def begin(players, ids, field, monster, now):
     for row in players.values():
         row["data"].update(mode=game_states.PLAYER_FIELD,partyId=None)
     battle = start(leader, field, monster, now, party=True)
-    battle["dissectionLevel"] = max(players[k]["data"].get("skills", {}).get("monster_dissection", 0) for k in ids)
+    if world_drops.SNAPSHOT in battle:
+        world_drops.freeze(battle, battle[world_drops.SNAPSHOT][world_drops.POLICY],
+                           [(pid, pid, players[pid]["data"]) for pid in ids])
+    else:
+        battle[world_drops.LEVEL] = max(players[k]["data"].get(world_drops.SKILLS, {}).get(game_states.MONSTER_DISSECTION, 0) for k in ids)
     enemies = battle["units"][1:]
     try:
         positions = select_battle_positions(battle["battlefield"],len(ids),len(enemies))

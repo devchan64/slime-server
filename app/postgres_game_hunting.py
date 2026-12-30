@@ -1,6 +1,6 @@
 """시즌 첫 처치 후 FP를 쓰는 대체 사냥. 실제 전투와 처치 기록은 생성하지 않는다."""
 from app.domain import raw_stock
-from app.combat_stats import SKILLS
+from app.domain import world_drops
 from app.hunt_drops import (
     release as release,
     adjusted as adjusted,
@@ -15,18 +15,8 @@ from app.postgres_game_points import recover
 from app.rule_errors import require
 
 
-SKILL_LOCKS = "skillUseLocks"
-SKILL_ID = "skillId"
-
-
 def dissection_level(data, policy):
-    """잠긴 스킬이나 유효하지 않은 레벨은 습득 기록을 바꾸지 않고 0으로 판정한다."""
-    skill = policy[SKILL_ID]
-    locks = data.get(SKILL_LOCKS, {})
-    level = data.get(SKILLS, {}).get(skill)
-    if not isinstance(locks, dict) or locks.get(skill) or type(level) is not int or level < 0:
-        return 0
-    return level
+    return world_drops.proficiency(data, policy)[world_drops.LEVEL_USED]
 
 
 def quote(key):

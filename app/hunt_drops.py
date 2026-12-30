@@ -44,9 +44,10 @@ def material_chance(item: dict, dissection_rate: int) -> int:
     return scale_amount(item[DROP_CHANCE], dissection_rate)
 
 
-def adjusted(drop: dict, species: str, level: int) -> dict:
+def adjusted(drop: dict, species: str, level: int, *, policy=None) -> dict:
     """숙련도가 표 범위를 넘으면 마지막 배율을 적용하고 원본 드롭 표는 유지한다."""
-    policy = release()[4]
+    if policy is None:
+        policy = release()[4]
     difficulty = policy[DIFFICULTY_BY_SPECIES][species]
     rates = policy[EFFICIENCY_BY_DIFFICULTY][str(difficulty)]
     rate = rates[min(level, len(rates) - 1)]

@@ -6,6 +6,8 @@ from app.domain.rewards import can_consume
 
 BATCHES = "rawMaterialBatches"
 BATCH_ID = "batchId"
+SEQUENCES = "itemSequences"
+DIRECT = "direct"
 QUANTITY = "quantity"
 VERSION = "version"
 PROTECTED = "protected"
@@ -56,6 +58,8 @@ def _checked(data, key):
                 or type(row.get(QUANTITY)) is not int or row[QUANTITY] < 1
                 or type(row.get(RESERVED)) is not int or not 0 <= row[RESERVED] <= row[QUANTITY]):
             raise ValueError("원물 배치 상태를 확인하세요.")
+        if SEQUENCES in row and (not isinstance(row[SEQUENCES], list) or len(row[SEQUENCES]) != row[QUANTITY]):
+            raise ValueError("원물 지급 순번을 확인하세요.")
         seen.add(row[BATCH_ID])
         total += row[QUANTITY]
     count = data.get(item_codes.RAW_STOCK, {}).get(key, 0)
@@ -90,6 +94,16 @@ def credit(data, key, quantity, source, source_id, *, preservation=UNKNOWN):
     data.setdefault(item_codes.RAW_STOCK, {})[key] = count + quantity
 
 
+def _remove_free(row, quantity):
+    """예약 수량은 앞쪽에 남기고 미예약분 끝에서 순번을 꺼낸다."""
+    row[QUANTITY] -= quantity
+    if SEQUENCES in row:
+        removed = row[SEQUENCES][-quantity:]
+        del row[SEQUENCES][-quantity:]
+        return {SEQUENCES: removed}
+    return {}
+
+
 def consume(data, key, quantity):
     """자동 차감은 먼저 들어온 미보호·미예약분부터 사용한다. 부족하면 그대로 둔다."""
     rows = _checked(data, key)
@@ -100,7 +114,7 @@ def consume(data, key, quantity):
         for row in rows:
             used = min(remaining, _free(row))
             if used:
-                row[QUANTITY] -= used
+                _remove_free(row, used)
                 row[VERSION] += 1
                 remaining -= used
             if not remaining:
@@ -121,7 +135,7 @@ def batches(data, key):
                      protected=False, reservedQuantity=0)] if count else []
     return [dict(batchId=row[BATCH_ID], version=row[VERSION], quantity=row[QUANTITY],
                  source=row[SOURCE], protected=row[PROTECTED], reservedQuantity=row[RESERVED],
-                 preservation=row.get(PRESERVATION, UNKNOWN), availableQuantity=_free(row)) for row in rows]
+                 direct=row.get(DIRECT, False), preservation=row.get(PRESERVATION, UNKNOWN), availableQuantity=_free(row)) for row in rows]
 
 
 def set_protection(data, key, batch_id, version, quantity, protected):
@@ -143,8 +157,8 @@ def set_protection(data, key, batch_id, version, quantity, protected):
     if quantity == row[QUANTITY]:
         row[PROTECTED] = protected
     else:
-        row[QUANTITY] -= quantity
-        rows.append(dict(row, batchId=str(uuid4()), version=1, quantity=quantity,
+        split = _remove_free(row, quantity)
+        rows.append(dict(row, **split, batchId=str(uuid4()), version=1, quantity=quantity,
                          protected=protected, reservedQuantity=0))
     row[VERSION] += 1
     if legacy:
@@ -163,7 +177,7 @@ def consume_selected(data, key, quantity, *, batch_id, version, source):
     if (not row or row[VERSION] != version or row[SOURCE] != source
             or not can_consume(_free(row), quantity)):
         raise ValueError("선택한 원물 배치를 다시 확인하세요.")
-    row[QUANTITY] -= quantity
+    _remove_free(row, quantity)
     row[VERSION] += 1
     if not row[QUANTITY]:
         rows.remove(row)

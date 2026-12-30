@@ -29,7 +29,7 @@ from app.combat_stats import (
     DURABILITY, LONGSWORD_TECHNIQUE, PHYSICAL_ACTIVITY, SLOTS, player_stats as player_stats,
 )
 from app import hunt_drops, rule_codes
-from app.domain import field_points
+from app.domain import field_points, story_regions, world_drops
 from app.domain.player import DATA
 from app.domain import battle_priorities, game_states, habitat_skills, spore_snail
 
@@ -77,7 +77,7 @@ UNARMED_ATTACK = "unarmedAttack"
 LEARNED_SKILLS = "learnedSkills"
 BASE_STATS = "baseStats"
 DROPS = "drops"
-DISSECTION_LEVEL = "dissectionLevel"
+DISSECTION_LEVEL = world_drops.LEVEL
 LOOT_ROLLS = "lootRolls"
 ACTOR_INDEX = "actorIndex"
 SKILL_USES = "skillUses"
@@ -352,6 +352,8 @@ def start(player, field, monster, now, *, party=False):
         respawnSeconds=slot["group"]["respawnSeconds"],
         startedAt=now,
     )
+    if story_regions.is_world_player(data):
+        world_drops.freeze(battle, hunt_drops.release()[4], [(player[ID], player[ID], data)])
     battle["equipmentWearPolicy"] = battle_catalog["wear"].copy()
     initialize_movement(battle, catalog=battle_catalog)
     initialize_damage_random(battle)
@@ -496,6 +498,8 @@ def record_action(battle, actor, action, target=None, *, motion="melee", damage=
             victim = battle["units"][target]
             # 이후 턴의 HP로 과거 타격을 사망 처리하지 않는다.
             entry["targetHealthDepleted"] = victim["hp"] <= 0
+            if victim["side"] == ENEMY_SIDE and unit[SIDE] == ALLY_SIDE:
+                world_drops.record_finish(battle, unit, victim, sequence, action, damage, action_id)
             if victim["side"] == ALLY_SIDE:
                 entry["targetHp"] = victim["hp"]
     if action_id is not None:
@@ -966,12 +970,18 @@ def loot(battle: dict, outcome: str) -> dict:
     drop = battle[DROPS]
     if DISSECTION_LEVEL in battle:
         species = next(unit[APPEARANCE] for unit in battle[UNITS] if unit[SIDE] == ENEMY_SIDE)
-        if species in hunt_drops.release()[4][hunt_drops.DIFFICULTY_BY_SPECIES]:
-            drop = hunt_drops.adjusted(drop, species, battle[DISSECTION_LEVEL])
+        policy = (battle[world_drops.SNAPSHOT][world_drops.POLICY]
+                  if world_drops.SNAPSHOT in battle else hunt_drops.release()[4])
+        if species in policy[hunt_drops.DIFFICULTY_BY_SPECIES]:
+            drop = hunt_drops.adjusted(drop, species, battle[DISSECTION_LEVEL], policy=policy)
     coins, materials, rolls = 0, {}, []
     for unit in battle[UNITS]:
         if unit[SIDE] != ENEMY_SIDE or unit[HP]:
             continue
+        try:
+            preservation = world_drops.condition(battle, unit)
+        except ValueError:
+            raise RuleError(rule_codes.INVALID_BATTLE, "처치 기록을 확인할 때까지 정산을 보류합니다.") from None
         coins += drop[COINS]
         for item in drop[hunt_drops.MATERIALS]:
             roll, qty = hunt_drops.roll_material(
@@ -979,6 +989,8 @@ def loot(battle: dict, outcome: str) -> dict:
             )
             key = item[hunt_drops.MATERIAL_ID]
             rolls.append(dict(unitId=unit[ID], materialId=key, roll=roll, quantity=qty))
+            if world_drops.FINISHES in battle:
+                rolls[-1].update(preservation=preservation, speciesId=unit[APPEARANCE])
             if qty:
                 materials[key] = materials.get(key, 0) + qty
     battle[LOOT_ROLLS] = rolls

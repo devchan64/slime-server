@@ -2,7 +2,7 @@
 from app.domain.story_regions import WORLD_SOURCE
 from app.domain.vitality import maximum_health
 from app import rule_codes
-from app.domain import game_states
+from app.domain import game_states, world_drops
 
 from psycopg.types.json import Jsonb
 
@@ -111,6 +111,11 @@ def deploy_party(db, player, battle, now, fields):
             (Jsonb(health), loan["id"], player["id"], now),
         )
         require(changed.rowcount == 1, rule_codes.STATE_CHANGED, "대여 계약이 변경되었습니다.")
+    if world_drops.SNAPSHOT in battle:
+        participants = [(player["id"], player["id"], data)]
+        participants.extend((ally["id"], loan["source_player_id"], loan["snapshot"])
+                            for ally, (loan, _, _) in zip(allies, selected, strict=True))
+        world_drops.freeze(battle, battle[world_drops.SNAPSHOT][world_drops.POLICY], participants)
     battle["units"] = [hero, *allies, *enemies]
 
 

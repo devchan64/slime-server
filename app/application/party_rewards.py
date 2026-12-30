@@ -17,7 +17,7 @@ from app.postgres_game_party_reward_ledger import (
 from app.postgres_game_party_reward_report import build_party_reward_report
 from app.repositories.reward_deposits import deposit_guild_support_rewards
 from app.rule_errors import require
-from app.domain import game_states
+from app.domain import game_states, world_drops
 
 
 def reward_snapshot(battle, loans):
@@ -73,6 +73,13 @@ def distribute(db, battle, result):
     settlement = store_reward_settlement(db, plan, acquired, sample_random_index=randbelow)
     deposit_guild_support_rewards(db, settlement)
     deposit_supporter_rewards(db, settlement)
+    if world_drops.FINISHES in battle:
+        recipients = {}
+        for allocation in settlement.individual_allocations:
+            entries = recipients.setdefault(allocation.material_id, [])
+            require(allocation.item_sequence == len(entries)+1, rule_codes.INVALID_BATTLE, "분배 순번을 확인하세요.")
+            entries.append(allocation.participant_id)
+        battle[world_drops.RECIPIENTS] = recipients
     mine = Counter(a.material_id for a in settlement.individual_allocations if a.participant_id == pid)
     result["materials"] = [dict(materialId=k, quantity=v) for k, v in sorted(mine.items())]
     result["rewardDistribution"] = build_party_reward_report(battle, settlement, items)

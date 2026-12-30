@@ -7,13 +7,13 @@ from app.application.characters import require_settled_contracts
 from app.application.world_entry import WORLD_START, starting_data, world_profile
 from app.channel_jobs import database_time
 from app.costume_policy import policy
-from app.domain import game_states, inheritance, story_regions, world_channels, world_season
+from app.domain import game_states, inheritance, story_regions, world_channels, world_season, world_drops
 from app.domain.player import VERSION
 from app.player_rest import BATTLE_ID, MODE
 from app.rule_errors import RuleError
 from app.repositories.choice_outages import effective_window
 
-PRESERVED = (world_points.STORY, "citizenships", "costumeAppearance", "ownedCostumes", "achievements",
+PRESERVED = (world_drops.EVIDENCE, world_points.STORY, "citizenships", "costumeAppearance", "ownedCostumes", "achievements",
              "achievementSeasonId", "seasonTransitions", "victoryRewardMigration", "speciesHuntMigration")
 PLAYER = "player_id"
 OWNER = "owner_id"

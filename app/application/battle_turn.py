@@ -1,6 +1,6 @@
 """전투 시작·행동·정산 절차. 호출자가 플레이어와 채널 잠금 및 커밋을 책임진다."""
 
-from app.domain import raw_stock
+from app.domain import raw_stock, world_drops
 from app.combat_stats import LONGSWORD_TECHNIQUE
 import random
 import secrets
@@ -48,7 +48,7 @@ from app.domain.rewards import COINS, apply_currency_reward
 from app.domain.vitality import SOLO_RECOVERY_AT, SPAWN, recover_offline_health
 
 
-WORLD_ACTORS = "worldBattleActors"
+WORLD_ACTORS = world_drops.ACTORS
 DIRECT_ACTIONS = frozenset((game_states.ACTION_ATTACK, game_states.ACTION_MOVE, game_states.ACTION_SKILL, escort_ai.GUARD))
 
 
@@ -141,8 +141,11 @@ def grant_result(db, player, field, monster, battle, outcome, result, now):
         story_first_hunt.ensure_practice_fiber(data, defeated_species, result["materials"])
     settle_battle(data, pid, battle, now)
     data[COINS] = apply_currency_reward(data[COINS], result["coins"])
-    for item in result["materials"]:
-        raw_stock.credit(data, item["materialId"], item["quantity"], raw_stock.BATTLE, battle["id"])
+    if world_drops.FINISHES in battle and story_regions.is_world_player(data):
+        world_drops.grant(data, battle, pid, result["materials"], now)
+    else:
+        for item in result["materials"]:
+            raw_stock.credit(data, item["materialId"], item["quantity"], raw_stock.BATTLE, battle["id"])
     if (
         outcome == game_states.BATTLE_SURRENDER
         and read_health_hundredths(data) > HEALTH_POINT_FRACTION_SCALE
