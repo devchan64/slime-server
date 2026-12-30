@@ -71,3 +71,63 @@ class EditorTests(TestCase):
             with connect() as reopened:
                 self.assertEqual(flush(reopened, files, Path(folder)), target)
                 self.assertEqual(locked(reopened, files)[1]["published"], target.stem)
+
+    def test_world_staff_registration(self):
+        """이전 발행본을 보존하며 장비 등록과 발행 재시도를 분리한다."""
+        from app import world_staff_editor as editor
+        from app.config_documents import UniqueMappingYamlLoader
+        import yaml
+
+        with connect() as admin:
+            admin.autocommit = True
+            admin.execute("CREATE DATABASE staff_editor_test")
+        staff = dict(name="연습용 스태프", englishName="Training staff", description="훈련용",
+                     slot="main_hand", category="staff", version=1, weightG=500, maxDurability=20,
+                     referencePriceP=0, statBonus=dict(attackFlat=0, defenseFlat=0))
+        documents = {
+            editor.INDEX: ("config.equipment.index", dict(includes=dict(items={}), version=1)),
+            editor.STORY_ITEMS: ("config.equipment.trace", {}),
+        }
+        approved = {path: value[0] for path, value in documents.items()}
+        files = {path: yaml.safe_dump(dict(managementId=mid, data=data)).encode()
+                 for path, (mid, data) in documents.items()}
+        files["deploy/game-ledger.json"] = json.dumps(approved).encode()
+        with patch.dict(os.environ, DB_NAME="staff_editor_test"), connect() as db, TemporaryDirectory() as root:
+            folder = Path(root)
+            with db.transaction():
+                db.execute("""CREATE SCHEMA content;
+                    CREATE TABLE content.development_catalogs(ledger_name text PRIMARY KEY,source_hash text,entries jsonb);
+                    CREATE TABLE content.development_documents(ledger_name text,path text,source_hash text,body bytea,
+                        PRIMARY KEY(ledger_name,path,source_hash))""")
+                entries = {}
+                for name, mid in approved.items():
+                    path = name.removeprefix("ledger/")
+                    digest = sha256(files[name]).hexdigest()
+                    entries[path] = [mid, digest]
+                    db.execute("INSERT INTO content.development_documents VALUES ('ledger',%s,%s,%s)",
+                               (path,digest,files[name]))
+                db.execute("INSERT INTO content.development_catalogs VALUES ('ledger',%s,%s)",
+                           (catalog_hash(entries), Jsonb(entries)))
+            initialize(db, files)
+            baseline = flush(db, files, folder)
+            plan = editor.plan(db, folder, editor.Proposal(staff=staff))
+            order = editor.Registration(**plan, requestId=uuid4())
+            with self.assertRaises(ValueError):
+                editor.register(db, folder, order.model_copy(update=dict(revision=1)))
+            with self.assertRaises(ValueError):
+                editor.register(db, folder, order.model_copy(update=dict(staff=dict(staff, weightG=501))))
+            with patch.object(editor, "flush", side_effect=OSError), self.assertRaises(OSError):
+                editor.register(db, folder, order)
+            saved = editor.register(db, folder, order)
+            self.assertEqual(saved, editor.register(db, folder, order))
+            self.assertEqual(saved["revision"], 1)
+            with self.assertRaises(ValueError):
+                editor.register(db, folder, order.model_copy(update=dict(requestId=uuid4())))
+            with self.assertRaises(ValueError):
+                editor.plan(db, folder, editor.Proposal(staff=staff))
+            self.assertEqual(editor.read_release(folder, baseline.stem), files)
+            output = editor.read_release(folder, saved["published"])
+            self.assertEqual([key for key in files if output[key] != files[key]], [editor.INDEX])
+            index = yaml.load(output[editor.INDEX], Loader=UniqueMappingYamlLoader)
+            self.assertEqual(index["data"]["worldStarterEquipment"], {"training-staff":staff})
+            self.assertEqual(db.execute("SELECT count(*) AS n FROM content.game_editor_receipts").fetchone()["n"], 1)
