@@ -81880,28 +81880,28 @@
         "regions": {
           "entry": {
             "position": {
-              "mapId": "crystal-cut",
+              "mapId": "windknot",
               "column": 18,
-              "row": 16
+              "row": 10
             },
             "label": "이동 · 바람매듭 · 귀환 인수와 운송 접점"
           }
         },
         "positions": {
           "return": {
-            "mapId": "crystal-cut",
+            "mapId": "windknot",
             "column": 18,
-            "row": 14
+            "row": 10
           },
           "give": {
-            "mapId": "crystal-cut",
+            "mapId": "windknot",
             "column": 18,
-            "row": 14
+            "row": 10
           },
           "record": {
-            "mapId": "crystal-cut",
+            "mapId": "windknot",
             "column": 18,
-            "row": 14
+            "row": 10
           }
         }
       },
@@ -82196,18 +82196,18 @@
         "regions": {
           "entry": {
             "position": {
-              "mapId": "crystal-cut",
+              "mapId": "windknot",
               "column": 18,
-              "row": 14
+              "row": 10
             },
             "label": "이동 · 바람매듭 도시 인수 자리 · 재울로 가는 지도"
           }
         },
         "positions": {
           "plan": {
-            "mapId": "crystal-cut",
+            "mapId": "windknot",
             "column": 18,
-            "row": 14
+            "row": 10
           }
         }
       },
