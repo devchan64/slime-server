@@ -78827,7 +78827,7 @@
             "id": "approach",
             "op": "interact",
             "next": "s02",
-            "label": "라온과 장비를 쓸 입구와 철수 접점까지 이동한다",
+            "label": "라온과 철수 방향을 짚는다",
             "action": "approach",
             "objective": "라온과 장비를 쓸 입구와 철수 접점까지 이동한다",
             "at": "approach"
