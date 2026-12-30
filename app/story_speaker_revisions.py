@@ -1,4 +1,4 @@
-"""가람편 화자·문구 변경 관련 장면의 호환 가능한 컴파일 해시. 마지막 값이 현행판. 발화 외 단계와 분기·저장 위치는 동일하다."""
+"""가람편 화자·문구·조사 표시 변경 관련 장면의 호환 가능한 컴파일 해시. 마지막 값이 현행판. 진행 단계와 분기·저장 위치는 동일하다."""
 
 SPEAKER_REVISIONS = {
     "CS-GARAM-SC0001": (
@@ -368,6 +368,7 @@ SPEAKER_REVISIONS = {
     "CS-GARAM-SC0204": (
         "ad0f40afd17044caa72b0c737ff1c9a098e1987fdee27a4802ca17c9b6a0838b",
         "d35773b0e04698bf349ac718d4c4768fd46ff647df979b0cb967bfc57975e79c",
+        "cfb858bdbac8acf0e9ee5fceac0152f8967eb1f0883275b8fb422e9f51ae1c76",
     ),
     "CS-GARAM-SC0205": (
         "9e5fdb566cac66096eddfbbcf1f9323ab9cee144912ec7a10d7529b4b62b1e5c",
@@ -432,6 +433,7 @@ SPEAKER_REVISIONS = {
     "CS-GARAM-SC0221": (
         "3777799b39519a401bf5c6eb0429336f96a82be1d99eafa63ec62594102c256e",
         "60b42e1acd042bf060331354701430771c278b7aca10bf775a18b5307363c54a",
+        "0454904d6591f98227f66055aa07f5dee9e3e28351ff8406c3b8a3a4c11d28a8",
     ),
     "CS-GARAM-SC0222": (
         "e168a66ae2512237e164e633acfbcf2c973ffd7902cd4fee9e8eb514f7531c5c",
@@ -488,6 +490,7 @@ SPEAKER_REVISIONS = {
     "CS-GARAM-SC0243": (
         "2e9fdd414274af6a03fdec318ce5ec9a7b667b8ded69a6480c393a7e2f7bd5ef",
         "0e20eac08139fb2da50db28c42b84a84ed89b83a28a850ff6b7e0b3cf481638b",
+        "5b2d47c61f2741975f9e6c0986b7dc71b3e793c77419f629f9dbb17df4e17430",
     ),
     "CS-GARAM-SC0245": (
         "52f385fbe4e539f55b51ebdd844a681a035dea2f0e0b843b9ba5389955caedb4",
