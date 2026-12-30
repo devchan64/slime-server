@@ -94689,8 +94689,8 @@
           "entry": {
             "position": {
               "mapId": "root-trail",
-              "column": 15,
-              "row": 11
+              "column": 11,
+              "row": 12
             },
             "label": "이동 · 높은 우회로 · 고정 관측 암반"
           }
@@ -94698,8 +94698,8 @@
         "positions": {
           "high": {
             "mapId": "root-trail",
-            "column": 15,
-            "row": 11
+            "column": 11,
+            "row": 12
           }
         }
       },
@@ -94924,8 +94924,8 @@
           "entry": {
             "position": {
               "mapId": "root-trail",
-              "column": 13,
-              "row": 11
+              "column": 10,
+              "row": 12
             },
             "label": "이동 · 반사광 앞 두 관측점 · 계측 거점 외곽"
           }
@@ -94933,13 +94933,13 @@
         "positions": {
           "tool": {
             "mapId": "root-trail",
-            "column": 11,
-            "row": 11
+            "column": 10,
+            "row": 13
           },
           "side": {
             "mapId": "root-trail",
-            "column": 11,
-            "row": 11
+            "column": 10,
+            "row": 13
           },
           "cover": {
             "mapId": "root-trail",
