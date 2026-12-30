@@ -14,6 +14,21 @@ class WorldQualificationTests(TestCase):
             completedScenes=["sample-SC0001", "sample-SC0002"]))
         self.player = dict(id="sample", data=self.data)
 
+    def test_world_staff_requires_zero_integer_price_and_exclusive_supply(self):
+        from app.application import world_equipment
+
+        staff = dict(name="연습용 스태프", englishName="Training staff", description="훈련용",
+                     slot="main_hand", category="staff", version=1, weightG=500, maxDurability=20,
+                     referencePriceP=0, statBonus=dict(attackFlat=0, defenseFlat=0))
+        rules = dict(craft={}, worldStarterEquipment={"training-staff": staff})
+        with patch.object(world_equipment, "catalog", return_value=rules):
+            self.assertEqual(world_equipment.definition(), staff)
+            for price in (False, 0.0, None, 1, -1):
+                with self.subTest(price=price), patch.dict(staff, referencePriceP=price):
+                    self.assertIsNone(world_equipment.definition())
+            rules["craft"]["training-staff"] = staff
+            self.assertIsNone(world_equipment.definition())
+
     def view(self):
         with patch.object(costumes, "policy", return_value=(self.series, {})):
             return costumes.world_qualification(self.player)

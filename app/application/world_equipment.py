@@ -28,7 +28,10 @@ def definition():
     spec = group.get(STAFF) if isinstance(group, dict) else None
     if not isinstance(spec, dict) or STAFF in rules[CRAFT]:
         return None
-    if spec.get(ITEM_SLOT) != MAIN_HAND or spec.get(CATEGORY) != KIND or spec.get(PRICE) != 0:
+    if spec.get(ITEM_SLOT) != MAIN_HAND or spec.get(CATEGORY) != KIND:
+        return None
+    # YAML의 false와 실수 0.0도 정수 0과 같게 비교되므로 지급 전 자료형을 확인한다.
+    if type(spec.get(PRICE)) is not int or spec[PRICE] != 0:
         return None
     if not all(isinstance(spec.get(k), str) and spec[k].strip() for k in ("name", "englishName", "description")):
         return None

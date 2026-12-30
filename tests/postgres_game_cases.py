@@ -302,6 +302,37 @@ class GameTests(TestCase):
         self.assertNotIn("training-staff", rules["craft"])
         self.enterContext(patch("app.application.world_equipment.catalog", return_value=rules))
 
+    def check_world_starting_attack(self, pid):
+        """첫 입장 전 장착 검사는 롤백해 실제 시작 가방과 버전을 보존한다."""
+        from types import SimpleNamespace
+        from app.combat_stats import player_stats
+        from app.domain.action_points import basic_attack_cost, battle_action_costs
+        from app.postgres_game_inventory import catalog, equip
+        from app.postgres_game_tactics import capture_tactics
+
+        cost = basic_attack_cost(battle_action_costs(catalog()))
+        with api_connection() as db, db.transaction(force_rollback=True):
+            player = db.execute("SELECT * FROM game.players WHERE id=%s FOR UPDATE", (pid,)).fetchone()
+            data = player["data"]
+            staff, = db.execute("""SELECT id,state_version FROM game.equipment_instances
+                WHERE owner_player_id=%s AND retired_at IS NULL""", (pid,)).fetchall()
+            for equipped in (False, True):
+                if equipped:
+                    command = SimpleNamespace(slot="main_hand", instanceId=staff["id"],
+                                              expectedInstanceVersion=staff["state_version"], requestId=uuid4())
+                    equip(db, player, command, channel_jobs.database_time(db))
+                actor = dict(equipment=data.get("equipmentLoadout") or dict(slots={}))
+                capture_tactics(actor, data)
+                weapon = actor["equipment"]["slots"].get("main_hand")
+                if equipped:
+                    self.assertEqual(weapon["instanceId"], staff["id"])
+                else:
+                    self.assertIsNone(weapon)
+                self.assertGreater(player_stats(data)[0], 0)
+                self.assertTrue(actor.get("basicAttackAvailable", True))
+                self.assertGreaterEqual(actor["ap"], cost)
+                self.assertEqual(data["skills"], dict(physical_activity=1, speaking=0))
+
     def check_unplayed_world_choices(self, fields, roster, selection):
         """가람 첫 장면 전에도 모든 전용 캐릭터를 생성하고 삭제 후 원래 저장본으로 복귀한다."""
         def story_data():
@@ -330,6 +361,7 @@ class GameTests(TestCase):
                 self.assertEqual((data["cp"], data["sp"], data["cpGeneral"], data["cpSeasonal"]), (3, 3, 3, 0))
                 self.assertEqual(data["skills"], dict(physical_activity=1, speaking=0))
                 self.assertEqual(data["citizenships"][0]["cityId"], "iseulon")
+                self.check_world_starting_attack(target)
                 with patch("app.application.world_entry.database_time", return_value=original["fpUpdatedAt"]):
                     self.check_world_city_return(fields, target, data["version"])
                 deleted = self.client.post(roster + "/open-world/delete", json=dict(
