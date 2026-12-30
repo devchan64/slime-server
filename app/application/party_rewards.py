@@ -3,6 +3,7 @@
 from collections import Counter
 from secrets import randbelow
 
+from app.battle_settlement_random import SUPPORT, settlement_draw
 from app import rule_codes
 from app.domain import reward_recipients
 from app.postgres_game_party_reward_distribution import (
@@ -70,7 +71,8 @@ def distribute(db, player, battle, result):
         )
         for m in sorted(items, key=lambda m: m["materialId"])
     )
-    settlement = store_reward_settlement(db, plan, acquired, sample_random_index=randbelow)
+    draw = settlement_draw(battle, SUPPORT, randbelow)
+    settlement = store_reward_settlement(db, plan, acquired, sample_random_index=draw)
     deposit_guild_support_rewards(db, settlement)
     origins = {}
     scope = None

@@ -79,7 +79,8 @@ class WorldDrops(TestCase):
         self.battle["dissectionSnapshot"]["policy"]["difficultyBySpecies"] = {}
         for i, unit in enumerate(self.battle["units"]):
             drops.record_finish(self.battle, dict(id="a"), unit, i, ("ATTACK", "SKILL")[i], 3, None)
-        with patch("app.postgres_game_combat.secrets.randbelow", side_effect=[0, 0, 4999, 5000, 0, 0, 9999, 0]):
+        with patch("app.postgres_game_combat.settlement_draw") as stream:
+            stream.return_value.side_effect = [0, 0, 4999, 5000, 0, 0, 9999, 0]
             result = loot(self.battle, "SURRENDER")
         self.assertEqual(result["lostMaterials"], [dict(materialId="hide", quantity=2)])
         self.assertEqual(result["materials"], [dict(materialId="hide", quantity=2)])
@@ -93,3 +94,30 @@ class WorldDrops(TestCase):
         sample = self.data["worldResearchEvidence"]["wolf"]
         self.assertEqual(sample["sample"]["itemSequence"], 3)
         self.assertNotIn("undamaged", sample)
+
+    def test_retry_replays_loss_and_support_without_advancing_combat_random(self):
+        from copy import deepcopy
+        from app.battle_settlement_random import ESCAPE_HEALTH, SUPPORT, settlement_draw
+        from app.postgres_game_combat import loot
+
+        self.battle.update(damageRandom=dict(seed="ab" * 32, counter=12), drops=dict(coins=1, materials=[
+            dict(materialId="hide", chanceBasisPoints=10000, minimum=10, maximum=20)
+        ]))
+        self.battle["dissectionSnapshot"]["policy"]["difficultyBySpecies"] = {}
+        for i, unit in enumerate(self.battle["units"]):
+            drops.record_finish(self.battle, dict(id="hero"), unit, i, "ATTACK", 3, None)
+
+        def attempt():
+            battle = deepcopy(self.battle)
+            result = loot(battle, "SURRENDER")
+            support = settlement_draw(battle, SUPPORT, self.fail)
+            dice = [support(10) for _ in range(result["materials"][0]["quantity"])]
+            health = [settlement_draw(battle, ESCAPE_HEALTH, self.fail, player_id=pid)(100)
+                      for pid in ("a", "b")]
+            self.assertEqual(battle["damageRandom"], self.battle["damageRandom"])
+            return battle["lootRolls"], result, dice, health
+
+        original = attempt()
+        self.assertTrue(original[1]["lostMaterials"])
+        self.assertTrue(original[2])
+        self.assertEqual(attempt(), original)

@@ -43,6 +43,7 @@ import secrets
 from string import hexdigits
 from uuid import uuid4
 
+from app.battle_settlement_random import LOOT, settlement_draw
 from app.battle_damage import DAMAGE_RANDOM, initialize_damage_random, physical_damage, roll_attack_damage
 from app.map_asset_source import (MapLockChangedDuringRead, open_verified_map_read_snapshot,
                                   read_verified_map_source_document)
@@ -974,6 +975,7 @@ def loot(battle: dict, outcome: str) -> dict:
                   if world_drops.SNAPSHOT in battle else hunt_drops.release()[4])
         if species in policy[hunt_drops.DIFFICULTY_BY_SPECIES]:
             drop = hunt_drops.adjusted(drop, species, battle[DISSECTION_LEVEL], policy=policy)
+    draw = settlement_draw(battle, LOOT, secrets.randbelow)
     surrender = outcome == game_states.BATTLE_SURRENDER
     track_loss = surrender and world_drops.FINISHES in battle
     lost = {}
@@ -988,14 +990,14 @@ def loot(battle: dict, outcome: str) -> dict:
         coins += drop[COINS]
         for item in drop[hunt_drops.MATERIALS]:
             roll, qty = hunt_drops.roll_material(
-                item, surrendered=surrender and not track_loss, draw=secrets.randbelow,
+                item, surrendered=surrender and not track_loss, draw=draw,
             )
             key = item[hunt_drops.MATERIAL_ID]
             rolls.append(dict(unitId=unit[ID], materialId=key, roll=roll, quantity=qty))
             if world_drops.FINISHES in battle:
                 rolls[-1].update(preservation=preservation, speciesId=unit[APPEARANCE])
             if track_loss:
-                draws = [secrets.randbelow(hunt_drops.BASIS_POINTS) for _ in range(qty)]
+                draws = [draw(hunt_drops.BASIS_POINTS) for _ in range(qty)]
                 missing = sum(value < world_drops.LOSS_THRESHOLD for value in draws)
                 qty -= missing
                 rolls[-1].update(lossRolls=draws, quantity=qty)

@@ -1,6 +1,7 @@
 """전투 시작·행동·정산 절차. 호출자가 플레이어와 채널 잠금 및 커밋을 책임진다."""
 
 from app.domain import raw_stock, world_drops
+from app.battle_settlement_random import ESCAPE_HEALTH, settlement_draw
 from app.combat_stats import LONGSWORD_TECHNIQUE
 import random
 import secrets
@@ -149,7 +150,7 @@ def grant_result(db, player, field, monster, battle, outcome, result, now):
     if (
         outcome == game_states.BATTLE_SURRENDER
         and read_health_hundredths(data) > HEALTH_POINT_FRACTION_SCALE
-        and secrets.randbelow(100) < 20
+        and settlement_draw(battle, ESCAPE_HEALTH, secrets.randbelow, player_id=pid)(100) < 20
     ):
         write_health_hundredths(data, HEALTH_POINT_FRACTION_SCALE, data[HP])
     if outcome == game_states.BATTLE_LOSS or read_health_hundredths(data) <= 0:

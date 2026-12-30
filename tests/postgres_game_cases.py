@@ -3533,13 +3533,36 @@ class GameTests(TestCase):
         with connect() as db:
             db.execute("""UPDATE game.players SET data=jsonb_set(data,'{skillUseLocks}','{"monster_dissection":true}')
                 WHERE id=%s""", (pid,))
+        from app import rule_codes
+        from app.rule_errors import RuleError
+
+        state = self.client.get("/v1/game/state").json()["battle"]
+        self.assertNotIn("damageRandom", state)
+        path = "/v1/game/battle/commands"
+        body = dict(requestId=str(uuid4()), expectedVersion=state["version"],
+                    action=dict(type="ATTACK", battleId=bid, turnId=1, targetId="enemy-0"))
+        attempts = []
+
+        def fail_after_grant(db, player, field, monster, battle, outcome, result, now):
+            original_grant(db, player, field, monster, battle, outcome, result, now)
+            attempts.append(battle["lootRolls"])
+            raise RuleError(rule_codes.INVALID_BATTLE, "정산 롤백 시험")
+
+        from app.application.battle_turn import grant_result as original_grant
         with patch("app.postgres_game_combat.roll_attack_damage", return_value=5):
-            result = self.coop_request(self.client, "battle/commands",
-                action=dict(type="ATTACK", battleId=bid, turnId=1, targetId="enemy-0"))
+            with patch("app.application.battle_turn.grant_result", side_effect=fail_after_grant):
+                self.assertEqual(self.client.post(path, json=body).status_code, 409)
+            with connect() as db:
+                self.assertIsNone(db.execute("SELECT 1 FROM game.rewards WHERE battle=%s", (bid,)).fetchone())
+            response = self.client.post(path, json=body)
+            self.assertEqual(response.status_code, 200, response.text[:300])
+            result = response.json()
+            self.assertEqual(self.client.post(path, json=body).json(), result)
         self.assertEqual(result["result"], "WIN")
         with connect() as db:
             battle = db.execute("SELECT data FROM game.battles WHERE id=%s", (bid,)).fetchone()["data"]
             saved = db.execute("SELECT data FROM game.players WHERE id=%s", (pid,)).fetchone()["data"]
+        self.assertEqual(attempts, [battle["lootRolls"]])
         self.assertEqual(battle["dissectionSnapshot"]["operatorId"], pid)
         self.assertEqual(battle["worldFinishes"]["enemy-0"]["attackerId"], pid)
         batch, = saved["rawMaterialBatches"]["timber"]
@@ -3737,7 +3760,7 @@ class GameTests(TestCase):
         state = self.client.get("/v1/game/state").json()
         self.assertEqual(state["battle"]["units"][1]["name"], "peer")
         with patch("app.postgres_game_combat.roll_attack_damage", return_value=10), patch(
-                "app.application.party_rewards.randbelow", return_value=0):
+                "app.application.party_rewards.settlement_draw", return_value=lambda scale: 0):
             result = self.coop_request(self.client, "battle/commands",
                                        action=dict(type="END_TURN", battleId=bid, turnId=1))
         self.assertEqual(result["result"], "WIN")
