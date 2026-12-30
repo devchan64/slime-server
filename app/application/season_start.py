@@ -16,8 +16,9 @@ from app.player_rest import BATTLE_ID, MODE
 from app.rule_errors import RuleError
 from app.repositories.choice_outages import effective_window
 
-PRESERVED = (world_guild.REPORTS, world_drops.EVIDENCE, world_points.STORY, "citizenships", "costumeAppearance", "ownedCostumes", "achievements",
+PRESERVED = (world_guild.REPORTS, world_drops.EVIDENCE, world_points.STORY, "costumeAppearance", "ownedCostumes", "achievements",
              "achievementSeasonId", "seasonTransitions", "victoryRewardMigration", "speciesHuntMigration")
+CITIZENSHIPS = "citizenships"
 PLAYER = "player_id"
 OWNER = "owner_id"
 SOURCE_ID = "season_id"
@@ -29,6 +30,8 @@ def next_character(pid, old, series, fields, now, previous, points=None):
     """시즌 성장과 소지품은 새 프로필로 시작한다. 실제 접속 전에는 일일 보상을 지급하지 않는다."""
     data = starting_data(pid, old[NAME], world_profile(fields, points), now, story_pending=False)
     data.update({key: old[key] for key in PRESERVED if key in old})
+    # 시민권이 없는 구형 저장본에도 최초 생성용 시민권을 다시 지급하지 않는다.
+    data.update(citizenships=old.get(CITIZENSHIPS, []))
     data.update(world_channels.scope(series))
     data.update({key: series[key] for key in (world_season.START, world_season.VERSION)})
     data.update(openWorldOnly=True, playMode=game_states.WORLD_STORY, version=old[VERSION]+1,

@@ -2270,6 +2270,28 @@ class GameTests(TestCase):
 
         self.check_next_world_season(owner,current,gear,end,data)
 
+    def check_unsettled_season_contracts(self, worker, fields, owner, current, end):
+        """장비 대조가 통과해도 미수령 계약이나 만료 대여의 전투가 남으면 전환하지 않는다."""
+        from app.application import season_start
+
+        contract, loan = str(uuid4()), str(uuid4())
+        with connect() as db:
+            db.execute("""INSERT INTO game.refining_contracts
+                (id,owner_player_id,facility_id,request_id,quote,started_at,ready_at)
+                VALUES (%s,%s,'sample',%s,'{}',%s,%s)""", (contract, current, contract, end-2, end-1))
+        self.assertEqual(season_start.tick(worker, fields), 0)
+        with connect() as db:
+            db.execute("UPDATE game.refining_contracts SET claimed_at=%s WHERE id=%s", (end, contract))
+            db.execute("""INSERT INTO game.player_loans
+                (id,source_player_id,borrower_account_id,request_id,snapshot,started_at,expires_at,health_state)
+                VALUES (%s,%s,%s,%s,'{}',%s,%s,'{"battleId":"unfinished"}')""",
+                (loan, current, owner, loan, end-2, end-1))
+        self.assertEqual(season_start.tick(worker, fields), 0)
+        with connect() as db:
+            self.assertIsNone(db.execute("SELECT 1 FROM game.world_season_starts WHERE player_id=%s",
+                                         (current,)).fetchone())
+            db.execute("UPDATE game.player_loans SET health_state='{}' WHERE id=%s", (loan,))
+
     def check_next_world_season(self, owner, current, gear, end, data):
         from datetime import datetime
         from app.application.account_field_points import values
@@ -2285,6 +2307,9 @@ class GameTests(TestCase):
         target = dict(data,serviceStatus="OPEN",worldSeasonId="two",worldSeasonStartsAt=end)
         old = dict(name="traveler",version=42,coins=900,cp=90,sp=70,citizenships=[dict(expiresAt=end+123)],
                    costumeAppearance=dict(costumeId="sample"),materials=dict(hide=10),worldDestination=dict(mapId="lake"))
+        legacy = dict(data, **old)
+        legacy.pop("citizenships")
+        self.assertEqual(season_start.next_character(current, legacy, target, fields, end, None)["citizenships"], [])
         with connect() as db, patch("app.costume_policy.policy",return_value=(target,{})):
             initialize(db,dict(iseulon=dict(mapDefinitionId="iseulon",version=0,status="OPEN",monsters=[])))
             db.execute("UPDATE game.players SET data=data||%s WHERE id=%s",(Jsonb(old),current))
@@ -2294,6 +2319,7 @@ class GameTests(TestCase):
             self.assertEqual(season_start.tick(worker,fields),0)
             with connect() as db:
                 db.execute("UPDATE game.equipment_instances SET current_durability=11 WHERE id=%s",(gear,))
+            self.check_unsettled_season_contracts(worker, fields, owner, current, end)
             with patch.object(season_start.world_equipment, "definition", return_value=None), self.assertLogs(level="WARNING"):
                 self.assertEqual(season_start.tick(worker, fields), 0)
             with patch.object(season_start.world_equipment, "grant", side_effect=ValueError("장비 지급 오류")), self.assertLogs(level="ERROR"):
