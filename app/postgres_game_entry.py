@@ -6,7 +6,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from app import field_story, story_fields
+from app import field_story, story_fields, world_fields
 from app.domain import world_channels
 from app.domain import story_regions
 from app.story_playback import release as garam_release
@@ -150,6 +150,7 @@ def garam_visit_maps():
 
 def world_map_nodes(data, fields, version):
     """월드맵에서만 가람편 방문지와 그 사이의 연결을 노출한다. 공용 필드 원본은 유지한다."""
+    fields = world_fields.for_player(fields, data)
     visits = garam_visit_maps() if story_regions.current_story(data) == story_regions.GARAM else None
     visible = {
         key: field_story.visible_map(data, field[f"worldV{version}"])
@@ -191,6 +192,7 @@ def world_route(request: Request, destination: str = Query(min_length=1, max_len
         _, player, _ = selected_roster(db, lock_session(db, token))
         data = player["data"]
         origin, start = route_origin(db, player)
+    fields = world_fields.for_player(fields, data)
     visible = {key for key in fields if story_fields.belongs_to_story(data, key)}
     require(origin in visible and destination in visible and origin != destination,
             rule_codes.INVALID_CONNECTION, "다른 지역을 선택하세요.")

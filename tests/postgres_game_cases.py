@@ -342,6 +342,9 @@ class GameTests(TestCase):
             with connect() as db:
                 row = db.execute("SELECT data FROM game.players WHERE id=%s", (chosen.json()["user_id"],)).fetchone()
             self.assertEqual(total_cp(row["data"]), expected - 5)
+        from app import world_fields
+        if world_fields.CONNECTED.issubset(fields):
+            self.check_world_extension(chosen.json()["user_id"], fields)
         self.assertEqual(self.client.post("/v1/chat/tickets").status_code, 200)
         with patch.dict(series, worldSeasonId="second"):
             self.assertEqual(self.client.post("/v1/chat/tickets").status_code, 403)
@@ -351,6 +354,46 @@ class GameTests(TestCase):
             fromPlayerId=target, characterId=target, generation=chosen.json()["generation"], confirmation="wanderer"))
         self.assertEqual(deleted.status_code, 200, deleted.text[:300])
         self.assertEqual(deleted.json()["user_id"], self.player)
+
+    def check_world_extension(self, player_id, fields):
+        from app import world_fields
+        from psycopg.types.json import Jsonb
+
+        clearing, ridge, terrace = world_fields.MOSS_CLEARING, world_fields.RIDGE, world_fields.TERRACE
+        nodes = {m["id"]: m for m in self.client.get("/v2/maps/world").json()["maps"]}
+        self.assertEqual((nodes[ridge]["column"], nodes[ridge]["row"]), (-2, -2))
+        self.assertEqual((nodes[terrace]["column"], nodes[terrace]["row"]), (-3, -2))
+        self.assertNotIn((31, 15), fields[ridge]["cells"])
+        self.assertNotIn(ridge, [g["target"] for g in fields[clearing]["connections"]])
+        with connect() as db:
+            db.execute("UPDATE game.players SET channel=%s,data=data || %s WHERE id=%s",
+                       ("ow:sample:first:" + clearing, Jsonb(dict(position=dict(column=0, row=16))), player_id))
+        route = self.client.get("/v1/maps/route", params=dict(destination=terrace))
+        self.assertEqual(route.status_code, 200, route.text[:300])
+        option = route.json()["options"][0]
+        self.assertEqual(option["maps"], [ridge, terrace])
+        self.assertIsNone(option["protected"])
+        self.assertIn(clearing, option["economy"]["exposedMaps"])
+        for name, cell in ((clearing, (0, 16)), (ridge, (31, 15))):
+            variant = fields[name][world_fields.VARIANT]
+            self.assertNotIn(cell, variant["spawn_cells"])
+            self.assertNotIn(cell, variant["large_spawn_cells"])
+            self.assertIn(cell, variant["cells"])
+        self.assertIn((31, 15), fields[ridge][world_fields.VARIANT]["road_buffer"])
+        for destination, x, y in ((ridge, 31, 15), (clearing, 0, 16)):
+            current = self.client.get("/v1/maps/current").json()
+            gate = next(g for g in current["connections"] if g["target"] == destination)
+            player = self.client.get("/v1/game/state").json()["me"]
+            command = dict(requestId=str(uuid4()), expectedVersion=player["version"], connectionId=gate["id"])
+            response = self.client.post("/v1/maps/transitions", json=command)
+            self.assertEqual(response.status_code, 200, response.text[:300])
+            state = response.json()["state"]
+            self.assertEqual(state["channel"]["id"], "ow:sample:first:" + destination)
+            self.assertEqual(state["me"]["position"], dict(column=x, row=y))
+            if destination == ridge:
+                view = state["map"]
+                self.assertEqual(view["terrainCodes"][view["terrainRows"][y][x]], "dirt-road")
+                self.assertNotIn(state["me"]["position"], view["blocked"])
 
     def test_delete_world_character(self):
         target = self.legacy_player()

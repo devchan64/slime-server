@@ -1,4 +1,5 @@
 """현재 트랜잭션 안에서 조회용 사본을 조립한다. 저장 원본은 갱신하지 않는다."""
+from app import world_fields
 
 from app.application import account_field_points
 from app.longsword_identifiers import BATTLE_ACTION_LOADOUT
@@ -208,7 +209,7 @@ def snapshot(db, session, player):
 
     now = database_time(db)
     map_id = row["map_definition_id"]
-    fields = runtime_fields()
+    fields = world_fields.for_player(runtime_fields(), data)
     field = fields.get(map_id, {})
     view = field_story.visible_map(data, field.get("view", {}))
     if view:

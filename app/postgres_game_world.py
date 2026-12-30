@@ -1,4 +1,5 @@
 """잠금 맵과 발행 대상 원장에서 기본 채널을 구성한다."""
+from app import world_fields
 from app.domain import world_channels
 from app.domain import game_states, encounter_arenas
 from app.domain.spawn_count import COUNT, PLACEMENT, PLACEMENT_RANDOM, PLACEMENT_TYPE, roll_spawn_count, spawn_bounds
@@ -153,6 +154,13 @@ def refresh_spawn_version(world: dict, field: dict, now: float) -> bool:
     return True
 
 
+class WorldTemplates(dict):
+    """전용 출구를 비워야 하는 필드의 배치 입력만 보존한다. 스토리 로딩 중에는 추가 추첨하지 않는다."""
+    def __init__(self):
+        super().__init__()
+        self.world_spawn_inputs = {}
+
+
 def load_worlds(fields_out=None):
     files = collect()
 
@@ -169,7 +177,7 @@ def load_worlds(fields_out=None):
                   encounter_index["includes"]["encounters"].items()}
     for encounter in encounters.values():
         spawn_bounds(encounter)
-    worlds = {}
+    worlds = WorldTemplates()
     with open_verified_map_read_snapshot() as snapshot:
         validate_map_asset_sources()
         if snapshot[1] != files["map-data.lock.yaml"]:
@@ -225,6 +233,10 @@ def load_worlds(fields_out=None):
                 validate_field_encounters(arenas[name], groups, encounters, party_limit, asset, costs)
                 sizes, slots = {}, {}
                 monsters = create_monsters(name, groups, encounters, terrain, spawn, spawn_cells, sizes, slots)
+                if name == world_fields.MOSS_CLEARING:
+                    worlds.world_spawn_inputs[name] = dict(
+                        groups=groups, encounters=encounters, terrain=terrain, spawn=spawn,
+                        cells=spawn_cells - {world_fields.CLEARING_EXIT})
                 if fields_out is not None:
                     edges = field_blocked_edges(tiles.get(OBJECTS, []), properties)
                     fields_out[name] = dict(name=name, terrain=terrain, tiles=tiles[ROWS], codes=codes, cells=cells,
@@ -249,13 +261,21 @@ def load_worlds(fields_out=None):
                 field["view"].update(field.pop("visuals"), movementCosts=movement_costs)
             attach_world_catalog(fields_out, asset)
         extend_story_worlds(worlds, fields_out, properties, movement_costs)
+        if fields_out is not None:
+            world_fields.attach(fields_out)
     return worlds
 
 
 def initialize(db, worlds):
     from app.costume_policy import policy
 
-    worlds = world_channels.initial_channels(worlds, policy()[0])
+    series = policy()[0]
+    templates = worlds
+    worlds = world_channels.initial_channels(templates, series)
+    if worlds is not templates and isinstance(templates, WorldTemplates) and world_fields.CONNECTED.issubset(templates):
+        prefix = world_channels.channel_prefix(world_channels.scope(series))
+        for name, inputs in templates.world_spawn_inputs.items():
+            worlds[prefix + name][MONSTERS] = create_monsters(name, **inputs)
     created = 0
     with db.transaction():
         db.execute("SELECT pg_advisory_xact_lock(73102)")

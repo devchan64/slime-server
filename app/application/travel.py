@@ -1,4 +1,5 @@
 """채널 이동·통행증 발급·스토리 전이를 같은 영수증 경계에서 처리한다."""
+from app import world_fields
 
 from app import story_fields
 from app.domain import world_channels
@@ -48,6 +49,8 @@ def source(db, player, maps):
     require(world_channels.accepts(data, player["channel"]), rule_codes.INVALID_CONNECTION,
             "캐릭터와 출발 채널의 시즌이 다릅니다.", 403)
     field = row and maps.get(row["map_definition_id"])
+    if field and story_regions.is_world_player(data):
+        field = field.get(world_fields.VARIANT, field)
     require(field and field.get("view"), rule_codes.WORLD_UNAVAILABLE, "맵 설정을 확인하세요.")
     require(story_fields.belongs_to_story(data, field["name"]), rule_codes.STORY_MAP_LOCKED,
             "현재 스토리의 지역에서만 이동할 수 있습니다.", 403)
@@ -168,6 +171,7 @@ def execute(token, maps, body, kind, guard=None):
                 with account_field_points.for_command(db, player):
                     result = story.ENGINE.execute(Context(player,db),body,Venue.LOBBY,session=session,owner=garam)
                 return save_story_or_travel(db,session,player,kind,result,rid,digest,database_time(db))
+        maps = world_fields.for_player(maps, data)
         field = source(db, player, maps)
         if kind == world_commands.DESTINATION:
             from app.costume_policy import policy

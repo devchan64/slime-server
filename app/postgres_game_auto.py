@@ -1,4 +1,5 @@
 """실시간 연결이 유지된 전투만 한 번에 한 행동씩 진행한다."""
+from app import world_fields
 from app.domain import game_states
 import logging
 
@@ -30,6 +31,7 @@ def advance(db, fields, row, *, cancel=False):
     if not record:
         return False
     world = channel["data"]
+    fields = world_fields.for_player(fields, player["data"])
     field = fields.get(channel["map_definition_id"])
     battle = compatible_battle(db, player, world, record["data"], field, worker=True)
     if not battle:

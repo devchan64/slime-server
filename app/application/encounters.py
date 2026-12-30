@@ -1,4 +1,5 @@
 """조우와 전투 요청의 중복 확인, 잠금, 실행, 응답 저장을 순서대로 처리한다."""
+from app import world_fields
 
 import hashlib
 
@@ -166,6 +167,7 @@ def execute(body, fields, token, kind):
             WHERE c.id=%s FOR UPDATE OF c""",
             (player["channel"],),
         ).fetchone()
+        fields = world_fields.for_player(fields, data)
         field = row and fields.get(row["map_definition_id"])
         require(
             field and row["data"].get("status") == game_states.CHANNEL_OPEN,

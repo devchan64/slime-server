@@ -1,4 +1,5 @@
 """캐릭터 생성·월드 전이와 접속 회복을 플레이어 잠금 아래 처리한다."""
+from app import world_fields
 
 from app.domain import world_channels
 from app.domain.battle_stats import MAIN_HAND, LONGSWORD_TECHNIQUE
@@ -252,6 +253,7 @@ def transition(db, player, kind, body, fields, now):
         require(story_regions.is_world_player(data) and policy()[0]["serviceStatus"] == game_states.SERIES_OPEN,
                 rule_codes.WORLD_SERIES_PREPARING, "오픈월드는 준비 중입니다.", 403)
     require_current_channel(player)
+    fields = world_fields.for_player(fields, data)
     if kind == ENTER_WORLD and field_story.key(data) and data["mode"] == game_states.PLAYER_LOBBY:
         # 이전 장면판 캐릭터도 첫 입장 시에만 전용 채널로 옮긴다. 기존 기록은 유지한다.
         origin = story_fields.packs()[field_story.key(data)][story_fields.PLACES][0]

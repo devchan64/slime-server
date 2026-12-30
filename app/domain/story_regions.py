@@ -8,6 +8,9 @@ GARAM = "garam"
 TRACE = "trace"
 SAENYEOK = "saenyeok"
 FEINN = "feinn"
+RIDGE = "dry-ridge"
+TERRACE = "starwell-terrace"
+WORLD_EXTENSION = frozenset((RIDGE, TERRACE))
 EXTRA_STORIES = (TRACE, SAENYEOK, FEINN)
 STORY_ID = "characterStoryId"
 REGION_REVIEW = "storyRegionReview"
@@ -41,10 +44,11 @@ def current_story(data):
 
 
 def belongs_to_story(data, map_id, *, dedicated_story: str | None) -> bool:
-    """전용 지역은 소유 스토리만, 공용 지역은 오픈월드와 해당 스토리만 접근한다."""
+    """스토리 전용 지역 중 월드에 연결한 두 지역만 전용 캐릭터에게도 공개한다."""
     story = current_story(data)
     if dedicated_story:
-        return story == dedicated_story
+        return story == dedicated_story or (is_world_player(data) and dedicated_story == SAENYEOK
+                                             and map_id in WORLD_EXTENSION)
     return story is None or story == (TRACE if map_id in TRACE_MAPS else GARAM)
 
 

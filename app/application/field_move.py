@@ -1,4 +1,5 @@
 """플레이어와 채널 순으로 잠그고 이동·조우·영수증을 함께 확정한다."""
+from app import world_fields
 
 import hashlib
 
@@ -49,6 +50,7 @@ def move_player(body, fields, token):
             AND c.data->>'mapDefinitionId'=d.map_definition_id FOR UPDATE OF c""",
             (player["channel"],),
         ).fetchone()
+        fields = world_fields.for_player(fields, data)
         field = row and fields.get(row["name"])
         require(field, rule_codes.WORLD_UNAVAILABLE, "필드 이동 원장이 준비되지 않았습니다.")
         now = channel_jobs.database_time(db)

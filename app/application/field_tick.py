@@ -1,4 +1,6 @@
 """채널 임대를 검증한 뒤 한 트랜잭션 안에서 회복·재생성·배회를 처리한다."""
+from app import world_fields
+from app.domain import world_channels
 
 from psycopg.types.json import Jsonb
 
@@ -43,6 +45,8 @@ def tick_field(session, channel, field, *, refresh_only=False):
                 return False
             channel_jobs.validate(db, job)
             world = row["data"]
+            if channel.startswith(world_channels.PREFIX):
+                field = field.get(world_fields.VARIANT, field)
             changed = False
             if world.get("status") == game_states.CHANNEL_OPEN and world["version"] == job.version:
                 now = channel_jobs.database_time(db)
