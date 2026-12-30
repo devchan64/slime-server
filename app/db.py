@@ -11,7 +11,8 @@ from psycopg.rows import dict_row
 MIGRATIONS = ("001_player_columns.sql", "002_game.sql", "003_game_features.sql", "004_accounts.sql", "005_account_costumes.sql",
               "006_accessory_slots.sql", "007_world_season_evidence.sql", "008_world_seasons.sql", "009_world_season_awards.sql", "010_world_equipment_use.sql",
               "011_world_equipment_snapshots.sql", "012_world_season_starts.sql", "013_world_shop.sql", "014_parcel_claims.sql",
-              "015_world_choice_outages.sql", "016_world_equipment_reviews.sql", "017_world_tool_use.sql", "018_world_support_rewards.sql")
+              "015_world_choice_outages.sql", "016_world_equipment_reviews.sql", "017_world_tool_use.sql", "018_world_support_rewards.sql",
+              "019_city_price_additions.sql")
 
 
 def game_database_options():

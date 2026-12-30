@@ -3048,6 +3048,33 @@ class GameTests(TestCase):
             self.assertIn("monster-dissection-card",saved["skillCards"])
             self.assertEqual((saved["version"],saved["coins"]),(2,401))
 
+    def test_city_price_workers_add_missing_city_once(self):
+        from app import postgres_game_economy as economy
+
+        # 다른 검사의 현재 시각 집계와 분리한 구간에서 운영 역할 권한으로 경쟁시킨다.
+        start, _ = economy.window(1600000000)
+        cities = {"first"}
+
+        def refresh():
+            with worker_connection() as db, db.transaction():
+                economy.refresh_prices(db)
+
+        with patch.object(economy, "database_time", return_value=start), \
+                patch.object(economy, "registered_cities", return_value=cities):
+            refresh()
+            cities.add("second")
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                attempts = [pool.submit(refresh) for _ in range(2)]
+                for attempt in attempts:
+                    attempt.result()
+            with api_connection() as db:
+                records = db.execute("""SELECT city_id FROM game.city_price_additions
+                    WHERE snapshot_start=%s""", (start,)).fetchall()
+                self.assertEqual(records, [{"city_id": "second"}])
+                self.assertEqual(economy.quote(db, "second", start)["priceP"], 200)
+                with self.assertRaises(psycopg.errors.InsufficientPrivilege):
+                    db.execute("DELETE FROM game.city_price_additions WHERE snapshot_start=%s", (start,))
+
     def test_zz_city_economy(self):
         from app.postgres_game_economy import refresh_prices, rates
         from app.postgres_game_world import initialize

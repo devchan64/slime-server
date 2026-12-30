@@ -31,6 +31,7 @@ POLICY_VERSION = "version"
 QUOTE_SECONDS = "quoteSeconds"
 SEOUL = ZoneInfo("Asia/Seoul")
 SNAPSHOT_LOCK = 73916
+SNAPSHOT_VERSION = 4
 
 
 def window(now):
@@ -52,13 +53,15 @@ def rates(counts: dict[str, int]) -> dict[str, int]:
     return relative_rates(counts, base=BASE_CITY_RATE, minimum=MIN_CITY_RATE, maximum=MAX_CITY_RATE)
 
 
-def refresh_prices(db):
-    db.execute("SELECT pg_advisory_xact_lock(%s)", (SNAPSHOT_LOCK,))
-    now = database_time(db)
-    start, end = window(now)
-    if db.execute("SELECT 1 FROM game.city_tax_snapshots WHERE starts_at=%s", (start,)).fetchone():
-        return
-    counts = {f["cityId"]: 0 for f in facilities().values() if f["kind"] == facility_codes.GUILD}
+@lru_cache(maxsize=1)
+def registered_cities():
+    """도시 등록이 기준이다. 길드 개점 전의 도시도 평균에 포함한다."""
+    index = yaml.safe_load(collect()[facility_codes.CITY_INDEX])
+    return frozenset(index["data"]["includes"][facility_codes.CITIES])
+
+
+def paid_counts(db, start, cities):
+    counts = dict.fromkeys(cities, 0)
     rows = db.execute("""SELECT r->>'cityId' AS city, count(DISTINCT p.id) AS n
         FROM game.players p CROSS JOIN LATERAL jsonb_array_elements(p.data->'citizenships') r
         WHERE r->>'source'='purchase' AND r->>'playerId'=p.id
@@ -67,9 +70,64 @@ def refresh_prices(db):
     for row in rows:
         if row["city"] in counts:
             counts[row["city"]] = row["n"]
-    db.execute("""INSERT INTO game.city_tax_snapshots
-        (starts_at,expires_at,observed_at,policy_version,city_counts,city_rates) VALUES (%s,%s,%s,4,%s,%s)""",
-        (start, end, now, Jsonb(counts), Jsonb(rates(counts))))
+    return counts
+
+
+def valid_counts(counts):
+    return all(type(value) is int and value >= 0 for value in counts.values())
+
+
+def valid_snapshot(row, end):
+    return (row and row["expires_at"] == end and row["policy_version"] == SNAPSHOT_VERSION
+            and valid_counts(row["city_counts"]) and valid_counts(row["city_rates"])
+            and row["city_rates"] == rates(row["city_counts"]))
+
+
+def valid_addition(addition, original, end):
+    if not addition or addition["observed_at"] >= end:
+        return False
+    counts = addition["city_counts"]
+    city = addition["city_id"]
+    return (city not in original and valid_counts(counts) and original.items() <= counts.items()
+            and addition["rate"] == rates(counts).get(city))
+
+
+def refresh_prices(db):
+    """호출 트랜잭션에서 당일 집계를 직렬화한다. 기존 가격과 손상된 원본은 덮어쓰지 않는다."""
+    db.execute("SELECT pg_advisory_xact_lock(%s)", (SNAPSHOT_LOCK,))
+    now = database_time(db)
+    start, end = window(now)
+    row = db.execute("SELECT * FROM game.city_tax_snapshots WHERE starts_at=%s", (start,)).fetchone()
+    cities = registered_cities()
+    if row is None:
+        counts = paid_counts(db, start, cities)
+        db.execute("""INSERT INTO game.city_tax_snapshots
+            (starts_at,expires_at,observed_at,policy_version,city_counts,city_rates)
+            VALUES (%s,%s,%s,%s,%s,%s)""",
+            (start, end, now, SNAPSHOT_VERSION, Jsonb(counts), Jsonb(rates(counts))))
+        return
+    if not valid_snapshot(row, end):
+        return
+    missing = cities.difference(row["city_counts"])
+    if not missing:
+        return
+    additions = db.execute("""SELECT * FROM game.city_price_additions
+        WHERE snapshot_start=%s""", (start,)).fetchall()
+    counts = row["city_counts"].copy()
+    for addition in additions:
+        if not valid_addition(addition, row["city_counts"], end):
+            return
+        city = addition["city_id"]
+        counts[city] = addition["city_counts"][city]
+    missing = missing.difference(counts)
+    if not missing or not valid_counts(counts):
+        return
+    counts.update(paid_counts(db, start, missing))
+    prices = rates(counts)
+    for city in sorted(missing):
+        db.execute("""INSERT INTO game.city_price_additions
+            (snapshot_start,city_id,observed_at,city_counts,rate) VALUES (%s,%s,%s,%s,%s)""",
+            (start, city, now, Jsonb(counts), prices[city]))
 
 
 @lru_cache(maxsize=1)
@@ -79,11 +137,16 @@ def citizenship_policy():
 
 def city_rate(db, city, now):
     start, end = window(now)
-    row = db.execute("SELECT * FROM game.city_tax_snapshots WHERE starts_at=%s AND expires_at=%s AND policy_version=4",
-                     (start, end)).fetchone()
-    require(row and row["city_rates"] == rates(row["city_counts"]) and city in row["city_rates"],
+    row = db.execute("SELECT * FROM game.city_tax_snapshots WHERE starts_at=%s", (start,)).fetchone()
+    require(valid_snapshot(row, end) and city in registered_cities(),
             rule_codes.TRANSACTION_UNAVAILABLE, "도시 가격 집계를 확인하세요.", 503)
-    return row["city_rates"][city]
+    if city in row["city_rates"]:
+        return row["city_rates"][city]
+    addition = db.execute("""SELECT * FROM game.city_price_additions
+        WHERE snapshot_start=%s AND city_id=%s AND observed_at<=%s""", (start, city, now)).fetchone()
+    require(valid_addition(addition, row["city_counts"], end),
+            rule_codes.TRANSACTION_UNAVAILABLE, "도시 가격 집계를 확인하세요.", 503)
+    return addition["rate"]
 
 
 def quote(db, city, now):

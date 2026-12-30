@@ -9,6 +9,7 @@ import yaml
 
 from app.config_documents import UniqueMappingYamlLoader, read_managed_yaml_document
 from app.content_release import approved_ledger
+from app.domain.facility_codes import CITIES, CITY_INDEX
 from app.monster_registration import (
     APPROVAL_PATH, DATA, DIFFICULTY, DISSECTION_POLICY, DOCUMENT_PATTERN, DROP_DIRECTORY,
     DROP_INDEX, DROPS, ENCOUNTER_ID, ENCOUNTER_INDEX, ENCOUNTERS, ENTRY_DIRECTORY, INCLUDES,
@@ -16,11 +17,9 @@ from app.monster_registration import (
     SPECIES_ID, SPECIES_INDEX, VERSION,
 )
 
-CITY_INDEX = "ledger/cities/index.yaml"
 CITY_MAP_INDEX = "city_layouts/index.yaml"
 FIELD_MAP_INDEX = "field_waypoints/index.yaml"
 LAYOUTS = "layouts"
-CITIES = "cities"
 FACILITIES = "facilities"
 CITY_ID = "cityId"
 MAPS = "maps"

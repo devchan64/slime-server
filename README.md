@@ -203,7 +203,7 @@ Docker로는 `docker build --target postgres-migrate -t slime-postgres-migrate .
 
 ## PostgreSQL 자체 운영 인증
 
-`python -m app.db`는 아직 적용하지 않은 SQL을 005까지 실행한다. 004는 자체 인증을, 005는 계정별 의상 보관을 추가한다. 계정 생성은 서버 관리자 CLI에서 수행한다. 기존 외부 인증 계정과 동일한 로그인 이름을 입력해도 별도 계정 ID가 발급된다. 외부 토큰 검증과 개발자용 로그인은 이 API에 포함하지 않는다.
+`python -m app.db`는 등록된 SQL 중 아직 적용하지 않은 파일을 순서대로 실행한다. 004는 자체 인증을, 005는 계정별 의상 보관을 추가한다. 계정 생성은 서버 관리자 CLI에서 수행한다. 기존 외부 인증 계정과 동일한 로그인 이름을 입력해도 별도 계정 ID가 발급된다. 외부 토큰 검증과 개발자용 로그인은 이 API에 포함하지 않는다.
 
 마이그레이션 계정의 DB 환경 변수로 아래 명령을 실행한다. `slime_auth`는 DB 관리자가 미리 만든 별도의 LOGIN 역할이어야 한다. 기존 권한을 회수하지 않으므로 게임 DB 소유자나 관리자 역할을 재사용하지 않는다.
 
@@ -245,6 +245,8 @@ Docker 이미지는 `docker build --target postgres-auth -t slime-postgres-auth 
 python -m app.game_roles --api sample_api --worker sample_worker
 python -m app.postgres_accounts --create visitor
 ```
+
+기존 설치에서는 API와 worker 교체 전에 `python -m app.db`로 019 마이그레이션을 적용하고 위의 역할 권한 명령을 다시 실행한다. 도시 물가지수 보충 테이블은 API가 조회하고 worker가 조회·추가한다. 도시 등록 원장을 갱신한 뒤에는 동일한 배포본을 두 서비스에 적용한다. worker는 시작할 때와 이후 약 60초마다 당일 집계에서 빠진 도시를 확인한다. 이미 확정한 가격은 다음 한국 시간 04시까지 유지한다.
 
 API 역할은 인증과 월드 작업을 함께 수행한다. worker에는 인증 테이블 접근을 부여하지 않는다. 기존 권한을 회수하지 않으므로 전용 역할을 사용한다. 비밀번호 파일은 각 컨테이너의 UID 10001이 읽을 수 있게 준비한다.
 

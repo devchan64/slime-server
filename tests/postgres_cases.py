@@ -154,7 +154,7 @@ class ParallelMigrationTests(TestCase):
             tables = db.execute("SELECT tablename FROM pg_tables WHERE schemaname='game'").fetchall()
             expected = """
                 account_costumes account_rewards battle_preparation_deadlines battles borrowed_formation_operations
-                channel_directory channel_jobs channels chat_tickets city_tax_settlements city_tax_snapshots
+                channel_directory channel_jobs channels chat_tickets city_price_additions city_tax_settlements city_tax_snapshots
                 cognito_players cognito_sessions commands consumable_craft_contracts direct_message_blocks
                 direct_message_requests direct_messages equipment_craft_contracts equipment_history
                 equipment_instances equipment_loadout_operations equipment_repair_contracts event_acknowledgements
