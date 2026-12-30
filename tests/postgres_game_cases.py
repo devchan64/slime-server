@@ -2522,17 +2522,91 @@ class GameTests(TestCase):
                        (self.player, self.player))
         return root
 
+    def world_workshop_close_fixture(self):
+        """공유 검사 DB에서 시계를 앞당겨도 다른 검사의 계정까지 마감하지 않는다."""
+        from app.application import season_points
+
+        self.world_guild_fixture()
+        pending = season_points.pending
+
+        def account_pending(db, now):
+            return [row for row in pending(db, now) if row["owner_id"] == self.player]
+
+        self.enterContext(patch.object(season_points, "pending", account_pending))
+        self.client.app.state.fields["iseulon"]["facilities"].append(
+            dict(facilityId="iseulon-workshop", entrance=dict(column=12, row=13)))
+        return "/v1/game/workshops/iseulon-workshop/"
+
+    def test_world_repair_before_inheritance_snapshot(self):
+        """마감 전 사용한 장비의 수리 결과를 확정한 다음 같은 개체를 승계 후보로 고정한다."""
+        from app.application import season_points
+        from app.domain import world_season
+        from app.postgres_game_inventory import catalog
+        from psycopg.types.json import Jsonb
+
+        path = self.world_workshop_close_fixture()
+        gear = str(uuid4())
+        spec = catalog()["craft"]["leather-vest"]
+        with connect() as db:
+            data = db.execute("SELECT data FROM game.players WHERE id=%s", (self.player,)).fetchone()["data"]
+            end = world_season.schedule(data)["endsAt"]
+            data["citizenships"][0]["expiresAt"] = end+1
+            db.execute("UPDATE game.players SET data=%s WHERE id=%s", (Jsonb(data), self.player))
+            db.execute("""INSERT INTO game.equipment_instances
+                (id,owner_player_id,definition_id,definition_version,definition_snapshot,current_durability,
+                 max_durability,created_at,origin_contract_id)
+                VALUES (%s,%s,'leather-vest',%s,%s,11,60,%s,%s)""",
+                (gear, self.player, spec["version"], Jsonb(spec), end-100, str(uuid4())))
+            db.execute("""INSERT INTO game.world_equipment_use VALUES ('sample','first',%s,'battle',%s,%s,false)""",
+                       (self.player, end-10, Jsonb([dict(instanceId=gear, definitionId="leather-vest")])))
+        repair = dict(kind="repair", targetId=gear, quantity=1)
+        estimate = self.client.get(path+"quote", params=repair)
+        self.assertEqual(estimate.status_code, 200, estimate.text[:250])
+        quote = estimate.json()["quote"]
+        order = dict(repair, requestId=str(uuid4()), expectedVersion=data["version"],
+                     expectedInstanceVersion=quote["instanceVersion"], quoteToken=estimate.json()["quoteToken"])
+        with patch("app.application.item_operations.database_time", return_value=end-1):
+            result = self.client.post(path+"contracts", json=order)
+        self.assertEqual(result.status_code, 200, result.text[:250])
+        receipt = result.json()["receipt"]
+        ready = receipt["readyAt"]
+        self.assertGreater(ready, end)
+        with worker_connection() as worker:
+            with patch.object(season_points, "database_time", return_value=end):
+                self.assertEqual(season_points.tick(worker), 0)
+            with patch.object(season_points, "database_time", return_value=ready):
+                # 예약이 다른 계약으로 교체된 동안에는 수리도 승계 후보 고정도 허용하지 않는다.
+                with connect() as db:
+                    db.execute("UPDATE game.equipment_instances SET reservation_id=%s WHERE id=%s",
+                               (str(uuid4()), gear))
+                self.assertEqual(season_points.tick(worker), 0)
+                with connect() as db:
+                    self.assertIsNone(db.execute("SELECT 1 FROM game.world_equipment_snapshots WHERE player_id=%s",
+                                                 (self.player,)).fetchone())
+                    db.execute("UPDATE game.equipment_instances SET reservation_id=%s WHERE id=%s",
+                               (receipt["contractId"], gear))
+                self.assertEqual(season_points.tick(worker), 1)
+                self.assertEqual(season_points.tick(worker), 0)
+        with connect() as db:
+            snapshot = db.execute("""SELECT equipment,candidates FROM game.world_equipment_snapshots
+                WHERE player_id=%s""", (self.player,)).fetchone()
+            item, = snapshot["equipment"]
+            candidate, = snapshot["candidates"]
+            self.assertIsNone(item["reservation_id"])
+            self.assertEqual((item["id"], candidate["instanceId"], candidate["status"]), (gear, gear, "candidate"))
+            self.assertEqual((candidate["currentDurability"], candidate["maxDurability"]), (59, 59))
+            events = db.execute("""SELECT event_kind FROM game.equipment_history
+                WHERE instance_id=%s AND source_id=%s ORDER BY state_version""",
+                (gear, receipt["contractId"])).fetchall()
+            self.assertEqual([e["event_kind"] for e in events], ["REPAIR_RESERVED", "REPAIRED"])
+
     def test_closed_world_finishes_workshop_once(self):
         """마감 직전 접수된 정제는 완료 시각까지 보류하고 이전 시즌 가방에만 한 번 반영한다."""
         from app.application import season_points
         from app.domain import world_season
         from psycopg.types.json import Jsonb
 
-        self.world_guild_fixture()
-        facility = "iseulon-workshop"
-        self.client.app.state.fields["iseulon"]["facilities"].append(
-            dict(facilityId=facility, entrance=dict(column=12, row=13)))
-        path = "/v1/game/workshops/iseulon-workshop/"
+        path = self.world_workshop_close_fixture()
         with connect() as db:
             data = db.execute("SELECT data FROM game.players WHERE id=%s", (self.player,)).fetchone()["data"]
             end = world_season.schedule(data)["endsAt"]
