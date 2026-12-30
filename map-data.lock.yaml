@@ -10,7 +10,7 @@ files:
 - path: assets/maps/city_layouts/iseulon.yaml
   sha256: c3620cbaba0171ee32538fc54c63aafb1d613029261f17b970d1709ffb68e5a4
 - path: assets/maps/city_layouts/jaeul.yaml
-  sha256: 10603dd9f8592944861427e26f2dd10d2da222240fc643d12d8fc30a0e203835
+  sha256: 05148e9864763fc295d0ad73b2e6dee0dcb3ccaa8cb89191ea72406e49c203f9
 - path: assets/maps/city_layouts/potpass.yaml
   sha256: 8a217da9b9383b51771d9b7f484048db9c1d06fd4b12467d6074bc03b2506611
 - path: assets/maps/city_layouts/reedhaven.yaml
