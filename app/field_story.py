@@ -8,7 +8,7 @@ from app import field_story_art, story_companions as companions
 from app import character_story as story, story_fields, rule_codes, story_codes
 from app import story_monsters, story_frames
 from app.domain import game_states, story_regions
-from app.story_engine.runtime import owns_story, reached, validate_request
+from app.story_engine.runtime import FIXED_BATTLEFIELD, owns_story, reached, validate_request
 from app.rule_errors import RuleError, require
 
 PROGRESS = "fieldStoryProgress"
@@ -98,6 +98,11 @@ def context(data):
     return book, progress, step, target, away
 
 
+def visible_map(data, node):
+    """전용 지역 등록부에서 출구 소유자를 확인하고 현재 스토리에 허용된 지도만 보여 준다."""
+    return story_regions.visible_map(data, node, owner=story_fields.owner)
+
+
 def view(data):
     try:
         _, _, step, target, away = context(data)
@@ -129,9 +134,8 @@ def view(data):
     return result
 
 
-def act(db, player, field, body, now, fields):
+def act(db, player, field, body, now, fields, *, begin_battle):
     """목표 칸에서만 행동을 받는다. 전투 장면 진행은 전투 정산까지 보류한다."""
-    from app.postgres_game_story import FIXED_BATTLEFIELD, begin_battle
     data = player["data"]
     book, progress, step, target, away = context(data)
     require(not away and target[MAP] == field["name"],rule_codes.UNREACHABLE,"목적지까지 이동하세요.")

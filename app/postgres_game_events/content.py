@@ -7,7 +7,7 @@ from pydantic import StringConstraints
 
 from app.content_release import collect
 from app.postgres_game_city import facilities
-from app.postgres_game_economy import cards
+from app.item_catalog import cards
 from app.postgres_game_inventory import catalog
 
 CityCatalogIdentifier = Annotated[str, StringConstraints(pattern=r'^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$')]

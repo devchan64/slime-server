@@ -2,24 +2,20 @@
 from app.domain import game_states, encounter_arenas
 from app.domain.spawn_count import COUNT, PLACEMENT, PLACEMENT_RANDOM, PLACEMENT_TYPE, roll_spawn_count, spawn_bounds
 from app.domain.battle_footprint import SIZE
-from app.domain.battle_lighting import LIGHTING_KEYS
 from app.domain.field_terrain import (
-    MOVEMENT_VERSION, SPAWN_CELLS, TERRAIN, field_terrain_for_movement,
+    SPAWN_CELLS, TERRAIN, field_terrain_for_movement,
     large_spawn_cells, overlaps_safe_zone, road_buffer,
 )
-from app.domain.map_obstacles import OBJECTS, TEXTURE, field_blocked_edges, object_obstacles
+from app.domain.map_obstacles import OBJECTS, field_blocked_edges
 from app.domain.field_encounter import MONSTERS, STATE
 from app.domain.vitality import SPAWN
 from slime_engine.units import footprint_width
 from slime_engine.spawn import SPAWNS, plan_formation, spawn_positions
 from app.postgres_game_movement import surface
 import argparse
-from slime_engine.billboard import display_record
 from slime_engine.facing import DEFAULT_FACING
 from slime_engine.field_spawn import spawn_candidates
-from slime_engine.field import OBJECT_KIND, WARD_TOWER, tower_cells
-from slime_engine.geometry import COLUMNS, ROWS, board_cells, distance as distance, point as point
-from slime_engine.terrain import BRIDGES, ELEVATIONS, RAMPS, FIELD_BLOCKED_TILES as BLOCKED, field_blocked_cells
+from slime_engine.geometry import COLUMNS, ROWS, distance as distance, point as point
 import random
 from uuid import uuid4
 
@@ -28,7 +24,10 @@ from psycopg.types.json import Jsonb
 
 from app.content_release import collect
 from app.db import connect
-from app.postgres_game_maps import attach_world_catalog, city_facilities, gates_for, link_maps, town_map
+from app.postgres_game_maps import (
+    attach_world_catalog, city_facilities, field_cells, field_visuals, gates_for, link_maps, town_map,
+)
+from app.story_world import extend as extend_story_worlds
 from app.map_asset_source import open_verified_map_read_snapshot, read_verified_map_source_document, validate_map_asset_sources
 
 from app.terrain_costs import BATTLE_COSTS, field_cost_view, release_costs
@@ -39,7 +38,6 @@ BATTLEFIELD_PATH = "terrain/battlefields/{}.yaml"
 PARTY_POLICY = "party/eligibility.yaml"
 MAXIMUM_PARTY_MEMBERS = "maximumPartyMembers"
 FIELD_TILE_CODES = "field_tiles/codes.yaml"
-TOWER_TEXTURE = "ward-tower-v1"
 POSITIONS = "positions"
 SPAWN_VERSION = "spawnVersion"
 ENCOUNTER_VERSION = "encounterCatalogVersion"
@@ -49,19 +47,6 @@ SPAWN_ENCOUNTERS = "spawn_encounters"
 RESERVATIONS = "reservations"
 UNTIL = "until"
 FIELD_NAME = "name"
-
-
-def field_cells(terrain, tiles, gates, codes, properties, *, blocked_tiles=BLOCKED):
-    """교량 상판은 지면 차단만 해제한다. 상판의 결계탑과 장식은 여전히 이동을 막는다."""
-    width, height = terrain[COLUMNS], terrain[ROWS]
-    objects = tiles.get(OBJECTS, [])
-    occupied = tower_cells(objects)
-    for obj in objects:
-        occupied.update(object_obstacles(obj, properties))
-    blocked = field_blocked_cells(
-        terrain, tiles[ROWS], codes, blocked_tiles=blocked_tiles, occupied=occupied,
-    )
-    return set(board_cells(width, height)) - blocked
 
 
 def validate_spawn_capacity(board: dict, party_limit: int, size: str, maximum: int) -> None:
@@ -167,27 +152,6 @@ def refresh_spawn_version(world: dict, field: dict, now: float) -> bool:
     return True
 
 
-def field_visuals(terrain, tiles, properties):
-    """이동 판정과 같은 잠금 원장에서 공개 필드의 표시 정보를 구성한다."""
-    view = {key: terrain[key] for key in (
-        MOVEMENT_VERSION, ELEVATIONS, BRIDGES, RAMPS, *LIGHTING_KEYS,
-    ) if key in terrain}
-    view.update({key: tiles[key] for key in (
-        "cliffTextureKey", "cliffOverrides", "groundOverrides", "groundDecals",
-    ) if key in tiles})
-    objects = []
-    for obj in tiles.get(OBJECTS, []):
-        tower = obj[OBJECT_KIND] == WARD_TOWER
-        key = TOWER_TEXTURE if tower else obj.get(TEXTURE)
-        shared = properties.get(key, {})
-        if tower or not shared:
-            objects.append(obj | shared)
-        else:
-            objects.append(display_record(obj, shared))
-    view[OBJECTS] = objects
-    return view
-
-
 def load_worlds(fields_out=None):
     files = collect()
 
@@ -283,8 +247,7 @@ def load_worlds(fields_out=None):
                 field[BATTLE_COSTS] = costs
                 field["view"].update(field.pop("visuals"), movementCosts=movement_costs)
             attach_world_catalog(fields_out, asset)
-        from app.story_fields import extend
-        extend(worlds, fields_out, properties, movement_costs)
+        extend_story_worlds(worlds, fields_out, properties, movement_costs)
     return worlds
 
 

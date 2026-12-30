@@ -1,7 +1,7 @@
 """서버 검증 이벤트로 업적 체크리스트·포인트 원장·스킬 획득을 함께 갱신한다."""
 from app.domain import achievement_codes
 from app.domain.equipment_slots import REQUIRED_TOOL
-from app.item_catalog import TRACE_STARTER
+from app.item_catalog import TRACE_STARTER, cards
 from app.domain.swordplay import GROWTH, CAP
 from app.achievement_catalog import (
     PATH as PATH,
@@ -31,7 +31,6 @@ from functools import lru_cache
 import re
 from app.postgres_game_inventory import catalog
 from app.monster_profiles import profiles
-from app.postgres_game_economy import cards
 from pathlib import Path
 from app.postgres_game_progression import grant_cp, validate_cp
 

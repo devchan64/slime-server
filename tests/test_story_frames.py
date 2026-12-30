@@ -53,7 +53,7 @@ class FrameTest(TestCase):
     def act(self, action, step=None):
         current = step or field_story.view(self.data)
         request = SimpleNamespace(action=action, stepRequestId=current['requestId'])
-        field_story.act(None, dict(data=self.data), dict(name='grove'), request, 0, {})
+        field_story.act(None, dict(data=self.data), dict(name='grove'), request, 0, {}, begin_battle=None)
         self.data = json.loads(json.dumps(self.data))
         return field_story.view(self.data)
 

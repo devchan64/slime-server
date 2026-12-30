@@ -14,7 +14,8 @@ from app.channel_jobs import database_time
 from app.db import connect
 from app.longsword_identifiers import project_longsword_identifiers
 from app.postgres_game_achievements import project_retired_attachments
-from app.postgres_game_economy import cards, names
+from app.item_catalog import cards
+from app.postgres_game_economy import names
 from app.postgres_game_inventory import catalog, history
 from app.rule_errors import require
 from app.domain import game_states

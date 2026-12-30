@@ -1,12 +1,16 @@
 """잠금 에셋으로 필드·도시의 이동 가능 위치와 양방향 연결을 구성한다."""
+from app import rule_codes, story_fields
 from app.domain import story_regions
-from app import rule_codes
-from app.domain.field_terrain import EDGES, HEIGHT_MOVEMENT, TERRAIN
-from app.domain.map_obstacles import OBJECTS, object_obstacles
-from slime_engine.field import tower_start
+from app.domain.battle_lighting import LIGHTING_KEYS
+from app.domain.field_terrain import EDGES, HEIGHT_MOVEMENT, MOVEMENT_VERSION, TERRAIN
+from app.domain.map_obstacles import OBJECTS, TEXTURE, object_obstacles
+from slime_engine.billboard import display_record
+from slime_engine.field import OBJECT_KIND, WARD_TOWER, tower_cells, tower_start
 from slime_engine.geometry import COLUMNS, ROWS, board_cells, point, rectangle_cells
 from slime_engine.city import TERRAIN_CODES, TERRAIN_ROWS, city_grid
-from slime_engine.terrain import ElevationGridError
+from slime_engine.terrain import (
+    BRIDGES, ELEVATIONS, RAMPS, FIELD_BLOCKED_TILES as BLOCKED, ElevationGridError, field_blocked_cells,
+)
 from slime_engine.layout import CONNECTIONS, DIRECTION, TARGET, edge_position, matches_direction
 
 from app.rule_errors import RuleError
@@ -17,6 +21,39 @@ BUILDING_WIDTH = "width"
 BUILDING_HEIGHT = "height"
 WORLD_UNAVAILABLE = rule_codes.WORLD_UNAVAILABLE
 EDGE_OFFSET = "edgeOffset"
+TOWER_TEXTURE = "ward-tower-v1"
+TERRAIN_VISUAL_KEYS = (MOVEMENT_VERSION, ELEVATIONS, BRIDGES, RAMPS, *LIGHTING_KEYS)
+TILE_VISUAL_KEYS = ("cliffTextureKey", "cliffOverrides", "groundOverrides", "groundDecals")
+
+
+def field_cells(terrain, tiles, gates, codes, properties, *, blocked_tiles=BLOCKED):
+    """교량 상판은 지면 차단만 해제한다. 상판의 결계탑과 장식은 여전히 이동을 막는다."""
+    width, height = terrain[COLUMNS], terrain[ROWS]
+    objects = tiles.get(OBJECTS, [])
+    occupied = tower_cells(objects)
+    for obj in objects:
+        occupied.update(object_obstacles(obj, properties))
+    blocked = field_blocked_cells(
+        terrain, tiles[ROWS], codes, blocked_tiles=blocked_tiles, occupied=occupied,
+    )
+    return set(board_cells(width, height)) - blocked
+
+
+def field_visuals(terrain, tiles, properties):
+    """이동 판정과 같은 잠금 원장에서 공개 필드의 표시 정보를 구성한다."""
+    view = {key: terrain[key] for key in TERRAIN_VISUAL_KEYS if key in terrain}
+    view.update({key: tiles[key] for key in TILE_VISUAL_KEYS if key in tiles})
+    objects = []
+    for obj in tiles.get(OBJECTS, []):
+        tower = obj[OBJECT_KIND] == WARD_TOWER
+        key = TOWER_TEXTURE if tower else obj.get(TEXTURE)
+        shared = properties.get(key, {})
+        if tower or not shared:
+            objects.append(obj | shared)
+        else:
+            objects.append(display_record(obj, shared))
+    view[OBJECTS] = objects
+    return view
 
 
 def safe_start_position(field):
@@ -70,10 +107,10 @@ def unlocked_destination(data, destination):
     """기존 이동 범위는 유지하고 두 개의 문을 마친 캐릭터에게 후속 원정지를 연다."""
     from app.story_continuation import SECOND_END
 
-    if not story_regions.belongs_to_story(data, destination):
+    dedicated = story_fields.owner(destination)
+    if not story_regions.belongs_to_story(data, destination, dedicated_story=dedicated):
         return False
-    from app.story_fields import owner
-    if owner(destination):
+    if dedicated:
         return True
     if story_regions.current_story(data) == story_regions.TRACE:
         return destination in story_regions.TRACE_MAPS

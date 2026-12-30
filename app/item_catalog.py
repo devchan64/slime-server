@@ -1,4 +1,4 @@
-"""장비·소모품·재료 원본을 교차 검증해 읽기 전용으로 공유한다."""
+"""장비·소모품·재료·스킬 카드 원본을 교차 검증해 읽기 전용으로 공유한다."""
 
 from functools import lru_cache
 
@@ -10,8 +10,17 @@ from app.content_release import collect
 from app.domain.action_points import ACTION_POINTS
 
 
+SKILL_CARD_PATH = "ledger/items/skillcards.yaml"
+LEDGER_DATA = "data"
+CARD_DEFINITIONS = "cards"
 TRACE_STARTER = "traceStarterEquipment"
 TRACE_STARTER_PATH = "equipment/trace-starter.yaml"
+
+
+@lru_cache(maxsize=1)
+def cards() -> dict:
+    """스토리 지급과 서점 구매가 같은 버전의 카드 정의를 참조한다."""
+    return yaml.safe_load(collect()[SKILL_CARD_PATH])[LEDGER_DATA][CARD_DEFINITIONS]
 
 
 @lru_cache(maxsize=1)

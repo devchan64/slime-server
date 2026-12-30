@@ -1,5 +1,6 @@
 """채널 이동·통행증 발급·스토리 전이를 같은 영수증 경계에서 처리한다."""
 
+from app import story_fields
 from app.domain import story_regions
 from app.domain import achievement_codes
 from hashlib import sha256 as digest256
@@ -43,7 +44,7 @@ def source(db, player, maps):
     ).fetchone()
     field = row and maps.get(row["map_definition_id"])
     require(field and field.get("view"), rule_codes.WORLD_UNAVAILABLE, "맵 설정을 확인하세요.")
-    require(story_regions.belongs_to_story(data, field["name"]), rule_codes.STORY_MAP_LOCKED,
+    require(story_fields.belongs_to_story(data, field["name"]), rule_codes.STORY_MAP_LOCKED,
             "현재 스토리의 지역에서만 이동할 수 있습니다.", 403)
     return field
 
@@ -51,7 +52,7 @@ def source(db, player, maps):
 def guard_quote(field, data, guard, now):
     center = next((g for g in field["view"]["guardCenters"] if g["id"] == guard), None)
     require(
-        center and story_regions.belongs_to_story(data, center["cityId"]) and center["position"] == data["position"],
+        center and story_fields.belongs_to_story(data, center["cityId"]) and center["position"] == data["position"],
         rule_codes.GUARD_REQUIRED,
         "경비센터 위치를 확인하세요.",
     )

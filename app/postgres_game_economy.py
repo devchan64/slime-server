@@ -15,6 +15,7 @@ from slime_engine.costs import BASIS_POINTS, relative_rates, scale_amount_neares
 
 from app.channel_jobs import database_time
 from app.content_release import collect
+from app.item_catalog import cards
 from app.postgres_game_city import facilities
 from app.postgres_game_inventory import catalog, debit
 from app.postgres_game_production import policies, group, names
@@ -206,11 +207,6 @@ def barter(data, payment, price):
         total += value * count
     require(total >= price, INSUFFICIENT_PERMIT_VALUE, "현금과 재료의 합산 가치가 부족합니다.")
     return payment.model_dump()
-
-
-@lru_cache(maxsize=1)
-def cards():
-    return yaml.safe_load(collect()["ledger/items/skillcards.yaml"])["data"]["cards"]
 
 
 def card_info(data, key, spec):

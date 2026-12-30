@@ -1,7 +1,6 @@
 """캐릭터 생성·월드 전이와 접속 회복을 플레이어 잠금 아래 처리한다."""
 
 from app.domain.battle_stats import MAIN_HAND, LONGSWORD_TECHNIQUE
-from app.domain.story_regions import belongs_to_story
 from app.domain import story_regions
 from app.domain.battle_stats import PHYSICAL_ACTIVITY
 from app import trace_story, field_story, story_fields, saenyeok_story
@@ -296,7 +295,7 @@ def transition(db, player, kind, body, fields, now):
         "열린 채널을 선택하세요.",
     )
     name = by_id[destination]["map_definition_id"]
-    require(belongs_to_story(data, name), rule_codes.STORY_MAP_LOCKED, "현재 스토리의 채널을 선택하세요.", 403)
+    require(story_fields.belongs_to_story(data, name), rule_codes.STORY_MAP_LOCKED, "현재 스토리의 채널을 선택하세요.", 403)
     require(
         name in fields and name == by_id[player["channel"]]["map_definition_id"],
         rule_codes.INVALID_CONNECTION,

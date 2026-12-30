@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app import postgres_game_story as story
 from app import field_story_art, world_commands
-from app.domain import story_regions
+from app import field_story
 from app.application.sessions import lock_roster
 from app.application.travel import admitted as admitted
 from app.application.travel import execute as execute
@@ -56,7 +56,7 @@ def transition(body: Transition, request: Request, token: Token):
 def current_map(request: Request, token: Token):
     with connect() as db:
         _, player, _ = lock_roster(db, token)
-        return story_regions.visible_map(player["data"], source(db, player, request.app.state.fields)["view"])
+        return field_story.visible_map(player["data"], source(db, player, request.app.state.fields)["view"])
 
 
 @router.get("/v1/game/guard-centers/{guard}/traveler-permit-quote")

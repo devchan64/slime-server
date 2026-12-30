@@ -3,23 +3,54 @@ from types import SimpleNamespace
 from unittest import TestCase, skipUnless
 from unittest.mock import Mock, patch
 
-from app import trace_story as story
+from app import field_story, postgres_game_story, trace_story as story
 from app.domain import story_regions
 from app.rule_errors import RuleError
 
 
 class TraceEvents(TestCase):
+    def test_battle_uses_the_story_command_transaction(self):
+        db = Mock()
+        player = dict(id="player", data=dict(characterStoryId="trace", traceProgress={}))
+        field = dict(name="sample", species={"animal": dict(hp=10)})
+        fields = {"sample": field}
+        event = dict(kind="battle", mapId="sample", species="animal")
+        scene = dict(sceneId="scene", stepId="step", requestId="request", action="traceEvent:battle")
+        body = SimpleNamespace(action=scene["action"], stepRequestId=scene["requestId"])
+        with (patch.object(story, "view", return_value=scene),
+              patch.object(story, "release", return_value={"scene": dict(fieldEvent=event)}),
+              patch.object(postgres_game_story, "begin_battle", return_value={"battleId": "battle"}) as begin):
+            result = postgres_game_story.act(db, player, field, body, 10, fields)
+        self.assertEqual(result, {"battleId": "battle"})
+        begin.assert_called_once_with(
+            db, player, field, "scene", SimpleNamespace(current_request_id="request", step_id="step"),
+            dict(battleActor="animal", monsterStats=dict(hp=6, attack=2, defense=0)), 10, fields,
+        )
+        self.assertEqual(player["data"]["traceProgress"], {})
+
+    def test_training_card_does_not_modify_the_shop_definition(self):
+        definition = dict(grantsSkill="sample", literacyRequired=3)
+        data = dict(skills={})
+        with (patch.object(story, "CARD_REWARDS", {"scene": "practice"}),
+              patch.object(story, "cards", return_value={"practice": definition})):
+            story.grant_card(data, "scene", 12)
+            story.grant_card(data, "scene", 18)
+        card = data["skillCards"]["practice"]
+        self.assertEqual(card["acquiredAt"], 12)
+        self.assertEqual(card["definitionSnapshot"]["literacyRequired"], 0)
+        self.assertEqual(definition["literacyRequired"], 3)
+
     def test_water_gate_only_closes_for_current_character(self):
         data = dict(characterStoryId="trace", traceProgress=dict(scene="52.01"))
         node = dict(id="reed-knee", connections=[dict(target=k) for k in ("waterknot", "rope-bank", "white-ledge")])
         node["guardCenters"] = [dict(cityId="waterknot", connectionId="south")]
-        visible = story_regions.visible_map(data, node)
+        visible = field_story.visible_map(data, node)
         self.assertEqual(visible["guardCenters"], [])
         self.assertEqual(len(node["guardCenters"]), 1)
         self.assertEqual([g["target"] for g in visible["connections"]], ["rope-bank", "white-ledge"])
         self.assertTrue(story_regions.closed_water_gate(data, "waterknot", "reed-knee"))
         data["traceProgress"]["scene"] = "53.01"
-        self.assertEqual(story_regions.visible_map(data, node), node)
+        self.assertEqual(field_story.visible_map(data, node), node)
 
     @skipUnless(story.enabled(), "비공개 트레이스 실행본 필요")
     def test_guard_bypass_requires_arrival_and_never_awards_victory(self):
