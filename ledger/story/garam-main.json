@@ -65578,7 +65578,7 @@
             "id": "goReed",
             "op": "interact",
             "next": "getReed",
-            "label": "갈대 보관 담당이 원본을 넘길 접점까지 경로와 예상 FP를 확인하고 이동한다",
+            "label": "갈대 담당과 만난다",
             "action": "goReed",
             "objective": "갈대 보관 담당이 원본을 넘길 접점까지 경로와 예상 FP를 확인하고 이동한다",
             "at": "goReed"
@@ -65625,7 +65625,7 @@
             "id": "goWheel",
             "op": "interact",
             "next": "getWheel",
-            "label": "철륜 보관 담당이 원본을 넘길 접점까지 경로와 예상 FP를 확인하고 이동한다",
+            "label": "철륜 담당과 만난다",
             "action": "goWheel",
             "objective": "철륜 보관 담당이 원본을 넘길 접점까지 경로와 예상 FP를 확인하고 이동한다",
             "at": "goWheel"
