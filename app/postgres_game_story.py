@@ -38,6 +38,7 @@ from app.postgres_game_combat import (ArenaLockChanged, FIELD_NAME, FORMAT, WORL
 from app.postgres_game_inventory import catalog
 from app.postgres_game_support import deploy
 from app.rule_errors import RuleError, require
+from app import story_escort
 from app import story_journey, dev_story, story_depot, story_confirmations, story_first_hunt
 from app.story_engine import (
     advance_story_playback,
@@ -402,6 +403,7 @@ def _project_graph(context: Context):
             result["status"], "CONFIRM"
         )
     story_depot.project(result, data, scene, state.step_id, graph.steps)
+    story_escort.project(result, data)
     # 창고 미로가 목적지를 입구로 바꾼 뒤 최종 맵의 번역명을 붙인다.
     if result["region"] and fields:
         destination = fields.get(result["region"]["position"]["mapId"], {})

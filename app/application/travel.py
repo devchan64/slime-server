@@ -1,5 +1,6 @@
 """채널 이동·통행증 발급·스토리 전이를 같은 영수증 경계에서 처리한다."""
-from app import world_fields
+from app import world_fields, story_escort
+from slime_engine.geometry import point
 
 from app import story_fields
 from app.domain import world_channels
@@ -186,6 +187,7 @@ def execute(token, maps, body, kind, guard=None):
             destination = world_navigation.replace(data, target, body.expectedRevision)
             return save_story_or_travel(db, session, player, kind, dict(worldDestination=destination),
                                         rid, digest, now)
+        escort = kind == world_commands.STORY and story_escort.requested(data, body, story.view)
         channels = {player["channel"]: field["name"]}
         if kind == world_commands.TRANSITION:
             require(not data.get("partyId"), rule_codes.PARTY_LEAVE_REQUIRED, "파티를 먼저 탈퇴하세요.")
@@ -208,6 +210,14 @@ def execute(token, maps, body, kind, guard=None):
             departure = world_navigation.current(data)
             destination_channel = world_channels.channel_for(data, dest)
             channels[destination_channel] = dest
+        elif escort:
+            dest = story_escort.DESTINATION
+            require(not data.get("partyId"), rule_codes.PARTY_LEAVE_REQUIRED, "파티를 먼저 탈퇴하세요.")
+            require(dest in maps and unlocked_destination(data, dest)
+                    and maps[dest].get("town") and point(story_escort.ARRIVAL) in maps[dest]["cells"],
+                    rule_codes.STORY_MAP_LOCKED, "바람매듭 인수 지점을 확인하세요.")
+            destination_channel = world_channels.channel_for(data, dest)
+            channels[destination_channel] = dest
         rows = db.execute(
             """SELECT c.id,c.data,d.map_definition_id FROM game.channels c
             JOIN game.channel_directory d ON d.channel_id=c.id WHERE c.id=ANY(%s) ORDER BY c.id FOR UPDATE OF c""",
@@ -228,20 +238,27 @@ def execute(token, maps, body, kind, guard=None):
         from app.postgres_game_recovery import settle, sync_town
 
         settle(player, maps, now)
-        if kind == world_commands.TRANSITION:
+        if kind == world_commands.TRANSITION or escort:
             account_field_points.require_field_action(db, player, now)
             from app.postgres_game_population import check_seat
 
             check_seat(db, destination_channel, now)
             target = maps[dest]
-            if target.get("town"):
+            if escort:
+                # 호송 명령 하나만 입장 근거로 사용한다. 일반 통행증을 발급하거나 변경하지 않는다.
+                with account_field_points.for_command(db, player):
+                    story.act(db, player, field, body, now, maps)
+                arrival = story_escort.ARRIVAL.copy()
+                departure = None
+            elif target.get("town"):
                 require(
                     admitted(player, dest, now, maps),
                     rule_codes.CITY_ENTRY_PERMIT_REQUIRED,
                     "시민권 또는 여행자증명서가 필요합니다.",
                     403,
                 )
-            arrival = waypoint_arrival(field["view"], gate, target["view"])
+            if not escort:
+                arrival = waypoint_arrival(field["view"], gate, target["view"])
             data.pop("spectatorResult", None)
             data.pop("spectatedBattleId", None)
             data.update(position=arrival, lastPosition=arrival, lastMapId=dest, movedAt=now)
