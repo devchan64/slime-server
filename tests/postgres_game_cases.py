@@ -15,6 +15,8 @@ from app.postgres_game import channel_id, load_world
 from app.postgres_game_api import create_game_api
 from app.postgres_worker import advance_channel, tick
 
+LOCKED_WORLDS_DB = "locked_worlds_test"
+
 
 def api_connection():
     db = connect()
@@ -800,7 +802,7 @@ class GameTests(TestCase):
                         dict(facilityId="stonewarm-workshop",entrance=pos)],
             worldV2=dict(nameTranslations=dict(ko="돌",en="Stonewarm")))}
         data = dict(mode="FIELD",name="merchant",achievementSeasonId="initial",version=0,coins=400,
-                    attributes=dict(body=1),hp=10,materials={"hide":1},skills={},playMode="WORLD_STORY",
+                    attributes=dict(body=1, intellect=1, spirit=1),hp=10,materials={"hide":1},skills={},playMode="WORLD_STORY",
                     position=pos,battleId=None,citizenships=[dict(playerId=self.player,cityId="stonewarm",
                     source="initial",startsAt=now-60,expiresAt=now+86400)])
         with connect() as db:
@@ -831,7 +833,7 @@ class GameTests(TestCase):
                         dict(facilityId="iseulon-market",entrance=dest)],
             worldV2=dict(nameTranslations=dict(ko="이슬론", en="Iseulon")))}
         data = dict(mode="FIELD",name="merchant",achievementSeasonId="initial",version=0,coins=400,
-                    attributes=dict(body=1),hp=10,materials={"protein-jelly":2},skills=dict(literacy=2),
+                    attributes=dict(body=1, intellect=1, spirit=1),hp=10,materials={"protein-jelly":2},skills=dict(literacy=2),
                     position=pos,battleId=None,citizenships=[dict(playerId=self.player,cityId="iseulon",
                     source="initial",startsAt=now-60,expiresAt=now+86400)])
         with connect() as db:
@@ -884,7 +886,7 @@ class GameTests(TestCase):
         pos=dict(column=12,row=13)
         self.client.app.state.fields={"iseulon":dict(facilities=[dict(facilityId="iseulon-guild",entrance=pos)])}
         data=dict(mode="FIELD",name="citizen",achievementSeasonId="initial",version=0,coins=400,
-                  attributes=dict(body=1),hp=10,materials=dict(hide=4),skills=dict(literacy=2),position=pos)
+                  attributes=dict(body=1, intellect=1, spirit=1),hp=10,materials=dict(hide=4),skills=dict(literacy=2),position=pos)
         with connect() as db:
             initialize(db,dict(iseulon=dict(mapDefinitionId="iseulon",version=0,status="OPEN",monsters=[])))
             db.execute("INSERT INTO game.players(id,channel,data) VALUES (%s,'iseulon',%s)",(self.player,Jsonb(data)))
@@ -896,7 +898,9 @@ class GameTests(TestCase):
         body={k:quote[k] for k in ("materialId","quantity","policyVersion","unitPriceP")}
         body.update(requestId=str(uuid4()),expectedVersion=0)
         self.assertEqual(self.client.post(guild+"material-sales",json=dict(body,unitPriceP=999)).status_code,409)
-        receipt=self.client.post(guild+"material-sales",json=body).json()["receipt"]
+        sale = self.client.post(guild+"material-sales", json=body)
+        self.assertEqual(sale.status_code, 200, sale.text)
+        receipt = sale.json()["receipt"]
         self.assertEqual(self.client.get("/v1/game/guild-sales/"+body["requestId"]).json(),receipt)
         self.assertEqual(self.client.post(guild+"material-sales",json=body).json()["receipt"],receipt)
         self.assertEqual(self.client.get(guild+"materials").json()["items"][0]["quantity"],1)
@@ -937,7 +941,8 @@ class GameTests(TestCase):
         self.assertIn("scouting",self.client.get("/v1/achievements").json()["skillDefinitions"])
         with connect() as db:
             data=db.execute("SELECT data FROM game.players WHERE id=%s",(self.player,)).fetchone()["data"]
-            data.update(fp=200,fpLoginDate=None,fpUpdatedAt=channel_jobs.database_time(db))
+            data.update(fp=200,fpLoginDate=None,fpUpdatedAt=channel_jobs.database_time(db),
+                        attributes=dict(body=1, intellect=1, spirit=1))
             battle=dict(id=str(uuid4()),units=[dict(side="enemy",appearance="slime",hp=0)],
                         skillUses={self.player:dict(physical_activity=2)})
             settle_battle(data,self.player,battle,channel_jobs.database_time(db))
@@ -1040,6 +1045,12 @@ class GameTests(TestCase):
         worlds = load_worlds()
         self.assertTrue(worlds["meadow"]["monsters"])
         self.assertFalse(worlds["iseulon"]["monsters"])
+        # 먼저 실행한 스토리 검사에서 이미 연 채널과 무관하게 최초 생성과 재실행을 비교한다.
+        with connect() as admin:
+            admin.autocommit = True
+            admin.execute(psycopg.sql.SQL("CREATE DATABASE {}").format(psycopg.sql.Identifier(LOCKED_WORLDS_DB)))
+        self.enterContext(patch.dict(os.environ, DB_NAME=LOCKED_WORLDS_DB))
+        migrate()
         with connect() as db:
             self.assertEqual(initialize(db, worlds), len(worlds))
             self.assertEqual(initialize(db, worlds), 0)
@@ -3029,6 +3040,19 @@ class GameTests(TestCase):
         self.assertEqual(player["skillGrowthBaselines"]["monster_lore"], 0)
         self.assertEqual(player["storyPrologue"]["stepId"], "rabbit")
 
+    def complete_garam(self):
+        """후속 스토리 검사에 필요한 가람편 완료 기록만 소유 계정에 채운다."""
+        from psycopg.types.json import Jsonb
+        from app.application.costumes import required_scenes
+        from app.costume_policy import policy
+
+        initial = policy()[0]["seasons"]["initial"]
+        scenes = required_scenes(initial["storyId"], initial["sceneCount"])
+        with connect() as db:
+            db.execute("""UPDATE game.players SET data=jsonb_set(data, '{garamPlayback}',
+                        COALESCE(data->'garamPlayback','{}'::jsonb) || %s) WHERE id=%s""",
+                       (Jsonb(dict(completedScenes=scenes)), self.player))
+
     def test_trace_story_creation_and_cards(self):
         from app import trace_story
         from app.postgres_game_world import initialize, load_worlds
@@ -3061,6 +3085,15 @@ class GameTests(TestCase):
             return post(path, requestId=str(uuid4()), expectedVersion=version, **body)["state"]["me"]
 
         command("/v2/players/me", 0, nickname="first")
+        # 새 계정은 가람편을 마쳐야 후속 스토리의 카드 지급까지 진행할 수 있다.
+        roster_path = "/v2/players/me/story-characters"
+        roster = self.client.get(roster_path).json()
+        blocked = self.client.post(roster_path, json=dict(
+            fromPlayerId=roster["playerId"], generation=roster["generation"],
+            seasonId="trace", mode="SEASON", nickname="second",
+        ))
+        self.assertEqual((blocked.status_code, blocked.json()["code"]), (403, "STORY_LOCKED"))
+        self.complete_garam()
         pid = select("trace", nickname="second")
         self.assertNotEqual(pid, self.player)
         me = command("/v1/world/enter", 0)
@@ -3206,6 +3239,9 @@ class GameTests(TestCase):
         with connect() as db:
             db.execute("""UPDATE game.players SET data=(data-'storyRegionReview')
                        || '{"characterStoryId":"trace"}'::jsonb WHERE id=%s""", (self.player,))
+        denied = self.client.post("/v1/world/enter", json=dict(requestId=str(uuid4()), expectedVersion=1))
+        self.assertEqual((denied.status_code, denied.json()["code"]), (403, "STORY_LOCKED"))
+        self.complete_garam()
         items = enter(1)
         self.assertCountEqual([item["name"] for item in items], ["사냥용 단검", "포획용 올가미", "접이식 덫"])
         self.assertTrue(all(item["equippedSlot"] is None for item in items))

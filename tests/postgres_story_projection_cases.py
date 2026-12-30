@@ -1,5 +1,6 @@
 """DB 변경 없이 공개 대본의 실제 게임 응답을 확인한다."""
 from copy import deepcopy
+from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
@@ -249,11 +250,19 @@ class StoryProjectionTests(TestCase):
             ("CS-GARAM-SC0399", "battle"): ["guard", "orsen-enemy"],
         }
         checked_actors = set()
+        # 해당 단계에서 기록실 또는 후방을 지키는 동료는 전투 대열에서 빠진다.
+        waiting_member = {
+            (246, "side"): "mire",
+            (281, "guard"): "raon",
+            (282, "guard"): "raon",
+            (328, "guard"): "raon",
+            (341, "fight"): "raon",
+        }
         board = dict(id="sample", columns=5, rows=4, elevations=[[0]*5 for _ in range(4)],
                      blocked=[], allySpawns=[dict(column=0,row=i) for i in range(4)],
                      enemySpawns=[dict(column=4,row=i) for i in range(4)])
         for scene, graph in graphs.items():
-            for step in graph.steps.values():
+            for step_id, step in graph.steps.items():
                 if step["op"] != "battle":
                     continue
                 scenes.add(scene)
@@ -270,8 +279,8 @@ class StoryProjectionTests(TestCase):
                 player = dict(id="hero", channel="sample", data=dict(hp=10, attributes=dict(body=10)))
                 with patch("app.postgres_game_story.arena", return_value=board):
                     field = dict(name=encounter["mapId"], arenas=[encounter.get("battlefieldId", "sample")])
-                    begin_battle(db, player, field, scene,
-                                 Mock(current_request_id="request"), encounter, 1, {})
+                    state = SimpleNamespace(current_request_id="request", step_id=step_id)
+                    begin_battle(db, player, field, scene, state, encounter, 1, {})
                 battle = db.execute.call_args.args[1][-1].obj
                 number = int(scene[-4:])
                 expected = {17: ["raon"], 18: ["raon"], 20: ["raon"],
@@ -288,7 +297,8 @@ class StoryProjectionTests(TestCase):
                         members = ["tessa", "mire"]
                     expected[number] = members
                 party = [u["storyCompanion"] for u in battle["units"] if u.get("storyCompanion")]
-                self.assertEqual(party, expected.get(number, []), scene)
+                waiting = waiting_member.get((number, step_id))
+                self.assertEqual(party, [key for key in expected.get(number, []) if key != waiting], scene)
                 legacy = deepcopy(battle)
                 legacy.pop("storyPartyResolved")
                 legacy["units"] = [u for u in legacy["units"] if not u.get("storyCompanion")]
