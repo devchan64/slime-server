@@ -18,7 +18,7 @@ files:
 - path: assets/maps/city_layouts/saltford.yaml
   sha256: 41ef6feedfa05cc2fe9c5c0641c503709cf2f4749dd7f0624d9ef5e561bd3e38
 - path: assets/maps/city_layouts/stonewarm.yaml
-  sha256: cf05bddf3a88336e8bfcb1ba0bf877e47774fb35e6b6608886013804be7f1796
+  sha256: 079c2705dca651d7f986fef741fc973ab334db116d9248638ea4b0f67d79985c
 - path: assets/maps/city_layouts/waterknot.yaml
   sha256: 6da64836d944226445db4eb0059d3ab190c492e61ab0868484b2aaccbca346e3
 - path: assets/maps/city_layouts/whiteridge.yaml
@@ -352,7 +352,7 @@ files:
 - path: assets/maps/map_spawns/windrow-road.yaml
   sha256: ede8eda07cb6fb1be0f68be97ab6a4abd867597e40b84a38a3508f1482c0a8d8
 - path: assets/maps/sprite-display-properties.yaml
-  sha256: 7d16db6b88d449aadc5b196e3f82ebea841885eaaa4f677e42749ff7c57e300b
+  sha256: 7a3d3be42a8450039fba99f64da33d88abf65426e9d062aa2092525f02797f39
 - path: assets/maps/terrain/battlefields/ash-edge-field-1.yaml
   sha256: 404d2b6dd26b5c82beae4af452d92128a59d34f847bc2f311b99e67e7f4332ca
 - path: assets/maps/terrain/battlefields/ash-edge-field-2.yaml
