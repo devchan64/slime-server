@@ -7,6 +7,19 @@ from app.domain.season_goals import Goal
 from app.domain.battle_stats import EQUIPMENT, SLOTS
 from app.postgres_game_inventory import INSTANCE_ID, DEFINITION_ID, STATE_VERSION, ROW_ID
 
+from app import rule_codes
+from app.rule_errors import require
+from app.domain.equipment_slots import ITEM_SLOT, compatible_slots
+from app.postgres_game_inventory import bag, catalog, entry, KNOWN_WEIGHT
+from app.postgres_game_tactics import equipment_ap_summary, EFFECTIVE_MAX_AP
+
+CAPACITY = "capacityG"
+SNAPSHOT = "definition_snapshot"
+DURABILITY = "current_durability"
+ITEM_VERSION = "definition_version"
+CRAFT = "craft"
+WEIGHT = "selectedWeightG"
+
 USAGE = "worldEquipmentActions"
 REVIEW = "needsReview"
 ITEMS = "items"
@@ -112,14 +125,57 @@ def freeze_candidates(db, owner, player, now):
 def preview(db, player, selected):
     """시즌 마감 이후에는 정산 중인 목록을 빈 후보로 확정하지 않는다."""
     data = player["data"]
-    if database_time(db) < world_season.schedule(data)["endsAt"]:
+    pending = data.get(world_season.INHERITANCE)
+    if not pending and database_time(db) < world_season.schedule(data)["endsAt"]:
         result, _, _ = current_items(db, player, selected)
         return dict(result, frozenAt=None, settlementPending=False)
     snapshot = db.execute('''
         SELECT frozen_at,candidates,usage_under_review FROM game.world_equipment_snapshots
         WHERE world_id=%s AND season_id=%s AND player_id=%s''',
-        (data[world_channels.WORLD], data[world_channels.SEASON], player["id"])).fetchone()
+        (data[world_channels.WORLD], pending[world_season.SOURCE] if pending else data[world_channels.SEASON],
+         player["id"])).fetchone()
     if not snapshot:
         return dict(settlementPending=True)
     result = inheritance.selection(snapshot[CANDIDATES], snapshot["usage_under_review"], selected)
+    if pending:
+        result.update(loadout_preview(db, player, selected, result))
     return dict(result, frozenAt=snapshot["frozen_at"], settlementPending=False)
+
+
+def frozen_items(db, player):
+    data = player["data"]
+    source = data[world_season.INHERITANCE][world_season.SOURCE]
+    row = db.execute("""SELECT equipment FROM game.world_equipment_snapshots
+                        WHERE world_id=%s AND season_id=%s AND player_id=%s""",
+                     (data[world_channels.WORLD], source, player["id"])).fetchone()
+    require(row, rule_codes.INVALID_STATE, "승계 기록을 확인 중입니다.")
+    return {item["id"]:item for item in row[EQUIPMENT]}
+
+
+def loadout_preview(db, player, selected, result):
+    """같은 슬롯을 다투는 조합은 일괄 착용 AP를 표시하지 않는다. 가방 수령은 별도로 판단한다."""
+    items = frozen_items(db, player)
+    data = player["data"]
+    rules = catalog()
+    slots = {}
+    for candidate in result[CANDIDATES]:
+        iid = candidate[INSTANCE_ID]
+        item = items[iid]
+        spec = item[SNAPSHOT]
+        current = rules[CRAFT].get(item[DEFINITION])
+        if not current or current.get("version") != item[ITEM_VERSION]:
+            candidate["status"] = inheritance.HOLD
+            if iid in selected:
+                raise ValueError("현재 장비 정의와 일치하지 않습니다.")
+        targets = compatible_slots(spec.get(ITEM_SLOT))
+        candidate.update(canEquip=bool(targets and item[DURABILITY] > 0 and candidate["status"] == inheritance.CANDIDATE),
+                         statBonus=spec.get("statBonus", {}))
+        if iid in selected and candidate["canEquip"]:
+            slot = next((slot for slot in targets if slot not in slots), None)
+            if slot:
+                slots[slot] = entry(item)
+    summary = bag(data, True)
+    fits = summary[KNOWN_WEIGHT]+result[WEIGHT] <= summary[CAPACITY]
+    ap = equipment_ap_summary(data,slots,rules)[EFFECTIVE_MAX_AP] if len(slots)==len(selected) else None
+    return dict(fitsBag=fits, maxAp=ap, sourceSeasonId=data[world_season.INHERITANCE][world_season.SOURCE],
+                targetSeasonId=data[world_channels.SEASON])

@@ -103,6 +103,10 @@ def create_contract(db, p, body, city, source, now, fields):
         cp = npc["totalCP"]
     else:
         owner = sid
+        bound = db.execute("""SELECT 1 FROM game.equipment_instances e
+            JOIN game.world_equipment_transfers t ON e.id=t.instance_id
+            WHERE e.owner_player_id=%s AND e.equipped_slot IS NOT NULL LIMIT 1""", (sid,)).fetchone()
+        require(not bound, rule_codes.PARTY_CANDIDATE_UNAVAILABLE, "승계 장비를 해제해야 대여할 수 있습니다.")
         days = policy["loanDurationDays"]
         count = db.execute(
             """SELECT count(*) AS used FROM game.player_loans WHERE source_player_id=%s AND expires_at>%s

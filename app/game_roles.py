@@ -21,6 +21,10 @@ def grant_game_roles(db, api, worker):
           AND coalesce(r.player_id,a.account_id)=t.player""")
     for role, grants in (
         (api, (
+            "SELECT, INSERT ON game.world_inheritance_choices",
+            "INSERT ON game.world_equipment_transfers",
+            "UPDATE(retired_at) ON game.equipment_instances",
+            "SELECT(equipment) ON game.world_equipment_snapshots",
             "SELECT ON game.world_season_awards",
             "SELECT(world_id,season_id,owner_id,player_id,frozen_at,candidates,usage_under_review) ON game.world_equipment_snapshots",
             "SELECT, INSERT ON game.world_season_evidence",
@@ -67,6 +71,12 @@ def grant_game_roles(db, api, worker):
             "SELECT, DELETE ON game.battle_preparation_deadlines",
         )),
         (worker, (
+            "SELECT, INSERT ON game.world_season_starts",
+            "SELECT ON game.world_equipment_snapshots",
+            "SELECT(player_id) ON game.system_parcels",
+            "UPDATE(channel,epoch) ON game.players",
+            "UPDATE(retired_at,equipped_slot) ON game.equipment_instances",
+            "SELECT(owner_player_id), DELETE ON game.guild_recruitments",
             "SELECT, INSERT ON game.world_season_awards",
             "INSERT ON game.world_equipment_snapshots",
             "SELECT(owner_player_id,claimed_at) ON game.refining_contracts, game.material_craft_contracts, "

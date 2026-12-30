@@ -13,7 +13,7 @@ from app.story_playback import release as garam_release
 from app.story_release import map_ids
 from slime_engine.layout import CONNECTIONS, TARGET
 from app import rule_codes, world_commands
-from app.application import tracking
+from app.application import tracking, inheritance_choice
 from app.application.sessions import lock_session, selected_roster
 from app.application.world_entry import ENTER_WORLD as ENTER_WORLD
 from app.application.world_entry import SEOUL as SEOUL
@@ -350,3 +350,18 @@ def inheritance_preview(body: InheritancePreview, token=Depends(access_token)):
             return season_equipment.preview(db, player, body.instanceIds)
         except ValueError as exc:
             raise RuleError(rule_codes.INVALID_EQUIPMENT, "승계할 장비를 다시 확인하세요.") from exc
+
+
+class InheritanceChoice(Command):
+    characterId: str = Field(min_length=1, max_length=128)
+    sourceSeasonId: str = Field(min_length=1, max_length=100)
+    targetSeasonId: str = Field(min_length=1, max_length=100)
+    instanceIds: list[Annotated[str, Field(min_length=1, max_length=100)]] = Field(max_length=3)
+    skip: bool = Field(strict=True)
+
+
+@router.post(inheritance_choice.PATH)
+def confirm_inheritance(body: InheritanceChoice, token=Depends(access_token)):
+    with connect() as db:
+        session, player, _ = selected_roster(db, lock_session(db, token))
+        return inheritance_choice.confirm(db, session["user_id"], player, body)

@@ -202,6 +202,8 @@ def snapshot(db, session, player):
         me[world_season.PUBLIC] = world_season.schedule(data)
         from app.repositories import world_seasons
         me[world_season.PUBLIC].update(world_seasons.public_number(db, data))
+        if world_season.INHERITANCE in data:
+            me[world_season.INHERITANCE] = data[world_season.INHERITANCE]
         if world_season.BATTLE_HOLD in data:
             me[world_season.PUBLIC]["battleHold"] = data[world_season.BATTLE_HOLD]
         me[world_navigation.DESTINATION] = world_navigation.current(data)

@@ -75,6 +75,68 @@ WORLD_SPEAKING = "speaking"
 WORLD_START_POINTS = 5
 
 
+def world_profile(fields):
+    return dict(initial(), startMapId=WORLD_START, startPosition=safe_start_position(fields[WORLD_START]),
+                citizenshipCityId=WORLD_START, skills={PHYSICAL_ACTIVITY: 1, WORLD_SPEAKING: 0},
+                cp=WORLD_START_POINTS, sp=WORLD_START_POINTS, coins=0, equipment={}, battleSkillLoadout=[])
+
+
+def starting_data(pid, nickname, profile, now, *, story_pending):
+    """생성 및 시즌 재시작을 위한 새 상태를 만든다. 계정 FP와 출석 처리는 호출자가 맡는다."""
+    name, pos = profile["startMapId"], profile["startPosition"]
+    start = datetime.fromtimestamp(now, SEOUL)
+    end = start.replace(
+        year=start.year + 1, day=min(start.day, calendar.monthrange(start.year + 1, start.month)[1])
+    )
+    attrs = profile["attributes"]
+    data = dict(
+        name=nickname,
+        version=0,
+        mode=game_states.PLAYER_LOBBY,
+        achievementSeasonId="initial",
+        attributes=attrs,
+        attributeGrowthBaselines=attrs,
+        attributePrecisionPolicyVersion=ATTRIBUTE_PRECISION_POLICY_VERSION,
+        attributeFractionHundredths=dict.fromkeys(attrs, 0),
+        skills=profile["skills"].copy(),
+        skillGrowthBaselines=profile["skills"].copy(),
+        battleSkillLoadout=profile["battleSkillLoadout"].copy(),
+        cp=profile["cp"],
+        cpGeneral=profile["cp"],
+        cpSeasonal=0,
+        cpLedger=[],
+        sp=profile["sp"],
+        spLedger=[],
+        xp=0,
+        coins=profile["coins"],
+        hp=starting_health(attrs["body"]),
+        healthRecoveryPending=False,
+        achievements={},
+        seasonalAchievements={},
+        seasonTransitions=[],
+        storyProloguePending=story_pending,
+        position=pos,
+        lastPosition=pos,
+        lastMapId=name,
+        fieldFacing=DEFAULT_FACING,
+        battleId=None,
+        partyId=None,
+        requiresStartSpawn=True,
+        initialSpawnPending=True,
+        movedAt=0,
+        citizenships=[
+            dict(
+                playerId=pid,
+                cityId=profile["citizenshipCityId"],
+                source="initial",
+                startsAt=now,
+                expiresAt=end.timestamp(),
+            )
+        ],
+    )
+    return data
+
+
 def create(db, pid, body, fields, now, *, trace=False, saenyeok=False, field_book=None, account_primary=True, dedicated=False):
     """계정 기본 행만 FP를 초기화한다. 추가 캐릭터는 소유 등록 후 입장할 때 공유 잔액을 쓴다."""
     from app.application.costumes import policy
@@ -84,9 +146,7 @@ def create(db, pid, body, fields, now, *, trace=False, saenyeok=False, field_boo
     if dedicated:
         require(not account_primary and not (trace or saenyeok or field_book) and WORLD_START in fields,
                 rule_codes.WORLD_UNAVAILABLE, "전용 캐릭터 시작 도시를 확인하세요.")
-        profile = dict(profile, startMapId=WORLD_START, startPosition=safe_start_position(fields[WORLD_START]),
-                       citizenshipCityId=WORLD_START, skills={PHYSICAL_ACTIVITY: 1, WORLD_SPEAKING: 0},
-                       cp=WORLD_START_POINTS, sp=WORLD_START_POINTS, coins=0, equipment={}, battleSkillLoadout=[])
+        profile = world_profile(fields)
     if saenyeok:
         field_book = story_regions.SAENYEOK
     if trace:
@@ -115,56 +175,7 @@ def create(db, pid, body, fields, now, *, trace=False, saenyeok=False, field_boo
         (name, channel, world_channels.PREFIX, channel),
     ).fetchone()
     require(row, rule_codes.WORLD_UNAVAILABLE, "시작 채널을 초기화하세요.")
-    start = datetime.fromtimestamp(now, SEOUL)
-    end = start.replace(
-        year=start.year + 1, day=min(start.day, calendar.monthrange(start.year + 1, start.month)[1])
-    )
-    attrs = profile["attributes"]
-    data = dict(
-        name=body.nickname,
-        version=0,
-        mode=game_states.PLAYER_LOBBY,
-        achievementSeasonId="initial",
-        attributes=attrs,
-        attributeGrowthBaselines=attrs,
-        attributePrecisionPolicyVersion=ATTRIBUTE_PRECISION_POLICY_VERSION,
-        attributeFractionHundredths=dict.fromkeys(attrs, 0),
-        skills=profile["skills"].copy(),
-        skillGrowthBaselines=profile["skills"].copy(),
-        battleSkillLoadout=profile["battleSkillLoadout"].copy(),
-        cp=profile["cp"],
-        cpGeneral=profile["cp"],
-        cpSeasonal=0,
-        cpLedger=[],
-        sp=profile["sp"],
-        spLedger=[],
-        xp=0,
-        coins=profile["coins"],
-        hp=starting_health(attrs["body"]),
-        healthRecoveryPending=False,
-        achievements={},
-        seasonalAchievements={},
-        seasonTransitions=[],
-        storyProloguePending=not (trace or field_book),
-        position=pos,
-        lastPosition=pos,
-        lastMapId=name,
-        fieldFacing=DEFAULT_FACING,
-        battleId=None,
-        partyId=None,
-        requiresStartSpawn=True,
-        initialSpawnPending=True,
-        movedAt=0,
-        citizenships=[
-            dict(
-                playerId=pid,
-                cityId=profile["citizenshipCityId"],
-                source="initial",
-                startsAt=now,
-                expiresAt=end.timestamp(),
-            )
-        ],
-    )
+    data = starting_data(pid, body.nickname, profile, now, story_pending=not (trace or field_book))
     if dedicated:
         data.update({key: policy()[0][key] for key in (world_season.START, world_season.VERSION)})
         # 시작 CP는 일반 잔고에만 반영한다. 길드의 누적 업적 CP와 일일 지급 기록에서는 제외한다.

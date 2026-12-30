@@ -4,6 +4,8 @@ from datetime import datetime, timedelta, timezone
 from app.domain import story_regions
 
 BATTLE_HOLD = "worldBattleHold"
+INHERITANCE = "worldInheritance"
+SOURCE = "sourceSeasonId"
 END = "worldSeasonEndsAt"
 START = "worldSeasonStartsAt"
 VERSION = "worldSeasonPolicyVersion"

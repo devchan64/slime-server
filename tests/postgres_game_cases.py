@@ -352,7 +352,7 @@ class GameTests(TestCase):
         if world_fields.CONNECTED.issubset(fields):
             self.check_world_extension(chosen.json()["user_id"], fields)
         self.check_world_tracking(chosen.json()["user_id"])
-        self.check_equipment_preview(chosen.json()["user_id"])
+        used = self.check_equipment_preview(chosen.json()["user_id"])
         self.assertEqual(self.client.post("/v1/chat/tickets").status_code, 200)
         schedule = me["worldSeason"]
         self.assertEqual((schedule["startYear"], schedule["annualNumber"]), (monday.year, 1))
@@ -369,6 +369,8 @@ class GameTests(TestCase):
             self.assertEqual(self.client.post("/v1/chat/tickets").status_code, 403)
             self.assertEqual(self.client.post("/v1/world/enter", json=enter).status_code, 403)
         target = chosen.json()["user_id"]
+        with patch.dict(series, worldSeasonId="second", worldSeasonStartsAt=schedule["endsAt"]):
+            self.check_world_transition(target, used, fields, worlds, series)
         deleted = self.client.post(roster + "/open-world/delete", json=dict(
             fromPlayerId=target, characterId=target, generation=chosen.json()["generation"], confirmation="wanderer"))
         self.assertEqual(deleted.status_code, 200, deleted.text[:300])
@@ -411,6 +413,50 @@ class GameTests(TestCase):
         with connect() as db:
             self.assertIsNone(db.execute("SELECT 1 FROM game.world_equipment_transfers WHERE player_id=%s",
                                          (pid,)).fetchone())
+        return used
+
+    def check_world_transition(self, pid, used, fields, worlds, series):
+        from app.application import season_start, season_points, inheritance_choice
+        from app.postgres_game_world import initialize
+        now = series["worldSeasonStartsAt"]
+        with connect() as db:
+            initialize(db, worlds)
+        with worker_connection() as worker, patch.object(season_points, "database_time", return_value=now), patch.object(
+                season_start, "database_time", return_value=now), patch.object(season_start, "policy", return_value=(series, {})):
+            season_points.tick(worker)
+            self.assertGreaterEqual(season_start.tick(worker, fields), 1)
+        me = self.client.get("/v1/game/state").json()["me"]
+        self.assertEqual(me["worldInheritance"]["sourceSeasonId"], "first")
+        with patch("app.application.world_entry.database_time", return_value=now):
+            enter = dict(requestId=str(uuid4()), expectedVersion=me["version"])
+            self.assertEqual(self.client.post("/v1/world/enter", json=enter).status_code, 409)
+        preview = self.client.post("/v1/world/equipment-preview", json=dict(instanceIds=[used])).json()
+        self.assertTrue(preview["fitsBag"] and preview["candidates"][0]["canEquip"])
+        self.assertIsNotNone(preview["maxAp"])
+        path = "/v1/world/inheritance"
+        body = dict(characterId=pid, instanceIds=[used], sourceSeasonId="first", targetSeasonId="second",
+                    expectedVersion=me["version"], requestId=str(uuid4()), skip=False)
+        with patch.object(inheritance_choice, "database_time", return_value=now), patch.object(
+                inheritance_choice, "policy", return_value=(series, {})):
+            from app.postgres_game_entry import InheritanceChoice
+            with api_connection() as db, db.transaction(force_rollback=True):
+                player = db.execute("SELECT * FROM game.players WHERE id=%s FOR UPDATE", (pid,)).fetchone()
+                skip = InheritanceChoice(**dict(body, skip=True, instanceIds=[]))
+                receipt = inheritance_choice.confirm(db, self.player, player, skip)
+                self.assertEqual(receipt["instanceIds"], [])
+                self.assertIsNone(db.execute("""SELECT id FROM game.equipment_instances
+                    WHERE owner_player_id=%s AND retired_at IS NULL""", (pid,)).fetchone())
+            for change in (dict(skip=True), dict(instanceIds=[]), dict(expectedVersion=0), dict(instanceIds=[used, used])):
+                self.assertEqual(self.client.post(path, json=dict(body, **change)).status_code, 409)
+            response = self.client.post(path, json=body)
+            self.assertEqual(response.status_code, 200, response.text[:300])
+            self.assertEqual(self.client.post(path, json=body).json(), response.json())
+            self.assertEqual(self.client.post(path, json=dict(body, requestId=str(uuid4()))).status_code, 409)
+        with connect() as db:
+            row, = db.execute("""SELECT id,current_durability,equipped_slot FROM game.equipment_instances
+                                 WHERE owner_player_id=%s AND retired_at IS NULL""", (pid,)).fetchall()
+            self.assertEqual(row, dict(id=used, current_durability=12, equipped_slot=None))
+
 
     def check_world_tracking(self, pid):
         from psycopg.types.json import Jsonb
@@ -1190,7 +1236,7 @@ class GameTests(TestCase):
             self.assertEqual(saved["selectedWeightG"], spec["weightG"])
             self.assertNotIn("equipment", saved)
             with self.assertRaises(psycopg.errors.InsufficientPrivilege), db.transaction():
-                db.execute("SELECT equipment FROM game.world_equipment_snapshots")
+                db.execute("SELECT usage_records FROM game.world_equipment_snapshots")
         result = self.client.get(path).json()
         self.assertEqual(result["balance"], 50)
         award, = result["awards"]
@@ -1200,6 +1246,45 @@ class GameTests(TestCase):
         with api_connection() as db:
             with self.assertRaises(psycopg.errors.InsufficientPrivilege), db.transaction():
                 db.execute("UPDATE game.world_season_awards SET points=100")
+
+        self.check_next_world_season(owner,current,gear,end,data)
+
+    def check_next_world_season(self, owner, current, gear, end, data):
+        from psycopg.types.json import Jsonb
+        from app.application import season_start
+        from app.postgres_game_world import initialize
+        from app.application import costumes
+        from app.domain import world_season
+
+        fields = dict(iseulon=dict(town=True, spawn=dict(startPoint=dict(column=1,row=2))))
+        target = dict(data,serviceStatus="OPEN",worldSeasonId="two",worldSeasonStartsAt=end)
+        old = dict(name="traveler",version=42,coins=900,cp=90,sp=70,citizenships=[dict(expiresAt=end+123)],
+                   costumeAppearance=dict(costumeId="sample"),materials=dict(hide=10),worldDestination=dict(mapId="lake"))
+        with connect() as db, patch("app.costume_policy.policy",return_value=(target,{})):
+            initialize(db,dict(iseulon=dict(mapDefinitionId="iseulon",version=0,status="OPEN",monsters=[])))
+            db.execute("UPDATE game.players SET data=data||%s WHERE id=%s",(Jsonb(old),current))
+            db.execute("UPDATE game.players SET data=%s WHERE id=%s",(Jsonb(dict(fp=377)),owner))
+        with worker_connection() as worker, patch.object(season_start,"policy",return_value=(target,{})), patch.object(
+                season_start,"database_time",return_value=end):
+            self.assertEqual(season_start.tick(worker,fields),0)
+            with connect() as db:
+                db.execute("UPDATE game.equipment_instances SET current_durability=11 WHERE id=%s",(gear,))
+            self.assertEqual(season_start.tick(worker,fields),1)
+            self.assertEqual(season_start.tick(worker,fields),0)
+        with connect() as db:
+            saved = db.execute("SELECT data,channel FROM game.players WHERE id=%s",(current,)).fetchone()
+            self.assertEqual(saved["channel"], "ow:award:two:iseulon")
+            fresh = saved["data"]
+            self.assertEqual([fresh[k] for k in ("name","version","cp","sp","coins")],["traveler",43,5,5,0])
+            self.assertEqual(fresh["worldInheritance"]["sourceSeasonId"],"one")
+            self.assertEqual(fresh["citizenships"],old["citizenships"])
+            self.assertEqual(fresh["costumeAppearance"],old["costumeAppearance"])
+            self.assertFalse(set(fresh).intersection({"fp","materials","worldDestination"}))
+            self.assertEqual(db.execute("SELECT data FROM game.players WHERE id=%s",(owner,)).fetchone()["data"],dict(fp=377))
+            self.assertEqual(db.execute("SELECT retired_at FROM game.equipment_instances WHERE id=%s",(gear,)).fetchone()["retired_at"],end)
+            receipt, = db.execute("SELECT * FROM game.world_season_starts WHERE owner_id=%s",(owner,)).fetchall()
+            self.assertEqual(receipt["source_state"]["coins"],900)
+            self.assertEqual(receipt["starting_state"],fresh)
 
     def test_annual_world_season_numbers(self):
         from datetime import datetime

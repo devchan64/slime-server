@@ -55,6 +55,8 @@ def require_season_action(player, now):
     from app.domain import world_season
 
     require_current_world(player)
+    require(not player["data"].get(world_season.INHERITANCE), rule_codes.INVALID_STATE,
+            "장비 승계 확인을 마친 뒤 입장하세요.", 409)
     data = player["data"]
     try:
         valid = (world_season.schedule(data) == world_season.schedule(policy()[0])
