@@ -80104,8 +80104,8 @@
           "entry": {
             "position": {
               "mapId": "dry-creek",
-              "column": 19,
-              "row": 12
+              "column": 14,
+              "row": 14
             },
             "label": "이동 · 물류 거점 · 창고 작업면과 자료 보관실"
           }
@@ -80116,23 +80116,23 @@
         "positions": {
           "exit": {
             "mapId": "dry-creek",
-            "column": 19,
-            "row": 12
+            "column": 14,
+            "row": 16
           },
           "remove": {
             "mapId": "dry-creek",
-            "column": 19,
-            "row": 10
+            "column": 17,
+            "row": 16
           },
           "take": {
             "mapId": "dry-creek",
-            "column": 19,
-            "row": 10
+            "column": 18,
+            "row": 14
           },
           "meet": {
             "mapId": "dry-creek",
-            "column": 17,
-            "row": 10
+            "column": 18,
+            "row": 14
           }
         },
         "encounters": {
@@ -80140,12 +80140,12 @@
             "label": "작업면과 분리된 경비 구획을 확보한다",
             "mapId": "dry-creek",
             "encounterPosition": {
-              "column": 19,
-              "row": 10
+              "column": 17,
+              "row": 16
             },
             "returnPosition": {
-              "column": 19,
-              "row": 10
+              "column": 17,
+              "row": 16
             },
             "battlefieldId": "dry-creek-field-4",
             "opponents": [
