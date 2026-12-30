@@ -69,6 +69,29 @@ class FrameTest(TestCase):
         self.assertEqual(field_story.visible_map(self.data, node)['objects'], [dict(id='base')])
         self.assertEqual(node, original)
 
+    def test_text_only_preserves_actions_and_resumes_the_next_picture(self):
+        frame = self.book['scenes']['first']['frames']['trunk']
+        frame['picture'] = 'text-only'
+        frame['lines'][0]['speaker'] = '안내인'
+        with patch.object(field_story_art, 'illustration', side_effect=AssertionError):
+            start = field_story.view(self.data)
+            self.assertTrue(start['textOnly'])
+            self.assertNotIn('illustration', start)
+            self.assertIsNone(field_story.visible_art(self.data))
+            self.assertEqual(start['traceLines'], [dict(actor='안내인', text='줄기를 살핀다.')])
+            self.assertEqual(start['traceQuestion'], frame['prompt'])
+            self.act('again')
+            retry = field_story.view(deepcopy(self.data))
+            self.assertTrue(retry['textOnly'])
+            self.assertEqual(start['options'], retry['options'])
+        travel = self.act('look')
+        self.assertTrue(travel['traceTravel'])
+        self.assertNotIn('textOnly', travel)
+        self.data['position']['column'] = 2
+        following = field_story.view(self.data)
+        self.assertNotIn('textOnly', following)
+        self.assertEqual(following['illustration']['alt'], '가느다란 가지')
+
     def test_choices_and_reconnect(self):
         start = field_story.view(self.data)
         self.assertEqual(start['illustration']['alt'], '나무 기둥')

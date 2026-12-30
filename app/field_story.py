@@ -10,6 +10,7 @@ from app import story_monsters, story_frames
 from app.domain import game_states, story_regions
 from app.domain.map_obstacles import OBJECTS
 from app.story_engine.runtime import FIXED_BATTLEFIELD, owns_story, reached, validate_request
+from app.story_engine.pictures import PICTURE, TEXT_ONLY
 from app.rule_errors import RuleError, require
 
 PROGRESS = "fieldStoryProgress"
@@ -153,6 +154,8 @@ def view(data):
     if away:
         names = story_fields.packs()[key(data)][story_fields.FIELDS][target[MAP]][story_fields.NAMES]
         result.update(region=dict(position=target,label=label,mapNameTranslations=names))
+    elif step.get(PICTURE) == TEXT_ONLY:
+        result.update(textOnly=True)
     else:
         picture = step.get(ILLUSTRATION) or field_story_art.illustration(key(data), step[SCENE_ID], title)
         if picture:

@@ -26,6 +26,20 @@ class FieldStoryTest(TestCase):
         self.enterContext(patch.object(story_fields,"packs",return_value={"sample-story":self.pack}))
         self.enterContext(patch.object(field_story,"release",return_value=self.book))
 
+    def test_scene_text_only_preserves_input_and_does_not_hide_next_picture(self):
+        self.data["position"]["column"] = 2
+        scene = self.book["scenes"]["first"]
+        with patch.object(field_story.field_story_art, "illustration", return_value={"url": "sample"}):
+            before = field_story.view(self.data)
+            scene["picture"] = "text-only"
+            hidden = field_story.view(self.data)
+            self.assertTrue(hidden.pop("textOnly"))
+            self.assertNotIn("illustration", hidden)
+            before.pop("illustration")
+            self.assertEqual(hidden, before)
+            del scene["picture"]
+            self.assertEqual(field_story.view(self.data)["illustration"], {"url": "sample"})
+
     def action(self, name):
         step = field_story.view(self.data)
         body = SimpleNamespace(action=name,stepRequestId=step["requestId"])

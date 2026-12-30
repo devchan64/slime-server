@@ -1,4 +1,5 @@
 """경로와 장면을 읽고 선택·소지품·동행·조사 상태를 계산한다. DB와 전투는 호출자가 담당한다."""
+from app.story_engine.pictures import PICTURE, TEXT_ONLY
 from app import story_codes, rule_codes, story_frames
 from app.rule_errors import require
 
@@ -108,6 +109,8 @@ def project(book, progress, *, field=False):
         if finished:
             return dict(result, stage=END, status=story_codes.COMPLETED)
     else:
+        if scene.get(PICTURE) == TEXT_ONLY:
+            result[PICTURE] = TEXT_ONLY
         lines = scene[LINES] if LINES in scene else scene[VARIANTS][route_id]
         if finished:
             return dict(result, stage=END, options=[], lines=lines, status=story_codes.COMPLETED)
