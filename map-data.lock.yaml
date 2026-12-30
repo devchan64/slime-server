@@ -12,7 +12,7 @@ files:
 - path: assets/maps/city_layouts/jaeul.yaml
   sha256: 10603dd9f8592944861427e26f2dd10d2da222240fc643d12d8fc30a0e203835
 - path: assets/maps/city_layouts/potpass.yaml
-  sha256: 3ea4ef42778163d6f2d2db9e060bd45cf2b91382a0652a8124255353c6f8156b
+  sha256: 8a217da9b9383b51771d9b7f484048db9c1d06fd4b12467d6074bc03b2506611
 - path: assets/maps/city_layouts/reedhaven.yaml
   sha256: 383cdc7895c003c3b563b5cdbdbfc5ecd7d6591f170c6eb501fe31c00eabb02e
 - path: assets/maps/city_layouts/saltford.yaml
