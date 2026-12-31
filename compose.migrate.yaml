@@ -1,0 +1,20 @@
+# 마이그레이션 권한은 명시적인 일회성 작업만 받는다.
+services:
+  migrate:
+    image: "${GAME_REPOSITORY:?}@sha256:${GAME_SHA256:?}"
+    command: ["python", "-m", "app.db"]
+    profiles: [maintenance]
+    environment:
+      DB_HOST: ${DB_HOST:?}
+      DB_PORT: ${DB_PORT:-5432}
+      DB_NAME: ${DB_NAME:?}
+      DB_USER: ${GAME_MIGRATION_USER:?}
+      DB_PASSWORD_FILE: /run/secrets/migration
+    secrets: [migration]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+secrets:
+  migration:
+    file: ${GAME_MIGRATION_PASSWORD_FILE:?}

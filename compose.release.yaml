@@ -1,0 +1,25 @@
+# compose.postgres.yaml 뒤에 병합한다. 로컬 빌드와 운영 기동을 분리한다.
+name: slime-game-release
+x-release: &release
+  build: !reset null
+  image: "${GAME_REPOSITORY:?}@sha256:${GAME_SHA256:?}"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  stop_grace_period: 60s
+  tmpfs: [/tmp]
+  restart: "on-failure:3"
+services:
+  api:
+    healthcheck:
+      start_period: 180s
+    <<: *release
+    environment:
+      APP_ENV: prod
+      SLIME_SECURITY_MODE: ${SLIME_SECURITY_MODE:-on}
+      SLIME_REALTIME_ORIGINS: ${SLIME_REALTIME_ORIGINS:?}
+  worker:
+    <<: *release
+    profiles: [active]
+    environment:
+      APP_ENV: prod

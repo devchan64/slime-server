@@ -781,3 +781,35 @@ PostgreSQL 필드 캐릭터의 현지 시민권과 도시 에셋이 필요하다
 ```
 
 `door`는 장면 팔레트에 등록한다. `text-only`는 팔레트나 에셋 잠금에 등록하지 않는다. 응답의 `textOnly: true`는 해당 화면의 기본 삽화와 초상화를 숨긴다. 기존 그림 생략과 단계별 `hold`의 상속 규칙은 유지한다.
+
+## PostgreSQL 이미지 이관
+
+개발은 기존 Compose 명령을 유지한다. 배포 후보는 Docker Compose의 `!reset` 지원 버전으로 검증한다. 로컬 샘플은 `docker build --target postgres-game -t game:review .`로 빌드한다. 맵과 가람편 그림이 필요한 경우 Python 의존성을 설치한 빌드 호스트에서 `python -m scripts.build_game_world /path/to/assets-repository game:review`를 대신 실행한다. 잠금에 맞는 맵, 장면에서 참조하는 삽화, 초상화와 최소 색인만 포함한다. 원본 저장소 전체나 개발자별 .local 데이터는 이미지로 보내지 않는다. 이미지 배포 권한은 별도로 확인한다.
+
+1. `bash scripts/test_compose_migration.sh game:review`로 임시 DB에서 마이그레이션 재실행, 역할 분리, 대기 상태, API 준비와 worker 종료를 확인한다. 로컬 Docker 이미지의 RepoDigests가 필요하다. `python -m unittest discover -s tests -p release_compose_cases.py`로 Compose와 Kubernetes 설정 및 거부 사례를 검사한다.
+2. 검증한 이미지를 레지스트리에 게시한 뒤 저장소 경로를 `GAME_REPOSITORY`, 레지스트리의 manifest digest에서 sha256:을 제외한 64자리 16진수를 `GAME_SHA256`에 지정한다. 로컬 이미지 ID와 구분한다. 릴리스 기록에 소스 리비전, 대상 CPU, 맵 잠금 해시, DB 이력, 설정 버전과 직전 복구 digest를 함께 보관한다.
+3. 기존 PostgreSQL 실행 환경의 외부 DB 주소·포트·이름, 역할별 사용자와 비밀번호 파일, 허용 출처 `SLIME_REALTIME_ORIGINS`를 지정한다. 배포 기본값은 prod와 추가 보호 on이다. 보호 모듈이 없는 공개 샘플 검증은 `SLIME_SECURITY_MODE=off`를 명시한다. 공식 환경에서는 보호 모듈을 결합한 이미지를 사용한다.
+4. 아래 검사를 통과해야 기동한다. 배포 호스트에는 Compose 파일, 설정과 비밀 파일만 필요하다. 기존 호스트 마운트용 fields·story 오버레이는 결합하지 않는다.
+
+```bash
+mkdir -p .local
+python3 scripts/render_game_release.py > .local/game-candidate.json
+docker compose -f compose.postgres.yaml -f compose.release.yaml --profile active pull
+```
+
+### 점검 전환
+
+대상은 별도 호스트 또는 격리된 네임스페이스에서 준비한다. 점검 진입 후 기존 연결과 예약 작업을 정리하고 이전 worker의 재기동과 DB 쓰기를 차단한다. DB 이동 시 최종 백업을 복원하고 잔액·작업·영수증을 대조한다. 기존 DB에 새 스키마를 적용하기 전에는 직전 이미지와의 호환성을 확인한다.
+
+마이그레이션 담당자만 `GAME_MIGRATION_USER`와 `GAME_MIGRATION_PASSWORD_FILE`을 설정한다. 전용 로그인 역할은 미리 생성한다. 아래 명령은 DB를 변경한다.
+
+```bash
+docker compose -f compose.migrate.yaml run --rm migrate
+docker compose -f compose.migrate.yaml run --rm migrate python -m app.game_roles --api "$GAME_API_USER" --worker "$GAME_WORKER_USER"
+```
+
+- 단일 호스트에서는 `docker compose -f compose.postgres.yaml -f compose.release.yaml --profile active up -d --no-build --wait`로 기동한다. active를 빼면 새 worker는 기동하지 않는다. 이미 실행 중인 worker를 중지하려면 같은 파일과 프로필로 `stop worker`를 명시한다.
+- Kubernetes 후보 JSON은 두 Deployment의 복제본 수가 0인 최초 이관용이다. 운영 중인 네임스페이스에 다시 적용하면 서비스가 중단된다. 입력에 포함된 DB 주소와 사용자명은 비공개로 관리한다. 대상 네임스페이스에 game-api와 game-worker Secret을 각각 password 키로 준비한다. 클러스터에서 서버 측 dry-run 후 이미지 접근, 자원 한도, 외부 TLS·WebSocket 경로와 네트워크 정책을 검증한다. DB 변경은 아래의 별도 Job 또는 앞의 단일 호스트 절차 중 하나로 마친다. 기존 쓰기 차단을 확인한 뒤 worker와 API를 각각 1개로 시작한다.
+- /healthz는 프로세스 상태다. /readyz는 DB와 worker 설정 일치를 확인하지만 이전 worker의 최근 신호도 읽을 수 있다. 기존 신호 만료 후 새 worker 동작과 결과 저장·재접속을 확인한 다음 트래픽을 연다. 새 쓰기 전에는 대상을 차단하고 이전 환경으로 복귀할 수 있다. 새 쓰기 후에는 현재 DB와 호환되는 이미지로 복귀한다. 이전 DB를 재사용하려면 변경분을 먼저 반영하고 대조한다.
+
+Kubernetes DB 담당자는 일반 배포 설정과 마이그레이션 설정을 함께 준비한 뒤 `python3 scripts/render_game_release.py --migration > .local/game-migration.json`을 실행한다. 별도 game-migrate Secret의 migration 키를 사용한다. 이 Job은 일시 중지 상태이며 재시도 횟수는 0이다. 같은 이름의 기존 Job과 실행 이력을 먼저 확인한다. 백업과 대상 DB 확인 후에만 재개하고 성공 여부와 적용 이력을 대조한다. app.db는 스키마만 관리하므로 역할 권한은 별도로 반영한다. 마이그레이션을 API·worker 시작 명령에 추가하지 않는다.
