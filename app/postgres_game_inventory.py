@@ -295,7 +295,7 @@ def equip(db, player, body, now):
     if target:
         if target[ORIGIN_CONTRACT] == STARTER_SOURCE + str(pid):
             require(LONGSWORD_TECHNIQUE in player[DATA][SKILLS], rule_codes.INVALID_EQUIPMENT,
-                    "첫 호위에서 롱소드 검술을 배우면 연습용 롱소드를 장착할 수 있습니다.")
+                    "첫 호위에서 길바람을 배우면 연습용 롱소드를 장착할 수 있습니다.")
         require(
             target["state_version"] == body.expectedInstanceVersion
             and not target["reservation_id"]

@@ -50,7 +50,7 @@ from app.map_asset_source import (MapLockChangedDuringRead, open_verified_map_re
 from app.postgres_game_inventory import catalog
 from app.postgres_game_monsters import equip_monster, decide
 from app.postgres_game_tactics import (
-    best_secondary, open_cells, parried, automatic_watch_cell, interrupt_step,
+    best_secondary, open_cells, parried, direct_melee_attack, take_return_wind, finish_return_wind, automatic_watch_cell, interrupt_step,
     ALWAYS, AUTOMATIC_PATTERN, CONDITION, GUILD_THRUST, HP_PERCENT as HP_PERCENT, SELF_HP, SKILL_ACTIONS, execute_skill, guild_spear,
     health_threshold, hit_target, meets_skill_requirements, recover_ap, release_broken_links, skill_choice,
 )
@@ -458,11 +458,15 @@ def in_range(unit, pos, target):
     return in_attack_range(unit, pos, target)
 
 
-def strike(battle, source, target, guard=False, defense_multiplier=1, *, preserve=False):
+def strike(battle, source, target, guard=False, defense_multiplier=1, *, preserve=False, intended=None):
     if sword.armed(source) and parried(battle, source, target):
         return 0
     if guard and target.get(GUARDING):
         guard = sword.guard_value(target)
+    melee = direct_melee_attack(source) and (intended is None or intended is target)
+    counter = take_return_wind(battle, source, target, melee)
+    if counter:
+        guard = sword.RETURN_REDUCTION
     maximum = hit_damage(source[ATTACK_VALUE], target[DEFENSE_VALUE], guard, defense_multiplier=defense_multiplier)
     maximum = battle_stance.basic_damage(source, target, maximum, preserve=preserve)
     damage = physical_damage(battle, source, target, maximum, roll_attack_damage)
@@ -470,6 +474,8 @@ def strike(battle, source, target, guard=False, defense_multiplier=1, *, preserv
     target["hp"] = max(0, target["hp"] - damage)
     story_duel.release_ward(battle, target)
     release_broken_links(battle)
+    if counter and damage:
+        finish_return_wind(battle, target, source)
     return damage
 
 
@@ -779,7 +785,7 @@ def resolve_automatic_turn(battle, actor, targets, guard=False):
     victim = battle["units"].index(target)
     before_hp = target[HP]
     before_units = exact_hp(target)
-    damage = strike(battle, actor, target, target.get(GUARDING, False) or (guard and victim == 0), multiplier)
+    damage = strike(battle, actor, target, target.get(GUARDING, False) or (guard and victim == 0), multiplier, intended=intended)
     world_mutations.absorb(actor, battle[TURN_ID], before_units - exact_hp(target))
     story_duel.absorb(actor, before_hp - target[HP])
     record_action(battle, index, game_states.ACTION_ATTACK, victim, damage=damage, ap_before=ap_before, intended=intended,
@@ -893,7 +899,7 @@ def turn(battle: dict, action: Action, data: dict) -> str | None:
     elif action.type == game_states.ACTION_ATTACK:
         target, multiplier = hit_target(battle, target)
         hit["damage"] = strike(battle, hero, target, target.get(GUARDING, False), multiplier,
-                               preserve=plan.preserve)
+                               preserve=plan.preserve, intended=hit["intended"])
     elif plan.path:
         movement = follow_path(battle, hero, plan.path, after_step=interrupt_step)
         release_broken_links(battle)

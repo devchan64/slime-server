@@ -66,7 +66,7 @@ def project_longsword_identifiers(current_value, current_field='', *, previous_i
         projected_items = [project_longsword_identifiers(item, current_field, previous_ids=previous_ids)
                            for item in current_value]
         if current_field == BATTLE_SKILL_LOADOUT and len(set(projected_items)) != len(set(current_value)):
-            raise ValueError('롱소드 검술의 이전·현재 전투 슬롯이 중복되었습니다.')
+            raise ValueError('길바람의 이전·현재 전투 슬롯이 중복되었습니다.')
         return projected_items
     if not isinstance(current_value, dict):
         return current_value

@@ -33,11 +33,11 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from app.battle_damage import DAMAGE_RANDOM, physical_damage, roll_attack_damage
 from app.postgres_game_inventory import DEFINITION_ID, DEFINITION_VERSION, INSTANCE_ID, WEIGHT_GRAMS, catalog
-from app.domain.battle_footprint import ID, UNITS, size_rank
+from app.domain.battle_footprint import ID, UNITS, size_rank, battle_unit_cells
 from app.postgres_game_movement import ALLY, BATTLEFIELD, POSITION, occupied
-from slime_engine.geometry import cardinal_step, distance, grid_distance, point, within_range
+from slime_engine.geometry import BLOCKED, cardinal_step, distance, grid_distance, point, within_range
 from slime_engine.targeting import (
-    PROTECTED_BY_ID, PROTECTING_ID, RecoveryChoice, SkillTarget, preferred_recovery, preferred_skill_target, skill_range,
+    ATTACK_RANGE, MAXIMUM_RANGE, PROTECTED_BY_ID, PROTECTING_ID, RecoveryChoice, SkillTarget, preferred_recovery, preferred_skill_target, skill_range,
 )
 from slime_engine.battle_routes import MOVED_STEPS, advance_unit
 from app.domain import story_regions, world_drops, world_mutations
@@ -219,6 +219,8 @@ def capture_tactics(unit: dict, data: dict) -> None:
     loadout = data.get(BATTLE_SKILL_LOADOUT, [])
     # 이전 저장본은 첫 편집까지 스킬 전체를 유지한다. 빈 액션 목록은 명시적인 전체 해제다.
     selected = data.get(BATTLE_ACTION_LOADOUT)
+    if selected is not None:
+        selected = sword.current_slots(selected)
     actions = {
         key: sword.trained(action, skills[action[SKILL_ID]])
         for key, action in available_battle_actions(data).items()
@@ -266,7 +268,7 @@ def automatic_healing(
 
 def skill_blocker(actor: dict, key: str, action: dict, budget: int, *, has_target=True):
     """대상 탐색 전에는 사용자 조건만, 탐색 후에는 대상 유무까지 같은 순서로 판정한다."""
-    recovery = actor.get(sword.PARRY_RECOVERY, 0) if key == sword.PARRY else 0
+    recovery = actor.get(sword.PARRY_RECOVERY, 0) if key in sword.COUNTERS else 0
     return battle_actions.action_blocker(
         budget, action[AP_COST], recovery=recovery, has_target=has_target,
         eligible=meets_skill_requirements(actor, key, action),
@@ -314,7 +316,42 @@ def automatic_watch_cell(battle, actor):
                key=lambda cell: min(grid_distance(cell, unit[POSITION]) for unit in enemies))
 
 
+def wind_path(battle, actor, target):
+    """선택한 적이 걸친 직선을 찾고, 충돌 전까지의 칸과 적을 가까운 순으로 고정한다."""
+    board = battle[BATTLEFIELD]
+    blocked = {point(cell) for cell in board[BLOCKED]}
+    occupants = {cell: unit for unit in battle[UNITS] if unit[HP] and unit is not actor
+                 for cell in battle_unit_cells(unit, unit[POSITION], board)}
+    origin = actor[POSITION]
+    x, y = point(origin)
+    for first in sword.neighboring_cells(actor):
+        dx, dy = cardinal_step(origin, first)
+        cells, victims = [], []
+        previous = origin
+        for cell in (first, dict(column=x + 2 * dx, row=y + 2 * dy)):
+            if point(cell) in blocked or not permits_battle_step(board, previous, cell):
+                break
+            unit = occupants.get(point(cell))
+            if unit and unit[SIDE] == actor[SIDE]:
+                break
+            cells.append(cell)
+            if unit and unit not in victims:
+                victims.append(unit)
+            previous = cell
+        if target in victims:
+            return cells, victims
+    return [], []
+
+
+def wind_strike(action, victims):
+    if len(victims) == 2:
+        return {**action, POWER: action[sword.SPLIT_POWER]}
+    return action
+
+
 def legal_sword_target(battle, actor, key, target):
+    if key == sword.WIND_PATH:
+        return bool(wind_path(battle, actor, target)[1])
     if key == sword.THRUST:
         return clear_line(
             actor[POSITION], target[POSITION], skill_range(actor[SKILL_ACTIONS][key])[1],
@@ -357,7 +394,7 @@ def skill_choice(battle, actor, rule):
         if not target[HP] or (target[SIDE] == actor[SIDE]) != friendly:
             continue
         steps = grid_distance(actor[POSITION], target[POSITION])
-        if not within_range(steps, *skill_range(action)):
+        if key != sword.WIND_PATH and not within_range(steps, *skill_range(action)):
             continue
         if not legal_sword_target(battle, actor, key, target):
             continue
@@ -408,7 +445,7 @@ def recover_ap(unit, battle=None):
     unit.pop(RECOVERY_PENALTY, None)
 
 
-def skill_damage(actor: dict, action: dict, target: dict, multiplier: int, *, intended: dict | None = None) -> int:
+def skill_damage(actor: dict, action: dict, target: dict, multiplier: int, *, intended: dict | None = None, counter=False) -> int:
     """창의 거리는 원래 대상 기준이다. 방어력과 방어 태세는 실제 피격자에게서 읽는다."""
     scale = action[POWER]
     if (guild_spear(actor) and action == actor[SKILL_ACTIONS][GUILD_THRUST]
@@ -422,8 +459,9 @@ def skill_damage(actor: dict, action: dict, target: dict, multiplier: int, *, in
             attack = actor.get(sword.SWORD_ATTACK, attack)
         power = attack * ATTRIBUTE_POINT_FRACTION_SCALE
     bypass = action.get(sword.BYPASS_GUARD, False) and (intended is None or intended is target)
+    guard = False if bypass else sword.guard_value(target)
     return hit_damage(
-        power, target[DEFENSE_VALUE], False if bypass else sword.guard_value(target),
+        power, target[DEFENSE_VALUE], sword.RETURN_REDUCTION if counter else guard,
         attack_units_per_point=ATTRIBUTE_POINT_FRACTION_SCALE, attack_basis_points=scale,
         defense_multiplier=multiplier, defense_basis_points=defense_rate(action),
     )
@@ -478,11 +516,20 @@ def multi_attack_value(battle: dict, actor: dict, target: dict, key: str, maximu
 
 
 def execute_skill(battle, actor, action, target, action_id, *, hit=None, secondary=None, cell=None):
+    additional = ()
+    if action_id == sword.WIND_PATH:
+        _, victims = wind_path(battle, actor, target)
+        if not victims:
+            raise ValueError('바람길이 닿는 적이 없습니다.')
+        action = wind_strike(action, victims)
+        target, *additional = victims
+        if hit is not None:
+            hit.update(intended=target)
     actor[AP] = battle_actions.spend_ap(actor[AP], action[AP_COST])
     if action_id in sword.GUARDS:
         sword.activate_guard(actor, action_id)
         return
-    if action_id == sword.PARRY:
+    if action_id in sword.COUNTERS:
         battle_actions.reserve_reaction(
             actor, sword.PARRY_TARGET, target[ID], recovery_field=sword.PARRY_RECOVERY,
             rest_turns=1 if action.get(sword.REST_AFTER_PARRY) else 0,
@@ -512,23 +559,26 @@ def execute_skill(battle, actor, action, target, action_id, *, hit=None, seconda
         if hit is not None:
             hit.update(damage=0)
         return target
-    additional = ()
     if action_id == sword.DOUBLE:
         additional = (secondary or best_secondary(battle, actor, target)[0],)
 
+    direct = direct_melee_attack(actor, action, action_id)
+    counter = take_return_wind(battle, actor, target, direct)
+
     def strike(intended, followup):
         details = {} if followup else hit
-        actual = deal_skill_hit(battle, actor, action, intended, action_id, details)
+        actual = deal_skill_hit(battle, actor, action, intended, action_id, details, counter=counter and not followup)
         if followup:
-            queue_hit(battle, actor, actual, action_id, details)
+            queue_hit(battle, actor, actual, action_id, dict(details, intended=intended))
         return actual
 
     return battle_actions.resolve_hits(target, additional, alive=lambda unit: unit[HP] > 0, hit=strike)
 
 
-def deal_skill_hit(battle, actor, action, intended, action_id, hit):
+def deal_skill_hit(battle, actor, action, intended, action_id, hit, *, counter=False):
     target, multiplier = hit_target(battle, intended)
-    maximum = skill_damage(actor, action, target, multiplier, intended=intended)
+    counter = counter and target is intended
+    maximum = skill_damage(actor, action, target, multiplier, intended=intended, counter=counter)
     if action[EFFECT] == MAGIC_DAMAGE:
         damage = roll_attack_damage(battle, maximum)
     else:
@@ -549,6 +599,8 @@ def deal_skill_hit(battle, actor, action, intended, action_id, hit):
             cancel_displaced(battle, target)
             target[POSITION] = destination
     release_broken_links(battle)
+    if counter and damage:
+        finish_return_wind(battle, target, actor)
     return target
 
 
@@ -576,10 +628,42 @@ def react(battle, defender, attacker, key):
     queue_hit(battle, defender, victim, key, hit)
 
 
+def direct_melee_attack(source, action=None, action_id=None):
+    """기본 공격과 기술의 단일 근접 타격 여부를 자동 선택과 실제 피격에 공통 적용한다."""
+    if action is None:
+        return (source.get(story_duel.MOTION, story_duel.MELEE) == story_duel.MELEE
+                and source.get(ATTACK_RANGE, (1, 1))[1] == 1 and not source.get(story_duel.TELEGRAPH))
+    return (action[EFFECT] in (PHYSICAL_DAMAGE, PHYSICAL_DRAIN)
+            and action_id not in (sword.WIND_PATH, sword.DOUBLE)
+            and (action.get(MAXIMUM_RANGE) == 1 or action_id == GUILD_THRUST))
+
+
+def take_return_wind(battle, actor, target, direct):
+    """지정 상대의 첫 공격으로 예약을 소모한다. 다른 대상·주문·범위 공격에는 발동하지 않는다."""
+    ready = False
+    for defender in battle[UNITS]:
+        if (sword.RETURN_WIND not in defender.get(SKILL_ACTIONS, {})
+                or defender.get(sword.PARRY_TARGET) != actor[ID]):
+            continue
+        defender.pop(sword.PARRY_TARGET)
+        if defender is target and direct and sword.armed(defender):
+            ready = grid_distance(defender[POSITION], actor[POSITION]) == 1
+    return ready
+
+
+def finish_return_wind(battle, defender, attacker):
+    """피해와 밀치기 정산 후 살아서 맞닿은 두 유닛만 반격한다. 반격은 예약을 재발동하지 않는다."""
+    if (defender[HP] and attacker[HP] and sword.armed(defender)
+            and grid_distance(defender[POSITION], attacker[POSITION]) == 1):
+        react(battle, defender, attacker, sword.RETURN_WIND)
+
+
 def parried(battle, actor, target):
     reserved = reacts_to_attack(target.get(sword.PARRY_TARGET), actor[ID], target[POSITION], actor[POSITION])
-    release_parries(battle, actor)
-    if reserved and sword.armed(target):
+    for defender in battle[UNITS]:
+        if defender.get(sword.PARRY_TARGET) == actor[ID] and sword.RETURN_WIND not in defender.get(SKILL_ACTIONS, {}):
+            defender.pop(sword.PARRY_TARGET)
+    if reserved and sword.PARRY in target.get(SKILL_ACTIONS, {}) and sword.armed(target):
         react(battle, target, actor, sword.PARRY)
         return True
     return False

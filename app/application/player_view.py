@@ -3,7 +3,7 @@ from app import world_fields
 
 from app.application import account_field_points
 from app.longsword_identifiers import BATTLE_ACTION_LOADOUT
-from app.domain import achievement_codes
+from app.domain import achievement_codes, swordplay
 from app import arrival_payment, story_codes, trace_story
 from app import rule_codes
 from app.application.world_access import require_current_channel
@@ -323,7 +323,7 @@ def snapshot(db, session, player):
 
     me.update(availableBattleActionIds=[key for key in available_battle_actions(data) if key != BODY_GUARD])
     if BATTLE_ACTION_LOADOUT in data:
-        me[BATTLE_ACTION_LOADOUT] = data[BATTLE_ACTION_LOADOUT]
+        me[BATTLE_ACTION_LOADOUT] = swordplay.current_slots(data[BATTLE_ACTION_LOADOUT])
     definitions = skill_definitions()
     me.update(skillDefinitions={key: definitions[key] for key in me["skills"] if key in definitions})
     from app.postgres_game_economy import permit_payment_options

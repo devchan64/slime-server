@@ -2,7 +2,7 @@
 from app.domain.story_regions import WORLD_SOURCE
 from app.domain.vitality import maximum_health
 from app import rule_codes
-from app.domain import game_states, world_drops
+from app.domain import game_states, world_drops, swordplay
 
 from psycopg.types.json import Jsonb
 
@@ -16,6 +16,18 @@ from app.domain.player_precision import read_attribute_hundredths
 from app.domain.health_precision import read_health_hundredths, write_health_hundredths
 
 
+PATTERN_RULES = "rules"
+
+
+def current_pattern(data):
+    """폐기 액션이 섞인 패턴은 원본을 보존하고 새 전투에서는 기본 전술로 대체한다."""
+    from app.postgres_game_tactics import ACTION_ID, AUTOMATIC_PATTERN, AutomaticBattlePattern
+    pattern = data.get(AUTOMATIC_PATTERN)
+    if not pattern or any(rule.get(ACTION_ID) in swordplay.REPLACEMENTS for rule in pattern[PATTERN_RULES]):
+        return None
+    return AutomaticBattlePattern.model_validate(pattern).model_dump()
+
+
 def deploy(db, player, battle, now, fields, *, story_power=0):
     from app.postgres_game_movement import fit_spawns
     deploy_party(db, player, battle, now, fields)
@@ -24,7 +36,7 @@ def deploy(db, player, battle, now, fields, *, story_power=0):
 
 
 def deploy_party(db, player, battle, now, fields):
-    from app.postgres_game_tactics import capture_tactics, equip_guild_novice
+    from app.postgres_game_tactics import AUTOMATIC_PATTERN, capture_tactics, equip_guild_novice
 
     data = player["data"]
     hero = battle["units"][0]
@@ -35,9 +47,10 @@ def deploy_party(db, player, battle, now, fields):
     if WORLD_SOURCE in data:
         hero[WORLD_SOURCE] = data[WORLD_SOURCE]
     capture_tactics(hero, data)
-    if data.get("automaticPattern"):
-        from app.postgres_game_tactics import AutomaticBattlePattern
-        hero["automaticPattern"] = AutomaticBattlePattern.model_validate(data["automaticPattern"]).model_dump()
+    # 이전 자동 패턴은 보존하되 다시 선택하기 전에는 기본 전술을 쓴다.
+    pattern = current_pattern(data)
+    if pattern:
+        hero[AUTOMATIC_PATTERN] = pattern
     if not data.get("borrowedPartyLoanIds"):
         return
     from app.loan_formation import NOVICE, project_formation
@@ -81,7 +94,7 @@ def deploy_party(db, player, battle, now, fields):
                 hp=initial.displayed,
                 hpOffset=initial.offset,
                 maxHp=maximum_health(read_attribute_hundredths(stats, "body")),
-                automaticPattern=stats.get("automaticPattern"),
+                automaticPattern=current_pattern(stats),
                 attack=attack,
                 defense=defense,
                 range=[1, 1],

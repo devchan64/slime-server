@@ -1998,7 +1998,7 @@ class GameTests(TestCase):
             from app.story_first_hunt import equip_training_sword, teach, CUT
             from app.rule_errors import RuleError
             player = dict(id=self.player, data=row)
-            with self.assertRaisesRegex(RuleError, "롱소드 검술"):
+            with self.assertRaisesRegex(RuleError, "길바람"):
                 equip_training_sword(db, player, uuid4(), 1)
             teach(row, CUT)
             equip_training_sword(db, player, uuid4(), 1)

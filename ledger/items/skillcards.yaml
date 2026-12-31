@@ -76,8 +76,8 @@ data:
       valueP: 40
     longsword-card:
       version: 2
-      name: 롱소드 검술 스킬카드
-      englishName: Longsword Technique Skill Card
+      name: 길바람 스킬카드
+      englishName: Gilbaram Skill Card
       grantsSkill: longsword_technique
       literacyRequired: 2
       basePriceP: 40

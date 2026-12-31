@@ -19,6 +19,11 @@ EXTRA_HITS = 'pendingSwordHits'
 CUT = 'longsword_cut'
 BODY_GUARD = 'physical_guard'
 SWORD_GUARD = 'longsword_guard'
+WIND_PATH = 'longsword_wind_path'
+RETURN_WIND = 'longsword_return_wind'
+SPLIT_POWER = 'splitPowerBasisPoints'
+RETURN_REDUCTION = 7000
+WIND_SPLIT_BASE = 6000
 THRUST = 'longsword_thrust'
 PARRY = 'longsword_parry'
 
@@ -29,7 +34,9 @@ DISENGAGE = 'longsword_disengage'
 DEFEND = 'skill_guard'
 REACTION = 'sword_reaction'
 GUARDS = (SWORD_GUARD, BODY_GUARD)
-FINISHERS = (*GUARDS, PARRY, POINT)
+COUNTERS = (PARRY, RETURN_WIND)
+REPLACEMENTS = {THRUST: WIND_PATH, PARRY: RETURN_WIND}
+FINISHERS = (*GUARDS, *COUNTERS, POINT)
 POLICY = 'skillDefenseVersion'
 ACTIVE_GUARD = 'activeGuardId'
 REST_AFTER_PARRY = 'restAfterParry'
@@ -43,6 +50,11 @@ GUARD_LIMITS = {BODY_GUARD: 4500, SWORD_GUARD: 6500}
 GROWTH = 'growthBasisPoints'
 CAP = 'powerCapBasisPoints'
 BYPASS_GUARD = 'bypassGuard'
+
+
+def current_slots(selected):
+    """새 전투와 슬롯 편집 화면에서만 이전 선택을 같은 순서로 투영한다."""
+    return list(dict.fromkeys(REPLACEMENTS.get(key, key) for key in selected))
 
 
 def definition(name, level, cost, power, *, reach=1, effect=PHYSICAL_DAMAGE, sword=True):
@@ -60,8 +72,8 @@ TECHNIQUES = {
     CUT: definition('베기', 1, 3, 9900),
     BODY_GUARD: definition('신체활동 방어', 1, 1, 3000, reach=0, effect=DEFEND, sword=False),
     SWORD_GUARD: definition('롱소드 방어', 2, 1, 5000, reach=0, effect=DEFEND),
-    THRUST: definition('지르기', 3, 3, 7200, reach=2),
-    PARRY: definition('흘리기', 6, 3, 6750, effect=REACTION),
+    WIND_PATH: {**definition('바람길', 3, 3, 7200), MAXIMUM_RANGE: 2, SPLIT_POWER: WIND_SPLIT_BASE},
+    RETURN_WIND: definition('되바람', 6, 3, 6750, effect=REACTION),
 }
 
 
@@ -69,7 +81,7 @@ def current_actions(published):
     other = {key: entry for key, entry in published.items() if entry[SKILL_ID] != LONGSWORD_TECHNIQUE}
     for key, definition in TECHNIQUES.items():
         other[key] = definition.copy()
-        if key == PARRY:
+        if key == RETURN_WIND:
             other[key][REST_AFTER_PARRY] = True
         if key in GUARD_LIMITS:
             other[key][CAP] = GUARD_LIMITS[key]
@@ -78,13 +90,16 @@ def current_actions(published):
 
 def trained(action, level):
     result = action.copy()
-    # 흘리기는 레벨당 67.5만분율이다. 누적한 뒤 한 번만 만분율 미만을 버린다.
+    # 되바람은 레벨당 67.5만분율이다. 누적한 뒤 한 번만 만분율 미만을 버린다.
     growth, scale = action.get(GROWTH, 0).as_integer_ratio()
     cap = action.get(CAP)
     result[POWER] = action_power(
         action[POWER] * scale, level - action[REQUIRED_LEVEL], growth,
         cap * scale if cap is not None else None,
     ) // scale
+    if SPLIT_POWER in action:
+        split = action[SPLIT_POWER]
+        result[SPLIT_POWER] = action_power(split, level - action[REQUIRED_LEVEL], split // 100)
     return result
 
 

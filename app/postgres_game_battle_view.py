@@ -6,7 +6,7 @@ from app.domain.battle_stats import ATTACK_VALUE, BASIC_ATTACK_AVAILABLE, DEFENS
 from app.domain.battle_stats import HEALING, effective_healing, healing_power
 from app.domain import battle_stance, game_states, world_drops, world_mutations, swordplay as sword
 from app.domain.battle_stats import POWER
-from app.postgres_game_tactics import open_cells, can_use_skill, skill_blocker
+from app.postgres_game_tactics import open_cells, can_use_skill, skill_blocker, wind_path, wind_strike
 from app.domain.battle_skills import DEFENSE_RATE, NAME, SKILL_ID, PROTECT, RALLY, SWAP, defense_rate
 from app import rule_codes
 from app.domain.action_points import (
@@ -244,11 +244,16 @@ def skill_options(battle: dict, actor: dict) -> list[dict]:
             if not skill_choice(battle, actor, dict(actionId=key, targetId=unit[ID], condition=ALWAYS)):
                 continue
             option = dict(targetId=unit[ID], damage=0)
+            preview_skill = skill
+            if key == sword.WIND_PATH:
+                cells, victims = wind_path(battle, actor, unit)
+                option.update(affectedCells=cells, affectedTargetIds=[victim[ID] for victim in victims])
+                preview_skill = wind_strike(skill, victims)
             if key == sword.DOUBLE:
                 option.update(secondTargetIds=[u[ID] for u in sword.second_targets(battle, actor, unit)])
-            if skill[EFFECT] in DAMAGE_EFFECTS or key == sword.PARRY:
+            if skill[EFFECT] in DAMAGE_EFFECTS or key in sword.COUNTERS:
                 actual, multiplier = hit_target(battle, unit)
-                maximum = skill_damage(actor, skill, actual, multiplier, intended=unit)
+                maximum = skill_damage(actor, preview_skill, actual, multiplier, intended=unit)
                 bounds = damage_bounds(maximum, DAMAGE_RANDOM in battle)
                 option.update(actualTargetId=actual[ID],
                               damage=world_mutations.hardened_damage(actual, bounds.maximum),
@@ -264,7 +269,7 @@ def skill_options(battle: dict, actor: dict) -> list[dict]:
         blocker = skill_blocker(actor, key, skill, actor[AP], has_target=bool(targets))
         if blocker:
             entry.update(unavailableReason=blocker.value)
-        if key == sword.PARRY and skill.get(sword.REST_AFTER_PARRY):
+        if key in sword.COUNTERS and skill.get(sword.REST_AFTER_PARRY):
             entry.update(restTurns=1)
         if skill[EFFECT] in DAMAGE_EFFECTS:
             entry[DEFENSE_RATE] = defense_rate(skill)

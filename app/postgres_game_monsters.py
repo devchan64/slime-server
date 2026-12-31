@@ -18,7 +18,7 @@ from app.postgres_game_movement import attack_approach
 from app.postgres_game_inventory import catalog
 from app.postgres_game_tactics import (
     DAMAGE_EFFECTS, EFFECT, FEEDING_ANATOMY, SKILL_ACTIONS, automatic_healing, can_use_skill,
-    capture_tactics, hit_target, skill_damage, legal_sword_target, multi_attack_value,
+    capture_tactics, hit_target, skill_damage, legal_sword_target, multi_attack_value, wind_path, wind_strike,
 )
 from slime_engine.geometry import grid_distance, within_range
 from slime_engine.targeting import ATTACK_RANGE, AttackOption, preferred_attack, skill_range
@@ -76,7 +76,8 @@ def attack_choice(battle: dict, actor: dict, target: dict, attacks: dict[str, di
     for key, skill in attacks.items():
         if not within_range(steps, *skill_range(skill)) or not legal_sword_target(battle, actor, key, target):
             continue
-        damage = skill_damage(actor, skill, recipient, factor, intended=target)
+        preview = wind_strike(skill, wind_path(battle, actor, target)[1]) if key == sword.WIND_PATH else skill
+        damage = skill_damage(actor, preview, recipient, factor, intended=target)
         cost = skill[AP_COST]
         # 피해와 비용이 같은 기본 공격이 있으면 흡수 효과가 있는 스킬만 별도로 비교한다.
         if options:
@@ -116,7 +117,7 @@ def decide(battle: dict, actor: dict, targets: list[dict]) -> tuple:
         if skill[EFFECT] == HEALING:
             healing_skills[key] = skill
         elif skill[EFFECT] in DAMAGE_EFFECTS:
-            if key in (sword.DISENGAGE, sword.DOUBLE, sword.THRUST) and not any(
+            if key in (sword.DISENGAGE, sword.DOUBLE, sword.THRUST, sword.WIND_PATH) and not any(
                 legal_sword_target(battle, actor, key, target) for target in targets
             ):
                 continue
