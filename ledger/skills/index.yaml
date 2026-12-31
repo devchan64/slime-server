@@ -22,3 +22,10 @@ data:
       mineral_exploration: entries/mineral_exploration.yaml
       treasure_exploration: entries/treasure_exploration.yaml
       escort_tactics: entries/escort_tactics.yaml
+      galdaechum: entries/galdaechum.yaml
+      ttangullim: entries/ttangullim.yaml
+      byeorakgaji: entries/byeorakgaji.yaml
+      yeoul: entries/yeoul.yaml
+      hanjulgi: entries/hanjulgi.yaml
+      dalmaji: entries/dalmaji.yaml
+      seongmunjigi: entries/seongmunjigi.yaml

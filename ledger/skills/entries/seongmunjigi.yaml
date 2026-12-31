@@ -1,0 +1,9 @@
+managementId: config.skills.entries.seongmunjigi
+data:
+  name: 성문지기
+  icon: ▥
+  description: 도끼창으로 길목을 지키는 경비대의 제식 무술입니다. 대열을 지키며 창끝으로 접근을 막고 도끼날로 무기를 걸어 내립니다.
+  initial: false
+  english:
+    name: Seongmunjigi
+    description: Hold the line with a halberd as city guards do. Keep foes at bay with the point and hook their weapons down with the blade.

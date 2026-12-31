@@ -1,0 +1,9 @@
+managementId: config.skills.entries.hanjulgi
+data:
+  name: 한줄기
+  icon: ⌖
+  description: 장총 한 발에 힘을 모아 멀리 있는 작은 틈을 꿰뚫습니다.
+  initial: false
+  english:
+    name: Hanjulgi
+    description: Focus the power of a long gun into a single shot through a narrow opening at a distance.

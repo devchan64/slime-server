@@ -1,0 +1,9 @@
+managementId: config.skills.entries.galdaechum
+data:
+  name: 갈대춤
+  icon: ↗
+  description: 장창을 들고 몸을 비켜 상대의 걸음을 유도합니다. 상대가 멈춘 거리에 따라 창의 앞끝과 뒤끝을 바꿔 씁니다.
+  initial: false
+  english:
+    name: Galdaechum
+    description: Sidestep with a long spear to draw your opponent in. Strike with the point or the butt depending on where they stop.

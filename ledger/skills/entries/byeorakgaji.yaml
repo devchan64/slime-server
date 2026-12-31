@@ -1,0 +1,9 @@
+managementId: config.skills.entries.byeorakgaji
+data:
+  name: 벼락가지
+  icon: ϟ
+  description: 양손도끼로 결이 갈리는 곳을 찍어 한 번에 여러 갈래로 균열을 냅니다.
+  initial: false
+  english:
+    name: Byeorakgaji
+    description: Strike along the grain with a two-handed axe to split the surface into branching cracks.

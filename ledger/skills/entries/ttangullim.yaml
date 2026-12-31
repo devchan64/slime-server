@@ -1,0 +1,9 @@
+managementId: config.skills.entries.ttangullim
+data:
+  name: 땅울림
+  icon: ⚒
+  description: 양손망치로 한 점을 내리쳐 단단한 갑각이나 갑옷 너머까지 충격을 전합니다.
+  initial: false
+  english:
+    name: Ttangullim
+    description: Focus a two-handed hammer blow on a single point to send a shock through shell or armor.

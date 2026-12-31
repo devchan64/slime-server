@@ -1,0 +1,9 @@
+managementId: config.skills.entries.yeoul
+data:
+  name: 여울
+  icon: ≈
+  description: 맨손으로 상대의 기세를 옆으로 흘리고 다른 손바닥으로 밀어내 중심을 무너뜨립니다.
+  initial: false
+  english:
+    name: Yeoul
+    description: Fight empty-handed. Redirect a rush with one palm and push with the other to unbalance your opponent.

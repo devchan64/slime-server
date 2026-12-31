@@ -1,0 +1,9 @@
+managementId: config.skills.entries.dalmaji
+data:
+  name: 달맞이
+  icon: ☾
+  description: 스태프의 한쪽 끝으로 상대의 무기를 걷어 올리며 반대쪽 끝으로 파고듭니다. 장봉과 조사봉으로도 쓸 수 있습니다.
+  initial: false
+  english:
+    name: Dalmaji
+    description: Lift a weapon with one end of your staff and strike beneath it with the other. Long staffs and survey rods both work.
