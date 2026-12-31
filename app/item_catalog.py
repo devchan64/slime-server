@@ -4,6 +4,7 @@ from functools import lru_cache
 
 import yaml
 
+from app.domain.starter_equipment import EQUIPMENT_INDEX, LEDGER_DATA, TRACE_STARTER, WORLD_STARTER
 from app.domain.swordplay import current_actions
 from app.domain.equipment_slots import REQUIRED_TOOL, TOOL, ITEM_SLOT
 from app.content_release import ROOT, collect
@@ -12,11 +13,7 @@ from app.domain.action_points import ACTION_POINTS
 
 
 SKILL_CARD_PATH = "ledger/items/skillcards.yaml"
-LEDGER_DATA = "data"
 CARD_DEFINITIONS = "cards"
-WORLD_STARTER = "worldStarterEquipment"
-EQUIPMENT_INDEX = "equipment/index.yaml"
-TRACE_STARTER = "traceStarterEquipment"
 TRACE_STARTER_PATH = "equipment/trace-starter.yaml"
 
 

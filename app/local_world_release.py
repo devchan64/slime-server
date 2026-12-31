@@ -8,6 +8,9 @@ from pathlib import Path
 import yaml
 
 from app.domain import game_states, world_channels, world_season
+from app.domain.starter_equipment import (
+    CRAFT, EQUIPMENT_INDEX, LEDGER_DATA, STAFF, WORLD_STARTER, checked_staff,
+)
 from app.story_release import unique_object
 from app.content_release import ROOT, collect
 
@@ -47,9 +50,6 @@ def apply_local_world(root, files):
     settings = local_settings(root)
     if settings is None:
         return files
-
-    from app.item_catalog import EQUIPMENT_INDEX, LEDGER_DATA, WORLD_STARTER
-    from app.application.world_equipment import STAFF, CRAFT, checked_staff
 
     equipment_path = "ledger/items/" + EQUIPMENT_INDEX
     index = yaml.safe_load(files[equipment_path])

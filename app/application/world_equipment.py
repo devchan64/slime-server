@@ -5,45 +5,14 @@ from psycopg.types.json import Jsonb
 
 from app.application import season_equipment as equipment
 from app.domain import game_states, world_channels
-from app.domain.battle_stats import CATEGORY, MAIN_HAND
-from app.domain.equipment_slots import ITEM_SLOT
 from app.domain.player import VERSION
-from app.item_catalog import TRACE_STARTER, WORLD_STARTER, catalog
+from app.domain.starter_equipment import CRAFT, DURABILITY, STAFF, checked_staff
+from app.item_catalog import catalog
 from app.postgres_game_inventory import ORIGIN_CONTRACT, history
 
-STAFF = "training-staff"
-KIND = "staff"
 PREFIX = "starter-world:"
-DURABILITY = "maxDurability"
-BONUS = "statBonus"
-CRAFT = "craft"
-PRICE = "referencePriceP"
 MAXIMUM = "max_durability"
 INITIAL_VERSION = 1
-
-
-def checked_staff(rules):
-    """등록 검사와 실제 지급이 같은 기준을 사용한다. 잘못된 항목은 검수자에게만 알린다."""
-    group = rules.get(WORLD_STARTER)
-    spec = group.get(STAFF) if isinstance(group, dict) else None
-    if not isinstance(spec, dict):
-        raise ValueError(f"{WORLD_STARTER}.{STAFF} 지급 정의가 없습니다.")
-    if STAFF in rules[CRAFT] or STAFF in rules.get(TRACE_STARTER, {}):
-        raise ValueError("지급 장비 ID가 제작품 또는 스토리 장비와 중복됩니다.")
-    if spec.get(ITEM_SLOT) != MAIN_HAND or spec.get(CATEGORY) != KIND:
-        raise ValueError("주무기 슬롯과 스태프 분류를 확인하세요.")
-    if type(spec.get(PRICE)) is not int or spec[PRICE] != 0:
-        raise ValueError(f"{PRICE} 값은 정수 0이어야 합니다.")
-    for key in ("name", "englishName", "description"):
-        if not isinstance(spec.get(key), str) or not spec[key].strip():
-            raise ValueError(f"{key} 문구가 필요합니다.")
-    for key in (VERSION, "weightG", DURABILITY):
-        if type(spec.get(key)) is not int or spec[key] <= 0:
-            raise ValueError(f"{key} 값은 양의 정수여야 합니다.")
-    bonus = spec.get(BONUS)
-    if not isinstance(bonus, dict) or not all(type(bonus.get(k)) is int for k in ("attackFlat", "defenseFlat")):
-        raise ValueError(f"{BONUS} 공격과 방어 보정값은 정수여야 합니다.")
-    return spec
 
 
 def definition():

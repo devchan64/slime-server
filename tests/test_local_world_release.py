@@ -41,6 +41,15 @@ class LocalWorldReleaseTests(TestCase):
         self.assertEqual(self.files[INDEX], b'data: {}')
         self.assertEqual(json.loads(self.files[release.SERIES_FILE])["serviceStatus"], "PREPARING")
 
+    def test_valid_digest_does_not_authorize_invalid_equipment(self):
+        staff = self.settings["starter"] | {"referencePriceP": 1}
+        digest = sha256(json.dumps(staff, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+        self.path.write_text(json.dumps(self.settings | dict(starter=staff, starterSha256=digest)))
+        with self.assertRaisesRegex(ValueError, "referencePriceP"):
+            release.apply_local_world(self.root, self.files)
+        self.assertEqual(self.files[INDEX], b'data: {}')
+        self.assertEqual(json.loads(self.files[release.SERIES_FILE])["serviceStatus"], "PREPARING")
+
     def test_reject_invalid_digest_or_start(self):
         for change in (dict(starterSha256="bad"), dict(worldSeasonStartsAt=1)):
             self.path.write_text(json.dumps(self.settings | change))
