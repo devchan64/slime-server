@@ -85,3 +85,16 @@ def switch_selection(db, session, target):
     db.execute("UPDATE game_auth.accounts SET generation=generation+1 WHERE account_id=%s", (owner,))
     db.execute("UPDATE game_auth.sessions SET generation=generation+1 WHERE account_id=%s", (owner,))
     session["generation"] += 1
+
+
+def account_music_volume(db, token: str, volume: int | None = None):
+    """선택 캐릭터와 무관하게 인증한 계정의 음량을 읽거나 변경한다."""
+    owner = lock_session(db, token)["user_id"]
+    if volume is None:
+        return db.execute(
+            "SELECT music_volume AS volume FROM game.cognito_players WHERE player_id=%s", (owner,)
+        ).fetchone()
+    return db.execute(
+        "UPDATE game.cognito_players SET music_volume=%s WHERE player_id=%s RETURNING music_volume AS volume",
+        (volume, owner),
+    ).fetchone()

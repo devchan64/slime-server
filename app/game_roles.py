@@ -53,7 +53,7 @@ def grant_game_roles(db, api, worker):
             "SELECT ON game.cognito_players, game.equipment_instances, game.account_rewards",
             "INSERT(owner_id,season_id,player_id) ON game.story_characters",
             "UPDATE(selected,season_id) ON game.story_characters",
-            "UPDATE(open_world_player_id) ON game.cognito_players",
+            "UPDATE(open_world_player_id, music_volume) ON game.cognito_players",
             "INSERT, UPDATE(equipped_slot,reservation_id,state_version,current_durability,max_durability) ON game.equipment_instances",
             "SELECT, INSERT ON game.equipment_history",
             "SELECT, INSERT, UPDATE(claimed_at) ON game.refining_contracts, game.material_craft_contracts, game.consumable_craft_contracts, game.equipment_repair_contracts",

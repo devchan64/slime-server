@@ -14,7 +14,7 @@ from app.story_release import map_ids
 from slime_engine.layout import CONNECTIONS, TARGET
 from app import rule_codes, world_commands
 from app.application import tracking, inheritance_choice, season_shop
-from app.application.sessions import lock_session, selected_roster
+from app.application.sessions import account_music_volume, lock_session, selected_roster
 from app.application.world_entry import ENTER_WORLD as ENTER_WORLD
 from app.application.world_entry import SEOUL as SEOUL
 from app.application.world_entry import create as create
@@ -468,3 +468,23 @@ def purchase_season_product(body: ShopOrder, token=Depends(access_token)):
     with connect() as db:
         session, player, _ = selected_roster(db, lock_session(db, token))
         return season_shop.purchase(db, session["user_id"], player, body)
+
+
+ACCOUNT_MUSIC_VOLUME_PATH = "/v1/account/music-volume"
+
+
+class AccountMusicVolume(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    volume: int = Field(strict=True, ge=0, le=100)
+
+
+@router.get(ACCOUNT_MUSIC_VOLUME_PATH)
+def read_music_volume(token=Depends(access_token)):
+    with connect() as db:
+        return account_music_volume(db, token)
+
+
+@router.post(ACCOUNT_MUSIC_VOLUME_PATH)
+def save_music_volume(body: AccountMusicVolume, token=Depends(access_token)):
+    with connect() as db:
+        return account_music_volume(db, token, body.volume)

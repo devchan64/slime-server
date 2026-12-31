@@ -96,6 +96,25 @@ class GameTests(TestCase):
         self.addCleanup(self.client.close)
         self.login()
 
+    def test_account_music_volume(self):
+        path = "/v1/account/music-volume"
+        self.assertEqual(self.client.get(path).json(), {"volume": 30})
+        self.assertEqual(self.client.post(path, json={"volume": 0}).json(), {"volume": 0})
+        for invalid in (-1, 101, True, 1.5, "30"):
+            self.assertEqual(self.client.post(path, json={"volume": invalid}).status_code, 422)
+        original = self.credentials
+        self.credentials = {"login_name": uuid4().hex, "password": uuid4().hex}
+        with connect() as db:
+            create_account(db, **self.credentials)
+        self.login()
+        self.assertEqual(self.client.get(path).json(), {"volume": 30})
+        spoof = {"volume": 99, "player_id": self.player}
+        self.assertEqual(self.client.post(path, json=spoof).status_code, 422)
+        self.assertEqual(self.client.post(path, json={"volume": 100}).json(), {"volume": 100})
+        self.credentials = original
+        self.login()
+        self.assertEqual(self.client.get(path).json(), {"volume": 0})
+
     def login(self):
         response = self.client.post("/v1/auth/community/login", json=self.credentials)
         self.client.headers["Authorization"] = "Bearer " + response.json()["access_token"]
