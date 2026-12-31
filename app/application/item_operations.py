@@ -4,7 +4,7 @@ from app import order_commands as orders
 from app import postgres_game_city as city
 from app import postgres_game_economy as economy
 from app import postgres_game_workshop as workshop
-from app import rule_codes
+from app import rule_codes, workshop_water
 from app.application.player_view import snapshot
 from app.application.world_access import require_season_action, replay_state, require_current_world
 from app.application.receipts import RESULT, previous_command
@@ -101,6 +101,8 @@ def execute(token, body, operation, cid=None, facility=None, fields=None, card=N
         elif operation in (orders.BUY_CARD, orders.USE_CARD):
             result = economy.card_command(db, player, body, card, facility, now)
             data["lastUserActivityAt"] = now
+        elif operation == orders.BUY_WORKSHOP_WATER:
+            result = workshop_water.purchase_water(player, facility, body)
         elif operation == orders.MATERIAL_SALE:
             result = economy.sell(db, player, facility, body, now, digest)
         elif operation == orders.CITIZENSHIP:

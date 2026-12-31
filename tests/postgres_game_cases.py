@@ -3147,7 +3147,7 @@ class GameTests(TestCase):
             db.execute("UPDATE game.players SET data=%s WHERE id=%s",(Jsonb(data),self.player))
         progress=self.client.get("/v2/players/me/achievements").json()
         self.assertEqual((progress["sp"],progress["cpSeasonal"]),(2,2))
-        q=next(q for q in self.client.get(url+"/catalog").json()["encounters"] if q["encounterId"]=="passive")
+        q=next(q for q in self.client.get(url+"/catalog?policyVersion=2").json()["encounters"] if q["encounterId"]=="passive")
         self.assertTrue(q["available"])
         res=self.client.post(url,json=body)
         self.assertEqual(res.status_code,200,res.text)
@@ -3157,6 +3157,99 @@ class GameTests(TestCase):
         self.assertEqual(res.json(),self.client.post(url,json=body).json())
         self.assertEqual(self.client.get("/v2/players/me/achievements").json(),progress)
         self.assertEqual(self.client.get("/v1/game/state").json()["me"]["coins"],100)
+
+    def prepare_hunt_balance(self):
+        from app.postgres_game_achievements import settle_battle
+        from psycopg.types.json import Jsonb
+
+        self.workshop_player()
+        path = "/v1/game/substitute-hunts"
+        body = dict(requestId=str(uuid4()), expectedVersion=0, encounterId="passive")
+        legacy = self.client.get(path + "/catalog").json()["encounters"]
+        current = self.client.get(path + "/catalog?policyVersion=2").json()["encounters"]
+        self.assertEqual(legacy, [entry for entry in current if entry["csp"] > 0])
+        for entry in current:
+            self.assertEqual(entry["fpCost"], max(1, entry["csp"] * entry["enemyCount"]))
+            self.assertEqual(entry["policyVersion"], 2)
+        self.assertEqual(self.client.post(path, json=body).json()["code"], "FIRST_HUNT_REQUIRED")
+        with connect() as db:
+            data = db.execute("SELECT data FROM game.players WHERE id=%s", (self.player,)).fetchone()["data"]
+            now = channel_jobs.database_time(db)
+            first = dict(id=str(uuid4()), units=[dict(side="enemy", appearance="slime", hp=0)], skillUses={})
+            settle_battle(data, self.player, first, now)
+            data.update(attributes=dict(body=1, intellect=1, spirit=1), fp=0, fpLoginDate=None, fpUpdatedAt=now)
+            db.execute("UPDATE game.players SET data=%s WHERE id=%s", (Jsonb(data), self.player))
+        return path, body, data
+
+    def test_minimum_hunt_replay(self):
+        from psycopg.types.json import Jsonb
+
+        path, body, data = self.prepare_hunt_balance()
+        with patch("app.postgres_game_combat.loot", return_value=dict(materials=[])) as loot:
+            self.assertEqual(self.client.post(path, json=body).json()["code"], "INSUFFICIENT_FP")
+            loot.assert_not_called()
+            with connect() as db:
+                data["fp"] = 1
+                db.execute("UPDATE game.players SET data=%s WHERE id=%s", (Jsonb(data), self.player))
+            response = self.client.post(path, json=body)
+            self.assertEqual(response.status_code, 200, response.text[:200])
+            result = response.json()["substituteHunt"]
+            self.assertEqual((result["fpConsumed"], result["fpRemaining"], result["materials"]), (1, 0, []))
+            with connect() as db:
+                db.execute("DELETE FROM game.commands WHERE player=%s AND request_id=%s", (self.player, body["requestId"]))
+            self.assertEqual(self.client.post(path, json=body).json(), response.json())
+            self.assertEqual(self.client.post(path, json=dict(body, encounterId="aggro")).status_code, 409)
+            loot.assert_called_once()
+        self.assertEqual(self.client.get(path + "/catalog").json()["fp"], 0)
+
+    def test_concurrent_hunt_replay(self):
+        from threading import Barrier
+        from psycopg.types.json import Jsonb
+
+        path, body, data = self.prepare_hunt_balance()
+        data["fp"] = 2
+        with connect() as db:
+            db.execute("UPDATE game.players SET data=%s WHERE id=%s", (Jsonb(data), self.player))
+        start = Barrier(2)
+
+        def send_hunt_request():
+            start.wait(timeout=5)
+            return self.client.post(path, json=body)
+
+        with patch("app.postgres_game_combat.loot", return_value=dict(materials=[dict(materialId="hide", quantity=2)])) as loot:
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                requests = [pool.submit(send_hunt_request) for _ in range(2)]
+                first, second = [request.result(timeout=15) for request in requests]
+            self.assertEqual(first.status_code, 200, first.text[:200])
+            self.assertEqual(second.json(), first.json())
+            loot.assert_called_once()
+            self.assertEqual(self.client.post(path, json=dict(body, requestId=str(uuid4()), expectedVersion=1)).status_code, 200)
+            self.assertEqual(loot.call_count, 2)
+        with connect() as db:
+            saved = db.execute("SELECT data FROM game.players WHERE id=%s", (self.player,)).fetchone()["data"]
+        self.assertEqual((saved["fp"], saved["materials"]["hide"]), (0, 12))
+
+    def test_legacy_hunt_replay(self):
+        from app.postgres_game_hunting import quote
+
+        path, body, _ = self.prepare_hunt_balance()
+        # 구판에서 결제된 요청만 재현하고 재전송 시에는 새 비용 정책을 사용한다.
+        legacy = dict(quote(body["encounterId"]), policyVersion=1, fpCost=0)
+        with patch("app.postgres_game_hunting.quote", return_value=legacy), patch(
+            "app.postgres_game_combat.loot", return_value=dict(materials=[dict(materialId="hide", quantity=2)])
+        ):
+            original = self.client.post(path, json=body)
+            self.assertEqual(original.status_code, 200, original.text[:200])
+        with connect() as db:
+            db.execute("DELETE FROM game.commands WHERE player=%s AND request_id=%s", (self.player, body["requestId"]))
+            saved = db.execute("SELECT data FROM game.players WHERE id=%s", (self.player,)).fetchone()["data"]
+        with patch("app.postgres_game_combat.loot") as loot:
+            self.assertEqual(self.client.post(path, json=body).json(), original.json())
+            loot.assert_not_called()
+        with connect() as db:
+            after = db.execute("SELECT data FROM game.players WHERE id=%s", (self.player,)).fetchone()["data"]
+        self.assertEqual(saved, after)
+        self.assertEqual((after["fp"], after["materials"]["hide"]), (0, 10))
 
     def test_direct_messages(self):
         self.workshop_player()

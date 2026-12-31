@@ -80,6 +80,7 @@ class CityOrder(Craft):
     batchInputs: list[BatchInput] | None = Field(default=None, min_length=1, max_length=50)
 
 
+BUY_WORKSHOP_WATER = "buy_workshop_water"
 MATERIAL_SALE = "material_sale"
 CITIZENSHIP = "citizenship"
 FIRST_LESSON = "first_literacy_lesson"

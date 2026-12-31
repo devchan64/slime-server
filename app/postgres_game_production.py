@@ -1,5 +1,6 @@
 """도시 공방의 품질 계산, 부족 재료 견적, 배치 소비와 생산 이력."""
-from app.domain import raw_stock
+from app.domain import raw_stock, story_regions
+from app.workshop_water import WATER_MATERIAL_ID
 from app.domain import item_codes
 from app.production_catalog import (
     PRODUCTION_RESULT, PRODUCT_ID, USAGE,
@@ -100,7 +101,9 @@ def options(data, kind, key, spec):
         entry.update(batchSlots=batches, materialSlots=choices)
     elif len(choices) == 1:
         entry["materialSelection"] = choices[0]
-    elif spec.get("productionQualityWeights"):
+    elif spec.get("productionQualityWeights") or (
+        story_regions.is_world_player(data) and any(slot["defaultMaterialId"] == WATER_MATERIAL_ID for slot in choices)
+    ):
         entry["materialSlots"] = choices
     return entry
 
@@ -197,6 +200,10 @@ def price(q, data):
         owned = raw_stock.available(data, key, group(key))
         used = min(part["quantity"], owned)
         missing = part["quantity"] - used
+        # 접수도 견적을 다시 계산하므로 예약·보호 변경 후에는 결제 전에 중단된다.
+        if key == WATER_MATERIAL_ID and q["kind"] == item_codes.CONSUMABLE and story_regions.is_world_player(data):
+            require(not missing, rule_codes.INSUFFICIENT_ITEMS,
+                    "사용 가능한 정제수가 부족합니다. 이슬온 공방에서 따로 구매하세요.")
         if key in refined["prices"]:
             pricing["refinedPriceVersion"] = refined["version"]
             unit = refined["prices"][key]

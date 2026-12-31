@@ -8,7 +8,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app import order_commands as orders
+from app import order_commands as orders, workshop_water
 from app import postgres_game_city as city
 from app import postgres_game_economy as economy
 from app import postgres_game_production as production
@@ -238,11 +238,24 @@ class CityClaim(Version):
     kind: CityKind
 
 
+class WaterPurchase(Command):
+    quantity: int = Field(strict=True, ge=1, le=1000)
+    unitPriceP: int = Field(strict=True, ge=1)
+    policyVersion: int = Field(strict=True, ge=1)
+
+
+@router.post(CITY_SHOP + workshop_water.WATER_PURCHASE_PATH)
+def buy_workshop_water(facility: str, body: WaterPurchase, request: Request, token: Token):
+    return execute(token, body, orders.BUY_WORKSHOP_WATER, facility=facility, fields=request.app.state.fields)
+
+
 @router.get(CITY_SHOP + "/catalog")
 def city_catalog(facility: str, request: Request, token: Token, kind: Product = "craft"):
     with connect() as db:
         player = visitor(db, token, request, facility)
+        offer = workshop_water.water_offer(player, facility) if kind == item_codes.CONSUMABLE else None
         return dict(
+            **(dict(waterOffer=offer) if offer else {}),
             items=[
                 production.options(player["data"], kind, key, spec)
                 for key, spec in production.recipes(kind).items()

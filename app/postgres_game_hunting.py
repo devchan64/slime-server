@@ -15,6 +15,10 @@ from app.postgres_game_points import recover
 from app.rule_errors import require
 
 
+HUNT_COST_POLICY_VERSION = 2
+MINIMUM_ENCOUNTER_FP = 1
+
+
 def dissection_level(data, policy):
     return world_drops.proficiency(data, policy)[world_drops.LEVEL_USED]
 
@@ -25,9 +29,13 @@ def quote(key):
     require(encounter, rule_codes.INVALID_ENCOUNTER, "등록된 조우를 선택하세요.")
     species = encounter["speciesId"]
     cost = enemy_points(dict(speciesId=species))
-    return dict(policyVersion=1, encounterId=key, encounterCatalogVersion=version, speciesId=species,
-                monsterReferenceVersion=2, csp=cost, enemyCount=encounter["enemyCount"],
-                fpCost=cost * encounter["enemyCount"])
+    enemy_count = encounter["enemyCount"]
+    require(type(cost) is int and cost >= 0 and type(enemy_count) is int and enemy_count > 0,
+            rule_codes.INVALID_ENCOUNTER, "조우 비용 또는 적 수를 확인하세요.")
+    # 최소 비용은 적마다 부과하지 않고 조우 총액에 한 번 적용한다.
+    encounter_cost = max(MINIMUM_ENCOUNTER_FP, cost * enemy_count)
+    return dict(policyVersion=HUNT_COST_POLICY_VERSION, encounterId=key, encounterCatalogVersion=version, speciesId=species,
+                monsterReferenceVersion=2, csp=cost, enemyCount=enemy_count, fpCost=encounter_cost)
 
 
 def listing(data, now):

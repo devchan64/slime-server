@@ -297,13 +297,17 @@ def progress(token=Depends(access_token)):
 
 
 @router.get("/v1/game/substitute-hunts/catalog")
-def hunting_catalog(token=Depends(access_token)):
+def hunting_catalog(token=Depends(access_token), policyVersion: int | None = None):
     from app.application.account_field_points import for_view
-    from app.postgres_game_hunting import listing
+    from app.postgres_game_hunting import HUNT_COST_POLICY_VERSION, listing
 
     with connect() as db:
         _, player, _ = selected_roster(db, lock_session(db, token))
-        return listing(player["data"] | for_view(db, player), database_time(db))
+        catalog = listing(player["data"] | for_view(db, player), database_time(db))
+        # 구 클라이언트는 단일 곱셈 불일치에도 목록 전체를 거부한다. 실행 비용은 항상 서버에서 재계산한다.
+        if policyVersion != HUNT_COST_POLICY_VERSION:
+            catalog["encounters"] = [entry for entry in catalog["encounters"] if entry["csp"] > 0]
+        return catalog
 
 
 class Substitute(Command):
