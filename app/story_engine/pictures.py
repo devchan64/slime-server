@@ -7,6 +7,14 @@ PICTURE = "picture"
 HELD_PICTURE = "heldPicture"
 
 
+# 발화 번호는 조건으로 걸러내기 전 원문 기준이다.
+CUES = "pictureCues"
+START_LINE = "startLine"
+CHOICE = "choice"
+OUTCOME = "outcome"
+CAPTURES = "captures"
+
+
 def stage_picture(directive, saved):
     """유지 지시는 실제로 지나온 단계의 참조만 읽는다. 조회로는 저장을 갱신하지 않는다."""
     return saved.get(HELD_PICTURE) if directive == HOLD_PICTURE else directive
@@ -55,3 +63,19 @@ def reading_turn(line, pictures, portrait, image_url):
     image = pictures.get(key)
     display = dict(url=image_url(image["asset"]), alt=image["alt"]) if image else None
     return apply_picture(turn, key, display)
+
+
+def selected_cue(scene, choices, captures, outcome):
+    """현재 경로에서 공개할 그림 하나를 고른다. 모호한 연결은 다른 경로로 대체하지 않는다."""
+    matches = []
+    for cue in scene.get(CUES, ()):
+        if CHOICE in cue and cue[CHOICE] not in choices:
+            continue
+        if CAPTURES in cue and cue[CAPTURES] != captures:
+            continue
+        if OUTCOME in cue and cue[OUTCOME] != outcome:
+            continue
+        matches.append(cue)
+    if len(matches) > 1:
+        raise ValueError("동일한 경로에 여러 장면 삽화가 지정되었습니다.")
+    return matches[0] if matches else None

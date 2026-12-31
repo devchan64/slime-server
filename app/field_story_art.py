@@ -9,6 +9,7 @@ import yaml
 
 from app import character_story, story_fields, story_frames
 from app.domain import story_regions
+from app.story_engine.pictures import CUES, START_LINE
 from app.story_engine.pictures import HOLD_PICTURE, PICTURE, TEXT_ONLY, apply_picture, stage_display, stage_picture
 from app.story_release import read_image, story_root, unique_object
 
@@ -62,6 +63,14 @@ def build_lock(root, books):
     palettes = {}
     for name, book in books.items():
         for scene, definition in book[character_story.SCENES].items():
+            if CUES in definition:
+                cues = definition[CUES]
+                if not cues or story_frames.FRAMES in definition:
+                    raise ValueError(f"삽화 공개 방식 오류 {name} {scene}")
+                for cue in cues:
+                    if not cue[story_frames.ALT].strip() or not 1 <= cue[START_LINE] <= len(definition[story_frames.LINES]):
+                        raise ValueError(f"삽화 공개 위치 오류 {name} {scene}")
+                palettes[name, scene] = {cue[PICTURE] for cue in cues}
             if story_frames.FRAMES in definition:
                 frames = definition[story_frames.FRAMES]
                 if not frames or any(not frame[story_frames.ALT].strip() for frame in frames.values()):
