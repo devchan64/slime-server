@@ -20,7 +20,7 @@ files:
 - path: assets/maps/city_layouts/starwell.yaml
   sha256: ca84a544e7831940eeeb9402483b5d578c8fb5c0165918b0419646bb3d512c43
 - path: assets/maps/city_layouts/stonewarm.yaml
-  sha256: c1d7bc86e1dff177651e439fc2eef6d72913d0610f66f562c6f1632d1cfd6eb6
+  sha256: 2ab375945432f80d4ae33b78faa6d30b9517304ca386cd6af0d79fbba024d84f
 - path: assets/maps/city_layouts/waterknot.yaml
   sha256: b29b3deba7be7bd5e63ca7a0a0a75560259dbf65a5a98e4ac9da87c83e36b08a
 - path: assets/maps/city_layouts/whiteridge.yaml
