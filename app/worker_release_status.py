@@ -20,6 +20,13 @@ def worker_fingerprint(files: dict[str, bytes]) -> str:
 CONFIG_LOADER_SCHEMA_VERSION = 27 if os.environ.get("SLIME_MAP_ASSET_ROOT") else 26
 CONFIG_CONTENT_FINGERPRINT = worker_fingerprint(runtime_files())
 
+# 로컬 실행기에서만 참여한다. 자동 리로드된 자식도 새로 읽은 지문으로 다시 검사한다.
+if os.name == "posix":
+    from app.game_map_session import CACHE, CONTENT_SESSION_ENV, SESSION_ENABLED, join_content_session
+
+    if os.environ.get(CONTENT_SESSION_ENV) == SESSION_ENABLED:
+        CONTENT_LEASE = join_content_session(CACHE, CONFIG_CONTENT_FINGERPRINT, CONFIG_LOADER_SCHEMA_VERSION)
+
 WORKER_HEARTBEAT_MAX_AGE_SECONDS=10
 WORKER_PROCESS_IDENTITY_VALUE="community:" + str(uuid4())
 

@@ -14,6 +14,38 @@ from app.review_maps import prepare_snapshot, verify_bundle
 CACHE = BACKEND_REPOSITORY_ROOT / ".local/dev-game/map-sessions"
 START_GATE = "startup.lock"
 SESSION = "active.lock"
+CONTENT_SESSION = "content.lock"
+CONTENT_SESSION_ENV = "SLIME_LOCAL_CONTENT_SESSION"
+SESSION_ENABLED = "1"
+
+
+def join_content_session(cache: Path, digest: str, schema: int):
+    """실제 로드한 콘텐츠 지문으로 합류한다. 반환 핸들을 닫으면 참여가 끝난다."""
+    identity = f"{schema}:{digest}"
+    lease = (cache / CONTENT_SESSION).open("a+")
+    try:
+        with (cache / START_GATE).open("a") as gate:
+            fcntl.flock(gate, fcntl.LOCK_EX)
+            try:
+                fcntl.flock(lease, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                fcntl.flock(lease, fcntl.LOCK_SH)
+                lease.seek(0)
+                active = lease.read()
+                if active != identity:
+                    raise ValueError(
+                        f"실행 중인 콘텐츠와 불일치 (기존={active}, 신규={identity}). "
+                        "API와 worker를 모두 종료한 뒤 worker, API 순으로 시작하세요."
+                    )
+            else:
+                lease.truncate(0)
+                lease.write(identity)
+                lease.flush()
+                fcntl.flock(lease, fcntl.LOCK_SH)
+        return lease
+    except BaseException:
+        lease.close()
+        raise
 
 
 def verified_directory(directory: Path) -> Path:
@@ -54,6 +86,7 @@ def launch(arguments, cache=CACHE, source=MAP_ASSET_ROOT_DIRECTORY, lock=MAP_ASS
         lease.seek(0)
         directory = select_snapshot(cache, lease, source, lock, requested)
         os.environ[REVIEW_ENV] = str(directory)
+        os.environ[CONTENT_SESSION_ENV] = SESSION_ENABLED
         os.set_inheritable(lease.fileno(), True)
         print(f"game map snapshot={directory.name}", file=sys.stderr, flush=True)
         os.execv(sys.executable, [sys.executable, *arguments])
