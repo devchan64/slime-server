@@ -8,7 +8,7 @@ from app.story_engine.pictures import PICTURE, TEXT_ONLY, HOLD_PICTURE, enter_pi
 from app.item_catalog import cards
 from app.story_journey import REVIEW
 from app.domain import story_regions
-from app.story_engine import routes, runtime
+from app.story_engine import routes, runtime, pictures
 from app.story_engine.routes import NEXT, OPTIONS, ROUTES
 from app.rule_errors import require
 
@@ -60,6 +60,11 @@ TRAP = "folding-trap"
 TRAP_STATE = "trapState"
 SAMPLES = "samples"
 VICTORY = "victory"
+RESULT_SCENE = "pictureResultScene"
+RESULT_SUFFIX = ":result"
+WALK = "walk"
+FIGHT = "fight"
+JOURNEY = "traceJourney"
 SPECIES = "species"
 ACTOR = runtime.BATTLE_ACTOR
 EVENT_ACTION = "traceEvent:"
@@ -270,6 +275,37 @@ def reading_lines(scene, progress):
     return result
 
 
+def result_pending(progress, key):
+    return progress.get(RESULT_SCENE) == key
+
+
+def illustrated_lines(scene, progress, result):
+    """이동 중과 판정 전에는 결과를 숨긴다. 원문 위치를 먼저 계산하고 선택한 발화만 반환한다."""
+    key = result[SCENE_ID]
+    choices = progress.get(CHOICES, ())
+    won = progress.get(VICTORY) == key
+    confirmed = result_pending(progress, key)
+    event = scene.get(FIELD_EVENT, {})
+    gated = CHECK in scene or KIND in event
+    lines = result[TRACE_LINES]
+    if result.get(TRAVEL):
+        return lines[:1] if gated else lines
+    if gated and not (won or confirmed):
+        # 문항은 지문을 먼저 읽고 답한다. 현장 행동은 실행 뒤 해당 지문으로 이어진다.
+        return lines[:-1] if CHECK in scene else lines[:1]
+    outcome = FIGHT if won else WALK if confirmed else None
+    cue = pictures.selected_cue(scene, choices, result[JOURNEY][pictures.CAPTURES], outcome)
+    # 앞서 읽은 지문을 되풀이하지 않고 판정 뒤 첫 발화부터 이어 간다.
+    offset = len(lines) - 1 if CHECK in scene else int(gated and len(lines) > 1)
+    lines = lines[offset:]
+    if cue is None:
+        return lines
+    before = scene[LINES][:cue[pictures.START_LINE] - 1]
+    first = max(0, len(reading_lines({LINES: before}, progress)) - offset)
+    return [line if i < first else dict(line, picture=cue[PICTURE], alt=cue[story_frames.ALT])
+            for i, line in enumerate(lines)]
+
+
 def view(data):
     """기존 대본은 그대로 반환하고 도착 후 선택 조건을 통과한 발화만 그림과 연결한다."""
     result = _step(data)
@@ -285,6 +321,8 @@ def view(data):
             result.update(field_story_art.scene_display(
                 story_regions.TRACE, scenes, key, data.get(PROGRESS, {}), automatic=False
             ))
+        if pictures.CUES in scenes[key]:
+            result[TRACE_LINES] = illustrated_lines(scenes[key], data.get(PROGRESS, {}), result)
         lines = result[TRACE_LINES]
         for index, line in enumerate(lines):
             if PICTURE in line:
@@ -314,6 +352,11 @@ def _step(data):
         return dict(status=character_story.MISMATCH, sceneId=key, stepId=key, traceLines=[])
     choices = scene.get(OPTIONS, {})
     pending = [row[SNAPSHOT]["name"] for row in data.get(CARDS, {}).values() if row.get(SOURCE) == CARD_SOURCE]
+    if result_pending(progress, key):
+        return dict(sceneId=key, stepId=key, title=scene[TITLE], traceChapter=scene[CHAPTER],
+                    traceLines=reading_lines(scene, progress), traceJourney=record, traceReview=review,
+                    traceCards=pending, status=story_codes.WAIT_INPUT, requestId=CHOICE_PREFIX + key + RESULT_SUFFIX,
+                    op=story_codes.SAY, options=[], action=story_codes.ACTION_CONTINUE)
     return dict(sceneId=key, stepId=key, title=scene[TITLE], traceChapter=scene[CHAPTER],
                 traceLines=reading_lines(scene, progress), traceJourney=record, traceReview=review, traceCards=pending, status=story_codes.WAIT_INPUT,
                 requestId=CHOICE_PREFIX + key, op=story_codes.CHOICE if choices else story_codes.SAY,
@@ -343,7 +386,8 @@ def act(data, body, now, *, db=None, player=None, field=None, fields=None, begin
     progress = data.setdefault(PROGRESS, {})
     key = current["sceneId"]
     scene = release()[key]
-    event = pending_event(progress, key, scene)
+    reading_result = result_pending(progress, key)
+    event = {} if reading_result else pending_event(progress, key, scene)
     require(not current.get(TRAVEL) and (not event or field and field[NAME] == event[MAP_ID]),
             rule_codes.INVALID_STATE, "먼저 표시된 이야기 장소로 이동하세요.")
     # 선택 전투의 우회는 같은 장소에서만 허용하며 승리나 분기 이력을 만들지 않는다.
@@ -361,7 +405,7 @@ def act(data, body, now, *, db=None, player=None, field=None, fields=None, begin
         require(body.action in targets, rule_codes.INVALID_STATE, "제시된 경로 중 하나를 선택하세요.")
         target = routes.successor(scene, (targets[body.action],))
     else:
-        if CHECK in scene:
+        if CHECK in scene and not reading_result:
             expected = scene[CHECK][CORRECT]
             if expected is None:
                 expected = current["traceJourney"]["captures"] - FIRST_COUNT
@@ -371,6 +415,11 @@ def act(data, body, now, *, db=None, player=None, field=None, fields=None, begin
         target = routes.successor(scene, choices)
     require(target in release() or (key in ENDPOINTS and target is None),
             rule_codes.STORY_UNAVAILABLE, "다음 장면의 연결을 확인하세요.")
+    # 결과를 보여 주는 후속 요청은 별도 키로 보호해 재접속·재시도 시 보상과 현장 행동을 반복하지 않는다.
+    if pictures.CUES in scene and not reading_result and (CHECK in scene or KIND in event):
+        progress[RESULT_SCENE] = key
+        return dict(sceneId=key, nextSceneId=key)
+    progress.pop(RESULT_SCENE, None)
     if REVIEW not in data:
         grant_card(data, key, now)
     if OPTIONS in scene:

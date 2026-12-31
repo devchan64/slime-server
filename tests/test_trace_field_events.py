@@ -65,6 +65,13 @@ class TraceEvents(TestCase):
         self.assertEqual(step["options"][0]["id"], body.action)
         self.assertEqual(step["action"], "traceEvent:battle")
         story.act(data, body, 0, field=field)
+        if "pictureCues" in story.release()["20.05"]:
+            result = story.view(data)
+            self.assertEqual(result["sceneId"], "20.05")
+            self.assertNotEqual(result["requestId"], body.stepRequestId)
+            with self.assertRaises(RuleError):
+                story.act(data, body, 0, field=field)
+            story.act(data, SimpleNamespace(stepRequestId=result["requestId"], action="CONTINUE"), 0, field=field)
         self.assertEqual(story.view(data)["sceneId"], "20.06")
         self.assertNotIn("victory", data["traceProgress"])
         with self.assertRaises(RuleError):
@@ -93,6 +100,11 @@ class TraceEvents(TestCase):
                 field = dict(name=event["mapId"])
                 data.update(lastMapId=field["name"], position=event.get("position", {}))
                 body = SimpleNamespace(stepRequestId=step["requestId"], action="CONTINUE")
+                if data["traceProgress"].get("pictureResultScene") == key:
+                    self.assertEqual(step["action"], "CONTINUE")
+                    with patch.object(story, "grant_card"):
+                        story.act(data, body, 0, field=field)
+                    continue
                 if event.get("kind"):
                     with self.assertRaises(RuleError):
                         story.act(data, body, 0, field=field)
@@ -167,3 +179,28 @@ class TraceReadingTests(TestCase):
         for target, expected in (("07.01", "왼쪽 길"), ("08.01", "오른쪽 길")):
             self.assertEqual(story.reading_lines(scene, dict(choices=[target])), [common, dict(text=expected)])
         self.assertEqual(story.reading_lines(scene, {}), [common])
+
+
+class PictureCueTests(TestCase):
+    def test_reconnect_uses_current_choice_and_original_line_number(self):
+        scene = dict(lines=[dict(text="a"), dict(text="b", requiresChoice="east"),
+                            dict(text="c", requiresChoice="west"), dict(text="d")],
+                     pictureCues=[dict(choice="east", startLine=2, picture="sunrise", alt="해돋이"),
+                                  dict(choice="west", startLine=3, picture="sunset", alt="해넘이")])
+        progress = dict(choices=["west"])
+        result = dict(sceneId="shore", traceJourney=dict(captures=0),
+                      traceLines=story.reading_lines(scene, progress))
+        lines = story.illustrated_lines(scene, progress, result)
+        self.assertEqual([line.get("picture") for line in lines], [None, "sunset", "sunset"])
+        self.assertEqual(lines, story.illustrated_lines(scene, progress, result))
+        self.assertNotIn("picture", scene["lines"][2])
+        self.assertFalse(any("picture" in line for line in story.illustrated_lines(
+            scene, progress, dict(result, traceTravel=True))))
+
+    def test_result_hidden_until_confirmed(self):
+        scene = dict(lines=[dict(text="before"), dict(text="after")], check={},
+                     pictureCues=[dict(captures=4, startLine=2, picture="four", alt="넷")])
+        step = dict(sceneId="quiz", traceJourney=dict(captures=4), traceLines=scene["lines"])
+        self.assertEqual(story.illustrated_lines(scene, {}, step), [dict(text="before")])
+        saved = dict(pictureResultScene="quiz")
+        self.assertEqual(story.illustrated_lines(scene, saved, step)[0]["picture"], "four")
