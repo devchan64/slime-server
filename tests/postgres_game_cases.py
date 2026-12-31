@@ -3098,7 +3098,7 @@ class GameTests(TestCase):
                 records = db.execute("""SELECT city_id FROM game.city_price_additions
                     WHERE snapshot_start=%s""", (start,)).fetchall()
                 self.assertEqual(records, [{"city_id": "second"}])
-                self.assertEqual(economy.quote(db, "second", start)["priceP"], 200)
+                self.assertEqual(economy.quote(db, "second", start)["priceP"], 50)
                 with self.assertRaises(psycopg.errors.InsufficientPrivilege):
                     db.execute("DELETE FROM game.city_price_additions WHERE snapshot_start=%s", (start,))
 
@@ -3133,6 +3133,11 @@ class GameTests(TestCase):
         issue=dict(requestId=str(uuid4()),expectedVersion=1,policyVersion=q["policyVersion"],
                    priceP=q["priceP"],quotedExpiresAt=q["expiresAt"])
         url=guild+"citizenship-purchases"
+        self.assertEqual(q["policyVersion"], 4)
+        self.assertTrue(25 <= q["priceP"] <= 75)
+        # 이전 정책의 미확정 견적은 거절하고 같은 잔액으로 새 견적만 결제한다.
+        stale = dict(issue, requestId=str(uuid4()), policyVersion=3, priceP=200)
+        self.assertEqual(self.client.post(url, json=stale).status_code, 409)
         self.assertEqual(self.client.post(url,json=dict(issue,quotedExpiresAt=0)).status_code,409)
         result=self.client.post(url,json=issue)
         self.assertEqual(result.status_code,200,result.text)
