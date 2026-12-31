@@ -7,6 +7,7 @@ from app.domain.battle_footprint import BATTLEFIELD as BATTLEFIELD
 from app.domain.battle_footprint import ID, POSITION, UNITS, SIZE_RANK as SIZE_RANK, footprint, size_rank as size_rank
 from app.domain.action_points import AP, battle_recovery_settings, future_ap_limit
 from app.domain.battle_stats import HP
+from slime_engine.battle_routes import MOVED_STEPS, MOVEMENT_POLICY, PROGRESSIVE
 from slime_engine.battle_routes import AP_COSTS, battle_routes, battle_step_charge, forecast_route, occupied_cells, reachable_steps
 from slime_engine.costs import BASIS_POINTS as SCALE
 from slime_engine.routes import best_approach, first_arrivals, path_cells
@@ -51,6 +52,7 @@ def initialize_movement(battle, *, catalog=None):
     """지형 비용이 있는 전투만 회복 정책을 저장한다. 검증 실패 시 난수 상태도 만들지 않는다."""
     if AP_COSTS in battle[BATTLEFIELD]:
         recovery = battle_recovery_settings(catalog if catalog is not None else {})
+        battle[BATTLEFIELD] = {**battle[BATTLEFIELD], MOVEMENT_POLICY: PROGRESSIVE}
         battle[MOVEMENT_RANDOM] = dict(seed=token_hex(32), counter=0)
         battle.update(recovery)
 
@@ -93,7 +95,7 @@ def attack_approach(battle: dict, actor: dict, targets: list[dict], options):
 
     def affordable_ranges(path):
         # 가능한 최저 비용만 뺀다. 확률 비용이 실제로 발생하면 다음 행동에서 다시 판단한다.
-        minimum = forecast_route(battle[BATTLEFIELD], path).minimum if MOVEMENT_RANDOM in battle else len(path)
+        minimum = forecast_route(battle[BATTLEFIELD], path, moved=actor.get(MOVED_STEPS, 0)).minimum if MOVEMENT_RANDOM in battle else len(path)
         available = max(actor[AP] - minimum, future)
         return [interval for interval, cost in options if cost <= available]
 
@@ -139,10 +141,12 @@ def follow_path(battle: dict, actor: dict, path: list[dict], *, after_step=None)
     draw_cost = (lambda: draw(battle[MOVEMENT_RANDOM])) if MOVEMENT_RANDOM in battle else None
     for cell in path:
         if AP in actor:
-            charge = battle_step_charge(board, cell, actor[AP], draw=draw_cost)
+            charge = battle_step_charge(board, cell, actor[AP], draw=draw_cost, moved=actor.get(MOVED_STEPS, 0))
             if charge is None:
                 break
             actor[AP] = charge.balance_after
+            if board.get(MOVEMENT_POLICY) == PROGRESSIVE:
+                actor[MOVED_STEPS] = actor.get(MOVED_STEPS, 0) + 1
             charges.append(dict(position=cell, cost=charge.cost, balanceAfter=charge.balance_after))
         traversed.append(cell.copy())
         actor[POSITION] = cell
@@ -187,7 +191,7 @@ def preview(battle, actor, *, arrivals=None):
         arrivals = preview_paths(battle, actor)
     result = []
     for _, pos, path in arrivals:
-        forecast = forecast_route(board, path)
+        forecast = forecast_route(board, path, moved=actor.get(MOVED_STEPS, 0))
         option = dict(
             position=pos,
             minimumApCost=forecast.minimum,
@@ -196,7 +200,7 @@ def preview(battle, actor, *, arrivals=None):
         )
         # 마지막 칸에서만 초과 지출하면 도착한다. 도착 자체가 불가능한 경로만 구분한다.
         if forecast.minimum > actor[AP]:
-            furthest = reachable_steps(board, path, actor[AP])
+            furthest = reachable_steps(board, path, actor[AP], moved=actor.get(MOVED_STEPS, 0))
             if furthest < len(path):
                 option[MAX_REACHABLE_STEPS] = furthest
         result.append(option)

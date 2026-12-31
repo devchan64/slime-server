@@ -26,7 +26,7 @@ from app.postgres_game_tactics import (
 )
 from slime_engine.geometry import cells_in_range, point
 from slime_engine.targeting import ATTACK_RANGE, PROTECTED_BY_ID, PROTECTING_ID
-from slime_engine.battle_routes import cost_at
+from slime_engine.battle_routes import MOVED_STEPS, MOVEMENT_POLICY, PROGRESSIVE, movement_reserve, movement_surcharge, step_rule
 from slime_engine.costs import BASE_COST, FollowUp, follow_up_availability
 from app.domain.battle_footprint import APPEARANCE, ID, POSITION, UNITS
 from app.field_monster_view import BEAST, MONSTER_TYPE_ID, monster_sprite_fields
@@ -296,11 +296,19 @@ def player_tactics(battle, actor, viewer, options, *, arrivals=None):
     attack_cost = basic_attack_cost(battle)
     if AP in actor:
         tactics.update(guardApCost=guard_cost(battle), basicAttackApCost=attack_cost)
+    board = battle[BATTLEFIELD]
+    progressive = AP in actor and board.get(MOVEMENT_POLICY) == PROGRESSIVE
+    moved = actor.get(MOVED_STEPS, 0)
+    if progressive:
+        tactics.update(movedSteps=moved, nextMoveExtra=movement_surcharge(board, moved))
+    defense_cost = guard_cost(battle) if progressive else None
     if actor.get(sword.POLICY):
+        defense_cost = None
         tactics.update(skillDefense=True)
         key = sword.preferred_guard(actor)
         if key:
             guard = actor[SKILL_ACTIONS][key]
+            defense_cost = guard[AP_COST]
             tactics.update(guardActionId=key, guardApCost=guard[AP_COST], guardReduction=guard[POWER])
         watch = actor[SKILL_ACTIONS].get(sword.POINT)
         if enabled and watch and can_use_skill(actor, sword.POINT, watch, actor[AP]):
@@ -341,11 +349,13 @@ def player_tactics(battle, actor, viewer, options, *, arrivals=None):
         if AP in actor:
             # 경로 길이는 걸음 수다. 확률이 100%인 추가 비용도 기본 AP에는 합치지 않는다.
             if EXPECTED_AP_COST in move:
-                move[AP_COST] = sum(cost_at(battle[BATTLEFIELD], cell)[BASE_COST] for cell in cells)
+                move[AP_COST] = sum(step_rule(board, cell, i)[BASE_COST] for i, cell in enumerate(path, moved))
             else:
                 move[AP_COST] = low
         if MAX_REACHABLE_STEPS in move:
             continue
+        if progressive and actor.get(BASIC_ATTACK_AVAILABLE, True):
+            move.update(apReserve=movement_reserve(actor[AP], low, high, attack_cost, defense_cost))
         move["attackRange"], targets = basic_options(battle, actor, dest)
         if AP in actor:
             if low == high:

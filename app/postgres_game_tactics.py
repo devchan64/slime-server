@@ -39,7 +39,7 @@ from slime_engine.geometry import cardinal_step, distance, grid_distance, point,
 from slime_engine.targeting import (
     PROTECTED_BY_ID, PROTECTING_ID, RecoveryChoice, SkillTarget, preferred_recovery, preferred_skill_target, skill_range,
 )
-from slime_engine.battle_routes import advance_unit
+from slime_engine.battle_routes import MOVED_STEPS, advance_unit
 from app.domain import story_regions, world_drops, world_mutations
 from app.domain.action_points import (
     basic_attack_cost,
@@ -400,6 +400,7 @@ def push_destination(battle, actor, target, intended):
 
 def recover_ap(unit, battle=None):
     """최대 행동력이 있는 유닛에만 다음 턴 페널티를 한 번 적용한다."""
+    unit.pop(MOVED_STEPS, None)
     sword.expire(unit)
     if MAX_AP not in unit:
         return

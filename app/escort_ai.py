@@ -15,7 +15,7 @@ from app.guard_links import INTERCEPT_DEFENSE_MULTIPLIER, PROTECT, RALLY, SWAP
 from slime_engine.targeting import PROTECTED_BY_ID, PROTECTING_ID
 from app import story_companions as companions
 from app.postgres_game_movement import MOVEMENT_RANDOM, approach, attack_approach, movement_paths, routes
-from slime_engine.battle_routes import AP_COSTS, reachable_steps
+from slime_engine.battle_routes import MOVED_STEPS, AP_COSTS, reachable_steps
 from app.battle_damage import DAMAGE_RANDOM
 from app.postgres_game_tactics import (
     ALWAYS, DAMAGE_EFFECTS, EFFECT, HALF_HEALTH, SKILL_ACTIONS, automatic_healing, can_use_skill, skill_choice, skill_damage,
@@ -268,6 +268,7 @@ def interception(battle, actor, allies, enemies, *, rally=None):
         if MOVE_DISTANCE in enemy or MOVEMENT_RANDOM not in battle or AP_COSTS not in board:
             return True
         projected = {**enemy, AP: limit}
+        projected.pop(MOVED_STEPS, None)
         for _, destination, path in movement_paths(battle, projected):
             if all(gap(destination, ally[POSITION]) > FORMATION_DISTANCE for ally in allies):
                 continue
