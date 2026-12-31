@@ -1,7 +1,7 @@
 """필드 장면 안에서 읽는 단위와 필수 입력을 분리한다. 화면 번호와 문장은 저장 키가 아니다."""
 from app import story_codes, rule_codes
 from app.rule_errors import require
-from app.story_engine.pictures import PICTURE, TEXT_ONLY
+from app.story_engine.pictures import HOLD_PICTURE, PICTURE, TEXT_ONLY
 
 FRAMES, ENTRY, FRAME = "frames", "entry", "frame"
 LINES, ART, ALT = "lines", "art", "alt"
@@ -25,8 +25,8 @@ def available(frame, visited):
 def project(scene, progress, *, finished=False):
     key, frame = current(scene, progress)
     # 등록된 그림은 원본과 잠금에 남기되, 글 전용 단계에서는 소품의 공개 조건도 충족하지 않는다.
-    if frame.get(PICTURE) == TEXT_ONLY:
-        result = dict(lines=frame[LINES], picture=TEXT_ONLY)
+    if frame.get(PICTURE) in (TEXT_ONLY, HOLD_PICTURE):
+        result = dict(lines=frame[LINES], picture=frame[PICTURE])
     else:
         result = dict(lines=frame[LINES], art=frame[ART], alt=frame[ALT])
     if finished:

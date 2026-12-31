@@ -3,7 +3,8 @@ import json
 from functools import lru_cache
 from pathlib import Path
 
-from app import rule_codes, story_codes
+from app import character_story, field_story_art, rule_codes, story_codes, story_frames
+from app.story_engine.pictures import PICTURE, TEXT_ONLY, HOLD_PICTURE, enter_picture
 from app.item_catalog import cards
 from app.story_journey import REVIEW
 from app.domain import story_regions
@@ -18,6 +19,8 @@ PROGRESS = story_regions.TRACE_PROGRESS
 SCENE = story_regions.TRACE_SCENE
 CHOICES = "choices"
 LINES = "lines"
+TRACE_LINES = "traceLines"
+SCENE_ID = "sceneId"
 REQUIRES_CHOICE = "requiresChoice"
 TITLE = "title"
 CHAPTER = "chapter"
@@ -268,6 +271,31 @@ def reading_lines(scene, progress):
 
 
 def view(data):
+    """기존 대본은 그대로 반환하고 도착 후 선택 조건을 통과한 발화만 그림과 연결한다."""
+    result = _step(data)
+    if not result:
+        return result
+    key = result[SCENE_ID]
+    scenes = release()
+    if key not in scenes:
+        return result
+    try:
+        away = result.get(TRAVEL)
+        if not away and PICTURE in scenes[key]:
+            result.update(field_story_art.scene_display(
+                story_regions.TRACE, scenes, key, data.get(PROGRESS, {}), automatic=False
+            ))
+        lines = result[TRACE_LINES]
+        for index, line in enumerate(lines):
+            if PICTURE in line:
+                plain = {k: v for k, v in line.items() if k not in (PICTURE, story_frames.ALT)}
+                lines[index] = plain if away else field_story_art.line_display(story_regions.TRACE, key, line, plain)
+    except (KeyError, ValueError, TypeError, OSError):
+        return dict(status=character_story.MISMATCH, sceneId=key, stepId=key, traceLines=[])
+    return result
+
+
+def _step(data):
     if not owns_story(data):
         return None
     progress = data.get(PROGRESS, {})
@@ -283,7 +311,7 @@ def view(data):
                     traceSamples=list(progress.get(SAMPLES, {}).values()), traceTrap=STAGE_TEXT.get(progress.get(TRAP_STATE))) | replay_offer(data, record)
     scene = release().get(key)
     if not scene:
-        return dict(status="CHECKPOINT_MISMATCH", sceneId=key, stepId=key, traceLines=[])
+        return dict(status=character_story.MISMATCH, sceneId=key, stepId=key, traceLines=[])
     choices = scene.get(OPTIONS, {})
     pending = [row[SNAPSHOT]["name"] for row in data.get(CARDS, {}).values() if row.get(SOURCE) == CARD_SOURCE]
     return dict(sceneId=key, stepId=key, title=scene[TITLE], traceChapter=scene[CHAPTER],
@@ -348,6 +376,10 @@ def act(data, body, now, *, db=None, player=None, field=None, fields=None, begin
     if OPTIONS in scene:
         choices.append(target)
     progress[CHOICES] = choices
+    if target is not None:
+        directive = scene.get(PICTURE)
+        previous = directive if directive in (TEXT_ONLY, HOLD_PICTURE) else {field_story_art.SCENE: key}
+        enter_picture(progress, release()[target].get(PICTURE), previous)
     progress[SCENE] = target
     if target is None:
         progress[ENDING] = key

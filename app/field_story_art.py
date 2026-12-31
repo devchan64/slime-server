@@ -8,6 +8,8 @@ from tempfile import NamedTemporaryFile
 import yaml
 
 from app import character_story, story_fields, story_frames
+from app.domain import story_regions
+from app.story_engine.pictures import HOLD_PICTURE, PICTURE, TEXT_ONLY, apply_picture, stage_display, stage_picture
 from app.story_release import read_image, story_root, unique_object
 
 LOCK = story_fields.ROOT.parent / "field-story-art.lock.json"
@@ -26,6 +28,32 @@ ART_URL = "/v1/game/story/illustrations/{}?sha256={}"
 STORY_BOOK = "{}-story.json"
 SAFE_KEY = re.compile(r"[a-z0-9][a-z0-9._-]*")
 HASH = re.compile(r"[a-f0-9]{64}")
+
+
+def validate_bound_picture(bound, key, alt):
+    """명시한 그림이 다른 장면이나 작품의 등록을 참조하지 못하게 한다."""
+    if not isinstance(key, str) or not key or not isinstance(alt, str) or not alt.strip():
+        raise ValueError("삽화 ID와 대체문을 확인하세요.")
+    allowed = bound if isinstance(bound, list) else (bound,)
+    if key not in allowed:
+        raise ValueError("삽화가 현재 장면에 등록되지 않았습니다.")
+
+
+def validate_line_bindings(books, bindings):
+    """잠금을 교체하기 전에 분기 전용 발화와 프레임까지 확인한다."""
+    for name, book in books.items():
+        for scene, definition in book[character_story.SCENES].items():
+            bound = bindings.get(name, {}).get(scene)
+            directive = definition.get(PICTURE)
+            if directive not in (None, TEXT_ONLY, HOLD_PICTURE):
+                validate_bound_picture(bound, directive, definition.get(story_frames.ALT))
+            groups = [definition.get(character_story.LINES, ()), *definition.get(character_story.VARIANTS, ())]
+            groups.extend(frame[story_frames.LINES] for frame in definition.get(story_frames.FRAMES, {}).values())
+            for lines in groups:
+                for line in lines:
+                    key = line.get(PICTURE)
+                    if key is not None and key != TEXT_ONLY:
+                        validate_bound_picture(bound, key, line.get(story_frames.ALT))
 
 
 def build_lock(root, books):
@@ -73,12 +101,17 @@ def build_lock(root, books):
     for (name, scene), expected in palettes.items():
         if set(bindings.get(name, {}).get(scene, ())) != expected:
             raise ValueError(f"필수 삽화 등록 누락 {name} {scene}")
+    validate_line_bindings(books, bindings)
     return {ASSETS: assets, BINDINGS: bindings}
 
 
 def publish():
     books = {name: json.loads((LOCK.parent / STORY_BOOK.format(name)).read_bytes())
              for name in story_fields.packs()}
+    # 트레이스 원고는 장면 ID가 최상위 키다. 공개 샘플에는 이 파일이 없어도 된다.
+    trace = LOCK.parent / STORY_BOOK.format(story_regions.TRACE)
+    if trace.is_file():
+        books[story_regions.TRACE] = {character_story.SCENES: json.loads(trace.read_bytes())}
     doc = build_lock(story_root(), books)
     if not doc[ASSETS]:
         raise ValueError("등록된 필드 삽화가 없습니다.")
@@ -118,6 +151,63 @@ def ready(name, book):
         if set(scenes[scene]) != expected or not expected <= doc[ASSETS].keys():
             return False
     return True
+
+
+def bound_illustration(name, scene, key, alt):
+    """명시적 그림은 현재 장면의 잠금과 대체문이 모두 필요하다."""
+    doc = current()
+    validate_bound_picture(doc[BINDINGS].get(name, {}).get(scene), key, alt)
+    return dict(url=ART_URL.format(key, doc[ASSETS][key][DIGEST]), alt=alt)
+
+
+def line_display(name, scene, line, result):
+    """공용 발화 응답에 명시된 그림만 추가한다. 기본 그림은 재생기가 상속한다."""
+    directive = line.get(PICTURE)
+    image = None
+    if directive is not None and directive != TEXT_ONLY:
+        image = bound_illustration(name, scene, directive, line.get(story_frames.ALT))
+    return apply_picture(result, directive, image)
+
+
+def held_display(name, scenes, progress, *, automatic):
+    """저장 근거가 없을 때는 합류점이나 다른 경로의 그림을 대신 노출하지 않는다."""
+    source = stage_picture(HOLD_PICTURE, progress)
+    hidden = stage_display(TEXT_ONLY, None)
+    if not isinstance(source, dict):
+        return hidden
+    scene_id = source.get(SCENE)
+    scene = scenes.get(scene_id)
+    if not scene or scene.get(PICTURE) in (TEXT_ONLY, HOLD_PICTURE):
+        return hidden
+    if story_frames.FRAMES in scene:
+        frame = scene[story_frames.FRAMES].get(source.get(story_frames.FRAME))
+        if not frame or frame.get(PICTURE) in (TEXT_ONLY, HOLD_PICTURE):
+            return hidden
+        image = illustration(name, scene_id, frame[story_frames.ALT], frame[story_frames.ART])
+        return stage_display(None, image) or hidden
+    return single_display(name, scene_id, scene, automatic=automatic) or hidden
+
+
+def single_display(name, scene_id, scene, *, automatic):
+    """명시적 연결이 없을 때만 기존 장면별 자동 조회를 허용한다."""
+    directive = scene.get(PICTURE)
+    image = None
+    if directive is None and automatic:
+        image = illustration(name, scene_id, scene[character_story.TITLE])
+    elif directive not in (None, TEXT_ONLY):
+        image = bound_illustration(name, scene_id, directive, scene.get(story_frames.ALT))
+    return stage_display(directive, image)
+
+
+def scene_display(name, scenes, scene_id, progress, *, automatic, frame=None):
+    """단일 삽화 장면의 이전 경로는 저장된 장면 참조로만 복원한다."""
+    scene = scenes[scene_id]
+    directive = (frame if frame is not None else scene).get(PICTURE)
+    if directive == HOLD_PICTURE:
+        return held_display(name, scenes, progress, automatic=automatic)
+    if directive == TEXT_ONLY:
+        return stage_display(directive, None)
+    return single_display(name, scene_id, scene, automatic=automatic)
 
 
 def illustration(name, scene, title, frame_art=None):

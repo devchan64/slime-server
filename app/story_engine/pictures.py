@@ -4,6 +4,36 @@ TEXT_ONLY = "text-only"
 HOLD_PICTURE = "hold"
 SCENE_IMAGE = "scene"
 PICTURE = "picture"
+HELD_PICTURE = "heldPicture"
+
+
+def stage_picture(directive, saved):
+    """유지 지시는 실제로 지나온 단계의 참조만 읽는다. 조회로는 저장을 갱신하지 않는다."""
+    return saved.get(HELD_PICTURE) if directive == HOLD_PICTURE else directive
+
+
+def enter_picture(saved, directive, previous):
+    """입력이 확정된 뒤에만 호출한다. 연속 유지 구간에서는 최초 참조를 이어 쓴다."""
+    if directive == HOLD_PICTURE:
+        saved[HELD_PICTURE] = stage_picture(previous, saved)
+    else:
+        saved.pop(HELD_PICTURE, None)
+
+
+def stage_display(directive, image):
+    """공용 화면 응답에서 글 전용과 그림 미지정을 구별한다."""
+    if directive == TEXT_ONLY:
+        return dict(textOnly=True)
+    return dict(illustration=image) if image else {}
+
+
+def apply_picture(target, directive, image):
+    """발화별 지시가 없으면 단계 기본값을 상속하도록 두 필드 모두 생략한다."""
+    if directive == TEXT_ONLY:
+        target.update(textOnly=True)
+    elif image:
+        target.update(propImage=dict(image, kind=SCENE_IMAGE))
+    return target
 
 
 def referenced_pictures(bindings):
@@ -22,9 +52,6 @@ def reading_turn(line, pictures, portrait, image_url):
     actor = line["actor"]
     turn = dict(speaker=actor, line=line["text"], speakerPortrait=portrait(actor))
     key = line.get(PICTURE)
-    if key == TEXT_ONLY:
-        return dict(turn, textOnly=True)
-    if key in pictures:
-        image = pictures[key]
-        turn.update(propImage=dict(url=image_url(image["asset"]), alt=image["alt"], kind=SCENE_IMAGE))
-    return turn
+    image = pictures.get(key)
+    display = dict(url=image_url(image["asset"]), alt=image["alt"]) if image else None
+    return apply_picture(turn, key, display)

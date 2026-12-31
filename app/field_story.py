@@ -10,7 +10,9 @@ from app import story_monsters, story_frames
 from app.domain import game_states, story_regions
 from app.domain.map_obstacles import OBJECTS
 from app.story_engine.runtime import FIXED_BATTLEFIELD, owns_story, reached, validate_request
-from app.story_engine.pictures import PICTURE, TEXT_ONLY
+from app.story_engine.pictures import (
+    HOLD_PICTURE, PICTURE, TEXT_ONLY, enter_picture, stage_display,
+)
 from app.rule_errors import RuleError, require
 
 PROGRESS = "fieldStoryProgress"
@@ -76,6 +78,16 @@ def formation(book, pack, progress):
     raise RuleError(companions.FORMATION_ERROR, "동행 시작 장면을 확인하세요.")
 
 
+def picture_source(scene, key, progress):
+    """유지 구간의 저장에는 URL 대신 작품 안의 장면과 프레임만 남긴다."""
+    reference = {field_story_art.SCENE: key}
+    if story_frames.FRAMES in scene:
+        frame_id, scene = story_frames.current(scene, progress)
+        reference[story_frames.FRAME] = frame_id
+    directive = scene.get(PICTURE)
+    return directive if directive in (HOLD_PICTURE, TEXT_ONLY) else reference
+
+
 def context(data):
     """목표 위치는 조회 사본에서 계산한다. 도착 전에 저장 위치나 보상을 변경하지 않는다."""
     name = key(data)
@@ -130,18 +142,30 @@ def visible_map(data, node):
     return view
 
 
-def dialogue_line(line):
+def dialogue_line(line, name=None, step=None):
+    """개별 그림은 현재 작품·장면에 연결된 원화만 허용한다."""
     result = dict(actor=line.get("speaker"), text=line["text"])
-    if line.get(PICTURE) == TEXT_ONLY:
-        result.update(textOnly=True)
-    return result
+    return field_story_art.line_display(name, step[SCENE_ID] if step else None, line, result)
+
+
+def arrived_display(name, book, progress, step):
+    """도착한 단계의 사전 확인된 프레임 또는 장면 지시로 표시 결과를 만든다."""
+    if ILLUSTRATION in step:
+        return stage_display(step.get(PICTURE), step[ILLUSTRATION])
+    scenes = book[story.SCENES]
+    scene = scenes[step[SCENE_ID]]
+    frame = story_frames.current(scene, progress)[1] if story_frames.FRAMES in scene else None
+    return field_story_art.scene_display(name, scenes, step[SCENE_ID], progress, automatic=True, frame=frame)
 
 
 def view(data):
     try:
-        _, _, step, target, away = context(data)
+        book, progress, step, target, away = context(data)
         if not away and step[story.STAGE] == story.BATTLE:
             story_monsters.label(story_fields.packs()[key(data)], key(data), step)
+        name = key(data)
+        lines = [] if away else [dialogue_line(line, name, step) for line in step.get(story.LINES, [])]
+        display = {} if away else arrived_display(name, book, progress, step)
     except (KeyError, ValueError, IndexError, TypeError, OSError, RuleError):
         return dict(status=story.MISMATCH, traceLines=[], traceTrap="저장된 이야기 버전을 확인하세요.")
     title = step[story.TITLE]
@@ -150,8 +174,7 @@ def view(data):
     result = dict(sceneId=step[SCENE_ID],stepId=step[SCENE_ID],title=title, status=step["status"],
                   characterStory=key(data), traceChapter=step[story.CHAPTER],tracePlace=label,traceTravel=away,
                   traceSamples=step[story.BAG],traceTrap=None if away else step.get(story.FEEDBACK),
-                  traceQuestion=None if away else step.get(story.PROMPT), traceLines=[] if away else [
-                      dialogue_line(line) for line in step.get(story.LINES,[])],
+                  traceQuestion=None if away else step.get(story.PROMPT), traceLines=lines,
                   traceJourney=dict(completed=step["completed"],total=step["total"],captures=step[story.VICTORIES],
                                     endingReached=step[story.STAGE]==story.END,choices=step[story.CHOICES]),
                   companions=[{k:v for k,v in member.items() if k != companions.HEALTH}
@@ -161,12 +184,7 @@ def view(data):
     if away:
         names = story_fields.packs()[key(data)][story_fields.FIELDS][target[MAP]][story_fields.NAMES]
         result.update(region=dict(position=target,label=label,mapNameTranslations=names))
-    elif step.get(PICTURE) == TEXT_ONLY:
-        result.update(textOnly=True)
-    else:
-        picture = step.get(ILLUSTRATION) or field_story_art.illustration(key(data), step[SCENE_ID], title)
-        if picture:
-            result.update(illustration=picture)
+    result.update(display)
     return result
 
 
@@ -189,7 +207,12 @@ def act(db, player, field, body, now, fields, *, begin_battle):
             encounter[FIXED_BATTLEFIELD] = bindings[step[SCENE_ID]]
         state = SimpleNamespace(current_request_id=step[story.REQUEST],step_id=step[SCENE_ID])
         return begin_battle(db,player,field,step[SCENE_ID],state,encounter,now,fields)
+    previous = picture_source(book[story.SCENES][step[SCENE_ID]], step[SCENE_ID], progress)
+    position = progress[story.INDEX], progress.get(story_frames.FRAME)
     story.resolve(book,progress,step[story.STAGE],ids.index(body.action))
+    if position != (progress[story.INDEX], progress.get(story_frames.FRAME)):
+        _, next_id, next_scene, _ = story.current(book, progress)
+        enter_picture(progress, picture_source(next_scene, next_id, progress), previous)
     if step[story.STAGE] == story.JOIN:
         formation(book, story_fields.packs()[key(data)], progress)
     progress[story.STEP] += 1
