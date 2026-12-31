@@ -76,8 +76,9 @@ case "${1:-}" in
     [[ -s "$DB_PASSWORD_FILE" ]] && verify_game_setup || {
       echo "api 또는 worker의 Setup을 먼저 실행하세요."; exit 1;
     }
-    if [[ "$1" == worker ]]; then exec "$python" -m app.postgres_worker; fi
-    exec "$python" -m uvicorn app.postgres_game_api:create_game_api --factory --host 127.0.0.1 --port 18080
+    launcher=("$python" -m app.game_map_session)
+    if [[ "$1" == worker ]]; then exec "${launcher[@]}" -m app.postgres_worker; fi
+    exec "${launcher[@]}" -m uvicorn app.postgres_game_api:create_game_api --factory --host 127.0.0.1 --port 18080
     ;;
   *) echo '사용법: bash scripts/dev_game.sh db|setup|check|api|worker|account 이름'; exit 2 ;;
 esac

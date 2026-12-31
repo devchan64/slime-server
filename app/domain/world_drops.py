@@ -4,13 +4,19 @@ from copy import deepcopy
 from slime_engine.costs import BASIS_POINTS
 
 from app.domain import encounter_arenas, game_states, raw_stock
-from app.domain.battle_footprint import APPEARANCE, ID
+from app.domain.battle_footprint import APPEARANCE, ID, UNITS
 from app.domain.battle_stats import HP
 from app.domain.world_hunt_fields import (
     FINISHES, DROPS, MATERIAL, MATERIALS, CHANCE, EVIDENCE, ENGAGEMENT, KILL, SAMPLE, UNDAMAGED,
 )
 from app.domain.battle_skills import SKILL_ID
 
+SIDE = "side"
+PARTY = "partyId"
+USABLE = "usable"
+LEARNED = "learned"
+REPORT = "dissection"
+REPORT_LEVEL = "usableLevel"
 SNAPSHOT = "dissectionSnapshot"
 LEVEL = "dissectionLevel"
 SKILLS = "skills"
@@ -151,14 +157,13 @@ def allocated(battle, pid):
 def grant(data, battle, pid, materials, now):
     """최종 지급분만 배치화한다. 직접 행동이 없는 동료와 소유자 보관함에는 연구를 부여하지 않는다."""
     from app.domain import world_channels, world_research
-    from app.domain.battle_footprint import UNITS
 
     direct = pid in battle.get(ACTORS, ())
     evidence = data.setdefault(EVIDENCE, {}) if direct else {}
     origin = dict(battleId=battle[ID], recordedAt=now, version=1)
     if direct:
         for unit in battle[UNITS]:
-            if unit["side"] != game_states.ENEMY_SIDE:
+            if unit[SIDE] != game_states.ENEMY_SIDE:
                 continue
             world_research.encounter(data, battle, unit, origin)
     remaining = {item[MATERIAL]: item[raw_stock.QUANTITY] for item in materials}
@@ -216,3 +221,23 @@ def receive_support(data, reward_id, materials, origins):
         raw_stock.credit(data, key, len(origin[raw_stock.SEQUENCES]), raw_stock.SUPPORT, reward_id,
                          preservation=origin[raw_stock.PRESERVATION])
         data[raw_stock.BATCHES][key][-1].update(origin, direct=False)
+
+
+def solo_report(result, battle, player_id):
+    """단독 사냥에서 실제 추첨에 사용한 양수 숙련도만 표시한다. 원래 영수증은 변경하지 않는다."""
+    snapshot = battle.get(SNAPSHOT)
+    if not isinstance(snapshot, dict) or STORY_SCENE in battle or PARTY in battle:
+        return result
+    if battle.get(PARTICIPANTS) != [player_id] or snapshot.get(OPERATOR) != player_id or snapshot.get(ORIGIN) != player_id:
+        return result
+    # 대여 동료는 참가자 목록에 없는 아군이므로 편성도 확인한다.
+    allies = [unit.get(ID) for unit in battle.get(UNITS, ()) if unit.get(SIDE) == game_states.ALLY_SIDE]
+    if allies != [player_id] or snapshot.get(USABLE) is not True or snapshot.get(LEARNED) is not True:
+        return result
+    level = snapshot.get(LEVEL_USED)
+    if type(level) is not int or level <= 0 or level != battle.get(LEVEL):
+        return result
+    # 추첨에 실패해도 품질은 판정한다. 재료 추첨 자체가 없으면 적용 표시를 생략한다.
+    if not any(roll.get(raw_stock.PRESERVATION) in (raw_stock.NORMAL, raw_stock.INTACT) for roll in battle.get(ROLLS, ())):
+        return result
+    return {**result, REPORT: {OPERATOR: player_id, REPORT_LEVEL: level}}

@@ -13,7 +13,7 @@ from app.application.sessions import selected_roster
 from app.chat_commands import SpectatorMessage
 from app.postgres_accounts import account_owner
 from app.postgres_game import FORMAT
-from app.postgres_game_combat import FORMAT as SOLO
+from app.postgres_game_combat import BATTLE_STATUS, FORMAT as SOLO, PARTICIPANTS
 from app.repositories.commands import record_command
 from app.rule_errors import require
 from app.domain import game_states
@@ -74,14 +74,16 @@ def room_context(db, session, write=False):
     )
     room = channel
     if battle:
+        # 웹은 채팅방 승인 후 READY를 보낸다. 준비 중에는 참가자의 읽기 연결만 허용한다.
         room = db.execute(
             "SELECT data FROM game.battles WHERE id=%s AND channel=%s" + lock, (battle, player["channel"])
         ).fetchone()
         require(
             room
             and room["data"].get("format") == SOLO
-            and room["data"].get("status") == game_states.BATTLE_ACTIVE
-            and player["id"] in room["data"].get("participants", []),
+            and (room["data"].get(BATTLE_STATUS) == game_states.BATTLE_ACTIVE
+                 or (not write and room["data"].get(BATTLE_STATUS) == game_states.BATTLE_PREPARING))
+            and player["id"] in room["data"].get(PARTICIPANTS, []),
             rule_codes.INVALID_STATE,
             "전투 참가자가 아닙니다.",
         )

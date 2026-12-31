@@ -3,7 +3,7 @@ from app.domain import game_states, world_mutations
 from copy import deepcopy
 
 from app.domain import habitat_skills, monster_species, spore_snail
-from app.domain.battle_footprint import APPEARANCE, ID, SIZE
+from app.domain.battle_footprint import APPEARANCE, GIANT, ID, SIZE
 
 FIELD_SLOTS = "slots"
 FIELD_SPECIES = "species"
@@ -46,12 +46,34 @@ def monster_sprite_fields(species: str | None) -> dict:
     return {APPEARANCE: MONSTER_BASE_APPEARANCE[species], MONSTER_TYPE_ID: species}
 
 
+# 필드 심볼만 보완한다. 전투·관전의 기존 외형 계약은 유지한다.
+FIELD_BASE_APPEARANCE = {
+    GIANT: GIANT,
+    BEAST: BEAST,
+    "ridge-boar": BEAST,
+    "stone-crab": BEAST,
+    "crystal-lizard": BEAST,
+    "moss-turtle": BEAST,
+    "ember-hedgehog": BEAST,
+    "sand-scorpion": BEAST,
+    "mist-frog": BEAST,
+}
+
+
 def field_sprite_fields(monster: dict, field: dict) -> dict:
     """저장된 필드 심볼에 외형이 없으면 해당 배치의 종과 체급을 복원한다."""
     slot = field.get(FIELD_SLOTS, {}).get(monster[ID], {})
     encounter = slot.get(ENCOUNTER, {})
     species = encounter.get(SPECIES_ID)
     fields = monster_sprite_fields(species)
+    if not fields and species in FIELD_BASE_APPEARANCE:
+        # 이전 저장본의 명시적 외형은 보존하고, 자료가 불완전하면 원래 응답을 유지한다.
+        definition = field.get(FIELD_SPECIES, {}).get(species)
+        if APPEARANCE in monster or not definition or not encounter.get(SIZE):
+            return {}
+        if not all(isinstance(definition.get(key), str) and definition[key].strip() for key in (NAME, ENGLISH_NAME)):
+            return {}
+        fields = {APPEARANCE: FIELD_BASE_APPEARANCE[species], MONSTER_TYPE_ID: species}
     if not fields:
         return {}
     definition = field[FIELD_SPECIES][species]

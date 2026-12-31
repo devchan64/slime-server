@@ -509,6 +509,13 @@ class GameTests(TestCase):
         enter = dict(requestId=str(uuid4()), expectedVersion=state()["version"])
         entered = self.client.post("/v1/world/enter", json=enter)
         self.assertEqual(entered.status_code, 200, entered.text[:200])
+        from app.postgres_game_inventory import catalog
+        policy = catalog()["firstAid"]
+        public = {key: policy[key] for key in (
+            "version", "minimumUseLevel", "literacyRequired", "restorationHp", "consumableId", "consumedOnSuccess"
+        )}
+        self.assertEqual(entered.json()["state"]["me"]["firstAid"], public)
+        self.assertEqual(state()["firstAid"], public)
         self.assertEqual(entered.json()["state"]["me"]["fp"], 800)
         owner = dict(original, fp=800, fpLoginDate=datetime.fromtimestamp(now, SEOUL).date().isoformat())
         for elapsed, balance, next_charge in ((179,800,180),(180,801,360),(539,802,540)):
@@ -1948,6 +1955,7 @@ class GameTests(TestCase):
                          expectedVersion=0,nickname="다시")).status_code,409)
         cmd("/v1/world/enter",1)
         me=state()["me"]
+        self.assertNotIn("firstAid", me)
         self.assertEqual((me["hp"],me["fp"],me["cp"],me["mode"]),(10,400,0,"FIELD"))
         self.assertEqual(me["costumeAppearance"]["costumeId"], "default")
         self.assertEqual(me["battleSkillLoadout"],[])
@@ -4614,6 +4622,32 @@ class GameTests(TestCase):
         self.assertEqual(response.status_code,200,response.text)
         self.assertEqual(client.post(url,json=body).json(),response.json())
         return response.json()
+
+    def test_coop_chat_before_ready(self):
+        """웹은 전투방에 연결한 뒤 READY를 보낸다. 발송은 전원 준비가 끝나야 한다."""
+        peer, _ = self.coop_pair()
+        reservation = self.coop_request(self.client, "encounters/reserve", monsterId="m")
+        battle_id = self.coop_request(peer, "encounters/ready", reservationId=reservation["reservationId"])["battleId"]
+        for client in (self.client, peer):
+            pending = client.get("/v1/game/state").json()
+            self.assertEqual(pending["battle"]["status"], "PREPARING")
+            ticket = client.post("/v1/chat/tickets")
+            self.assertEqual(ticket.status_code, 200, ticket.json().get("code"))
+            with client.websocket_connect("/v1/chat/realtime") as socket:
+                socket.send_json(dict(ticket=ticket.json()["ticket"], protocolVersion=2))
+                self.assertEqual(socket.receive_json()["room"], "battle:" + battle_id)
+            denied = client.post("/v1/game/messages", json=dict(
+                requestId=str(uuid4()), expectedVersion=pending["me"]["version"], text="준비 중"))
+            self.assertEqual(denied.status_code, 409)
+            self.assertEqual(denied.json()["code"], "INVALID_STATE")
+            self.coop_request(client, "battle/commands", action=dict(
+                type="READY", battleId=battle_id, turnId=pending["battle"]["turnId"]))
+
+        active = self.client.get("/v1/game/state").json()
+        self.assertEqual(active["battle"]["status"], "ACTIVE")
+        sent = self.client.post("/v1/game/messages", json=dict(
+            requestId=str(uuid4()), expectedVersion=active["me"]["version"], text="전투 시작"))
+        self.assertEqual(sent.status_code, 200, sent.json().get("code"))
 
     def test_coop_turns_and_rewards(self):
         peer,_=self.coop_pair()

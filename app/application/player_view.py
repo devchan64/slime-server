@@ -25,17 +25,32 @@ from app.domain import field_points
 from app.postgres_game_progression import SKILL_BASELINES, growth_quotes
 from app.postgres_game_observation import exploration_options, scouting_options
 from app.combat_stats import SKILLS
-from app.player_rest import MAP_ID, MODE, POSITION, SETTLED_AT, STARTED_AT, TOWN_MAP_ID
+from app.player_rest import MAP_ID, MODE, PLAYER_DATA, POSITION, SETTLED_AT, STARTED_AT, TOWN_MAP_ID
 from app.postgres_game_story import ENGINE, view as story_view
 from app.story_engine.runtime import Context, Venue
 from app.rule_errors import require
-from app.domain import game_states
+from app.domain import game_states, world_drops
 from app.domain.health_precision import HEALTH_POINT_FRACTION_SCALE
 from app.domain.battle_stats import BODY, HP
 from app.domain.player_precision import ATTRIBUTES, read_attribute_hundredths
 from app.domain.player import VERSION
 from app.domain.rewards import COINS
 from app.domain.vitality import PENDING, SECONDS_PER_MINUTE, SPAWN, player_health, recovery_hundredths
+from app.repositories.players import PLAYER_ID
+from app.postgres_game_world import RESERVATIONS
+
+RESERVATION_PARTY_ID = "partyId"
+PARTY_ID = "id"
+PARTY_LEADER = "leader"
+PARTY_MEMBERS = "members"
+RESERVATION_ID = "id"
+RESERVATION_READY = "ready"
+PUBLIC_RESERVATION_FIELDS = (RESERVATION_ID, "monsterId", PARTY_MEMBERS, RESERVATION_READY, "deadline")
+
+FIRST_AID_POLICY = "firstAid"
+PUBLIC_FIRST_AID_FIELDS = (
+    "version", "minimumUseLevel", "literacyRequired", "restorationHp", "consumableId", "consumedOnSuccess",
+)
 
 PUBLIC_PLAYER_FIELDS = (
     "name", MODE, POSITION, HP, "fp", COINS, VERSION, ATTRIBUTES, SKILL_BASELINES,
@@ -150,6 +165,12 @@ def last_battle_result(db, player, data):
             if finished and isinstance(finished["data"], dict) and finished["data"].get("format") == FORMAT:
                 restore_result(result, finished["data"], player["id"])
         result.update(report_loot(last))
+        report = last.get(world_drops.REPORT)
+        if (isinstance(report, dict) and result.get("result") == game_states.BATTLE_WIN
+                and story_regions.is_world_player(data) and report.get(world_drops.OPERATOR) == player["id"]):
+            level = report.get(world_drops.REPORT_LEVEL)
+            if type(level) is int and level > 0:
+                result[world_drops.REPORT] = {world_drops.OPERATOR: player["id"], world_drops.REPORT_LEVEL: level}
     return result
 
 
@@ -176,6 +197,23 @@ def field_rest_preview(data: dict, fields: dict, *, current_map_id: str) -> dict
     recovery = recovery_hundredths(body, rest_field, position)
     preview.update(recoveryPerMinute=recovery / HEALTH_POINT_FRACTION_SCALE)
     return preview
+
+
+def reserved_field_room_ready(player, party, reservation):
+    """파티 조우 수락 전에는 필드 방을 유지한다. 기한 후에도 본인 예약 취소는 가능하다."""
+    if player[PLAYER_DATA].get(MODE) != game_states.PLAYER_RESERVED or not party or not reservation:
+        return False
+    if not reservation.get(RESERVATION_ID) or reservation.get(RESERVATION_PARTY_ID) != party[PARTY_ID]:
+        return False
+    leader = party[PARTY_LEADER]
+    members = reservation.get(PARTY_MEMBERS, [])
+    ready = reservation.get(RESERVATION_READY, [])
+    if leader not in party[PARTY_MEMBERS] or player[PLAYER_ID] not in members or len(members) < 2:
+        return False
+    # 예약은 파티장이 선두이고 나머지는 기존 가입 순서다. 응답 순서는 달라질 수 있다.
+    ordered_members = [leader] + [member for member in party[PARTY_MEMBERS] if member != leader]
+    return (members == ordered_members and len(members) == len(set(members))
+            and leader in ready and set(ready) <= set(members))
 
 
 def snapshot(db, session, player):
@@ -235,6 +273,9 @@ def snapshot(db, session, player):
     map_id = row["map_definition_id"]
     field = fields.get(map_id, {})
     view = field_story.visible_map(data, field.get("view", {}))
+    if story_regions.is_world_player(data):
+        from app.world_routes import with_gate_protection
+        view = with_gate_protection(view, field, fields)
     if view:
         labels = field["worldV2"]["nameTranslations"]
         view.update(name=labels["ko"], nameTranslations=labels)
@@ -273,6 +314,10 @@ def snapshot(db, session, player):
     if data.get(MODE) == game_states.PLAYER_FIELD and SKILLS in data:
         skills = data[SKILLS]
         me.update(exploration=exploration_options(skills), scouting=scouting_options(skills))
+        if story_regions.is_world_player(data):
+            # 응급처치 실행과 같은 원장에서 공개 항목만 복사한다. 저장 데이터에는 넣지 않는다.
+            policy = catalog()[FIRST_AID_POLICY]
+            me[FIRST_AID_POLICY] = {key: policy[key] for key in PUBLIC_FIRST_AID_FIELDS}
     from app.postgres_game_tactics import available_battle_actions
     from app.domain.swordplay import BODY_GUARD
 
@@ -345,25 +390,28 @@ def snapshot(db, session, player):
         else []
     )
     room = "battle:" + battle["id"] if battle else "map:" + player["channel"]
+    reservations = world.get(RESERVATIONS, {})
+    active_reservation = next(
+        (entry for entry in reservations.values() if player[PLAYER_ID] in entry[PARTY_MEMBERS]), None
+    )
+    reservation = (
+        {key: active_reservation[key] for key in PUBLIC_RESERVATION_FIELDS if key in active_reservation}
+        if active_reservation else None
+    )
+    room_ready = bool(battle or data.get(MODE) == game_states.PLAYER_FIELD)
+    if not room_ready and active_reservation and reservations.get(active_reservation.get(RESERVATION_ID)) is active_reservation:
+        room_ready = reserved_field_room_ready(player, party, active_reservation)
     location = dict(
         id=room,
         kind=game_states.BATTLE_ROOM if battle else game_states.FIELD_ROOM,
         mapId=row["map_definition_id"],
         chatRoomId=room,
-        roomReady=bool(battle or data.get(MODE) == game_states.PLAYER_FIELD),
+        roomReady=room_ready,
     )
     from app.spectator_view import spectator_state
 
     spectator = (dict(storyBattles=[], spectating=None, spectatorChatRevision=None)
                  if legacy_lobby else spectator_state(db, player, world, visible, me))
-    reservation = next(
-        (
-            {k: r[k] for k in ("id", "monsterId", "members", "ready", "deadline") if k in r}
-            for r in world.get("reservations", {}).values()
-            if player["id"] in r["members"]
-        ),
-        None,
-    )
     me.update(lastResult=result, battleId=battle["id"] if battle else None)
     invitations = [
         {k: i[k] for k in ("id", "from", "partyId", "expires") if k in i}

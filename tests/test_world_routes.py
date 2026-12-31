@@ -109,3 +109,40 @@ class WorldRouteTests(TestCase):
             self.assertEqual((route["steps"],route["expectedFp"],route["maximumFp"],route["exposedMaps"]), expected)
             gate = next(gate for gate in gates if gate["id"] == route["firstExit"])
             self.assertEqual(point(route["firstWalk"][-1]), point(gate))
+
+class GateProtectionTests(TestCase):
+    def setUp(self):
+        self.gate = dict(id="east", column=2, row=1, direction="east", target="plain", targetWaypointId="west")
+        self.reverse = dict(id="west", column=0, row=1, direction="west", target="start", targetWaypointId="east")
+        self.view = dict(id="start", columns=3, rows=3, blocked=[], connections=[self.gate])
+        self.source = dict(view=self.view, road_buffer={(2, 1)})
+        self.target = dict(view=dict(self.view, id="plain", connections=[self.reverse]), road_buffer=set())
+
+    def test_only_visible_gates_are_copied_without_changing_shared_maps(self):
+        from copy import deepcopy
+        from app.world_routes import with_gate_protection
+        self.source["view"]["connections"].append(dict(self.gate, id="hidden", target="private"))
+        visible = dict(self.view, connections=[self.gate])
+        fields = dict(start=self.source, plain=self.target)
+        original = deepcopy(fields)
+        actual = with_gate_protection(visible, self.source, fields)
+        self.assertEqual(actual["connections"], [dict(self.gate, roadProtection=dict(here=True, arrival=False))])
+        self.assertEqual(fields, original)
+        self.assertNotIn("roadProtection", visible["connections"][0])
+
+    def test_unverified_gate_keeps_legacy_shape_without_disabling_valid_gate(self):
+        from app.world_routes import with_gate_protection
+        for broken in (None, {}, dict(self.target, view={}), dict(view=self.target["view"]),
+                       dict(self.target, road_buffer=None),
+                       dict(self.target, view=dict(self.target["view"], connections=[])),
+                       dict(self.target, view=dict(self.target["view"], connections=[self.reverse]*2)),
+                       dict(self.target, view=dict(self.target["view"], connections=[dict(self.reverse, target="other")]))):
+            with self.subTest(broken=broken):
+                missing = dict(self.gate, target="missing")
+                visible = dict(self.view, connections=[missing, self.gate])
+                fields = dict(plain=self.target, missing=broken) if broken is not None else dict(plain=self.target)
+                result = with_gate_protection(visible, self.source, fields)
+                self.assertEqual(result["connections"][0], missing)
+                self.assertIn("roadProtection", result["connections"][1])
+        del self.gate["targetWaypointId"]
+        self.assertEqual(with_gate_protection(self.view, self.source, dict(plain=self.target)), self.view)

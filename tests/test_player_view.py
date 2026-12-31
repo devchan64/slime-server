@@ -3,7 +3,7 @@
 from copy import deepcopy
 from unittest import TestCase
 
-from app.application.player_view import field_rest_preview, public_player_fields
+from app.application.player_view import field_rest_preview, public_player_fields, reserved_field_room_ready
 
 
 class PlayerViewTests(TestCase):
@@ -31,3 +31,28 @@ class PlayerViewTests(TestCase):
             field_rest_preview(data, fields, current_map_id="home"),
             dict(active=False, automatic=False, startedAt=None, nextRecoveryAt=None),
         )
+
+
+class ReservationRoomTest(TestCase):
+    def test_only_reserved_party_members_can_respond(self):
+        party = dict(id="p", leader="a", members=["b","a"])
+        reservation = dict(id="r", partyId="p", members=["a","b"], ready=["a"])
+        for member in party["members"]:
+            player = dict(id=member, data=dict(mode="RESERVED"))
+            self.assertTrue(reserved_field_room_ready(player, party, reservation))
+            for change in [dict(id=""),dict(partyId="other"),dict(members=["b","a"]),
+                           dict(members=["a","a"]),dict(ready=["b"]),dict(ready=["a","other"])]:
+                self.assertFalse(reserved_field_room_ready(player, party, reservation | change))
+            self.assertFalse(reserved_field_room_ready(player, None, reservation))
+            self.assertFalse(reserved_field_room_ready(player, party, None))
+        self.assertFalse(reserved_field_room_ready(dict(id="c",data=dict(mode="RESERVED")),party,reservation))
+        self.assertFalse(reserved_field_room_ready(dict(id="a",data=dict(mode="AWAY")),party,reservation))
+
+    def test_leader_first_preserves_invitation_order(self):
+        party = dict(id="p", leader="a", members=["c", "a", "b"])
+        reservation = dict(id="r", partyId="p", members=["a", "c", "b"], ready=["a", "b"])
+        for member in party["members"]:
+            player = dict(id=member, data=dict(mode="RESERVED"))
+            self.assertTrue(reserved_field_room_ready(player, party, reservation))
+            for members in [["a", "b", "c"], ["a", "b"], ["a", "c", "d"]]:
+                self.assertFalse(reserved_field_room_ready(player, party, reservation | dict(members=members)))

@@ -232,6 +232,33 @@ class FieldStoryTest(TestCase):
         self.assertEqual(ending["traceLines"][0]["text"], "동쪽")
         self.assert_stale_action_rejected(last)
 
+    def test_final_read_sets_world_points_once_across_reconnects(self):
+        from app.application import world_points
+
+        self.data["position"]["column"] = 2
+        season = self.data["characterStoryId"]
+        scenes = ["first", "second", "last"]
+        self.book.update(
+            routes=[dict(choices=[], scenes=scenes)],
+            scenes={key: dict(title=key, chapter="장", lines=[dict(text=key)]) for key in scenes},
+        )
+        for _ in scenes[:-1]:
+            self.action(field_story.view(self.data)["options"][0]["id"])
+        last = field_story.view(self.data)
+        self.assertFalse(last["traceJourney"]["endingReached"])
+        self.assertEqual(world_points.extra_points(self.data, season), dict(cp=4, sp=4))
+        self.action(last["options"][0]["id"])
+        saved = deepcopy(self.data)
+        for _ in range(2):
+            self.data = json.loads(json.dumps(self.data))
+            ending = field_story.view(self.data)
+            self.assertTrue(ending["traceJourney"]["endingReached"])
+            self.assertEqual(ending["traceLines"], last["traceLines"])
+            self.assertIsNone(ending["requestId"])
+            self.assertEqual(world_points.extra_points(self.data, season), dict(cp=5, sp=5))
+            self.assert_stale_action_rejected(last)
+            self.assertEqual(self.data, saved)
+
     def assert_stale_action_rejected(self, step, option_index=0):
         saved = deepcopy(self.data)
         body = SimpleNamespace(action=step["options"][option_index]["id"], stepRequestId=step["requestId"])

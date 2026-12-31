@@ -63,6 +63,23 @@ class WorldTravelTests(TestCase):
         self.field["cells"].remove((4, 3))
         self.assertEqual(world_entry.lobby_position(self.data, self.field), start)
 
+    def test_story_town_recovery_only_for_stranded_garam_player(self):
+        # 건물이 옛 입구 위로 옮겨진 경우다. 문턱에서 나갈 길이 남았으면 이동시키지 않는다.
+        stranded = dict(mode="FIELD", lastMapId="sample", characterStoryId="garam",
+                        position=dict(column=5, row=0), lastPosition=dict(column=4, row=3))
+        self.assertTrue(world_entry.stranded_garam_town(stranded, self.field))
+        self.assertEqual(world_entry.world_return(stranded, self.field, in_field=True), stranded["lastPosition"])
+        self.assertFalse(world_entry.stranded_garam_town(stranded, dict(self.field, town=False)))
+        for change in (
+            dict(mode="IN_BATTLE"), dict(mode="RESERVED"), dict(mode="AWAY"), dict(openWorldOnly=True),
+            dict(initialSpawnPending=True), dict(lastMapId="elsewhere"), dict(storyRegionReview={}),
+            dict(characterStoryId="trace"), dict(fieldRestStartedAt=1), dict(partyId="party"),
+            dict(position=dict(column=4, row=3)), dict(position=dict(column=2, row=3)),
+            dict(position=dict(column=-1, row=0)), dict(position=None),
+        ):
+            with self.subTest(change=change):
+                self.assertFalse(world_entry.stranded_garam_town(dict(stranded, **change), self.field))
+
     def test_field_return_rejects_isolated_and_malformed_cells(self):
         saved = self.data["lastPosition"]
         start = self.field["spawn"]["startPoint"]

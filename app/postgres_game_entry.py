@@ -193,7 +193,7 @@ def world_v2(request: Request, token=Depends(access_token)):
 def world_route(request: Request, destination: str = Query(min_length=1, max_length=100), token=Depends(access_token)):
     """계정 잠금 중 출발점만 확정하고, 잠금을 놓은 뒤 정적 지형에서 비용을 비교한다."""
     from app.application.world_navigation import route_origin
-    from app.world_routes import compare
+    from app.world_routes import compare, protected
 
     fields = request.app.state.fields
     with connect() as db:
@@ -205,7 +205,8 @@ def world_route(request: Request, destination: str = Query(min_length=1, max_len
     require(origin in visible and destination in visible and origin != destination,
             rule_codes.INVALID_CONNECTION, "다른 지역을 선택하세요.")
     options = compare(fields, visible, origin, start, destination)
-    return dict(origin=origin, position=data["position"], destination=destination, options=options)
+    return dict(origin=origin, position=data["position"], destination=destination, options=options,
+                originProtected=bool(protected(fields[origin], start)))
 
 
 @router.get("/v2/players/me/hunts")

@@ -145,3 +145,35 @@ def compare(fields, visible, origin, start, destination):
                            economy=describe(fields, economical), partial=partial,
                            maps=[leg.gate[TARGET] for leg in legs]))
     return result
+
+
+def _has_road_data(field):
+    return isinstance(field, dict) and (
+        field.get(TOWN) is True or isinstance(field.get(ROAD_BUFFER), (set, frozenset))
+    )
+
+
+def _public_gate(gate, field, fields):
+    """표시 전용 값이다. 불완전한 연결은 원래 응답으로 남기며 실제 전환 검사는 그대로 둔다."""
+    if not isinstance(gate, dict) or not isinstance(gate.get(TARGET), str):
+        return gate
+    target = fields.get(gate[TARGET])
+    if not _has_road_data(target):
+        return gate
+    try:
+        arrival = waypoint_arrival(field[VIEW], gate, target[VIEW])
+    except (KeyError, TypeError, ValueError):
+        return gate
+    if not all(type(value) is int for value in (*point(gate), *point(arrival))):
+        return gate
+    return dict(gate, roadProtection=dict(
+        here=bool(protected(field, point(gate))),
+        arrival=bool(protected(target, point(arrival))),
+    ))
+
+
+def with_gate_protection(view, field, fields):
+    """공개 필터를 통과한 출구에만 안내를 추가한다. 공유 지도나 이전 응답은 고치지 않는다."""
+    if not view.get(CONNECTIONS) or not _has_road_data(field):
+        return view
+    return dict(view, connections=[_public_gate(gate, field, fields) for gate in view[CONNECTIONS]])

@@ -157,10 +157,13 @@ def grant_result(db, player, field, monster, battle, outcome, result, now):
         pos = safe_start_position(field)
         data.update(position=pos, lastPosition=pos, healthRecoveryPending=True, soloRecoveryAt=now)
     attach_final_action(result, battle, outcome)
+    recent = result
+    if outcome == game_states.BATTLE_WIN and story_regions.is_world_player(data):
+        recent = world_drops.solo_report(result, battle, pid)
     data.update(
         mode=game_states.PLAYER_FIELD,
         battleId=None,
-        lastResult=result,
+        lastResult=recent,
         lastResultVersion=2,
         healthBattleEndedAt=now,
     )

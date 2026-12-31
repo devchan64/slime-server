@@ -412,6 +412,40 @@ python -m app.postgres_accounts --create visitor --existing "$ISSUER" "$SUBJECT_
 
 기존 플레이어를 커뮤니티 샘플 월드 형식으로 변환하지 않는다. SQLite 샘플은 위 절차가 필요 없다.
 
+### 오픈월드 경로의 출발 위치 확인
+
+오픈월드 캐릭터로 로그인한 뒤 `GET /v1/maps/route?destination=<목적지 지도 ID>`를 호출한다. 서버는 조회 시점의 출발 지도와 칸을 기준으로 `originProtected`를 판정한다. 마을에서는 참이며, 야외에서는 도로와 상하좌우 인접 칸에 도로 보호가 적용된다.
+
+다음은 출발 칸이 도로 보호 밖이고 목적지까지 이어지는 경로가 없는 응답 예시다.
+
+```json
+{
+  "origin": "origin",
+  "position": {"column": 1, "row": 1},
+  "destination": "destination",
+  "options": [],
+  "originProtected": false
+}
+```
+
+결계탑의 안전 범위는 별도로 적용되므로 `false`만으로 선공 가능 여부를 단정할 수 없다. 출발 칸이 보호돼도 경로 중간에는 보호 밖인 칸이 있을 수 있다. 구버전 서버가 이 필드를 생략하면 출발 칸의 보호 안내를 숨긴다. 플레이어가 이동하면 새 위치에서 다시 조회한다.
+
+오픈월드 상태 응답의 `map.connections[]`에는 출구별로 `roadProtection`이 포함될 수 있다. `here`는 현재 지도의 출구 칸, `arrival`은 맞은편 지도의 도착 칸을 뜻한다. 플레이어가 출구에 도착하기 전에는 `here`가 현재 위치의 보호 여부와 다를 수 있다. 두 지도의 연결이나 도로 정보를 확인할 수 없으면 해당 출구의 보호 안내를 생략한다. 필드가 없을 때는 보호 여부를 알 수 없다.
+
+예를 들어 아래 출구로 이동하면 보호 밖에 도착한다. 이 정보는 전환 가능 여부나 이후 경로 전체의 보호를 보장하지 않는다.
+
+```json
+{
+  "id": "east",
+  "column": 2,
+  "row": 1,
+  "direction": "east",
+  "target": "plain",
+  "targetWaypointId": "west",
+  "roadProtection": {"here": true, "arrival": false}
+}
+```
+
 ### 게임 원장으로 PostgreSQL 기본 채널 초기화
 
 SQLite와 PostgreSQL 커뮤니티 샘플에는 이 단계가 필요 없다. 기존 게임 월드를 준비할 때는 서버와 같은 버전의 `map-data.lock.yaml`에 일치하는 `slime-assets/assets/maps` 디렉터리를 준비한다. Docker에서는 초기화 컨테이너에 읽기 전용으로 마운트하고 `SLIME_MAP_ASSET_ROOT`에 컨테이너 내부 경로를 지정한다.
@@ -472,6 +506,8 @@ docker compose -f compose.postgres.yaml -f compose.fields.yaml -f compose.story.
 3. 최초 한 번 `POST /v2/players/me`에 UUID 형식의 `requestId`, `expectedVersion=0`, `nickname`을 보낸다. 시작 위치·시민권·장비·기본 의상은 `deploy/initial-player.json`에서 읽는다.
 4. `POST /v1/world/enter`에 새 `requestId`와 생성 응답의 `version`을 `expectedVersion`으로 보낸다. 이후 플레이어 명령은 최신 `state.me.version`을 기준으로 보낸다. 응답이 유실된 같은 명령의 재시도에는 원래 ID와 본문을 사용한다.
 5. 재접속 후 `GET /v1/game/state`로 캐릭터 위치, 버전, 가방, 전투 결과를 확인한다. `GET /v2/maps/world`는 전체 맵 목록을 제공한다.
+
+오픈월드 단독 사냥에서 승리하면 `lastResult.dissection`에 재료 품질 판정에 실제로 적용된 해부 담당자와 숙련도가 표시될 수 있다. 예를 들어 `{"operatorId":"player-1","usableLevel":1}`은 본인의 해부 1레벨이 적용됐다는 뜻이다. 재료를 얻지 못해도 표시될 수 있다. 이전 기록이나 파티·대여 동료 전투 등에서 이 필드가 없으면 적용 여부를 추정하지 않는다.
 
 독립 검사에서는 임시 DB와 임의 포트를 사용한다. 저장소 루트에서 다음 명령을 실행하면 역할 생성부터 신규 계정의 입장, 이동, 공방 수령, 맵 전환, 전투, 재시작과 worker 중단 감지까지 확인하고 검사 프로젝트를 제거한다.
 

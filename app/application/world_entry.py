@@ -38,10 +38,11 @@ from app.postgres_game_population import check_seat
 from app.postgres_game_progression import allocate, grow_skill
 from app.postgres_game_recovery import first_aid, rest, settle, sync_town
 from slime_engine.facing import DEFAULT_FACING
-from slime_engine.geometry import COLUMN, ROW, point
-from app.domain.field_terrain import CELLS
+from slime_engine.geometry import COLUMN, COLUMNS, ROW, ROWS, point
+from app.domain.field_terrain import CELLS, TERRAIN
 from app.field_movement import can_step
-from app.player_rest import MAP_ID, POSITION
+from app.player_rest import MAP_ID, MODE, POSITION
+from app.world_routes import TOWN
 from app.repositories.commands import record_command
 from app.rule_errors import require
 from app.domain import game_states
@@ -285,6 +286,28 @@ LAST_POSITION = "lastPosition"
 NEIGHBORS = ((1, 0), (0, 1), (-1, 0), (0, -1))
 
 
+def stranded_garam_town(data, field):
+    """도시 개편으로 막힌 저장 칸에서도 한 걸음이라도 나갈 수 있으면 원래 위치를 유지한다."""
+    if not field.get(TOWN) or data.get(MAP_ID) != field[world_fields.NAME]:
+        return False
+    if (data.get(story_regions.OPEN_WORLD) or story_regions.REGION_REVIEW in data
+            or story_regions.current_story(data) != story_regions.GARAM):
+        return False
+    if (data.get(MODE) != game_states.PLAYER_FIELD or data.get(FIRST_SPAWN)
+            or data.get(PARTY_ID) or data.get(FIELD_REST_STARTED)):
+        return False
+    position = data.get(POSITION)
+    if not isinstance(position, dict):
+        return False
+    x, y = position.get(COLUMN), position.get(ROW)
+    if type(x) is not int or type(y) is not int or (x, y) in field[CELLS]:
+        return False
+    terrain = field[TERRAIN]
+    if not (0 <= x < terrain[COLUMNS] and 0 <= y < terrain[ROWS]):
+        return False
+    return not any(can_step(field, position, dict(column=x+dx, row=y+dy)) for dx, dy in NEIGHBORS)
+
+
 def can_resume(field, position):
     """저장 좌표가 통행 가능하고 현재 지형·경계에서 나갈 수 있는 칸인지 확인한다."""
     if not isinstance(position, dict):
@@ -510,7 +533,8 @@ def transition(db, player, kind, body, fields, now, *, track_world=None):
             "UPDATE game.players SET channel=%s,epoch=epoch+1,head=0 WHERE id=%s", (destination, player["id"])
         )
     if kind == ENTER_WORLD:
-        if world_entry and was_in_field:
+        recover_town = was_in_field and not story_start and stranded_garam_town(data, fields[name])
+        if was_in_field and (world_entry or recover_town):
             position = world_return(data, fields[name], in_field=True)
             data.update(position=position, lastPosition=position.copy(), lastMapId=name)
             data.pop(FIRST_SPAWN, None)
@@ -519,7 +543,7 @@ def transition(db, player, kind, body, fields, now, *, track_world=None):
         grant_trace_starter(db, player, now)
         daily_points(data, now)
         season_goals.visit(db, player, fields[name], now)
-        if world_entry and previous != data[POSITION]:
+        if (world_entry or recover_town) and previous != data[POSITION]:
             return dict(worldPositionRecovered=True)
 
 
