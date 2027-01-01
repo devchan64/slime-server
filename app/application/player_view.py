@@ -1,6 +1,8 @@
 """현재 트랜잭션 안에서 조회용 사본을 조립한다. 저장 원본은 갱신하지 않는다."""
 from app import world_fields
 from app.domain.knowledge import MIGRATION, KNOWLEDGE
+from app.domain.equipment_slots import LOADOUT
+from app.domain.battle_stats import EQUIPMENT
 from app.domain.skill_loadout import LEARNED_ACTIONS
 from app.domain.action_practice import choices as practice_choices
 from app.learning_policy import NAMES, battle_choices, readable_policy
@@ -470,6 +472,8 @@ def add_learning_view(me: dict, data: dict, player_id: str) -> None:
         })
         me.update(practiceChoices=practice_choices(data, policy, player_id),
                   studyChoices=study_choices(data), knowledgeNames=prerequisite_names, battleLearningChoices=battle_choices(data, player_id))
+    # 슬롯 편성은 무기와 무관하다. 현재 장비 안내에만 전투의 주무기 판정을 사용한다.
+    me.update(longswordEquipped=swordplay.armed({EQUIPMENT: data.get(LOADOUT) or {}}))
     available = available_battle_actions(data)
     me.update(availableBattleActionIds=[key for key in available if key != BODY_GUARD])
     inherited = inherited_slots(data, available)

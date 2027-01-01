@@ -241,6 +241,8 @@ Docker 이미지는 `docker build --target postgres-auth -t slime-postgres-auth 
 
 ## PostgreSQL 공개 게임 API와 worker
 
+플레이어 상태의 `me.longswordEquipped`는 내구도가 남은 롱소드를 주무기에 장착하면 `true`입니다. 이 값은 슬롯 안내에만 사용하며, 이전 응답에 값이 없으면 기존 장비 조건 안내를 유지합니다.
+
 오픈월드 클라이언트는 다음 선택 필드를 사용할 수 있습니다.
 
 - `me.personalMarkers`의 유인향에는 `{"definitionId":"monster-incense","radius":2}`가 추가됩니다. 표식의 `mapId`는 현재 채널 ID와 비교하며 만료 시각부터 표시하지 않습니다.

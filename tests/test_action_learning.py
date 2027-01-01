@@ -235,6 +235,17 @@ class ActionLearningTests(TestCase):
         self.assertEqual(data["battleActionLoadout"], [])
         self.assertEqual(data["learnedActions"][swordplay.CUT]["sourceKind"], "card")
 
+    def test_long_sword_status_follows_main_hand_and_durability(self):
+        from app.application.player_view import add_learning_view
+
+        me = dict(skills=self.data["skills"])
+        for weapon, expected in [(None, False), (dict(category="longsword", currentDurability=30), True),
+                                 (dict(category="longsword", currentDurability=0), False),
+                                 (dict(category="staff", currentDurability=20), False)]:
+            self.data["equipmentLoadout"] = dict(slots=dict(main_hand=weapon))
+            add_learning_view(me, self.data, "one")
+            self.assertIs(me["longswordEquipped"], expected)
+
     def test_learning_view_reports_permanent_shortfalls_until_learned(self):
         from app.application.player_view import add_learning_view
 
