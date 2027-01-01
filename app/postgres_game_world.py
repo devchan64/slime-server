@@ -1,4 +1,5 @@
 """잠금 맵과 발행 대상 원장에서 기본 채널을 구성한다."""
+from app.domain import spawn_policy
 from app import world_fields, world_mutation_spawn
 from app.domain import world_channels, world_season
 from app.repositories import world_seasons
@@ -10,7 +11,7 @@ from app.domain.field_terrain import (
     large_spawn_cells, overlaps_safe_zone, road_buffer,
 )
 from app.domain.map_obstacles import OBJECTS, field_blocked_edges
-from app.domain.field_encounter import MONSTERS, STATE
+from app.domain.field_encounter import DISPOSITION, MONSTERS, STATE
 from app.domain.vitality import SPAWN
 from slime_engine.units import footprint_width
 from slime_engine.spawn import SPAWNS, plan_formation, spawn_positions
@@ -41,7 +42,7 @@ BATTLEFIELD_PATH = "terrain/battlefields/{}.yaml"
 PARTY_POLICY = "party/eligibility.yaml"
 MAXIMUM_PARTY_MEMBERS = "maximumPartyMembers"
 FIELD_TILE_CODES = "field_tiles/codes.yaml"
-POSITIONS = "positions"
+POSITIONS = spawn_policy.POSITIONS
 SPAWN_VERSION = "spawnVersion"
 ENCOUNTER_VERSION = "encounterCatalogVersion"
 ENCOUNTER_INDEX = "monster_encounters/index.yaml"
@@ -96,6 +97,7 @@ def create_monsters(name, groups, encounters, terrain, spawn, cells, sizes=None,
     free = cells - set(fixed)
     large_cells = large_spawn_cells(cells, terrain)
     monsters = []
+    packs = []
     ids = set()
     for group in groups:
         placement = group[PLACEMENT]
@@ -116,6 +118,7 @@ def create_monsters(name, groups, encounters, terrain, spawn, cells, sizes=None,
             free.difference_update(positions)
         else:
             raise ValueError(f"잘못된 배치 {name}")
+        siblings = []
         for i, cell in enumerate(positions):
             mid = f"{name}-{kind}" if group["id"] == kind and i == 0 else f"{name}-{group['id']}-{i}-{kind}"
             if mid in ids or cell not in allowed or safe_overlap(cell):
@@ -123,16 +126,23 @@ def create_monsters(name, groups, encounters, terrain, spawn, cells, sizes=None,
             ids.add(mid)
             if sizes is not None:
                 sizes[mid] = size
+            policy, resolved = spawn_policy.resolve_slot(group, encounter, i, len(positions))
             if slots is not None:
-                slots[mid] = dict(group=group, index=i, encounter=encounter)
+                slots[mid] = dict(group=policy, index=i, encounter=resolved)
             pos = dict(column=cell[0], row=cell[1])
             monster = dict(id=mid, monsterInstanceId=str(uuid4()), position=pos, facing=DEFAULT_FACING,
-                           enemyCount=roll_spawn_count(encounter),
-                           disposition=group["disposition"], state="AVAILABLE", until=0, battleId=None,
+                           enemyCount=roll_spawn_count(resolved),
+                           disposition=policy[DISPOSITION], state=game_states.MONSTER_AVAILABLE, until=0, battleId=None,
                            movement=dict(group["movement"], origin=pos.copy(), nextAt=0, turn=0))
             if group.get("encounterId"):
                 monster["encounterId"] = group["encounterId"]
+            spawn_policy.mark_spawn(monster, policy, resolved)
+            if spawn_policy.MIN_GAP in policy:
+                packs.append((monster, siblings, choices))
+            siblings.append(monster)
             monsters.append(monster)
+    for pack, siblings, choices in packs:
+        spawn_policy.place_pack(pack, siblings, monsters, choices)
     return monsters
 
 

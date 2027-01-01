@@ -33,13 +33,14 @@ from app.postgres_game_story import finish_story_battle
 from app.postgres_game_support import deploy, settle_support
 from slime_engine.facing import DEFAULT_FACING
 from slime_engine.geometry import point
-from app.domain.field_encounter import FIELD_SLOTS, aggressive_monster, can_engage
+from app.domain.field_encounter import DISPOSITION, FIELD_SLOTS, GROUP, MONSTERS, STATE, aggressive_monster, can_engage
 from app.rule_errors import require
 from app.domain import swordplay as sword
 from app.domain import game_states, story_regions
 from app.repositories import season_goals
 from app.domain.season_goals import Goal
-from app.domain.spawn_count import roll_spawn_count
+from app.domain import spawn_policy
+from app.domain.spawn_count import PLACEMENT, PLACEMENT_TYPE, roll_spawn_count
 from app.domain.battle_footprint import ID, POSITION, SIZE
 from app.domain.field_terrain import TERRAIN, ROAD_BUFFER, monster_spawn_cells
 from slime_engine.field_spawn import spawn_candidates
@@ -301,36 +302,41 @@ def toggle_auto(db, player, session, battle, action, now):
 
 
 def respawn(world, field, now):
+    """빈칸과 선공 간격을 모두 확보한 경우에만 새 인스턴스로 교체한다."""
     changed = False
-    for m in world["monsters"]:
-        if not m.get("soloRespawn") or m["state"] != game_states.MONSTER_COOLDOWN or now < m["until"]:
+    for m in world[MONSTERS]:
+        if not m.get("soloRespawn") or m[STATE] != game_states.MONSTER_COOLDOWN or now < m["until"]:
             continue
-        slot = field["slots"].get(m["id"])
+        slot = field[FIELD_SLOTS].get(m[ID])
         if not slot:
             continue
-        group = slot["group"]
-        placement = group["placement"]
-        occupied = {point(other["position"]) for other in world["monsters"] if other is not m}
-        size = slot["encounter"][SIZE]
+        group = slot[GROUP]
+        placement = group[PLACEMENT]
+        others = [other for other in world[MONSTERS] if other is not m]
+        occupied = {point(other[POSITION]) for other in others}
+        size = slot[spawn_policy.ENCOUNTER][SIZE]
         allowed = monster_spawn_cells(field, size)
-        if placement["type"] == game_states.PLACEMENT_FIXED:
-            pos = placement["positions"][slot["index"]].copy()
+        if placement[PLACEMENT_TYPE] == game_states.PLACEMENT_FIXED:
+            pos = placement[spawn_policy.POSITIONS][slot[spawn_policy.INDEX]].copy()
             if point(pos) in occupied or point(pos) not in allowed:
+                continue
+            if not spawn_policy.separated_cells([point(pos)], group, others):
                 continue
         else:
             occupied.update(
                 point(p)
-                for s in field["slots"].values()
-                for p in s["group"]["placement"].get("positions", [])
+                for s in field[FIELD_SLOTS].values()
+                for p in s[GROUP][PLACEMENT].get(spawn_policy.POSITIONS, [])
             )
-            occupied.update((point(m["position"]), point(m["movement"]["origin"])))
+            occupied.update((point(m[POSITION]), point(m[spawn_policy.MOVEMENT][spawn_policy.ORIGIN])))
             free = allowed - occupied
             choices = spawn_candidates(free, placement, size, field[TERRAIN], field[SPAWN])
+            choices = spawn_policy.separated_cells(choices, group, others)
             if not choices:
                 continue
             x, y = random.choice(choices)
             pos = dict(column=x, row=y)
-        count = roll_spawn_count(slot["encounter"])
+        count = roll_spawn_count(slot[spawn_policy.ENCOUNTER])
         m.pop("soloRespawn")
         m.update(
             monsterInstanceId=str(uuid4()),
@@ -339,9 +345,10 @@ def respawn(world, field, now):
             state=game_states.MONSTER_AVAILABLE,
             until=0,
             facing=DEFAULT_FACING,
-            disposition=group["disposition"],
-            movement=dict(group["movement"], origin=pos.copy(), nextAt=0, turn=0),
+            disposition=group[DISPOSITION],
+            movement=dict(group[spawn_policy.MOVEMENT], origin=pos.copy(), nextAt=0, turn=0),
         )
+        spawn_policy.mark_spawn(m, group, slot[spawn_policy.ENCOUNTER])
         world_mutation_spawn.assign(world, field, m)
         changed = True
     return changed

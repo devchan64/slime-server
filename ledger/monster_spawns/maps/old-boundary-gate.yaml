@@ -33,6 +33,11 @@ data:
     interval: 12
     radius: 3
 - id: old-boundary-gate-secondary
+  slotRules:
+  - {formation: single}
+  - {formation: single}
+  - {formation: single}
+  - {formation: single}
   kind: aggro
   encounterId: aggro
   disposition: AGGRESSIVE

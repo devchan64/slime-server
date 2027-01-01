@@ -5,3 +5,4 @@ data:
   enemyCount: 1
   minEnemyCount: 1
   maxEnemyCount: 1
+  riskLabel: CAUTION

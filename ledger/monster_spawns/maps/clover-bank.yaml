@@ -54,6 +54,9 @@ data:
     interval: 12
     radius: 3
 - id: clover-bank-aggro
+  slotRules:
+  - {formation: single}
+  - {formation: pair, disposition: PASSIVE, minAggressorDistance: 6}
   kind: aggro
   encounterId: aggro
   disposition: AGGRESSIVE

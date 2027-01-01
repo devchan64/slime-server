@@ -5,3 +5,7 @@ data:
   enemyCount: 2
   minEnemyCount: 1
   maxEnemyCount: 2
+  riskLabel: CHALLENGE
+  formations:
+    single: {minEnemyCount: 1, maxEnemyCount: 1, riskLabel: CAUTION}
+    pair: {minEnemyCount: 2, maxEnemyCount: 2, riskLabel: CHALLENGE}

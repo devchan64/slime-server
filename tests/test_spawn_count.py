@@ -63,3 +63,41 @@ class SpawnCountTests(TestCase):
         validate_spawn_capacity(board, 1, "large", 1)
         with self.assertRaises(ValueError):
             validate_spawn_capacity(board, 1, "large", 2)
+
+    def test_pair_spacing_blocks_respawn_without_replacing_the_instance(self):
+        from slime_engine.geometry import grid_distance
+        group = dict(id="sample", kind="sample", movement={}, disposition="AGGRESSIVE",
+                     placement=dict(type="RANDOM", count=2, center=dict(column=5, row=2), radius=5),
+                     slotRules=[dict(formation="single"),
+                                dict(formation="pair", disposition="PASSIVE", minAggressorDistance=6)])
+        encounter = dict(sizeClass="medium", enemyCount=2, minEnemyCount=1, maxEnemyCount=2,
+                         formations=dict(single=dict(minEnemyCount=1, maxEnemyCount=1, riskLabel="CAUTION"),
+                                         pair=dict(minEnemyCount=2, maxEnemyCount=2, riskLabel="CHALLENGE")))
+        field = dict(terrain=dict(columns=11, rows=5), cells={(x, 2) for x in range(1, 10)}, slots={},
+                     spawn=dict(startPoint=dict(column=0, row=0), safeRadius=0))
+        with patch("app.postgres_game_world.random.sample", return_value=[(4, 2), (5, 2)]):
+            monsters = create_monsters("test", [group], dict(sample=encounter), field["terrain"],
+                                       field["spawn"], field["cells"], slots=field["slots"])
+        attacker, pack = monsters
+        world = dict(monsters=monsters)
+        slot = field["slots"][attacker["id"]]
+        self.assertEqual(spawned_enemy_count({}, slot["encounter"]), 2)
+        self.assertEqual(spawned_enemy_count(dict(enemyCount=2), slot["encounter"]), 2)
+        self.assertNotIn("riskLabel", project_field_monster(dict(state="AVAILABLE", enemyCount=2)))
+        for monster, count, label in [(pack, 2, "CHALLENGE"), (attacker, 1, "CAUTION")]:
+            self.assertEqual(monster["enemyCount"], count)
+            self.assertGreaterEqual(grid_distance(attacker["position"], pack["position"]), 6)
+            monster.update(soloRespawn=True, state="COOLDOWN", until=1)
+            before = deepcopy(world)
+            field["spawn_cells"] = {(5, 2)}
+            self.assertFalse(respawn(world, field, 1))
+            self.assertEqual(world, before)
+            field.pop("spawn_cells")
+            self.assertTrue(respawn(world, field, 2))
+            self.assertEqual(monster["position"], monster["movement"]["origin"])
+            self.assertEqual(monster["enemyCount"], count)
+            self.assertGreaterEqual(grid_distance(attacker["position"], pack["position"]), 6)
+            public = project_field_monster(monster)
+            self.assertEqual(public["riskLabel"], label)
+            self.assertFalse({"enemyCount", "minAggressorDistance", "slotRules"} & public.keys())
+            self.assertEqual(public, project_field_monster(dict(monster, enemyCount=3 - count)))

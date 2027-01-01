@@ -37,6 +37,9 @@ data:
     interval: 12
     radius: 3
 - id: old-orchard-secondary
+  slotRules:
+  - {formation: single}
+  - {formation: pair}
   kind: passive
   encounterId: orchard-moss-turtle
   disposition: PASSIVE

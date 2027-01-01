@@ -6,3 +6,4 @@ data:
   skillVariantId: beast-elder
   minEnemyCount: 1
   maxEnemyCount: 1
+  riskLabel: CHALLENGE
