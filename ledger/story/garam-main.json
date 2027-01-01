@@ -108898,8 +108898,8 @@
             "battlefieldId": "ash-edge-field-4",
             "opponents": [
               {
-                "ko": "경비조 선봉",
-                "en": "Guard Vanguard",
+                "ko": "정찰조 선봉",
+                "en": "Scout Vanguard",
                 "battleActor": "pursuer",
                 "combatStats": {
                   "hp": 62,
@@ -108908,8 +108908,8 @@
                 }
               },
               {
-                "ko": "경비조 후위",
-                "en": "Guard Rearguard",
+                "ko": "정찰조 후위",
+                "en": "Scout Rearguard",
                 "battleActor": "pursuer",
                 "combatStats": {
                   "hp": 54,
