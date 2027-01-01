@@ -1,5 +1,6 @@
 """PostgreSQL 자체 운영 인증 API."""
 from app import rule_codes
+from psycopg.errors import LockNotAvailable
 from fastapi import FastAPI, Header, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -21,6 +22,12 @@ def bearer(header):
 def create_auth_api(*, lifespan=None):
     api = FastAPI(lifespan=lifespan)
     configure_official_protection(api)
+
+    @api.exception_handler(LockNotAvailable)
+    async def session_lock_timeout(request, exc):
+        # 세션 교환·연장 실패는 자격 만료가 아니다. 동일 요청을 서버에서 재실행하지 않는다.
+        return JSONResponse(dict(code=rule_codes.PLAYER_BUSY, detail="세션 갱신 중입니다. 잠시 후 다시 시도하세요."),
+                            status_code=503, headers={"Cache-Control": "no-store"})
 
     @api.exception_handler(RequestValidationError)
     async def invalid_request(request, exc):

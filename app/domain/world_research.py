@@ -83,7 +83,14 @@ def notebook(data, *, fields=None, materials=None):
         required = record.get(REQUIRED, ALL)
         region = record.get(OBSERVATION, {}).get(REGION)
         field = (fields or {}).get(region, {})
-        names = record.get(NAMES) or translated_name(field.get(SPECIES, {}).get(species, {}), species)
+        # 전투만 기록한 종은 관찰 지역이 없다. 공통 종 목록에서 이름만 읽고 관찰 실적은 만들지 않는다.
+        names = record.get(NAMES)
+        if not names:
+            definition = field.get(SPECIES, {}).get(species)
+            if not definition:
+                definition = next((area[SPECIES][species] for area in (fields or {}).values()
+                                   if species in area.get(SPECIES, {})), {})
+            names = translated_name(definition, species)
         samples = sample_materials(record)
         labels = {key: translated_name((materials or {}).get(key, {}), key)
                   for key in sorted(set(samples).union(record.get(LOOT, {})))}

@@ -4,6 +4,7 @@ from secrets import randbits
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Response
+from psycopg.errors import LockNotAvailable
 from pydantic import BaseModel, ConfigDict, Field
 
 from app import rule_codes
@@ -27,7 +28,7 @@ from app.postgres_game_messages import (
     set_direct_message_block,
 )
 from app.postgres_game_players import access_token
-from app.rule_errors import require
+from app.rule_errors import RuleError, require
 
 
 def prevent_direct_message_cache(current_http_response: Response):
@@ -172,14 +173,18 @@ def list_direct_message_blocks(
 
 @DIRECT_MESSAGE_API_ROUTER.get("/notifications")
 def read_direct_message_notifications(current_account_session=Depends(access_token)):
-    with open_direct_message_session(current_account_session) as (
-        current_database_connection,
-        current_owner_identifier,
-        current_server_timestamp,
-    ):
-        return message_queries.read_direct_message_notifications(
-            current_database_connection, current_owner_identifier, current_server_timestamp
-        )
+    try:
+        with open_direct_message_session(current_account_session) as (
+            current_database_connection,
+            current_owner_identifier,
+            current_server_timestamp,
+        ):
+            return message_queries.read_direct_message_notifications(
+                current_database_connection, current_owner_identifier, current_server_timestamp
+            )
+    except LockNotAvailable:
+        # 조회 트랜잭션을 먼저 롤백하고 다음 알림 주기에 다시 확인한다.
+        raise RuleError(rule_codes.PLAYER_BUSY, "접속 정보 갱신 중입니다. 잠시 후 다시 확인하세요.", 503) from None
 
 
 @DIRECT_MESSAGE_API_ROUTER.post("/acknowledgements")

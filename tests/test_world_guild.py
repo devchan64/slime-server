@@ -100,6 +100,22 @@ class WorldGuildTests(TestCase):
         self.assertEqual(guild.overview(self.data, end)["points"], 0)
         self.assertEqual(research.notebook(self.data)[0]["reportedAt"], MONDAY)
 
+    def test_combat_only_species_uses_catalog_name_without_disclosing_habitat(self):
+        from app.domain import world_research as research
+
+        record = dict(engagement=dict(battleId="fight"), kill=dict(battleId="fight"))
+        self.data.update(worldResearchEvidence=dict(beetle=record))
+        fields = dict(town={}, marsh=dict(species=dict(beetle=dict(name="딱정벌레", englishName="Beetle"))))
+        entry, = research.notebook(self.data, fields=fields)
+        self.assertEqual(entry["nameTranslations"], dict(ko="딱정벌레", en="Beetle"))
+        self.assertIsNone(entry["mapId"])
+        self.assertIsNone(entry["mapNames"])
+        self.assertEqual(entry["confirmed"], ["engagement", "kill"])
+        self.assertNotIn("observation", record)
+        self.assertEqual(research.notebook(self.data)[0]["nameTranslations"]["ko"], "beetle")
+        record["nameTranslations"] = dict(ko="관찰명", en="Observed")
+        self.assertEqual(research.notebook(self.data, fields=fields)[0]["nameTranslations"], record["nameTranslations"])
+
     def test_species_without_drops_does_not_require_sample(self):
         from app.domain import world_research as research
         field = dict(drops=dict(bird=dict(materials=[])))
