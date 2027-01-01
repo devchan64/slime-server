@@ -29,3 +29,97 @@ data:
       hanjulgi: entries/hanjulgi.yaml
       dalmaji: entries/dalmaji.yaml
       seongmunjigi: entries/seongmunjigi.yaml
+      defense_technique: entries/defense_technique.yaml
+      mobility_technique: entries/mobility_technique.yaml
+      enhancement_magic: entries/enhancement_magic.yaml
+      weakening_magic: entries/weakening_magic.yaml
+  growthRequirements:
+    physical_activity:
+      body: half
+    defense_technique:
+      body: half
+      physical_activity: half
+    mobility_technique:
+      body: half
+      physical_activity: half
+    hunting:
+      body: third
+      physical_activity: half
+    longsword_technique:
+      body: half
+      physical_activity: half
+    galdaechum:
+      body: half
+      physical_activity: half
+    dalmaji:
+      body: half
+      physical_activity: half
+    yeoul:
+      body: half
+      physical_activity: half
+    ttangullim:
+      body: heavyWeapon
+      physical_activity: half
+    byeorakgaji:
+      body: heavyWeapon
+      physical_activity: half
+    hanjulgi:
+      body: third
+      intellect: half
+      physical_activity: third
+    seongmunjigi:
+      body: half
+      physical_activity: half
+      defense_technique: advanced
+    escort_tactics:
+      body: half
+      intellect: third
+      defense_technique: advanced
+    fire_magic:
+      intellect: spellControl
+      spirit: spellPower
+    ice_magic:
+      intellect: spellControl
+      spirit: spellPower
+    healing_magic:
+      intellect: spellControl
+      spirit: spellPower
+    literacy:
+      intellect: third
+    speaking:
+      intellect: third
+    mathematics:
+      intellect: half
+      literacy: third
+    science:
+      intellect: half
+      literacy: third
+      mathematics: advanced
+    commerce:
+      intellect: half
+      speaking: third
+      mathematics: advanced
+    monster_lore:
+      intellect: half
+      literacy: advanced
+    monster_dissection:
+      body: third
+      monster_lore: advanced
+    first_aid:
+      intellect: third
+      literacy: third
+    scouting:
+      intellect: third
+      physical_activity: advanced
+    mineral_exploration:
+      intellect: half
+      scouting: advanced
+    treasure_exploration:
+      intellect: half
+      scouting: advanced
+    enhancement_magic:
+      intellect: spellControl
+      spirit: spellPower
+    weakening_magic:
+      intellect: spellControl
+      spirit: spellPower

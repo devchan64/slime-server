@@ -23,7 +23,7 @@ from app.postgres_game_combat import (
 from app.postgres_game_documents import citizenship_summary, permit_summary
 from app.postgres_game_inventory import bag, catalog, summarize_bag_weight
 from app.domain import field_points
-from app.postgres_game_progression import SKILL_BASELINES, growth_quotes
+from app.postgres_game_progression import SKILL_BASELINES, growth_quotes, next_skill_shortfalls
 from app.postgres_game_observation import exploration_options, scouting_options
 from app.combat_stats import SKILLS
 from app.player_rest import MAP_ID, MODE, PLAYER_DATA, POSITION, SETTLED_AT, STARTED_AT, TOWN_MAP_ID
@@ -326,6 +326,17 @@ def snapshot(db, session, player):
     if BATTLE_ACTION_LOADOUT in data:
         me[BATTLE_ACTION_LOADOUT] = swordplay.current_slots(data[BATTLE_ACTION_LOADOUT])
     definitions = skill_definitions()
+    if data.get(ATTRIBUTES) and SKILLS in data:
+        # 미보유 선행 스킬도 이름만 제공한다. 습득 목록에는 추가하지 않는다.
+        me.update(skillGrowthShortfalls={
+            key: [
+                dict(id=required, **amounts,
+                     names={locale: text["name"] for locale, text in definitions[required]["translations"].items()}
+                     if required in definitions else None)
+                for required, amounts in next_skill_shortfalls(data, key).items()
+            ]
+            for key in data[SKILLS] if key in definitions
+        })
     me.update(skillDefinitions={key: definitions[key] for key in me["skills"] if key in definitions})
     from app.postgres_game_economy import permit_payment_options
 

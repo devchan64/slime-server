@@ -1,12 +1,15 @@
 """저장 전투를 변경하지 않고 참가자의 전장과 행동 선택지를 구성한다."""
+from app.domain import support_magic
+from slime_engine.costs import BASIS_POINTS
 from app.domain.story_regions import WORLD_SOURCE
 from app.domain.battle_lighting import LIGHTING_KEYS
 from app.domain.field_terrain import MOVEMENT_VERSION
 from app.domain.battle_stats import ATTACK_VALUE, BASIC_ATTACK_AVAILABLE, DEFENSE_VALUE, hit_damage
 from app.domain.battle_stats import HEALING, effective_healing, healing_power
+from app.domain import common_actions as common
 from app.domain import battle_stance, game_states, world_drops, world_mutations, swordplay as sword
 from app.domain.battle_stats import POWER
-from app.postgres_game_tactics import open_cells, can_use_skill, skill_blocker, wind_path, wind_strike
+from app.postgres_game_tactics import direct_melee_attack, open_cells, can_use_skill, skill_blocker, wind_path, wind_strike
 from app.domain.battle_skills import DEFENSE_RATE, NAME, SKILL_ID, PROTECT, RALLY, SWAP, defense_rate
 from app import rule_codes
 from app.domain.action_points import (
@@ -222,11 +225,13 @@ def basic_options(battle, actor, origin, *, preserve=False):
         maximum = hit_damage(actor[ATTACK_VALUE], actual[DEFENSE_VALUE], sword.guard_value(actual),
                              defense_multiplier=multiplier)
         maximum = battle_stance.basic_damage(actor, actual, maximum, preserve=preserve)
-        bounds = damage_bounds(maximum, DAMAGE_RANDOM in battle)
+        if direct_melee_attack(actor) and actual is target:
+            maximum = common.melee_limit(actual, maximum, sword.guard_value(actual))
+        bounds = damage_bounds(maximum, maximum > 0 and DAMAGE_RANDOM in battle)
         cost = world_drops.PRESERVE_COST if preserve else basic_attack_cost(battle)
         option = dict(targetId=target[ID], apCost=cost,
-                      damage=world_mutations.hardened_damage(actual, bounds.maximum),
-                      minimumDamage=world_mutations.hardened_damage(actual, bounds.minimum))
+                      damage=support_magic.reduced_damage(actor, actual, world_mutations.hardened_damage(actual, bounds.maximum)),
+                      minimumDamage=support_magic.reduced_damage(actor, actual, world_mutations.hardened_damage(actual, bounds.minimum)))
         if actual is not target:
             option.update(actualTargetId=actual[ID])
         attacks.append(option)
@@ -254,14 +259,18 @@ def skill_options(battle: dict, actor: dict) -> list[dict]:
             if skill[EFFECT] in DAMAGE_EFFECTS or key in sword.COUNTERS:
                 actual, multiplier = hit_target(battle, unit)
                 maximum = skill_damage(actor, preview_skill, actual, multiplier, intended=unit)
-                bounds = damage_bounds(maximum, DAMAGE_RANDOM in battle)
+                if direct_melee_attack(actor, skill, key):
+                    maximum = common.melee_limit(actual, maximum, sword.guard_value(actual))
+                bounds = damage_bounds(maximum, maximum > 0 and DAMAGE_RANDOM in battle)
                 option.update(actualTargetId=actual[ID],
-                              damage=world_mutations.hardened_damage(actual, bounds.maximum),
-                              minimumDamage=world_mutations.hardened_damage(actual, bounds.minimum))
+                              damage=support_magic.reduced_damage(actor, actual, world_mutations.hardened_damage(actual, bounds.maximum)),
+                              minimumDamage=support_magic.reduced_damage(actor, actual, world_mutations.hardened_damage(actual, bounds.minimum)))
             elif skill[EFFECT] == HEALING:
                 option.update(healing=healing_power(actor, skill),
                               effectiveHealingHundredths=effective_healing(actor, skill, unit))
-            else:
+            elif skill[EFFECT] in support_magic.EFFECTS:
+                option[skill[EFFECT]] = skill[POWER] // BASIS_POINTS
+            elif key not in common.SELF_ACTIONS:
                 option.update(escortEffect=skill[EFFECT])
             targets.append(option)
         entry = dict(actionId=key, skillId=skill[SKILL_ID], name=skill.get(NAME) or key,

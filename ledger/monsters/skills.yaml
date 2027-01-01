@@ -1,169 +1,263 @@
 managementId: config.monsters.skills
 data:
-  version: 1
+  version: 2
   profiles:
     slime:
       spirit: 1
       feedingAnatomy: false
       skills:
         physical_activity: 1
+      battleActionLoadout:
+      - body_check
     field-rabbit:
       spirit: 1
       feedingAnatomy: false
       skills:
         physical_activity: 2
         hunting: 1
+        mobility_technique: 1
+      battleActionLoadout:
+      - retreat
     beast:
       spirit: 1
       feedingAnatomy: true
       skills:
-        physical_activity: 4
+        physical_activity: 3
         hunting: 5
+      battleActionLoadout:
+      - hunting_strike
+      - hunting_ambush
     giant:
       spirit: 4
       feedingAnatomy: false
       skills:
-        physical_activity: 3
+        physical_activity: 2
         healing_magic: 2
+      battleActionLoadout:
+      - healing_weave
+      intellect: 3
     ash-fox:
       spirit: 1
       feedingAnatomy: true
       skills:
         physical_activity: 4
         hunting: 4
+        mobility_technique: 1
+      battleActionLoadout:
+      - hunting_ambush
+      - retreat
     crystal-lizard:
       spirit: 1
       feedingAnatomy: false
       skills:
         physical_activity: 3
         hunting: 4
+        defense_technique: 1
+      battleActionLoadout:
+      - hunting_ambush
+      - crouch
     lantern-moth:
       spirit: 1
       feedingAnatomy: false
       skills:
-        physical_activity: 3
+        physical_activity: 2
         hunting: 1
+        mobility_technique: 1
+      battleActionLoadout:
+      - retreat
     reed-crawler:
       spirit: 1
       feedingAnatomy: false
       skills:
         physical_activity: 2
         hunting: 2
+        defense_technique: 1
+      battleActionLoadout:
+      - crouch
+      - hunting_strike
     ridge-boar:
       spirit: 1
       feedingAnatomy: false
       skills:
         physical_activity: 4
         hunting: 3
+      battleActionLoadout:
+      - short_charge
+      - body_check
     stone-crab:
       spirit: 1
       feedingAnatomy: false
       skills:
         physical_activity: 3
         hunting: 3
+        defense_technique: 1
+      battleActionLoadout:
+      - crouch
+      - hunting_strike
     moss-turtle:
-      spirit: 1
+      spirit: 2
       feedingAnatomy: false
       skills:
         physical_activity: 2
         hunting: 1
+        defense_technique: 1
+        enhancement_magic: 1
+      battleActionLoadout:
+      - crouch
+      - body_check
+      - enhancement_magic_1
+      intellect: 2
     mist-frog:
-      spirit: 1
+      spirit: 2
       feedingAnatomy: false
       skills:
         physical_activity: 2
         hunting: 1
+        mobility_technique: 1
+        weakening_magic: 1
+      battleActionLoadout:
+      - retreat
+      - weakening_magic_1
+      intellect: 2
     sand-scorpion:
       spirit: 1
       feedingAnatomy: false
       skills:
         physical_activity: 2
         hunting: 1
+        mobility_technique: 1
+      battleActionLoadout:
+      - hunting_strike
+      - retreat
     ember-hedgehog:
       spirit: 1
       feedingAnatomy: false
       skills:
         physical_activity: 2
         hunting: 1
+        defense_technique: 1
+      battleActionLoadout:
+      - crouch
+      - body_check
     crystal-bat:
       spirit: 1
       feedingAnatomy: false
       skills:
         physical_activity: 2
         hunting: 1
+        mobility_technique: 1
+      battleActionLoadout:
+      - retreat
     spore-snail:
       spirit: 1
       feedingAnatomy: false
       skills:
         physical_activity: 2
         hunting: 1
+      battleActionLoadout:
+      - hunting_strike
     straw-scarecrow:
       spirit: 1
       feedingAnatomy: false
       skills:
         physical_activity: 1
+      battleActionLoadout:
+      - body_check
     apple-mimic:
       spirit: 1
       feedingAnatomy: false
       skills:
         physical_activity: 1
+      battleActionLoadout:
+      - body_check
     chestnut-knight:
       spirit: 1
       feedingAnatomy: false
       skills:
         physical_activity: 1
+        defense_technique: 1
+      battleActionLoadout:
+      - crouch
     lotus-duck:
       spirit: 1
       feedingAnatomy: false
       skills:
         physical_activity: 1
+        mobility_technique: 1
+      battleActionLoadout:
+      - retreat
     amber-mole:
       spirit: 1
       feedingAnatomy: false
       skills:
         physical_activity: 2
+      battleActionLoadout:
+      - short_charge
     coal-panda:
       spirit: 1
       feedingAnatomy: false
       skills:
         physical_activity: 2
+      battleActionLoadout:
+      - body_check
     salt-penguin:
       spirit: 1
       feedingAnatomy: false
       skills:
         physical_activity: 1
+        mobility_technique: 1
+      battleActionLoadout:
+      - retreat
     cactus-golem:
       spirit: 1
       feedingAnatomy: false
       skills:
         physical_activity: 2
+        defense_technique: 1
+      battleActionLoadout:
+      - crouch
     crescent-owl:
       spirit: 1
       feedingAnatomy: false
       skills:
         physical_activity: 1
+        mobility_technique: 1
+      battleActionLoadout:
+      - retreat
     cloud-ram:
       spirit: 1
       feedingAnatomy: false
       skills:
         physical_activity: 2
+      battleActionLoadout:
+      - short_charge
     jade-beetle:
       spirit: 1
       feedingAnatomy: false
       skills:
         physical_activity: 1
+      battleActionLoadout:
+      - short_charge
     turnip-sprout:
       spirit: 1
       feedingAnatomy: false
       skills:
         physical_activity: 1
+      battleActionLoadout:
+      - body_check
     stone-ear-vole:
       spirit: 1
       feedingAnatomy: false
       skills:
         physical_activity: 1
+        mobility_technique: 1
+      battleActionLoadout:
+      - retreat
     reed-weasel:
       spirit: 1
       feedingAnatomy: false
       skills:
         physical_activity: 2
+        mobility_technique: 1
+      battleActionLoadout:
+      - retreat

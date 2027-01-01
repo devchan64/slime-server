@@ -4,10 +4,17 @@ from functools import lru_cache
 
 import yaml
 
+from app.domain.battle_skills import ACTIONS
+from app.domain.player_precision import ATTRIBUTES, PLAYER_ATTRIBUTE_FIELD_NAMES, SPIRIT_ATTRIBUTE
+from app.domain.skill_growth import growth_shortfalls, INCLUDES, SKILLS
+from app.domain.skill_loadout import FEEDING_ANATOMY, ActionLoadout, unlocked_actions, SKILL_INDEX, LOADOUT_LIMIT
+from app.longsword_identifiers import BATTLE_ACTION_LOADOUT
+
 from app.content_release import collect
 from app.postgres_game_inventory import catalog
 
 
+PROFILE_VERSION = 2
 GIANT_SPECIES = "giant"
 LONGSWORD_CATEGORY = "longsword"
 
@@ -22,29 +29,38 @@ def profiles():
     base = read("skills.yaml")
     variants = read("skill-variants.yaml")
     definitions = read("index.yaml")["includes"]["monsters"]
-    if base["version"] != 1 or variants["version"] != 1 or set(base["profiles"]) != set(definitions):
+    if base["version"] != PROFILE_VERSION or variants["version"] != PROFILE_VERSION or set(base["profiles"]) != set(definitions):
         raise ValueError("몬스터 스킬 원장 버전과 종별 등록 범위를 확인하세요.")
     rules = catalog()
-    for entry in [*base["profiles"].values(), *variants["variants"].values()]:
-        skills = entry["skills"]
-        attrs = entry.get("attributes", entry)
+    species = {key: read(path) for key, path in definitions.items()}
+    for identifier, entry in (*base["profiles"].items(), *variants["variants"].items()):
+        skills = entry[SKILLS]
+        attrs = entry | species[identifier] if identifier in species else entry[ATTRIBUTES]
+        if SPIRIT_ATTRIBUTE not in attrs or any(
+            type(attrs[key]) is not int or attrs[key] < 1 for key in PLAYER_ATTRIBUTE_FIELD_NAMES if key in attrs
+        ):
+            raise ValueError(f"몬스터 기본 능력치를 확인하세요. {identifier}")
         weapon = entry.get("weaponDefinitionId")
         if not skills or any(
-            k not in rules["skillIndex"]["includes"]["skills"] or type(v) is not int or v < 0
+            k not in rules[SKILL_INDEX][INCLUDES][SKILLS] or type(v) is not int or v < 0
             for k, v in skills.items()
         ):
             raise ValueError("몬스터 보유 스킬과 레벨을 확인하세요.")
-        if attrs["spirit"] < 1 or (
-            any(skills.get(k) for k in ("fire_magic", "ice_magic", "healing_magic"))
-            and min(attrs["spirit"], attrs.get("intellect", 2)) < 2
-        ):
-            raise ValueError("몬스터 주문 능력치를 확인하세요.")
+        for skill, level in skills.items():
+            missing = growth_shortfalls(rules[SKILL_INDEX], skill, level, attrs, skills)
+            if missing:
+                raise ValueError(f"몬스터 성장 조건 미달 {identifier} {skill} Lv{level} {missing}")
+        selected = entry.get(BATTLE_ACTION_LOADOUT)
+        unlocked = unlocked_actions(rules[ACTIONS], skills, feeding_anatomy=entry[FEEDING_ANATOMY])
+        if (not isinstance(selected, list) or not all(isinstance(key, str) for key in selected)
+                or not ActionLoadout(tuple(selected)).is_valid_for(unlocked, rules[SKILL_INDEX][LOADOUT_LIMIT])):
+            raise ValueError(f"몬스터 액션슬롯을 확인하세요. {identifier}")
         if bool(weapon) != bool(skills.get("longsword_technique")) or (
             weapon
             and (entry.get("baseSpecies") != GIANT_SPECIES or rules["craft"][weapon]["category"] != LONGSWORD_CATEGORY)
         ):
             raise ValueError("몬스터 무기와 검술 조합을 확인하세요.")
-    return base["profiles"], variants["variants"], {k: read(v) for k, v in definitions.items()}
+    return base["profiles"], variants["variants"], species
 
 
 def validate_encounters(encounters):

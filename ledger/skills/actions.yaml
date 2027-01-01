@@ -290,3 +290,133 @@ data:
       status: confirmed
       minimumRange: 1
       maximumRange: 1
+    body_check:
+      name: 몸통박치기
+      skillId: physical_activity
+      requiredLevel: 1
+      apCost: 4
+      effect: physical_damage
+      powerBasisPoints: 12000
+      drainBasisPoints: 0
+      requiredEquipment: null
+      requiresFeedingAnatomy: false
+      status: confirmed
+      minimumRange: 1
+      maximumRange: 1
+    short_charge:
+      name: 돌진
+      skillId: physical_activity
+      requiredLevel: 1
+      apCost: 4
+      effect: physical_damage
+      powerBasisPoints: 10000
+      drainBasisPoints: 0
+      requiredEquipment: null
+      requiresFeedingAnatomy: false
+      status: confirmed
+      minimumRange: 2
+      maximumRange: 2
+    crouch:
+      name: 웅크리기
+      skillId: defense_technique
+      requiredLevel: 1
+      apCost: 2
+      effect: crouch
+      powerBasisPoints: 5000
+      drainBasisPoints: 0
+      requiredEquipment: null
+      requiresFeedingAnatomy: false
+      status: confirmed
+      minimumRange: 0
+      maximumRange: 0
+    retreat:
+      name: 이탈
+      skillId: mobility_technique
+      requiredLevel: 1
+      apCost: 2
+      effect: retreat
+      powerBasisPoints: 1
+      drainBasisPoints: 0
+      requiredEquipment: null
+      requiresFeedingAnatomy: false
+      status: confirmed
+      minimumRange: 0
+      maximumRange: 0
+    enhancement_magic_1:
+      name: 보호막 엮기
+      skillId: enhancement_magic
+      requiredLevel: 1
+      apCost: 4
+      effect: magicBarrier
+      powerBasisPoints: 30000
+      drainBasisPoints: 0
+      requiredEquipment: null
+      requiresFeedingAnatomy: false
+      status: confirmed
+      minimumRange: 0
+      maximumRange: 2
+    enhancement_magic_2:
+      name: 보호막 두르기
+      skillId: enhancement_magic
+      requiredLevel: 4
+      apCost: 5
+      effect: magicBarrier
+      powerBasisPoints: 50000
+      drainBasisPoints: 0
+      requiredEquipment: null
+      requiresFeedingAnatomy: false
+      status: confirmed
+      minimumRange: 0
+      maximumRange: 3
+    enhancement_magic_3:
+      name: 보호막 굳히기
+      skillId: enhancement_magic
+      requiredLevel: 7
+      apCost: 6
+      effect: magicBarrier
+      powerBasisPoints: 70000
+      drainBasisPoints: 0
+      requiredEquipment: null
+      requiresFeedingAnatomy: false
+      status: confirmed
+      minimumRange: 0
+      maximumRange: 4
+    weakening_magic_1:
+      name: 기력 흐리기
+      skillId: weakening_magic
+      requiredLevel: 1
+      apCost: 4
+      effect: magicWeakness
+      powerBasisPoints: 30000
+      drainBasisPoints: 0
+      requiredEquipment: null
+      requiresFeedingAnatomy: false
+      status: confirmed
+      minimumRange: 1
+      maximumRange: 3
+    weakening_magic_2:
+      name: 기력 누르기
+      skillId: weakening_magic
+      requiredLevel: 4
+      apCost: 5
+      effect: magicWeakness
+      powerBasisPoints: 50000
+      drainBasisPoints: 0
+      requiredEquipment: null
+      requiresFeedingAnatomy: false
+      status: confirmed
+      minimumRange: 1
+      maximumRange: 4
+    weakening_magic_3:
+      name: 기력 봉하기
+      skillId: weakening_magic
+      requiredLevel: 7
+      apCost: 6
+      effect: magicWeakness
+      powerBasisPoints: 70000
+      drainBasisPoints: 0
+      requiredEquipment: null
+      requiresFeedingAnatomy: false
+      status: confirmed
+      minimumRange: 1
+      maximumRange: 5

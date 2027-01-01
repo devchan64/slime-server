@@ -2,9 +2,11 @@
 from app.domain import achievement_codes
 from app import rule_codes
 from app.domain import game_states
-from app.rule_errors import require
+from app.domain.skill_growth import growth_shortfalls, INCLUDES
+from app.domain.skill_loadout import SKILL_INDEX
+from app.rule_errors import RuleError, require
 from app.postgres_game_inventory import catalog
-from app.domain.player_precision import ATTRIBUTES as ATTRIBUTE_GROUP, capture_attribute_precision
+from app.domain.player_precision import ATTRIBUTES as ATTRIBUTE_GROUP, PLAYER_ATTRIBUTE_FIELD_NAMES, capture_attribute_precision
 from app.combat_stats import SKILLS
 
 from app.domain.player_precision import growth_cost, GROWTH_COST_DIVISOR as GROWTH_COST_DIVISOR
@@ -13,7 +15,7 @@ SKILL_POINTS = "sp"
 CHARACTER_POINTS = "cp"
 
 
-ATTRIBUTES = ("body", "intellect", "spirit")
+ATTRIBUTES = PLAYER_ATTRIBUTE_FIELD_NAMES
 SKILL_BASELINES = "skillGrowthBaselines"
 ATTRIBUTE_BASELINES = "attributeGrowthBaselines"
 
@@ -49,8 +51,14 @@ def allocate(data, attribute):
     _grow(data, "attributes", attribute)
 
 
+def next_skill_shortfalls(data: dict, skill: str) -> dict:
+    """성장 직전의 영구 능력치와 습득 기록만 사용한다. 기존 숙련은 소급 회수하지 않는다."""
+    return growth_shortfalls(catalog()[SKILL_INDEX], skill, data[SKILLS][skill] + 1,
+                             data[ATTRIBUTE_GROUP], data[SKILLS])
+
+
 def grow_skill(data, skill):
-    require(skill in catalog()["skillIndex"]["includes"][SKILLS] and skill in data[SKILLS], rule_codes.INVALID_SKILL, "성장시킬 스킬을 선택하세요.")
+    require(skill in catalog()[SKILL_INDEX][INCLUDES][SKILLS] and skill in data[SKILLS], rule_codes.INVALID_SKILL, "성장시킬 스킬을 선택하세요.")
     _grow(data, SKILLS, skill)
 
 
@@ -113,6 +121,14 @@ def _grow(data, category, key):
     cost = growth_cost(count)
     require(balance >= cost, code, message)
     if is_skill:
+        missing = next_skill_shortfalls(data, key)
+        if missing:
+            details = ", ".join(f"{name} {value['current']}/{value['required']}" for name, value in missing.items())
+            messages = {
+                "ko": f"다음 레벨의 성장 조건을 확인하세요. {details}",
+                "en": f"Requirements for the next level (current/required): {details}",
+            }
+            raise RuleError(rule_codes.SKILL_GROWTH_REQUIRED, messages["ko"], messages=messages)
         data[SKILL_POINTS] -= cost
     else:
         spend_cp(data, cost)

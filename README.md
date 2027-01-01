@@ -828,3 +828,19 @@ docker compose -f compose.migrate.yaml run --rm migrate python -m app.game_roles
 - /healthz는 프로세스 상태다. /readyz는 DB와 worker 설정 일치를 확인하지만 이전 worker의 최근 신호도 읽을 수 있다. 기존 신호 만료 후 새 worker 동작과 결과 저장·재접속을 확인한 다음 트래픽을 연다. 새 쓰기 전에는 대상을 차단하고 이전 환경으로 복귀할 수 있다. 새 쓰기 후에는 현재 DB와 호환되는 이미지로 복귀한다. 이전 DB를 재사용하려면 변경분을 먼저 반영하고 대조한다.
 
 Kubernetes DB 담당자는 일반 배포 설정과 마이그레이션 설정을 함께 준비한 뒤 `python3 scripts/render_game_release.py --migration > .local/game-migration.json`을 실행한다. 별도 game-migrate Secret의 migration 키를 사용한다. 이 Job은 일시 중지 상태이며 재시도 횟수는 0이다. 같은 이름의 기존 Job과 실행 이력을 먼저 확인한다. 백업과 대상 DB 확인 후에만 재개하고 성공 여부와 적용 이력을 대조한다. app.db는 스키마만 관리하므로 역할 권한은 별도로 반영한다. 마이그레이션을 API·worker 시작 명령에 추가하지 않는다.
+
+## 전투 액션 편성
+
+캐릭터와 몬스터는 `ledger/skills/actions.yaml`과 검술 카탈로그를 공유한다. 몬스터 원장 `ledger/monsters/skills.yaml`과 `skill-variants.yaml`은 버전 2부터 각 프로필에 `battleActionLoadout` 배열이 필요하다. 예를 들어 신체활동 1인 슬라임은 `["body_check"]`를 장착한다. 빈 배열은 슬롯 전체 해제이며 기본 행동은 유지한다. 이전 전투는 저장 사본으로 이어간다.
+
+서버와 원장 버전을 함께 배포하고 자기 대상 효과를 지원하는 클라이언트를 사용한다. 공개 샘플 검사는 저장소 루트에서 `python3 -m unittest tests.test_common_actions tests.test_skill_loadout`으로 실행한다.
+
+## 스킬 성장 조건
+
+`ledger/skills/index.yaml`의 `growthRequirements`에 모든 스킬의 최소 능력치와 선행 스킬을 정의한다. 각 키는 기본 능력치 또는 스킬 ID이며 곡선은 `app/domain/skill_growth.py`에서 목표 레벨에 맞춰 계산한다. 예를 들어 길바람 6→7은 신체 4, 신체활동 4가 필요하다. 비용이나 조건이 부족하면 SP와 레벨을 유지한다. 현재 보유 스킬의 부족 항목은 `skillGrowthShortfalls`로 조회한다. 몬스터는 로드 시 전체 보유 스킬을 검사한다. 기존 캐릭터의 습득 이력과 진행 중 전투는 유지한다.
+
+`python3 -m unittest tests.test_skill_growth tests.test_common_actions`로 확인한다. 이 규칙은 PostgreSQL 게임의 성장 명령에 적용하며 독립 SQLite 샘플은 기존 입력을 유지한다.
+
+### 강화마법과 약화마법
+
+이슬온 서점의 스킬카드로 0레벨을 습득하고 지성 2·영성 2부터 성장한다. 1·4·7레벨 액션은 각각 4·5·6 AP로 다음 유효 직접 피해를 3·5·7만큼 한 번 줄인다. 대상의 다음 차례가 끝나면 만료된다. 전투 응답의 `magicBarrier`와 `magicWeakness`는 각각 받는 피해와 가하는 피해의 감소량이다. 대상 미리보기에도 같은 필드를 사용한다. `python3 -m unittest tests.test_support_magic`로 확인한다.

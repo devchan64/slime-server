@@ -3,6 +3,8 @@
 from slime_engine.costs import BASIS_POINTS
 from slime_engine.targeting import MAXIMUM_RANGE, MINIMUM_RANGE
 
+from . import support_magic
+from .common_actions import SELF_ACTIONS
 from .action_points import AP_COST
 from .equipment_slots import REQUIRED_TOOL
 from .battle_stats import DRAIN, HEALING, LONGSWORD, POWER, REQUIRED_EQUIPMENT
@@ -24,7 +26,7 @@ PROTECT = "protect"
 RALLY = "rally_guard"
 SWAP = "swap_positions"
 DAMAGE_EFFECTS = frozenset((PHYSICAL_DAMAGE, MAGIC_DAMAGE, PHYSICAL_DRAIN))
-BATTLE_SKILL_EFFECTS = (*DAMAGE_EFFECTS, HEALING, PROTECT, RALLY, SWAP)
+BATTLE_SKILL_EFFECTS = (*DAMAGE_EFFECTS, HEALING, PROTECT, RALLY, SWAP, *support_magic.EFFECTS, *SELF_ACTIONS)
 LEGACY_TWO_HANDED_SWORD = "two_handed_sword"
 MAX_SAFE_INTEGER = 2**53 - 1
 
@@ -59,10 +61,15 @@ def _validate_action(action: dict) -> None:
         if field == DEFENSE_RATE and field not in action:
             continue
         minimum = 1 if field in (REQUIRED_LEVEL, AP_COST, POWER, MAXIMUM_RANGE) else 0
+        if field == MAXIMUM_RANGE and action[EFFECT] in SELF_ACTIONS:
+            minimum = 0
         maximum = BASIS_POINTS if field == DRAIN else MAX_SAFE_INTEGER
         value = action.get(field)
         if type(value) is not int or not minimum <= value <= maximum:
             raise ValueError(f"{field} 값은 {minimum}~{maximum} 사이의 정수여야 합니다.")
+    if action[EFFECT] in support_magic.EFFECTS:
+        if action[SKILL_ID] != support_magic.SKILLS[action[EFFECT]] or action[POWER] % BASIS_POINTS or action[DRAIN]:
+            raise ValueError("지원 마법의 스킬·정수 감소량·흡혈을 확인하세요.")
     if action[MINIMUM_RANGE] > action[MAXIMUM_RANGE]:
         raise ValueError("최소 사거리는 최대 사거리를 초과할 수 없습니다.")
 
@@ -76,5 +83,8 @@ def validate_battle_skills(data: dict) -> None:
             raise ValueError("빈 동작 ID는 사용할 수 없습니다.")
         try:
             _validate_action(action)
+            if action[STATUS] == CONFIRMED_SKILL and (key in SELF_ACTIONS or action[EFFECT] in SELF_ACTIONS):
+                if key != action[EFFECT] or action[MINIMUM_RANGE] or action[MAXIMUM_RANGE]:
+                    raise ValueError("자기 대상 액션의 효과와 사거리를 확인하세요.")
         except ValueError as error:
             raise ValueError(f"스킬 동작 {key} 오류. {error}") from error

@@ -1,0 +1,9 @@
+managementId: config.skills.entries.mobility-technique
+data:
+  name: 기동기술
+  description: 인접한 적과 거리를 벌립니다.
+  icon: ◇
+  initial: false
+  english:
+    name: Mobility
+    description: Step away from adjacent enemies.

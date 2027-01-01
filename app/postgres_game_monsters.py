@@ -1,10 +1,13 @@
 """공개 몬스터 원장을 전투 시작에 고정하고 난수 소모 없이 다음 행동을 선택한다."""
+from app.domain import support_magic
+from app.domain import common_actions as common
 from app.domain import battle_stance, swordplay as sword, battle_priorities, spore_snail
+from app.longsword_identifiers import BATTLE_ACTION_LOADOUT
 from app.domain.action_points import AP, AP_COST, basic_attack_cost, can_accumulate_ap
 from app.domain.game_states import ACTION_ATTACK, ACTION_END_TURN, ACTION_MOVE
 from app.combat_stats import PHYSICAL_ACTIVITY, SLOTS
 from app.battle_damage import DAMAGE_RANDOM
-from app.domain.battle_stats import HP, BASIC_ATTACK_AVAILABLE, DRAIN, EQUIPMENT, MAIN_HAND
+from app.domain.battle_stats import health_ratio, HP, BASIC_ATTACK_AVAILABLE, DRAIN, EQUIPMENT, MAIN_HAND
 from app.domain.battle_stats import ATTACK_VALUE, DEFENSE_VALUE, hit_damage
 from app.domain.battle_stats import ATTACK_PERCENT, HEALING, exact_hp, monster_attack
 from app.monster_profiles import (
@@ -17,12 +20,12 @@ from app.postgres_game_movement import attack_approach
 
 from app.postgres_game_inventory import catalog
 from app.postgres_game_tactics import (
-    DAMAGE_EFFECTS, EFFECT, FEEDING_ANATOMY, SKILL_ACTIONS, automatic_healing, can_use_skill,
-    capture_tactics, hit_target, skill_damage, legal_sword_target, multi_attack_value, wind_path, wind_strike,
+    ALWAYS, DAMAGE_EFFECTS, EFFECT, FEEDING_ANATOMY, SKILL_ACTIONS, automatic_healing, can_use_skill,
+    HALF_HEALTH, direct_melee_attack, capture_tactics, skill_choice, hit_target, skill_damage, legal_sword_target, multi_attack_value, wind_path, wind_strike,
 )
 from slime_engine.geometry import grid_distance, within_range
 from slime_engine.targeting import ATTACK_RANGE, AttackOption, preferred_attack, skill_range
-from app.domain.battle_footprint import POSITION, UNITS
+from app.domain.battle_footprint import ID, POSITION, UNITS
 from slime_engine.spawn import SIDE
 
 
@@ -40,7 +43,7 @@ def equip_monster(unit, species, variant=None):
     unit.update(combatSkillPolicy=1, learnedSkills=skills, equipment=dict(slots={}),
                 basicAttackAvailable=physical > 0)
     # 원본은 변형 무기의 보너스를 더하기 전에 AP를 계산한다.
-    capture_tactics(unit, dict(attributes=attrs, skills=skills, battleSkillLoadout=list(skills),
+    capture_tactics(unit, dict(attributes=attrs, skills=skills, battleActionLoadout=list(profile[BATTLE_ACTION_LOADOUT]),
                                feedingAnatomy=profile[FEEDING_ANATOMY]))
     if not variant:
         return
@@ -71,6 +74,8 @@ def attack_choice(battle: dict, actor: dict, target: dict, attacks: dict[str, di
         damage = hit_damage(actor[ATTACK_VALUE], recipient[DEFENSE_VALUE], sword.guard_value(recipient),
                             defense_multiplier=factor)
         damage = battle_stance.basic_damage(actor, recipient, damage)
+        if direct_melee_attack(actor) and recipient is target:
+            damage = common.melee_limit(recipient, damage, sword.guard_value(recipient))
         options.append(AttackOption(damage, attack_cost, PHYSICAL_ACTIVITY, ACTION_ATTACK))
 
     for key, skill in attacks.items():
@@ -78,6 +83,8 @@ def attack_choice(battle: dict, actor: dict, target: dict, attacks: dict[str, di
             continue
         preview = wind_strike(skill, wind_path(battle, actor, target)[1]) if key == sword.WIND_PATH else skill
         damage = skill_damage(actor, preview, recipient, factor, intended=target)
+        if direct_melee_attack(actor, skill, key):
+            damage = common.melee_limit(recipient, damage, sword.guard_value(recipient))
         cost = skill[AP_COST]
         # 피해와 비용이 같은 기본 공격이 있으면 흡수 효과가 있는 스킬만 별도로 비교한다.
         if options:
@@ -105,18 +112,56 @@ def attack_choice(battle: dict, actor: dict, target: dict, attacks: dict[str, di
     return preferred_attack(options, exact_hp(recipient), order=battle_priorities.monster_attack)
 
 
+def support_choice(battle: dict, actor: dict, enemies: list[dict], attacks: dict):
+    """처치 가능한 공격을 우선한다. 탐색 중에는 사용 횟수와 AP를 바꾸지 않는다."""
+    spells = [(key, skill[EFFECT]) for key, skill in actor[SKILL_ACTIONS].items()
+              if skill[EFFECT] in support_magic.EFFECTS and key not in actor.get(support_magic.USED, ())]
+    if not spells:
+        return None
+    nearest = sorted(enemies, key=lambda unit: grid_distance(actor[POSITION], unit[POSITION]))
+    for enemy in nearest:
+        option = attack_choice(battle, actor, enemy, attacks)
+        if option and support_magic.reduced_damage(actor, enemy, option.damage) >= enemy[HP]:
+            return option.action, enemy
+    for key, effect in spells:
+        candidates = nearest
+        if effect == support_magic.BARRIER:
+            # 뒤에 행동할 동료는 플레이어의 차례가 오기 전에 보호막이 만료된다.
+            eligible = battle[UNITS][:battle[UNITS].index(actor) + 1]
+            candidates = [unit for unit in eligible if unit[SIDE] == actor[SIDE] and unit[HP]
+                          and any(grid_distance(unit[POSITION], enemy[POSITION]) == 1 for enemy in nearest)]
+            candidates.sort(key=lambda unit: (unit is actor, health_ratio(unit)))
+        for target in candidates:
+            choice = skill_choice(battle, actor, dict(actionId=key, targetId=target[ID], condition=ALWAYS))
+            if choice:
+                return choice, target
+    return None
+
+
 def decide(battle: dict, actor: dict, targets: list[dict]) -> tuple:
-    """회복을 우선하고 이동 또는 공격 한 건을 고른다. 선택만으로 AP나 난수 순번은 바뀌지 않는다."""
+    """위기 대응과 돌진을 검토한 뒤 회복·접근·공격을 비교한다. 선택은 AP나 난수를 소비하지 않는다."""
     healing_skills, attacks = {}, {}
     attack_ranges = []
     # 방출 뒤에는 배운 스킬을 보존하되 접근 거리와 공격 선택 모두 기본 공격만 기준으로 삼는다.
     available_skills = {} if actor.get(spore_snail.PHASE) == spore_snail.SPENT else actor[SKILL_ACTIONS]
+    if any(key in available_skills for key in common.SELF_ACTIONS) and health_ratio(actor) <= HALF_HEALTH:
+        if any(grid_distance(actor[POSITION], enemy[POSITION]) == 1 for enemy in targets):
+            for key in common.SELF_ACTIONS:
+                choice = skill_choice(battle, actor, dict(actionId=key))
+                if choice:
+                    return choice, actor
     for key, skill in available_skills.items():
         if not can_use_skill(actor, key, skill, actor[AP]):
             continue
         if skill[EFFECT] == HEALING:
             healing_skills[key] = skill
         elif skill[EFFECT] in DAMAGE_EFFECTS:
+            if key == common.CHARGE:
+                # 돌진은 지금 직선 경로가 열렸을 때만 사용한다. 막힌 돌진 사거리로 접근을 멈추지 않는다.
+                for enemy in targets:
+                    if legal_sword_target(battle, actor, key, enemy):
+                        return (key, skill, enemy), enemy
+                continue
             if key in (sword.DISENGAGE, sword.DOUBLE, sword.THRUST, sword.WIND_PATH) and not any(
                 legal_sword_target(battle, actor, key, target) for target in targets
             ):
@@ -129,6 +174,10 @@ def decide(battle: dict, actor: dict, targets: list[dict]) -> tuple:
         healing = automatic_healing(battle, actor, allies, healing_skills)
         if healing:
             return healing, None
+
+    support = support_choice(battle, actor, targets, attacks)
+    if support:
+        return support
 
     if actor[BASIC_ATTACK_AVAILABLE]:
         cost = basic_attack_cost(battle)

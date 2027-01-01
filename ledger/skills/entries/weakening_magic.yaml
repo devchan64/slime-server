@@ -1,0 +1,9 @@
+managementId: config.skills.entries.weakening-magic
+data:
+  name: 약화마법
+  icon: ◌
+  description: 적이 다음에 가하는 직접 피해를 한 번 줄입니다.
+  initial: false
+  english:
+    name: Weakening Magic
+    description: Reduce the next direct hit dealt by an enemy.

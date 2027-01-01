@@ -1,0 +1,9 @@
+managementId: config.skills.entries.enhancement-magic
+data:
+  name: 강화마법
+  icon: ◈
+  description: 자신 또는 아군이 다음에 받는 직접 피해를 한 번 줄입니다.
+  initial: false
+  english:
+    name: Enhancement Magic
+    description: Reduce the next direct hit taken by yourself or an ally.

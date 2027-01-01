@@ -6,6 +6,7 @@ from pathlib import Path
 
 from app import rule_codes
 from app.domain import swordplay
+from app.domain.skill_loadout import LOADOUT_LIMIT, SKILL_INDEX
 from app.domain.vitality import player_health
 from app.domain.spawn_count import spawned_enemy_count
 from app.field_monster_view import SPECIES_ID
@@ -45,8 +46,6 @@ NEW_HUNT = "newHunt"
 STOP = "stop"
 SPEAKING = "speaking"
 SLIME = "slime"
-SKILL_INDEX = "skillIndex"
-LOADOUT_LIMIT = "loadoutLimit"
 SCRIPT = Path(__file__).with_name("first-hunt-main.json")
 PASSAGES = json.loads(SCRIPT.read_text(encoding="utf-8"))
 TOWER_TURNS = 5

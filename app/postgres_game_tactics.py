@@ -1,15 +1,18 @@
 """플레이어와 대여 동료의 전투 시작 AP와 장착 스킬을 고정한다."""
+from app.domain import support_magic
+from app.domain import common_actions as common
 from app.domain import game_states, swordplay as sword
 from app.longsword_identifiers import BATTLE_ACTION_LOADOUT, BATTLE_SKILL_LOADOUT
+from slime_engine.facing import movement_facings
 from slime_engine.battle_actions import clear_line, reacts_to_attack, reacts_to_entry
 from slime_engine.battlefield import permits_battle_step
 
 from app.combat_stats import CATEGORY, DURABILITY, PHYSICAL_ACTIVITY, SKILLS, SLOTS, player_stats, LOADOUT, LONGSWORD_TECHNIQUE
-from app.domain import battle_priorities
+from app.domain import battle_priorities, skill_loadout
 from app.domain.equipment_slots import ACCESSORY_SLOTS, REQUIRED_TOOL, TOOL
 from app.domain.battle_skills import (
-    ACTIONS, BATTLE_SKILL_EFFECTS, CONFIRMED_SKILL, DAMAGE_EFFECTS, DEFENSE_RATE as DEFENSE_RATE, EFFECT, MAGIC_DAMAGE, defense_rate,
-    PHYSICAL_DAMAGE, PHYSICAL_DRAIN as PHYSICAL_DRAIN, REQUIRED_LEVEL, REQUIRES_FEEDING_ANATOMY, SKILL_ID, STATUS,
+    ACTIONS, CONFIRMED_SKILL, DAMAGE_EFFECTS, DEFENSE_RATE as DEFENSE_RATE, EFFECT, MAGIC_DAMAGE, defense_rate,
+    PHYSICAL_DAMAGE, PHYSICAL_DRAIN as PHYSICAL_DRAIN, REQUIRES_FEEDING_ANATOMY, SKILL_ID,
 )
 from app.domain.battle_stats import (
     BODY, EQUIPMENT, MAIN_HAND, REQUIRED_EQUIPMENT, BASIC_ATTACK_AVAILABLE, LONGSWORD,
@@ -109,7 +112,7 @@ class AutomaticBattlePattern(BaseModel):
 
 
 SKILL_ACTIONS = sword.ACTIONS_FIELD
-FEEDING_ANATOMY = "feedingAnatomy"
+FEEDING_ANATOMY = skill_loadout.FEEDING_ANATOMY
 ADJACENT_POWER = "adjacentPowerBasisPoints"
 SPEARMANSHIP = "spearmanship"
 AUTOMATIC_PATTERN = "automaticPattern"
@@ -199,15 +202,9 @@ def equipment_ap_summary(data: dict, slots: dict, rules: dict) -> dict:
 
 def available_battle_actions(data: dict) -> dict:
     """슬롯 선택과 전투 시작에 같은 습득·해부 조건을 적용한다. 무기 장착은 전투에서 판정한다."""
-    skills = data.get(SKILLS, {})
-    return {
-        key: action for key, action in catalog()[ACTIONS].items()
-        if action[STATUS] == CONFIRMED_SKILL
-        and skills.get(action[SKILL_ID], 0) >= action[REQUIRED_LEVEL]
-        and action[SKILL_ID] in skills
-        and (action[EFFECT] in BATTLE_SKILL_EFFECTS or key in sword.FINISHERS)
-        and (not action[REQUIRES_FEEDING_ANATOMY] or data.get(FEEDING_ANATOMY) is True)
-    }
+    return skill_loadout.unlocked_actions(
+        catalog()[ACTIONS], data.get(SKILLS, {}), feeding_anatomy=data.get(FEEDING_ANATOMY) is True
+    )
 
 
 def capture_tactics(unit: dict, data: dict) -> None:
@@ -216,16 +213,15 @@ def capture_tactics(unit: dict, data: dict) -> None:
     spirit = _spirit_hundredths(data)
     skills = data.get(SKILLS, {})
     maximum = equipment_ap_summary(data, unit[EQUIPMENT][SLOTS], rules)[EFFECTIVE_MAX_AP]
-    loadout = data.get(BATTLE_SKILL_LOADOUT, [])
-    # 이전 저장본은 첫 편집까지 스킬 전체를 유지한다. 빈 액션 목록은 명시적인 전체 해제다.
     selected = data.get(BATTLE_ACTION_LOADOUT)
+    loadout = None
     if selected is not None:
-        selected = sword.current_slots(selected)
-    actions = {
-        key: sword.trained(action, skills[action[SKILL_ID]])
-        for key, action in available_battle_actions(data).items()
-        if key == sword.BODY_GUARD or (key in selected if selected is not None else action[SKILL_ID] in loadout)
-    }
+        loadout = skill_loadout.ActionLoadout(tuple(sword.current_slots(selected)))
+    actions = skill_loadout.battle_action_snapshot(
+        available_battle_actions(data), skills, loadout, data.get(BATTLE_SKILL_LOADOUT, [])
+    )
+    if loadout is not None:
+        unit[BATTLE_ACTION_LOADOUT] = list(loadout.action_ids)
     if FEEDING_ANATOMY in data:
         unit[FEEDING_ANATOMY] = data[FEEDING_ANATOMY]
     unit[sword.POLICY] = 1
@@ -281,6 +277,8 @@ def can_use_skill(actor: dict, key: str, action: dict, budget: int) -> bool:
 
 def meets_skill_requirements(actor: dict, key: str, action: dict) -> bool:
     """이동이나 AP 회복만으로 충족할 수 없는 사용자·신체·장비 조건을 확인한다."""
+    if key in common.SELF_ACTIONS and key in actor.get(common.USED, ()):
+        return False
     if key == GUILD_THRUST and not guild_spear(actor):
         return False
     if action.get(REQUIRES_FEEDING_ANATOMY):
@@ -349,7 +347,25 @@ def wind_strike(action, victims):
     return action
 
 
+def movement_destination(battle: dict, actor: dict, key: str, target: dict) -> dict | None:
+    """미리보기와 실행에서 같은 통행·점유 조건으로 한 걸음을 판정한다."""
+    if actor.get(sword.STOPPED):
+        return None
+    blocked = occupied(battle, actor)
+    cells = [cell for cell in open_cells(battle, actor)
+             if not blocked.intersection(battle_unit_cells(actor, cell, battle[BATTLEFIELD]))]
+    if key == common.CHARGE:
+        cell = common.charge_cell(actor, target, cells)
+        if cell and permits_battle_step(battle[BATTLEFIELD], cell, target[POSITION]):
+            return cell
+        return None
+    enemies = [u for u in battle[UNITS] if u[HP] and u[SIDE] != actor[SIDE]]
+    return common.retreat_cell(actor, enemies, cells)
+
+
 def legal_sword_target(battle, actor, key, target):
+    if key == common.CHARGE:
+        return movement_destination(battle, actor, key, target) is not None
     if key == sword.WIND_PATH:
         return bool(wind_path(battle, actor, target)[1])
     if key == sword.THRUST:
@@ -372,6 +388,12 @@ def skill_choice(battle, actor, rule):
     action = actor.get(SKILL_ACTIONS, {}).get(key)
     if not action or not can_use_skill(actor, key, action, actor[AP]):
         return None
+    if key in common.SELF_ACTIONS:
+        if rule.get(TARGET_ID, actor[ID]) != actor[ID]:
+            return None
+        if key == common.RETREAT and movement_destination(battle, actor, key, actor) is None:
+            return None
+        return key, action, actor
     if key in sword.GUARDS:
         if sword.preferred_guard(actor) == key and rule.get(TARGET_ID, actor[ID]) == actor[ID]:
             return key, action, actor
@@ -384,7 +406,7 @@ def skill_choice(battle, actor, rule):
         return (key, action, actor) if cell else None
     effect = action[EFFECT]
     healing = effect == HEALING
-    friendly = healing or effect in (PROTECT, RALLY, SWAP)
+    friendly = healing or effect in (support_magic.BARRIER, PROTECT, RALLY, SWAP)
     if effect == SWAP and battle.get("swapTurn") == battle["turnId"]:
         return None
     options = []
@@ -403,6 +425,8 @@ def skill_choice(battle, actor, rule):
         if effect == PROTECT and any(
             u.get(PROTECTING_ID) or u.get(PROTECTED_BY_ID) for u in (actor, target)
         ):
+            continue
+        if effect in support_magic.EFFECTS and effect in target:
             continue
         if effect == RALLY and target.get("guard"):
             continue
@@ -439,6 +463,7 @@ def recover_ap(unit, battle=None):
     """최대 행동력이 있는 유닛에만 다음 턴 페널티를 한 번 적용한다."""
     unit.pop(MOVED_STEPS, None)
     sword.expire(unit)
+    unit.pop(common.CROUCHING, None)
     if MAX_AP not in unit:
         return
     unit[AP] = next_turn_ap(unit, battle)
@@ -516,6 +541,13 @@ def multi_attack_value(battle: dict, actor: dict, target: dict, key: str, maximu
 
 
 def execute_skill(battle, actor, action, target, action_id, *, hit=None, secondary=None, cell=None):
+    destination = None
+    if action[EFFECT] in support_magic.EFFECTS or action_id in (*common.SELF_ACTIONS, common.CHARGE, common.BODY_CHECK):
+        if not actor[HP] or not target[HP] or not skill_choice(
+                battle, actor, dict(actionId=action_id, targetId=target[ID], condition=ALWAYS)):
+            raise ValueError("사용할 수 없는 공통 액션입니다.")
+        if action_id in (common.CHARGE, common.RETREAT):
+            destination = movement_destination(battle, actor, action_id, target)
     additional = ()
     if action_id == sword.WIND_PATH:
         _, victims = wind_path(battle, actor, target)
@@ -526,6 +558,22 @@ def execute_skill(battle, actor, action, target, action_id, *, hit=None, seconda
         if hit is not None:
             hit.update(intended=target)
     actor[AP] = battle_actions.spend_ap(actor[AP], action[AP_COST])
+    if action_id in common.SELF_ACTIONS:
+        actor.setdefault(common.USED, []).append(action_id)
+    if action_id == common.CROUCH:
+        actor[common.CROUCHING] = action[POWER]
+        return
+    if destination is not None:
+        origin = actor[POSITION]
+        facings = movement_facings(origin, [destination])
+        actor.update(position=destination, facing=facings[-1])
+        if hit is not None:
+            hit.update(movement=dict(origin=origin, path=[destination], pathFacings=facings,
+                                     position=destination, facing=facings[-1], movementStopped=False))
+        release_broken_links(battle)
+        interrupted = interrupt_step(battle, actor)
+        if interrupted or not actor[HP] or action_id == common.RETREAT:
+            return
     if action_id in sword.GUARDS:
         sword.activate_guard(actor, action_id)
         return
@@ -537,6 +585,9 @@ def execute_skill(battle, actor, action, target, action_id, *, hit=None, seconda
         return
     if action_id == sword.POINT:
         battle_actions.reserve_reaction(actor, sword.WATCH_CELL, cell or automatic_watch_cell(battle, actor))
+        return
+    if action[EFFECT] in support_magic.EFFECTS:
+        support_magic.cast(actor, target, action[EFFECT], action[POWER])
         return
     if action[EFFECT] == PROTECT:
         actor[PROTECTING_ID] = target[ID]
@@ -579,11 +630,15 @@ def deal_skill_hit(battle, actor, action, intended, action_id, hit, *, counter=F
     target, multiplier = hit_target(battle, intended)
     counter = counter and target is intended
     maximum = skill_damage(actor, action, target, multiplier, intended=intended, counter=counter)
+    melee = direct_melee_attack(actor, action, action_id)
+    if melee:
+        maximum = common.melee_limit(target, maximum, sword.guard_value(target), counter=counter)
     if action[EFFECT] == MAGIC_DAMAGE:
         damage = roll_attack_damage(battle, maximum)
     else:
-        damage = physical_damage(battle, actor, target, maximum, roll_attack_damage)
+        damage = physical_damage(battle, actor, target, maximum, roll_attack_damage, melee=melee)
     damage = world_mutations.direct_damage(target, damage)
+    damage = support_magic.reduced_damage(actor, target, damage, consume=True)
     if hit is not None:
         hit["damage"] = damage
     loss = damage_loss(exact_hp(target), damage)
@@ -635,7 +690,7 @@ def direct_melee_attack(source, action=None, action_id=None):
                 and source.get(ATTACK_RANGE, (1, 1))[1] == 1 and not source.get(story_duel.TELEGRAPH))
     return (action[EFFECT] in (PHYSICAL_DAMAGE, PHYSICAL_DRAIN)
             and action_id not in (sword.WIND_PATH, sword.DOUBLE)
-            and (action.get(MAXIMUM_RANGE) == 1 or action_id == GUILD_THRUST))
+            and (action.get(MAXIMUM_RANGE) == 1 or action_id in (GUILD_THRUST, common.CHARGE)))
 
 
 def take_return_wind(battle, actor, target, direct):

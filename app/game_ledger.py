@@ -4,8 +4,10 @@ from pathlib import Path
 from app.config_documents import read_managed_yaml_document
 from app.domain.action_points import ACTION_POINTS_DOCUMENT, validate_action_point_rules
 from app.domain.battle_skills import SKILL_ACTIONS_DOCUMENT, validate_battle_skills
+from app.domain.skill_growth import INDEX_DOCUMENT, validate_growth_rules
 
 DOCUMENT_VALIDATORS = {
+    INDEX_DOCUMENT: validate_growth_rules,
     ACTION_POINTS_DOCUMENT: validate_action_point_rules,
     SKILL_ACTIONS_DOCUMENT: validate_battle_skills,
 }

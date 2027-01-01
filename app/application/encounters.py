@@ -15,8 +15,7 @@ from app.db import connect
 from app.postgres_game_combat import BATTLE_GUIDANCE, BATTLE_REVIEW, compatible_battle
 from app.postgres_game_inventory import catalog
 from app.postgres_game_tactics import available_battle_actions, capture_tactics
-from app.domain.battle_skills import SKILL_ID
-from app.domain.swordplay import BODY_GUARD
+from app.domain.skill_loadout import ActionLoadout, LOADOUT_LIMIT, SKILL_INDEX
 from app.longsword_identifiers import BATTLE_ACTION_LOADOUT, BATTLE_SKILL_LOADOUT
 from app.domain.field_encounter import find_monster, in_engage_range
 from app.repositories.commands import record_command
@@ -61,10 +60,10 @@ def configure_skills(data, body, kind):
             )
             data["automaticPattern"] = body.pattern.model_dump()
     else:
-        index = catalog()["skillIndex"]
+        index = catalog()[SKILL_INDEX]
         ids = body.skillIds
         require(
-            len(set(ids)) == len(ids) <= index["loadoutLimit"]
+            len(set(ids)) == len(ids) <= index[LOADOUT_LIMIT]
             and all(k in index["includes"]["skills"] and k in data.get("skills", {}) for k in ids),
             rule_codes.INVALID_SKILL_LOADOUT,
             "보유 스킬만 슬롯 한도 내에서 중복 없이 지정하세요.",
@@ -73,9 +72,7 @@ def configure_skills(data, body, kind):
             selected = body.actionIds
             available = available_battle_actions(data)
             require(
-                len(set(selected)) == len(selected) <= index["loadoutLimit"]
-                and all(key != BODY_GUARD and key in available for key in selected)
-                and list(dict.fromkeys(available[key][SKILL_ID] for key in selected)) == ids,
+                ActionLoadout(tuple(selected)).matches_request(available, index[LOADOUT_LIMIT], ids),
                 rule_codes.INVALID_SKILL_LOADOUT,
                 "습득한 전투 액션을 슬롯 한도 내에서 중복 없이 지정하세요.",
             )

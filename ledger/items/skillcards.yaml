@@ -100,3 +100,23 @@ data:
       literacyRequired: 3
       basePriceP: 50
       valueP: 50
+    enhancement-magic-card:
+      version: 1
+      name: 강화마법 스킬카드
+      englishName: Enhancement Magic Skill Card
+      grantsSkill: enhancement_magic
+      literacyRequired: 3
+      basePriceP: 50
+      valueP: 50
+      purchaseFacilityIds:
+      - iseulon-bookshop
+    weakening-magic-card:
+      version: 1
+      name: 약화마법 스킬카드
+      englishName: Weakening Magic Skill Card
+      grantsSkill: weakening_magic
+      literacyRequired: 3
+      basePriceP: 50
+      valueP: 50
+      purchaseFacilityIds:
+      - iseulon-bookshop

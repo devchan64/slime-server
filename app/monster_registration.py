@@ -10,6 +10,7 @@ from app.domain.spawn_count import COUNT, PLACEMENT, PLACEMENT_RANDOM, PLACEMENT
 from app.config_documents import UniqueMappingYamlLoader, read_managed_yaml_document
 from app.content_release import approved_ledger, collect, fingerprint
 
+MANAGEMENT_ID = "managementId"
 APPROVAL_PATH = "deploy/game-ledger.json"
 LEDGER_DIRECTORY = "ledger"
 DOCUMENT_PATTERN = "*.yaml"
@@ -161,6 +162,20 @@ def prepare_registration(files: dict[str, bytes], candidate: Path, species: str,
         changes[name] = body
     if split_spawn != (SPAWN_INDEX in changes):
         raise ValueError("기존 배치를 나눌 때만 배치 버전을 한 단계 올려야 합니다.")
+    return validated_package(files, changes)
+
+
+def validated_package(files: dict[str, bytes], changes: dict[str, bytes]) -> dict[str, bytes]:
+    """등록과 일괄 편집 모두 관리 ID를 보존하고 격리된 발행본 전체를 검사한다."""
+    approved = json.loads(files[APPROVAL_PATH])
+    changes = changes.copy()
+    for name, body in changes.items():
+        path = Path(name)
+        if path.is_absolute() or ".." in path.parts or not path.parts or path.parts[0] != LEDGER_DIRECTORY:
+            raise ValueError("원장 경로가 아닙니다.")
+        identifier = yaml.load(body, Loader=UniqueMappingYamlLoader)[MANAGEMENT_ID]
+        if approved.setdefault(name, identifier) != identifier:
+            raise ValueError(f"기존 관리 ID 변경 {name}")
     changes[APPROVAL_PATH] = (json.dumps(approved, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode()
     with TemporaryDirectory() as directory:
         root = Path(directory)

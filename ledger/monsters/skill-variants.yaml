@@ -1,6 +1,6 @@
 managementId: config.monsters.skill-variants
 data:
-  version: 1
+  version: 2
   variants:
     giant-sword-keeper:
       name: 고목 검지기
@@ -12,9 +12,14 @@ data:
         spirit: 3
       skills:
         physical_activity: 3
-        longsword_technique: 7
+        longsword_technique: 6
       feedingAnatomy: false
       weaponDefinitionId: iron-longsword
+      battleActionLoadout:
+      - longsword_cut
+      - longsword_guard
+      - longsword_wind_path
+      - longsword_return_wind
     giant-boundary-keeper:
       name: 고목 경계지기
       englishName: Treant Boundary Keeper
@@ -28,6 +33,11 @@ data:
         longsword_technique: 7
       feedingAnatomy: false
       weaponDefinitionId: iron-longsword
+      battleActionLoadout:
+      - longsword_cut
+      - longsword_guard
+      - longsword_wind_path
+      - longsword_return_wind
     giant-ember-reader:
       name: 잿불 기억꾼
       englishName: Ember Rememberer
@@ -42,6 +52,11 @@ data:
         healing_magic: 1
       feedingAnatomy: false
       weaponDefinitionId: null
+      battleActionLoadout:
+      - fire_bolt
+      - fire_lance
+      - fire_burst
+      - healing_weave
     giant-frost-reader:
       name: 서리 기억꾼
       englishName: Frost Rememberer
@@ -56,6 +71,12 @@ data:
         healing_magic: 4
       feedingAnatomy: false
       weaponDefinitionId: null
+      battleActionLoadout:
+      - ice_shard
+      - ice_lance
+      - ice_piercer
+      - healing_weave
+      - healing_mend
     beast-elder:
       name: 늙은 덤불송곳니
       englishName: Elder Bramblefang
@@ -69,3 +90,7 @@ data:
         hunting: 7
       feedingAnatomy: true
       weaponDefinitionId: null
+      battleActionLoadout:
+      - hunting_strike
+      - hunting_ambush
+      - hunting_draining_bite

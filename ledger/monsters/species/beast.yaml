@@ -2,7 +2,7 @@ managementId: config.monsters.species.beast
 data:
   name: 덤불송곳니
   englishName: Bramblefang
-  body: 1
+  body: 2
   supportLevel: 0
   attackPercent: 100
   hp: 20

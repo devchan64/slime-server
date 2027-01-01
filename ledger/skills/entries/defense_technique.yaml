@@ -1,0 +1,9 @@
+managementId: config.skills.entries.defense-technique
+data:
+  name: 방어기술
+  description: 몸을 웅크려 근접 타격에 대비합니다.
+  icon: ◇
+  initial: false
+  english:
+    name: Defense
+    description: Brace against a melee hit.
