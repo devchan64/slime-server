@@ -52,10 +52,22 @@ def register_monster(db, request: dict, files: dict, changes: dict) -> int:
     return register_documents(db, request, files, changes)
 
 
+def validate_profile_changes(files):
+    """편집 DB를 잠그기 전에 후보 발행본에서 미달 지식과 액션 출처를 검사한다."""
+    from app.learning_policy import KNOWLEDGE_PATH
+
+    if KNOWLEDGE_PATH in files:
+        from app.item_catalog import load_catalog
+        from app.monster_profiles import load_profiles
+
+        load_profiles(files, load_catalog(files))
+
+
 def register_documents(db, request: dict, files: dict, changes: dict) -> int:
     """검증된 변경 묶음을 등록한다. 배포 색인과 맵 잠금은 영수증과 ZIP에만 포함한다."""
     revision = request[REVISION]
     target = files | changes
+    validate_profile_changes(target)
     identifiers = json.loads(target[APPROVAL_PATH])
     receipts = [(uuid5(UUID(request[REQUEST]), name), revision, name,
                  sha256(files[name]).hexdigest() if name in files else EMPTY_HASH, sha256(body).hexdigest())

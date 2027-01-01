@@ -1,4 +1,5 @@
 """저장 전투를 변경하지 않고 참가자의 전장과 행동 선택지를 구성한다."""
+from app.longsword_identifiers import BATTLE_ACTION_LOADOUT
 from app.domain import support_magic
 from slime_engine.costs import BASIS_POINTS
 from app.domain.story_regions import WORLD_SOURCE
@@ -348,6 +349,9 @@ def player_tactics(battle, actor, viewer, options, *, arrivals=None):
             usable=snapshot["usable"], level=snapshot[world_drops.LEVEL_USED],
             maximumTooLow=actor[MAX_AP] < cost, insufficientAp=actor[AP] < cost,
         ))
+    # 이 턴의 참가자에게만 전투 시작 때 저장한 편성 순서를 보낸다.
+    if BATTLE_ACTION_LOADOUT in actor:
+        tactics[BATTLE_ACTION_LOADOUT] = list(actor[BATTLE_ACTION_LOADOUT])
     tactics["skillActions"] = skill_options(battle, actor)
     if actor.get(AP, 1) <= 0:
         return tactics

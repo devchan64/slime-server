@@ -25,7 +25,11 @@ def cards() -> dict:
 
 @lru_cache(maxsize=1)
 def catalog():
-    files = apply_local_world(ROOT, collect())
+    return load_catalog(apply_local_world(ROOT, collect()))
+
+
+def load_catalog(files):
+    """편집 후보는 현재 실행 원장 캐시와 섞지 않고 전달받은 파일로만 검사한다."""
 
     def read(path):
         return yaml.safe_load(files["ledger/items/" + path])["data"]

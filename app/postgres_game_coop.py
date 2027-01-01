@@ -61,6 +61,9 @@ def begin(players, ids, field, monster, now):
     party_id = leader["data"]["partyId"]
     for row in players.values():
         row["data"].update(mode=game_states.PLAYER_FIELD,partyId=None)
+    from app.domain import battle_learning
+    from app.learning_policy import readable_policy
+
     battle = start(leader, field, monster, now, party=True)
     if world_drops.SNAPSHOT in battle:
         world_drops.freeze(battle, battle[world_drops.SNAPSHOT][world_drops.POLICY],
@@ -76,6 +79,8 @@ def begin(players, ids, field, monster, now):
     for pid,pos in zip(ids,positions["ally"],strict=True):
         player = players[pid]
         data = player["data"]
+        if policy := readable_policy(data):
+            battle_learning.begin(battle, pid, data, policy.lessons)
         attack,defense = player_stats(data)
         unit = dict(id=pid,side="ally",name=data["name"],position=pos,attack=attack,defense=defense,
                     range=[1,1],hp=display_health_ceiling(data))

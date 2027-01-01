@@ -44,3 +44,40 @@ class SkillLoadoutTests(TestCase):
         power = self.actions[sword.CUT][POWER]
         snapshot[sword.CUT][POWER] = 0
         self.assertEqual(self.actions[sword.CUT][POWER], power)
+
+
+class ActionOwnershipTests(TestCase):
+    def test_explicit_ownership_filters_slots_and_legacy_snapshot(self):
+        from app.postgres_game_tactics import available_battle_actions
+
+        data = dict(skills=dict(physical_activity=1, longsword_technique=6))
+        self.assertIn(sword.RETURN_WIND, available_battle_actions(data))
+        data["learnedActions"] = {}
+        self.assertEqual(set(available_battle_actions(data)), {sword.BODY_GUARD})
+        data["learnedActions"][sword.CUT] = dict(sourceKind="lesson", sourceId="sample", ruleVersion=1)
+        unlocked = available_battle_actions(data)
+        self.assertEqual(set(unlocked), {sword.CUT, sword.BODY_GUARD})
+        self.assertFalse(ActionLoadout((sword.WIND_PATH,)).is_valid_for(unlocked, 10))
+        snapshot = battle_action_snapshot(unlocked, data["skills"], None, [LONGSWORD_TECHNIQUE])
+        self.assertEqual(set(snapshot), set(unlocked))
+
+    def test_legacy_selection_excludes_later_lessons(self):
+        from app.postgres_game_tactics import available_battle_actions, inherited_slots
+
+        data = dict(skills=dict(physical_activity=1, longsword_technique=6),
+                    battleSkillLoadout=[LONGSWORD_TECHNIQUE], learnedActions={
+                        sword.CUT: dict(sourceKind="legacy", sourceId=sword.CUT, ruleVersion=1),
+                        sword.RETURN_WIND: dict(sourceKind="lesson", sourceId="sample", ruleVersion=1),
+                    })
+        available = available_battle_actions(data)
+        self.assertIn(sword.RETURN_WIND, available)
+        self.assertEqual(inherited_slots(data, available), [sword.CUT])
+        self.assertNotIn("battleActionLoadout", data)
+        self.assertIsNone(inherited_slots(dict(data, battleActionLoadout=[]), available))
+
+    def test_broken_receipts_do_not_enable_auto_unlock(self):
+        from app.domain.skill_loadout import learned_actions
+
+        for record in (None, [], {"x": {}}, {"x": dict(sourceKind="unknown", sourceId="sample", ruleVersion=1)}):
+            with self.assertRaises(ValueError):
+                learned_actions(dict(learnedActions=record))

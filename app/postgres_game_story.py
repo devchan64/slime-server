@@ -643,7 +643,7 @@ def _execute_graph(context: Context, body):
     region = projected.get("region")
     require_region(data, field, region)
     if projected.get(story_first_hunt.PROGRESS):
-        if story_first_hunt.confirm(data, projected, body):
+        if story_first_hunt.confirm(data, projected, body, player["id"]):
             story_first_hunt.equip_training_sword(db, player, body.requestId, now)
         return {}
     action = body.action

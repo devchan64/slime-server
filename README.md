@@ -844,3 +844,24 @@ Kubernetes DB 담당자는 일반 배포 설정과 마이그레이션 설정을 
 ### 강화마법과 약화마법
 
 이슬온 서점의 스킬카드로 0레벨을 습득하고 지성 2·영성 2부터 성장한다. 1·4·7레벨 액션은 각각 4·5·6 AP로 다음 유효 직접 피해를 3·5·7만큼 한 번 줄인다. 대상의 다음 차례가 끝나면 만료된다. 전투 응답의 `magicBarrier`와 `magicWeakness`는 각각 받는 피해와 가하는 피해의 감소량이다. 대상 미리보기에도 같은 필드를 사용한다. `python3 -m unittest tests.test_support_magic`로 확인한다.
+
+## 선택적 지식과 액션 전수 정책
+
+공개 샘플은 추가 문서 없이 기존 스킬 규칙으로 실행할 수 있다. 지식 규칙을 사용하는 월드는 발행 목록에 `ledger/skills/knowledge.yaml` 문서(`config.knowledge.index`)를 등록한다. 문서의 `data` 예시는 [공개 시작 구성 테스트](tests/test_learning_start.py)와 [전수 테스트](tests/test_action_learning.py)에 있다.
+
+- `mappingVersion`, `definitions`, `legacyMapping`으로 입문·승급 조건과 기존 숙련의 대응을 정의한다. `actionKnowledge`, `actionLessons`, `cardExercises`로 실행 정의와 전수 경로를 연결한다. 카드만 사용하면 과제가 남는다.
+- `startingKnowledge`는 승인된 시작 경로에 적용한다. `independentStudies`, `actionDrills`, `monsterProfiles`의 대상은 별도로 지정한다. 기존 계정은 정책 파일 추가만으로 이관되지 않는다. [이관 계획](app/application/knowledge_migration.py)과 [단계별 대조](app/application/knowledge_rollout.py)는 사본을 반환하며 DB에 쓰지 않는다.
+- 이관 기록의 `knowledgeLevels`와 `knowledgeGrowthBaselines`는 기존 `skills` 및 성장 기준선과 함께 보관한다. `learnedActions`에는 전수 근거를 기록한다. 정책 지문 불일치 시 보유 동작은 유지하고 학습 쓰기를 차단한다.
+- 본인 조회의 `learnedActionIds`는 보유 목록이다. 명시한 `battleActionLoadout`이 없을 때만 `inheritedBattleActionIds`로 구형 편성을 보여 준다. 빈 배열은 전체 해제다. 전투 중에는 시작 시점 사본을 우선한다.
+- POST 요청은 `/v1/game/knowledge/study`, `/v1/game/actions/practice`, `/v1/game/battle-reviews`를 사용한다. [요청 형식](app/postgres_game_items.py)과 [실제 요청 예시](tests/postgres_game_cases.py)를 참고한다. 같은 명령을 재시도할 때 요청 ID와 본문을 유지한다.
+
+서버 가상 환경에서 다음 검사를 실행한다. 두 번째 명령은 Docker로 일회성 PostgreSQL을 띄워 저장 실패와 동시 전수를 검사한다. 인자를 생략하면 전체 PostgreSQL 검사를 실행한다.
+
+```sh
+python -m unittest tests.test_learning_start tests.test_action_learning tests.test_knowledge_migration tests.test_knowledge_rollout tests.test_skill_loadout
+bash scripts/test_postgres.sh tests.postgres_game_cases.GameTests.test_learning_transactions tests.postgres_game_cases.GameTests.test_world_first_lesson
+```
+
+### 액션의 최소 공격력 가산치
+
+스킬 정의의 액션 항목과 새 전투의 액션 사본은 선택 필드 `minimumAttackBonus`를 지원한다. 몸통박치기는 `{"actionId":"body_check","powerBasisPoints":12000,"minimumAttackBonus":1}`처럼 표시한다. 공격력 4라면 방어 차감 전 위력은 5다. 기존 전투 사본에 필드가 없으면 저장된 배율만 적용한다. 공개 예시와 미리보기·실행 대조는 `python -m unittest tests.test_common_actions`로 확인한다.

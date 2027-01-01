@@ -1,5 +1,6 @@
 """서버 검증 이벤트로 업적 체크리스트·포인트 원장·스킬 획득을 함께 갱신한다."""
 from app.domain import achievement_codes
+from app.learning_policy import grant_skill
 from app.domain.equipment_slots import REQUIRED_TOOL
 from app.item_catalog import TRACE_STARTER, cards
 from app.domain.swordplay import GROWTH, CAP
@@ -24,6 +25,7 @@ from app.domain.battle_skills import (
     ACTIONS, CONFIRMED_SKILL, DAMAGE_EFFECTS, DEFENSE_RATE, EFFECT, NAME, REQUIRED_LEVEL,
     REQUIRES_FEEDING_ANATOMY, SKILL_ID, STATUS, defense_rate,
 )
+from app.domain import common_actions
 from app.domain.battle_stats import DRAIN, POWER, REQUIRED_EQUIPMENT
 from app.domain.action_points import AP_COST
 from slime_engine.targeting import MAXIMUM_RANGE, MINIMUM_RANGE
@@ -183,9 +185,7 @@ def record_event(data, event, source_id, now, *, current_target_identifier=None,
                     sourceId=source_id, createdAt=now))
             acquired = []
             for skill_id in definition.skills:
-                if skill_id not in data["skills"]:
-                    data["skills"][skill_id] = 0
-                    data.setdefault("skillGrowthBaselines", {})[skill_id] = 0
+                if grant_skill(data, skill_id, 0):
                     acquired.append(skill_id)
             progress["skillRewards"] = list(definition.skills)
             progress["acquiredSkills"] = acquired
@@ -360,6 +360,7 @@ def skill_definitions() -> dict:
             if action[SKILL_ID] != key or action.get(STATUS) != CONFIRMED_SKILL:
                 continue
             entry = dict(actionId=action_id, **{field: action.get(field) for field in SKILL_ACTION_FIELDS})
+            entry.update(common_actions.attack_modifiers(action_id))
             if REQUIRED_TOOL in action:
                 tool_id = action[REQUIRED_TOOL]
                 tool = catalog()["craft"].get(tool_id) or catalog()[TRACE_STARTER][tool_id]

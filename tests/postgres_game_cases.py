@@ -2823,6 +2823,117 @@ class GameTests(TestCase):
             self.assertEqual(item["definition_id"], "leather-vest")
             self.assertEqual(final["worldSeasonId"], data["worldSeasonId"])
 
+    def test_learning_transactions(self):
+        """실제 명령 영수증·캐릭터 잠금·저장 실패를 같은 공개 월드에서 대조한다."""
+        from psycopg.types.json import Jsonb
+        from app.domain import swordplay
+        from app.domain.skill_loadout import ActionSource
+        from app.learning_policy import compile_policy, fingerprint
+
+        root = self.world_guild_fixture()
+        study = root + "knowledge/study"
+        practice = root + "actions/practice"
+        review = root + "battle-reviews"
+        bookshop = "iseulon-bookshop"
+        names = dict(ko="연습", en="Training")
+        location = dict(facilityId=bookshop, facilityNames=names)
+        drill = dict(names=names, steps=[dict(ko="들기", en="Raise"), dict(ko="내리기", en="Lower")])
+        mapping = dict(physical_activity="base", longsword_technique="blade")
+        document = dict(mappingVersion=1, legacyMapping=mapping, actionKnowledge=mapping,
+                        definitions=[dict(knowledgeId=key, entryRequirements={}, growthRequirements=dict(body="half"))
+                                     for key in ("base", "blade", "study")],
+                        independentStudies=dict(study=dict(location, names=names)),
+                        actionLessons=[dict(actionId=key, minimumAttributes={},
+                                            routes=["lesson", "battle", "card"] if key == swordplay.CUT
+                                            else ["lesson", "battle"])
+                                       for key in swordplay.TECHNIQUES if key != swordplay.BODY_GUARD],
+                        cardExercises={"sample": {1: swordplay.CUT}},
+                        actionDrills={swordplay.CUT: dict(card=drill),
+                                      swordplay.SWORD_GUARD: dict(lesson=dict(drill, **location))})
+        policy = compile_policy(document, swordplay.TECHNIQUES)
+        self.enterContext(patch("app.learning_policy.published_policy", return_value=policy))
+        levels = dict(physical_activity=1)
+        sample = dict(grantsSkill="longsword_technique", literacyRequired=0, version=1)
+        data = dict(skills=levels, skillGrowthBaselines=levels, sp=10, cp=0, cpGeneral=0, cpSeasonal=0,
+                    knowledgeMigration=dict(version=1, mappingVersion=1, mappingHash=fingerprint(mapping),
+                                            policyHash=policy.release_hash),
+                    knowledgeLevels=dict(base=1), knowledgeGrowthBaselines=dict(base=1),
+                    learnedActions={}, battleActionLoadout=[], skillCards=dict(sample=dict(definitionSnapshot=sample)))
+        with connect() as db:
+            db.execute("UPDATE game.players SET data=data||%s WHERE id=%s", (Jsonb(data), self.player))
+
+        def saved():
+            with connect() as db:
+                return db.execute("SELECT data,head FROM game.players WHERE id=%s", (self.player,)).fetchone()
+
+        def request(version, **body):
+            return dict(requestId=str(uuid4()), expectedVersion=version, **body)
+
+        def submit(path, body):
+            result = self.client.post(path, json=body)
+            self.assertEqual(result.status_code, 200, result.text[:400])
+            self.assertEqual(self.client.post(path, json=body).json(), result.json())
+            return result.json()["state"]["me"]
+
+        initial = saved()
+        entry = request(0, knowledgeId="study", targetLevel=0, facilityId=bookshop)
+        self.assertIn("FACILITY_ACCESS_REQUIRED", self.client.post(study, json=entry).text)
+        self.assertEqual(saved(), initial)
+        self.client.app.state.fields["iseulon"]["facilities"].append(
+            dict(facilityId=bookshop, entrance=dict(column=12, row=13)))
+        submit(study, entry)
+        growth = request(1, knowledgeId="study", targetLevel=1)
+        before = saved()
+        with patch("app.application.item_operations.append_state", side_effect=RuntimeError("rollback")):
+            with self.assertRaisesRegex(RuntimeError, "rollback"):
+                self.client.post(study, json=growth)
+        self.assertEqual(saved(), before)
+        self.assertEqual(submit(study, growth)["sp"], 9)
+        self.assertEqual(self.client.post(study, json=dict(growth, targetLevel=2)).status_code, 409)
+        me = submit("/v1/accounts/me/skill-cards/sample/use", request(2))
+        self.assertEqual(me["skills"]["longsword_technique"], 0)
+        self.assertEqual(me["practiceChoices"], [])
+        for version in (3, 4):
+            me = submit("/v2/players/me/skills", request(version, skill="longsword_technique"))
+        self.assertEqual(me["learnedActionIds"], [])
+
+        def demonstrate(version, action, source, facility=None):
+            body = request(version, actionId=action, sourceKind=source, facilityId=facility, eventId=None, moves=[])
+            choices = submit(practice, body)["practiceChoices"]
+            choice = next(row for row in choices if row["actionId"] == action)
+            return request(version+1, actionId=action, sourceKind=source, facilityId=facility,
+                           eventId=choice["eventId"], moves=[step["moveId"] for step in choice["steps"]])
+
+        card = demonstrate(5, swordplay.CUT, "card")
+        before = saved()
+        self.assertEqual(self.client.post(practice, json=dict(card, moves=card["moves"][::-1])).status_code, 409)
+        self.assertEqual(saved(), before)
+        me = submit(practice, card)
+        self.assertEqual(me["learnedActionIds"], [swordplay.CUT])
+        self.assertEqual(me["battleActionLoadout"], [])
+        lesson = demonstrate(7, swordplay.SWORD_GUARD, "lesson", bookshop)
+        battle_id = str(uuid4())
+        before = saved()["data"]
+        policy.lessons.offer(before, self.player, ActionSource.BATTLE, battle_id, [swordplay.SWORD_GUARD])
+        with connect() as db:
+            db.execute("UPDATE game.players SET data=%s WHERE id=%s", (Jsonb(before), self.player))
+        battle = request(8, battleId=battle_id, actionId=swordplay.SWORD_GUARD)
+        with ThreadPoolExecutor(2) as pool:
+            tasks = [pool.submit(self.client.post, path, json=body) for path, body in
+                     ((practice, lesson), (review, battle))]
+            results = [task.result() for task in tasks]
+        self.assertEqual(sorted(res.status_code for res in results), [200, 409])
+        final = saved()
+        self.assertEqual(final["head"], initial["head"] + 9)
+        self.assertEqual(final["data"]["version"], 9)
+        self.assertEqual(final["data"]["sp"], before["sp"])
+        self.assertEqual(set(final["data"]["learnedActions"]), {swordplay.CUT, swordplay.SWORD_GUARD})
+        self.assertEqual(final["data"]["skillCards"], {})
+        self.assertEqual(sum("selectedActionId" in row for row in final["data"]["actionOpportunities"].values()), 2)
+        slots = [swordplay.SWORD_GUARD, swordplay.CUT]
+        me = submit("/v2/players/me/skill-loadout", request(9, skills=["longsword_technique"], actionIds=slots))
+        self.assertEqual(me["battleActionLoadout"], slots)
+
     def test_world_first_lesson(self):
         from psycopg.types.json import Jsonb
 

@@ -9,6 +9,7 @@ import yaml
 from app import rule_codes, world_commands
 from app.content_release import collect
 from app.monster_profiles import profiles
+from app.monster_knowledge import RISK_INPUT
 from app.postgres_game_inventory import catalog
 from app.postgres_game_points import recover
 from app.domain.player_precision import total_growth_cost
@@ -40,6 +41,12 @@ from app.domain.health_precision import read_health_hundredths
 from app.domain.rewards import COINS, apply_currency_reward
 
 
+from app.domain.player_precision import ATTRIBUTES
+from app.learning_policy import SKILL_BASELINES
+
+RISK_ATTRIBUTES = "attributeIds"
+RISK_SKILLS = "skillIds"
+ATTRIBUTE_BASELINES = "attributeGrowthBaselines"
 RATIO_DENOMINATOR = "ratioDenominator"
 GRADE_BOUNDARIES = "gradeBoundaries"
 RISK_GRADES = ("LOW", "EVEN", "HIGH")
@@ -83,7 +90,7 @@ def rules():
 
     risk = read("scouting-risk.yaml")
     skills = catalog()["skillIndex"]["includes"]["skills"]
-    initial = {key: int(read(skills[key])["initial"]) for key in risk["skillIds"]}
+    initial = {key: int(read(skills[key])["initial"]) for key in risk[RISK_SKILLS]}
     exploration = {**DEFAULT_EXPLORATION_RANGE, **read(EXPLORATION_LEDGER)}
     return exploration, read(SCOUTING_LEDGER), risk, initial
 
@@ -191,19 +198,28 @@ def cumulative(level: int) -> int:
     return total_growth_cost(level)
 
 
-def combat_points(data):
+def observation_baselines(data):
+    """정찰과 이관 보고서에 같은 시작값을 사용하고 새 선행 지식은 합산하지 않는다."""
     _, _, risk, initial = rules()
-    bases = data.get("attributeGrowthBaselines", {})
-    steps = sum(data["attributes"][key] - bases.get(key, 1) for key in risk["attributeIds"])
-    learned = data.get("skillGrowthBaselines", {})
-    return cumulative(steps) + sum(cumulative(data["skills"].get(k, 0) - learned.get(k, initial[k]))
-                                   for k in risk["skillIds"] if k in data["skills"])
+    bases = data.get(ATTRIBUTE_BASELINES, {})
+    learned = data.get(SKILL_BASELINES, {})
+    return {
+        ATTRIBUTES: {key: bases.get(key, 1) for key in risk[RISK_ATTRIBUTES]},
+        SKILLS: {key: learned.get(key, initial[key]) for key in risk[RISK_SKILLS] if key in data[SKILLS]},
+    }
+
+
+def combat_points(data):
+    bases = observation_baselines(data)
+    steps = sum(data[ATTRIBUTES][key] - start for key, start in bases[ATTRIBUTES].items())
+    return cumulative(steps) + sum(cumulative(data[SKILLS][key] - start) for key, start in bases[SKILLS].items())
 
 
 def enemy_points(encounter):
     _, variants, species = profiles()
     if encounter.get("skillVariantId"):
-        return combat_points(variants[encounter["skillVariantId"]])
+        profile = variants[encounter["skillVariantId"]]
+        return combat_points(profile.get(RISK_INPUT, profile))
     unit = species[encounter["speciesId"]]
     multiplier = support_percent(unit[SUPPORT_LEVEL])
     attack = monster_attack(unit[BODY], unit[SUPPORT_LEVEL], unit[ATTACK_PERCENT])

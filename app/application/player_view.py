@@ -1,5 +1,9 @@
 """현재 트랜잭션 안에서 조회용 사본을 조립한다. 저장 원본은 갱신하지 않는다."""
 from app import world_fields
+from app.domain.knowledge import MIGRATION, KNOWLEDGE
+from app.domain.skill_loadout import LEARNED_ACTIONS
+from app.domain.action_practice import choices as practice_choices
+from app.learning_policy import NAMES, battle_choices, readable_policy
 
 from app.domain import world_gear
 from app.application import account_field_points
@@ -23,7 +27,7 @@ from app.postgres_game_combat import (
 from app.postgres_game_documents import citizenship_summary, permit_summary
 from app.postgres_game_inventory import bag, catalog, summarize_bag_weight
 from app.domain import field_points
-from app.postgres_game_progression import SKILL_BASELINES, growth_quotes, next_skill_shortfalls
+from app.postgres_game_progression import SKILL_BASELINES, growth_quotes, next_skill_shortfalls, study_choices
 from app.postgres_game_observation import exploration_options, scouting_options
 from app.combat_stats import SKILLS
 from app.player_rest import MAP_ID, MODE, PLAYER_DATA, POSITION, SETTLED_AT, STARTED_AT, TOWN_MAP_ID
@@ -219,7 +223,6 @@ def reserved_field_room_ready(player, party, reservation):
 
 def snapshot(db, session, player):
     """잠금 중인 플레이어와 같은 트랜잭션에서 채널·파티·전투를 공개 형식으로 조립한다."""
-    from app.postgres_game_achievements import skill_definitions
 
     # 전용 모드 도입 전 계정 FP 조회용 기록은 월드 플레이 권한이 없다.
     data = player["data"]
@@ -319,25 +322,7 @@ def snapshot(db, session, player):
             # 응급처치 실행과 같은 원장에서 공개 항목만 복사한다. 저장 데이터에는 넣지 않는다.
             policy = catalog()[FIRST_AID_POLICY]
             me[FIRST_AID_POLICY] = {key: policy[key] for key in PUBLIC_FIRST_AID_FIELDS}
-    from app.postgres_game_tactics import available_battle_actions
-    from app.domain.swordplay import BODY_GUARD
-
-    me.update(availableBattleActionIds=[key for key in available_battle_actions(data) if key != BODY_GUARD])
-    if BATTLE_ACTION_LOADOUT in data:
-        me[BATTLE_ACTION_LOADOUT] = swordplay.current_slots(data[BATTLE_ACTION_LOADOUT])
-    definitions = skill_definitions()
-    if data.get(ATTRIBUTES) and SKILLS in data:
-        # 미보유 선행 스킬도 이름만 제공한다. 습득 목록에는 추가하지 않는다.
-        me.update(skillGrowthShortfalls={
-            key: [
-                dict(id=required, **amounts,
-                     names={locale: text["name"] for locale, text in definitions[required]["translations"].items()}
-                     if required in definitions else None)
-                for required, amounts in next_skill_shortfalls(data, key).items()
-            ]
-            for key in data[SKILLS] if key in definitions
-        })
-    me.update(skillDefinitions={key: definitions[key] for key in me["skills"] if key in definitions})
+    add_learning_view(me, data, player["id"])
     from app.postgres_game_economy import permit_payment_options
 
     permit_options = permit_payment_options(field, data)
@@ -454,3 +439,50 @@ def snapshot(db, session, player):
         battle=battle,
         lastResult=result,
     )
+
+
+def add_learning_view(me: dict, data: dict, player_id: str) -> None:
+    """정책 보류 시 보유 동작은 표시하되 수업이나 이전 성장 조건은 제시하지 않는다."""
+    from app.postgres_game_achievements import skill_definitions
+    from app.postgres_game_tactics import available_battle_actions, inherited_slots
+    from app.domain.swordplay import BODY_GUARD
+
+    definitions = skill_definitions()
+    prerequisite_names = {}
+    policy = readable_policy(data)
+    read_only = MIGRATION in data and policy is None
+    if MIGRATION in data:
+        me.update(knowledgeReadOnly=read_only, learnedActionIds=list(data[LEARNED_ACTIONS]))
+    if policy:
+        prerequisite_names = {
+            knowledge: {locale: text["name"] for locale, text in definitions[skill]["translations"].items()}
+            for skill, knowledge in policy.mapping.items() if skill in definitions
+        }
+        prerequisite_names.update({key: subject[NAMES] for key, subject in policy.studies.items()})
+        me.update(actionLearningShortfalls={
+            key: policy.lessons.shortfalls(data, key)
+            for key, rule in policy.lessons.rules.items()
+            if rule.knowledge in data[KNOWLEDGE] and key not in data[LEARNED_ACTIONS]
+        })
+        me.update(practiceChoices=practice_choices(data, policy, player_id),
+                  studyChoices=study_choices(data), knowledgeNames=prerequisite_names, battleLearningChoices=battle_choices(data, player_id))
+    available = available_battle_actions(data)
+    me.update(availableBattleActionIds=[key for key in available if key != BODY_GUARD])
+    inherited = inherited_slots(data, available)
+    if inherited is not None:
+        me.update(inheritedBattleActionIds=inherited)
+    if BATTLE_ACTION_LOADOUT in data:
+        me[BATTLE_ACTION_LOADOUT] = swordplay.current_slots(data[BATTLE_ACTION_LOADOUT])
+    if not read_only and data.get(ATTRIBUTES) and SKILLS in data:
+        # 미보유 선행 스킬도 이름만 제공한다. 습득 목록에는 추가하지 않는다.
+        me.update(skillGrowthShortfalls={
+            key: [
+                dict(id=required, **amounts,
+                     names=prerequisite_names.get(required) or (
+                         {locale: text["name"] for locale, text in definitions[required]["translations"].items()}
+                         if required in definitions else None))
+                for required, amounts in next_skill_shortfalls(data, key).items()
+            ]
+            for key in data[SKILLS] if key in definitions
+        })
+    me.update(skillDefinitions={key: definitions[key] for key in me["skills"] if key in definitions})

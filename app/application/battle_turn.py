@@ -16,6 +16,7 @@ from app.battle_commands import Action
 from app.postgres_game_battle_view import attach_final_action
 from app.postgres_game_combat import (
     ACTOR_INDEX,
+    BATTLE_STATUS,
     TURN_ID,
     charge_turn,
     ENEMY_SIDE,
@@ -39,7 +40,7 @@ from app.domain import game_states, story_regions
 from app.repositories import season_goals
 from app.domain.season_goals import Goal
 from app.domain.spawn_count import roll_spawn_count
-from app.domain.battle_footprint import POSITION, SIZE
+from app.domain.battle_footprint import ID, POSITION, SIZE
 from app.domain.field_terrain import TERRAIN, ROAD_BUFFER, monster_spawn_cells
 from slime_engine.field_spawn import spawn_candidates
 from app.domain.battle_stats import HP
@@ -47,7 +48,7 @@ from app.domain.health_precision import HEALTH_POINT_FRACTION_SCALE, read_health
 from app.domain.player import DATA, advance_version
 from slime_engine.recovery import recovery_window
 from app.domain.rewards import COINS, apply_currency_reward
-from app.player_rest import MAP_ID, SETTLED_AT, settle as settle_field_rest
+from app.player_rest import BATTLE_ID, MAP_ID, SETTLED_AT, settle as settle_field_rest
 from app.domain.vitality import SOLO_RECOVERY_AT, SPAWN, recover_offline_health
 
 
@@ -143,6 +144,14 @@ def grant_result(db, player, field, monster, battle, outcome, result, now):
             season_goals.record(db, player, Goal.VICTORIES, battle["id"], now)
     if outcome == game_states.BATTLE_WIN:
         story_first_hunt.ensure_practice_fiber(data, defeated_species, result["materials"])
+    from app.domain import battle_learning
+    from app.learning_policy import readable_policy
+
+    if (battle_learning.REVIEWS in battle and outcome in (game_states.BATTLE_WIN, game_states.BATTLE_LOSS)
+            and battle.get(BATTLE_STATUS) == game_states.BATTLE_ACTIVE
+            and data.get(BATTLE_ID) == battle[ID] and pid in battle[world_drops.PARTICIPANTS]):
+        if policy := readable_policy(data):
+            battle_learning.settle(battle, pid, data, policy.lessons)
     settle_battle(data, pid, battle, now)
     data[COINS] = apply_currency_reward(data[COINS], result["coins"])
     if world_drops.FINISHES in battle and story_regions.is_world_player(data):

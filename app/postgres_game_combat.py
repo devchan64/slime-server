@@ -4,7 +4,8 @@ from operator import itemgetter
 from typing import NamedTuple
 
 from app import story_duel
-from app.domain import support_magic
+from app.domain import support_magic, battle_learning
+from app.learning_policy import readable_policy
 from app.domain.battle_skills import EFFECT
 from app.story_fields import STORY_LAYOUTS
 from app.domain.encounter_arenas import GUARDIAN_ARENA, REGION_ARENAS, encounter_candidates
@@ -361,6 +362,8 @@ def start(player, field, monster, now, *, party=False):
     )
     if story_regions.is_world_player(data):
         world_drops.freeze(battle, hunt_drops.release()[4], [(player[ID], player[ID], data)])
+    if not party and (policy := readable_policy(data)) and not story_first_hunt.practice_target(data, field[FIELD_NAME], species):
+        battle_learning.begin(battle, player[ID], data, policy.lessons)
     battle["equipmentWearPolicy"] = battle_catalog["wear"].copy()
     initialize_movement(battle, catalog=battle_catalog)
     initialize_damage_random(battle)
@@ -476,10 +479,20 @@ def strike(battle, source, target, guard=False, defense_multiplier=1, *, preserv
     maximum = battle_stance.basic_damage(source, target, maximum, preserve=preserve)
     if melee:
         maximum = common.melee_limit(target, maximum, guard, counter=counter)
+    reduced = False
+    if battle_learning.REVIEWS in battle and guard and not counter and sword.guard_value(target):
+        unguarded = hit_damage(source[ATTACK_VALUE], target[DEFENSE_VALUE], False, defense_multiplier=defense_multiplier)
+        unguarded = battle_stance.basic_damage(source, target, unguarded, preserve=preserve)
+        if melee:
+            unguarded = common.melee_limit(target, unguarded, False)
+        reduced = maximum < unguarded
     damage = physical_damage(battle, source, target, maximum, roll_attack_damage, melee=melee)
     damage = world_mutations.direct_damage(target, damage)
     damage = support_magic.reduced_damage(source, target, damage, consume=True)
-    target["hp"] = max(0, target["hp"] - damage)
+    previous_hp = target[HP]
+    target[HP] = max(0, previous_hp - damage)
+    if battle_learning.REVIEWS in battle and target[HP] < previous_hp:
+        battle_learning.record_hit(battle, source, target, basic=not preserve, melee=melee, reduced=reduced)
     story_duel.release_ward(battle, target)
     release_broken_links(battle)
     if counter and damage:
@@ -503,6 +516,8 @@ def record_action(battle, actor, action, target=None, *, motion="melee", damage=
 
     if unit.get(SIDE) == ALLY_SIDE:
         action_effects(followup=followup, damage=damage or 0, finish=finish, on_hit=notify_hit)
+    if not followup:
+        battle_learning.finish_action(battle, unit, action, action_id, movement)
     sequence = battle.get("actionCount", 0)
     if world_drops.FINISHES in battle and unit[SIDE] == ENEMY_SIDE and action in world_research.ACTION_TYPES:
         seen = unit.setdefault(world_research.SEEN, [])
@@ -692,10 +707,10 @@ def record_automatic_move(battle, actor, index, destination):
 
 
 def can_continue_enemy_turn(battle: dict, enemy: dict, before: int) -> bool:
-    """자기 대상 행동은 잔여 AP를 보존하면서 이번 턴의 추가 선택만 막는다."""
+    """자기 대상 행동과 검술 마무리는 잔여 AP를 보존하면서 이번 턴의 추가 선택만 막는다."""
     if enemy.get(GUARDING) or enemy.get(COMBAT_SKILL_POLICY) != 1 or not 0 < enemy[AP] < before:
         return False
-    return battle[SPECTATOR_ACTIONS][-1].get(ACTION_ID) not in common.SELF_ACTIONS
+    return battle[SPECTATOR_ACTIONS][-1].get(ACTION_ID) not in (*common.SELF_ACTIONS, *sword.FINISHERS)
 
 
 def automatic_turn(battle, actor, targets, guard=False):
@@ -900,6 +915,7 @@ def turn(battle: dict, action: Action, data: dict) -> str | None:
 
     hero = battle[UNITS][battle.get(ACTOR_INDEX, 0)]
     enemies = [u for u in battle[UNITS] if u[SIDE] == ENEMY_SIDE]
+    battle_learning.start_action(battle, hero)
     ap_before = hero.get(AP)
     movement = None
     hit = {}

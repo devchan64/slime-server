@@ -7,10 +7,14 @@ import yaml
 from app.domain.battle_skills import ACTIONS
 from app.domain.player_precision import ATTRIBUTES, PLAYER_ATTRIBUTE_FIELD_NAMES, SPIRIT_ATTRIBUTE
 from app.domain.skill_growth import growth_shortfalls, INCLUDES, SKILLS
-from app.domain.skill_loadout import FEEDING_ANATOMY, ActionLoadout, unlocked_actions, SKILL_INDEX, LOADOUT_LIMIT
+from app.domain.skill_loadout import FEEDING_ANATOMY, ActionLoadout, learned_actions, unlocked_actions, SKILL_INDEX, LOADOUT_LIMIT
 from app.longsword_identifiers import BATTLE_ACTION_LOADOUT
 
 from app.content_release import collect
+from app.learning_policy import KNOWLEDGE_PATH, compile_policy
+from app.monster_knowledge import OVERLAYS, RISK_INPUT, apply_profiles
+from app.domain.knowledge import KNOWLEDGE
+from app.domain.player import DATA
 from app.postgres_game_inventory import catalog
 
 
@@ -21,7 +25,10 @@ LONGSWORD_CATEGORY = "longsword"
 
 @lru_cache(maxsize=1)
 def profiles():
-    files = collect()
+    return load_profiles(collect(), catalog())
+
+
+def load_profiles(files, rules):
 
     def read(name):
         return yaml.safe_load(files["ledger/monsters/" + name])["data"]
@@ -31,9 +38,10 @@ def profiles():
     definitions = read("index.yaml")["includes"]["monsters"]
     if base["version"] != PROFILE_VERSION or variants["version"] != PROFILE_VERSION or set(base["profiles"]) != set(definitions):
         raise ValueError("몬스터 스킬 원장 버전과 종별 등록 범위를 확인하세요.")
-    rules = catalog()
     species = {key: read(path) for key, path in definitions.items()}
     for identifier, entry in (*base["profiles"].items(), *variants["variants"].items()):
+        if RISK_INPUT in entry or KNOWLEDGE in entry:
+            raise ValueError(f"몬스터 전환 데이터는 승인된 지식 정책에서만 지정하세요. {identifier}")
         skills = entry[SKILLS]
         attrs = entry | species[identifier] if identifier in species else entry[ATTRIBUTES]
         if SPIRIT_ATTRIBUTE not in attrs or any(
@@ -51,7 +59,10 @@ def profiles():
             if missing:
                 raise ValueError(f"몬스터 성장 조건 미달 {identifier} {skill} Lv{level} {missing}")
         selected = entry.get(BATTLE_ACTION_LOADOUT)
-        unlocked = unlocked_actions(rules[ACTIONS], skills, feeding_anatomy=entry[FEEDING_ANATOMY])
+        unlocked = unlocked_actions(
+            rules[ACTIONS], skills, feeding_anatomy=entry[FEEDING_ANATOMY],
+            learned=learned_actions(entry),
+        )
         if (not isinstance(selected, list) or not all(isinstance(key, str) for key in selected)
                 or not ActionLoadout(tuple(selected)).is_valid_for(unlocked, rules[SKILL_INDEX][LOADOUT_LIMIT])):
             raise ValueError(f"몬스터 액션슬롯을 확인하세요. {identifier}")
@@ -60,7 +71,12 @@ def profiles():
             and (entry.get("baseSpecies") != GIANT_SPECIES or rules["craft"][weapon]["category"] != LONGSWORD_CATEGORY)
         ):
             raise ValueError("몬스터 무기와 검술 조합을 확인하세요.")
-    return base["profiles"], variants["variants"], species
+    originals, forms = base["profiles"], variants["variants"]
+    if KNOWLEDGE_PATH in files:
+        document = yaml.safe_load(files[KNOWLEDGE_PATH])[DATA]
+        policy = compile_policy(document, rules[ACTIONS])
+        originals, forms = apply_profiles(originals, forms, species, document.get(OVERLAYS, {}), policy, rules[ACTIONS])
+    return originals, forms, species
 
 
 def validate_encounters(encounters):

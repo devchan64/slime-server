@@ -17,6 +17,10 @@ from slime_engine.costs import BASIS_POINTS, relative_rates, scale_amount_neares
 from app.channel_jobs import database_time
 from app.content_release import collect
 from app.item_catalog import cards
+from app.domain.action_practice import CARD_RECEIPTS, GUIDE
+from app.domain.action_learning import OPPORTUNITIES
+from app.learning_policy import grant_skill
+from app.domain.player import VERSION
 from app.postgres_game_city import facilities
 from app.postgres_game_inventory import catalog, debit
 from app.postgres_game_production import policies, group, names
@@ -328,7 +332,7 @@ def card_list(data):
 def card_command(db, player, body, key, facility, now):
     data = player["data"]
     rid = str(body.requestId)
-    receipts = data.setdefault("skillCardReceipts", {})
+    receipts = data.setdefault(CARD_RECEIPTS, {})
     require(rid not in receipts, rule_codes.IDEMPOTENCY_CONFLICT, "이미 처리한 카드 요청입니다.")
     owned = data.setdefault("skillCards", {})
     command = dict(kind="purchase" if facility else "use", cardId=key)
@@ -352,9 +356,10 @@ def card_command(db, player, body, key, facility, now):
         require(data["skills"].get("literacy", 0) >= spec["literacyRequired"],
                 rule_codes.SKILL_CARD_LITERACY_REQUIRED, "문해 레벨이 부족합니다.")
         level = trace_story.card_level(data, key, owned[key])
+        grant_skill(data, skill, level, card_use=(player.get("id"), rid, key, spec.get(VERSION)))
         del owned[key]
-        data["skills"][skill] = level
-        data.setdefault("skillGrowthBaselines", {})[skill] = level
         result = dict(cardId=key, skillId=skill, level=level)
     receipts[rid] = dict(requestId=rid, command=command, result=result, completedAt=now)
+    if not facility and rid in data.get(OPPORTUNITIES, {}):
+        receipts[rid][GUIDE] = dict(data[OPPORTUNITIES][rid])
     return receipts[rid]

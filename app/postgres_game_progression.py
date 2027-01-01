@@ -4,6 +4,8 @@ from app import rule_codes
 from app.domain import game_states
 from app.domain.skill_growth import growth_shortfalls, INCLUDES
 from app.domain.skill_loadout import SKILL_INDEX
+from app.domain.knowledge import BASELINES, KNOWLEDGE
+from app.learning_policy import FACILITY, LOCATIONS, NAMES, SKILL_BASELINES, policy_for
 from app.rule_errors import RuleError, require
 from app.postgres_game_inventory import catalog
 from app.domain.player_precision import ATTRIBUTES as ATTRIBUTE_GROUP, PLAYER_ATTRIBUTE_FIELD_NAMES, capture_attribute_precision
@@ -11,12 +13,14 @@ from app.combat_stats import SKILLS
 
 from app.domain.player_precision import growth_cost, GROWTH_COST_DIVISOR as GROWTH_COST_DIVISOR
 
+TARGET_LEVEL = "targetLevel"
+MISSING = "missing"
+STUDY_COST = "cost"
 SKILL_POINTS = "sp"
 CHARACTER_POINTS = "cp"
 
 
 ATTRIBUTES = PLAYER_ATTRIBUTE_FIELD_NAMES
-SKILL_BASELINES = "skillGrowthBaselines"
 ATTRIBUTE_BASELINES = "attributeGrowthBaselines"
 
 def validate_cp(data):
@@ -53,6 +57,15 @@ def allocate(data, attribute):
 
 def next_skill_shortfalls(data: dict, skill: str) -> dict:
     """성장 직전의 영구 능력치와 습득 기록만 사용한다. 기존 숙련은 소급 회수하지 않는다."""
+    policy = policy_for(data)
+    if policy:
+        key = policy.knowledge_id(skill)
+        require(data[KNOWLEDGE].get(key) == data[SKILLS][skill]
+                and data[BASELINES].get(key) == data.get(SKILL_BASELINES, {}).get(skill, 1),
+                rule_codes.INVALID_PROGRESSION, "이관된 성장 기록을 확인하세요.")
+        return policy.lessons.knowledge.shortfalls(
+            key, data[KNOWLEDGE][key] + 1, data[ATTRIBUTE_GROUP], data[KNOWLEDGE]
+        )
     return growth_shortfalls(catalog()[SKILL_INDEX], skill, data[SKILLS][skill] + 1,
                              data[ATTRIBUTE_GROUP], data[SKILLS])
 
@@ -129,7 +142,54 @@ def _grow(data, category, key):
                 "en": f"Requirements for the next level (current/required): {details}",
             }
             raise RuleError(rule_codes.SKILL_GROWTH_REQUIRED, messages["ko"], messages=messages)
+        policy = policy_for(data)
+        if policy:
+            data[KNOWLEDGE][policy.knowledge_id(key)] += 1
         data[SKILL_POINTS] -= cost
     else:
         spend_cp(data, cost)
     data[category][key] += 1
+
+
+def study_quote(data, policy, key):
+    level = data[KNOWLEDGE].get(key)
+    baseline = data[BASELINES].get(key)
+    if level is None:
+        require(key not in data[KNOWLEDGE] and key not in data[BASELINES],
+                rule_codes.INVALID_PROGRESSION, "입문 기록을 확인하세요.")
+        target, cost = 0, 0
+    else:
+        require(type(level) is int and type(baseline) is int and 0 <= baseline <= level,
+                rule_codes.INVALID_PROGRESSION, "지식 성장 기준을 확인하세요.")
+        target, cost = level + 1, growth_cost(level - baseline)
+    missing = policy.lessons.knowledge.shortfalls(key, target, data[ATTRIBUTE_GROUP], data[KNOWLEDGE])
+    return dict(knowledgeId=key, targetLevel=target, cost=str(cost), missing=missing)
+
+
+def study_choices(data: dict) -> list[dict]:
+    policy = policy_for(data)
+    if not policy:
+        return []
+    return [dict(study_quote(data, policy, key), names=subject[NAMES],
+                 facilityId=subject[FACILITY], facilityNames=subject[LOCATIONS])
+            for key, subject in policy.studies.items()]
+
+
+def study_knowledge(data: dict, key: str, target: int, facility: str | None) -> dict:
+    """상위 명령이 서점 방문과 버전을 확인한다. 입문 시 기준선만 만들고 액션은 지급하지 않는다."""
+    policy = policy_for(data)
+    require(policy and key in policy.studies, rule_codes.INVALID_SKILL, "교습 가능한 지식을 선택하세요.")
+    expected = policy.studies[key][FACILITY] if target == 0 else None
+    require(facility == expected, rule_codes.FACILITY_ACCESS_REQUIRED, "지정된 교습처를 확인하세요.")
+    quote = study_quote(data, policy, key)
+    require(target == quote[TARGET_LEVEL], rule_codes.STALE_STATE, "지식 단계를 확인하세요.")
+    require(not quote[MISSING], rule_codes.SKILL_GROWTH_REQUIRED, "선행 조건을 확인하세요.")
+    cost = int(quote[STUDY_COST])
+    balance = data.get(SKILL_POINTS)
+    require(type(balance) is int and balance >= 0, rule_codes.INVALID_PROGRESSION, "SP 기록을 확인하세요.")
+    require(balance >= cost, rule_codes.INSUFFICIENT_SP, "SP가 부족합니다.")
+    if target == 0:
+        data[BASELINES][key] = 0
+    data[KNOWLEDGE][key] = target
+    data[SKILL_POINTS] -= cost
+    return dict(knowledgeId=key, level=target, spent=str(cost))

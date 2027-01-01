@@ -28,6 +28,19 @@ class SwordplayTests(TestCase):
                            elevations=[[0]*5 for _ in range(3)]))
         self.learn(16, 1)
 
+    def test_tactics_exposes_only_active_participant_snapshot_slots(self):
+        slots = ["longsword_cut", "body_check"]
+        self.hero["battleActionLoadout"] = slots
+        before = deepcopy(self.battle)
+        view = player_tactics(self.battle, self.hero, "hero", [], arrivals=[])
+        self.assertEqual(view["battleActionLoadout"], slots)
+        view["battleActionLoadout"].clear()
+        self.assertEqual(self.battle, before)
+        self.assertNotIn("battleActionLoadout", player_tactics(self.battle, self.hero, "other", []))
+        self.assertNotIn("battleActionLoadout", player_tactics(self.battle, self.enemy, "hero", []))
+        self.hero["battleActionLoadout"] = []
+        self.assertEqual(player_tactics(self.battle, self.hero, "hero", [], arrivals=[])["battleActionLoadout"], [])
+
     def learn(self, level, physical):
         capture_tactics(self.hero, dict(attributes=dict(body=5, spirit=5),
                         skills=dict(physical_activity=physical, longsword_technique=level),
@@ -446,6 +459,40 @@ class SwordplayTests(TestCase):
         execute_skill(self.battle, self.hero, old, self.enemy, 'longsword_parry')
         strike(self.battle, self.enemy, self.hero)
         self.assertEqual((self.hero['hp'], self.enemy['hp']), (100, 85))
+
+    def test_monster_return_wind_reserves_last_attack_and_ends_turn(self):
+        from app.postgres_game_monsters import decide
+        from app.postgres_game_combat import can_continue_enemy_turn
+
+        actor = self.hero
+        actor.update(combatSkillPolicy=1, monsterActionPolicy=1, ap=4)
+        actor["battleSkillActions"] = {key: self.actions[key] for key in
+            ("longsword_cut", "longsword_return_wind", "longsword_guard")}
+        self.enemy.update(basicAttackAvailable=True, battleSkillActions={})
+
+        def choose():
+            return decide(self.battle, actor, [self.enemy])[0][0]
+
+        before = deepcopy(self.battle)
+        self.assertEqual(choose(), "longsword_return_wind")
+        self.assertEqual(self.battle, before)
+        actor.pop("monsterActionPolicy")
+        self.assertEqual(choose(), "longsword_cut")
+        actor.update(monsterActionPolicy=1)
+        actor.update(ap=6)
+        self.assertEqual(choose(), "longsword_cut")
+        actor.update(ap=4, parryRecovery=1)
+        self.assertEqual(choose(), "longsword_cut")
+        actor.update(parryRecovery=0)
+        self.enemy.update(hp=1)
+        self.assertEqual(choose(), "longsword_cut")
+        self.enemy.update(hp=100, range=[1, 2])
+        self.assertEqual(choose(), "longsword_cut")
+        self.enemy.update(range=[1, 1])
+        automatic_turn(self.battle, actor, [self.enemy])
+        self.assertEqual(actor["parryTargetId"], "foe")
+        self.assertEqual(actor["ap"], 1)
+        self.assertFalse(can_continue_enemy_turn(self.battle, actor, 4))
 
 
 class ActionLoadoutTests(TestCase):

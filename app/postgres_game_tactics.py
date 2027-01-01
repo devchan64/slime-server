@@ -1,5 +1,5 @@
 """플레이어와 대여 동료의 전투 시작 AP와 장착 스킬을 고정한다."""
-from app.domain import support_magic
+from app.domain import support_magic, battle_learning
 from app.domain import common_actions as common
 from app.domain import game_states, swordplay as sword
 from app.longsword_identifiers import BATTLE_ACTION_LOADOUT, BATTLE_SKILL_LOADOUT
@@ -203,8 +203,24 @@ def equipment_ap_summary(data: dict, slots: dict, rules: dict) -> dict:
 def available_battle_actions(data: dict) -> dict:
     """슬롯 선택과 전투 시작에 같은 습득·해부 조건을 적용한다. 무기 장착은 전투에서 판정한다."""
     return skill_loadout.unlocked_actions(
-        catalog()[ACTIONS], data.get(SKILLS, {}), feeding_anatomy=data.get(FEEDING_ANATOMY) is True
+        catalog()[ACTIONS], data.get(SKILLS, {}), feeding_anatomy=data.get(FEEDING_ANATOMY) is True,
+        learned=skill_loadout.learned_actions(data),
     )
+
+
+def inherited_slots(data: dict, available: dict) -> list[str] | None:
+    """이관 당시 스킬 편성은 당시 보유분만 포함한다. 새 전수는 명시 편성으로만 추가한다."""
+    if BATTLE_ACTION_LOADOUT in data:
+        return None
+    receipts = skill_loadout.learned_actions(data)
+    if receipts is None:
+        return None
+    return [
+        key for skill in data.get(BATTLE_SKILL_LOADOUT, [])
+        for key, action in available.items()
+        if key != sword.BODY_GUARD and action[skill_loadout.SKILL_ID] == skill
+        and receipts[key][skill_loadout.SOURCE_KIND] == skill_loadout.ActionSource.LEGACY
+    ]
 
 
 def capture_tactics(unit: dict, data: dict) -> None:
@@ -213,12 +229,15 @@ def capture_tactics(unit: dict, data: dict) -> None:
     spirit = _spirit_hundredths(data)
     skills = data.get(SKILLS, {})
     maximum = equipment_ap_summary(data, unit[EQUIPMENT][SLOTS], rules)[EFFECTIVE_MAX_AP]
+    available = available_battle_actions(data)
     selected = data.get(BATTLE_ACTION_LOADOUT)
+    if selected is None:
+        selected = inherited_slots(data, available)
     loadout = None
     if selected is not None:
         loadout = skill_loadout.ActionLoadout(tuple(sword.current_slots(selected)))
     actions = skill_loadout.battle_action_snapshot(
-        available_battle_actions(data), skills, loadout, data.get(BATTLE_SKILL_LOADOUT, [])
+        available, skills, loadout, data.get(BATTLE_SKILL_LOADOUT, [])
     )
     if loadout is not None:
         unit[BATTLE_ACTION_LOADOUT] = list(loadout.action_ids)
@@ -482,6 +501,10 @@ def skill_damage(actor: dict, action: dict, target: dict, multiplier: int, *, in
         attack = actor[ATTACK_VALUE]
         if action.get(SKILL_ID) == LONGSWORD_TECHNIQUE:
             attack = actor.get(sword.SWORD_ATTACK, attack)
+        if common.MINIMUM_ATTACK_BONUS in action:
+            # 방어·엄호·웅크리기 전에 공격력만 보정한다. 피해 자체에는 하한을 추가하지 않는다.
+            attack = max(scale_amount(attack, scale), attack + action[common.MINIMUM_ATTACK_BONUS])
+            scale = BASIS_POINTS
         power = attack * ATTRIBUTE_POINT_FRACTION_SCALE
     bypass = action.get(sword.BYPASS_GUARD, False) and (intended is None or intended is target)
     guard = False if bypass else sword.guard_value(target)
@@ -633,6 +656,13 @@ def deal_skill_hit(battle, actor, action, intended, action_id, hit, *, counter=F
     melee = direct_melee_attack(actor, action, action_id)
     if melee:
         maximum = common.melee_limit(target, maximum, sword.guard_value(target), counter=counter)
+    reduced = False
+    if battle_learning.REVIEWS in battle and not counter and sword.guard_value(target):
+        unguarded = skill_damage(actor, action, target | {sword.GUARDING: False}, multiplier,
+                                 intended=None if intended is target else intended)
+        if melee:
+            unguarded = common.melee_limit(target, unguarded, False)
+        reduced = maximum < unguarded
     if action[EFFECT] == MAGIC_DAMAGE:
         damage = roll_attack_damage(battle, maximum)
     else:
@@ -643,6 +673,8 @@ def deal_skill_hit(battle, actor, action, intended, action_id, hit, *, counter=F
         hit["damage"] = damage
     loss = damage_loss(exact_hp(target), damage)
     heal(target, -loss)
+    if battle_learning.REVIEWS in battle and loss:
+        battle_learning.record_hit(battle, actor, target, basic=False, melee=melee, reduced=reduced, action_id=action_id)
     story_duel.release_ward(battle, target)
     if action[DRAIN]:
         heal(actor, scale_amount(loss, action[DRAIN]))

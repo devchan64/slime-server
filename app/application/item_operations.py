@@ -12,6 +12,9 @@ from app.application import account_field_points
 from app.application.sessions import lock_roster
 from app.channel_jobs import database_time
 from app.db import connect
+from app.postgres_game_progression import study_knowledge
+from app.domain.action_practice import practice
+from app.learning_policy import policy_for, grant_skill, learn_from_battle
 from app.order_commands import command_digest
 from app.postgres_game_inventory import consume, equip
 from app.repositories.commands import record_command
@@ -26,7 +29,6 @@ LESSON_FACILITY = "iseulon-bookshop"
 BOOKSHOP = "bookshop"
 LITERACY = "literacy"
 SKILLS = "skills"
-BASELINES = "skillGrowthBaselines"
 
 
 WORKSHOP_CREATION = frozenset((workshop.ORDER, workshop.CITY_ORDER, workshop.REFINE))
@@ -52,10 +54,7 @@ def first_lesson(player, facility):
     data = player["data"]
     require_current_world(player)
     require(facility == LESSON_FACILITY, rule_codes.INVALID_STATE, "이슬온 서점에서만 수업을 받을 수 있습니다.", 403)
-    learned = LITERACY not in data[SKILLS]
-    if learned:
-        data[SKILLS][LITERACY] = 0
-        data.setdefault(BASELINES, {})[LITERACY] = 0
+    learned = grant_skill(data, LITERACY, 0)
     return dict(skillId=LITERACY, level=data[SKILLS][LITERACY], learned=learned)
 
 
@@ -90,13 +89,20 @@ def execute(token, body, operation, cid=None, facility=None, fields=None, card=N
         visited_city = None
         if facility:
             service = facility_codes.GUILD if operation in (orders.MATERIAL_SALE, orders.CITIZENSHIP) else facility_codes.WORKSHOP
-            if operation in (orders.BUY_CARD, orders.FIRST_LESSON):
+            if operation in (orders.BUY_CARD, orders.FIRST_LESSON, orders.STUDY, orders.PRACTICE):
                 service = BOOKSHOP
             visited_city = city.visit(db, fields, player, facility, service)
         check_workshop_access(player, operation, visited_city, now)
         if facility:
             data["lastUserActivityAt"] = now
-        if operation == orders.FIRST_LESSON:
+        if operation == orders.PRACTICE:
+            result = practice(data, policy_for(data), pid, rid, body.actionId, body.sourceKind,
+                              facility, body.eventId, body.moves)
+        elif operation == orders.STUDY:
+            result = study_knowledge(data, body.knowledgeId, body.targetLevel, facility)
+        elif operation == orders.REVIEW_ACTION:
+            result = learn_from_battle(data, pid, str(body.battleId), body.actionId)
+        elif operation == orders.FIRST_LESSON:
             result = first_lesson(player, facility)
         elif operation in (orders.BUY_CARD, orders.USE_CARD):
             result = economy.card_command(db, player, body, card, facility, now)

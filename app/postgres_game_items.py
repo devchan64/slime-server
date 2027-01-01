@@ -1,5 +1,7 @@
 """플레이어 버전, 명령 영수증, 인벤토리와 계약 변경을 함께 커밋한다."""
 
+from app.domain.action_practice import MAX_STEPS
+from app.domain.skill_loadout import ActionSource
 from app.domain import world_gear
 from app.domain import item_codes
 from app.domain.equipment_slots import LOADOUT_SLOTS
@@ -40,6 +42,49 @@ router = APIRouter(prefix="/v1/game")
 account_router = APIRouter()
 SHOP = "/workshops/" + workshop.FACILITY
 Token = Annotated[str, Depends(access_token)]
+
+
+PRACTICE_PATH = "/actions/practice"
+
+
+class Practice(Command):
+    actionId: str = Field(min_length=1)
+    sourceKind: ActionSource
+    facilityId: str | None = Field(default=None, min_length=1)
+    eventId: str | None = Field(default=None, min_length=1)
+    moves: list[Annotated[str, Field(min_length=36, max_length=36)]] = Field(max_length=MAX_STEPS)
+
+
+@router.post(PRACTICE_PATH)
+def practice_action(body: Practice, request: Request, token: Token):
+    return execute(token, body, orders.PRACTICE, facility=body.facilityId, fields=request.app.state.fields)
+
+
+STUDY_PATH = "/knowledge/study"
+
+
+class Study(Command):
+    knowledgeId: str = Field(min_length=1)
+    targetLevel: int = Field(strict=True, ge=0)
+    facilityId: str | None = Field(default=None, min_length=1)
+
+
+@router.post(STUDY_PATH)
+def study(body: Study, request: Request, token: Token):
+    return execute(token, body, orders.STUDY, facility=body.facilityId, fields=request.app.state.fields)
+
+
+class ReviewAction(Command):
+    battleId: UUID
+    actionId: str = Field(min_length=1, max_length=80)
+
+
+REVIEW_PATH = "/battle-reviews"
+
+
+@router.post(REVIEW_PATH)
+def review_battle(body: ReviewAction, token: Token):
+    return execute(token, body, orders.REVIEW_ACTION)
 
 
 class Loadout(Command):

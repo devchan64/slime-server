@@ -3,10 +3,12 @@ from pathlib import Path
 
 from app.config_documents import read_managed_yaml_document
 from app.domain.action_points import ACTION_POINTS_DOCUMENT, validate_action_point_rules
-from app.domain.battle_skills import SKILL_ACTIONS_DOCUMENT, validate_battle_skills
+from app.domain.battle_skills import ACTIONS, SKILL_ACTIONS_DOCUMENT, validate_battle_skills
+from app.domain.knowledge import KNOWLEDGE_DOCUMENT, KnowledgeCatalog
 from app.domain.skill_growth import INDEX_DOCUMENT, validate_growth_rules
 
 DOCUMENT_VALIDATORS = {
+    KNOWLEDGE_DOCUMENT: KnowledgeCatalog,
     INDEX_DOCUMENT: validate_growth_rules,
     ACTION_POINTS_DOCUMENT: validate_action_point_rules,
     SKILL_ACTIONS_DOCUMENT: validate_battle_skills,
@@ -50,6 +52,13 @@ def load_game_ledger(root=DEFAULT_LEDGER):
     for source, ref in references:
         if source.parent / ref not in paths:
             raise ValueError(f"참조 문서 누락 {source} → {ref}")
+    if KNOWLEDGE_DOCUMENT in documents:
+        from app.domain.swordplay import current_actions
+        from app.learning_policy import compile_policy
+
+        if SKILL_ACTIONS_DOCUMENT not in documents:
+            raise ValueError("지식 전수에 필요한 액션 정의가 없습니다.")
+        compile_policy(documents[KNOWLEDGE_DOCUMENT], current_actions(documents[SKILL_ACTIONS_DOCUMENT][ACTIONS]))
     return documents
 
 

@@ -5,12 +5,21 @@ from .battle_footprint import POSITION
 
 MOVE_RESULT = "movement"
 BODY_CHECK = "body_check"
+MINIMUM_ATTACK_BONUS = "minimumAttackBonus"
+BODY_CHECK_BONUS = 1
 CHARGE = "short_charge"
 CROUCH = "crouch"
 RETREAT = "retreat"
 SELF_ACTIONS = (CROUCH, RETREAT)
 USED = "usedCommonActions"
 CROUCHING = "crouching"
+
+
+def attack_modifiers(action_id: str) -> dict[str, int]:
+    """편성 안내와 새 전투 사본은 같은 공격 보정치를 사용한다."""
+    if action_id == BODY_CHECK:
+        return {MINIMUM_ATTACK_BONUS: BODY_CHECK_BONUS}
+    return {}
 
 
 def retreat_cell(actor: dict, enemies: list[dict], cells: list[dict]) -> dict | None:

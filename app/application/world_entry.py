@@ -5,6 +5,7 @@ from app.application import tracking
 from app.domain import world_channels, world_season
 from app.domain.battle_stats import CATEGORY, EQUIPMENT, LONGSWORD, LONGSWORD_TECHNIQUE, MAIN_HAND
 from app.combat_stats import SKILLS
+from app.learning_policy import SKILL_BASELINES, grant_skill, initialize_learning
 from app.longsword_identifiers import BATTLE_SKILL_LOADOUT
 from app.domain import story_regions
 from app.domain.battle_stats import PHYSICAL_ACTIVITY
@@ -106,7 +107,7 @@ def world_profile(fields, points=None):
                 cp=points[world_points.CP], sp=points[world_points.SP], coins=0, equipment={}, battleSkillLoadout=[])
 
 
-def starting_data(pid, nickname, profile, now, *, story_pending):
+def starting_data(pid, nickname, profile, now, *, story_pending, learning_scope):
     """생성 및 시즌 재시작을 위한 새 상태를 만든다. 계정 FP와 출석 처리는 호출자가 맡는다."""
     name, pos = profile["startMapId"], profile["startPosition"]
     start = datetime.fromtimestamp(now, SEOUL)
@@ -119,8 +120,8 @@ def starting_data(pid, nickname, profile, now, *, story_pending):
         version=0,
         mode=game_states.PLAYER_LOBBY,
         achievementSeasonId="initial",
-        attributes=attrs,
-        attributeGrowthBaselines=attrs,
+        attributes=attrs.copy(),
+        attributeGrowthBaselines=attrs.copy(),
         attributePrecisionPolicyVersion=ATTRIBUTE_PRECISION_POLICY_VERSION,
         attributeFractionHundredths=dict.fromkeys(attrs, 0),
         skills=profile["skills"].copy(),
@@ -159,6 +160,7 @@ def starting_data(pid, nickname, profile, now, *, story_pending):
             )
         ],
     )
+    initialize_learning(data, learning_scope)
     return data
 
 
@@ -203,7 +205,11 @@ def create(db, pid, body, fields, now, *, trace=False, saenyeok=False, field_boo
         (name, channel, world_channels.PREFIX, channel),
     ).fetchone()
     require(row, rule_codes.WORLD_UNAVAILABLE, "시작 채널을 초기화하세요.")
-    data = starting_data(pid, body.nickname, profile, now, story_pending=not (trace or field_book))
+    learning_scope = game_states.WORLD_STORY if dedicated else (
+        story_regions.TRACE if trace else field_book or story_regions.GARAM
+    )
+    data = starting_data(pid, body.nickname, profile, now, story_pending=not (trace or field_book),
+                         learning_scope=learning_scope)
     if dedicated:
         data[world_points.STORY] = body.source_story
         data.update({key: policy()[0][key] for key in (world_season.START, world_season.VERSION)})
@@ -392,10 +398,10 @@ def transition(db, player, kind, body, fields, now, *, track_world=None):
         destination = origin[field_story.MAP]
         require(destination in fields, rule_codes.WORLD_UNAVAILABLE, "시작 필드를 확인하세요.")
         check_seat(db, destination, now)
+        grant_skill(data, PHYSICAL_ACTIVITY, 1)
+        data.setdefault(SKILL_BASELINES, {}).setdefault(PHYSICAL_ACTIVITY, 1)
         player["channel"] = destination
         data.update(position=dict(column=origin[field_story.COLUMN],row=origin[field_story.ROW]),initialSpawnPending=True)
-        data["skills"].setdefault(PHYSICAL_ACTIVITY,1)
-        data["skillGrowthBaselines"].setdefault(PHYSICAL_ACTIVITY,1)
     if kind == world_commands.SUBSTITUTE_HUNT:
         from app.postgres_game_hunting import hunt
 

@@ -1,7 +1,10 @@
 """공개 몬스터 원장을 전투 시작에 고정하고 난수 소모 없이 다음 행동을 선택한다."""
+from fractions import Fraction
+
 from app.domain import support_magic
 from app.domain import common_actions as common
 from app.domain import battle_stance, swordplay as sword, battle_priorities, spore_snail
+from app.domain.skill_loadout import LEARNED_ACTIONS
 from app.longsword_identifiers import BATTLE_ACTION_LOADOUT
 from app.domain.action_points import AP, AP_COST, basic_attack_cost, can_accumulate_ap
 from app.domain.game_states import ACTION_ATTACK, ACTION_END_TURN, ACTION_MOVE
@@ -16,8 +19,6 @@ from app.monster_profiles import (
 )
 from app.domain.vitality import starting_health
 from app.postgres_game_movement import attack_approach
-
-
 from app.postgres_game_inventory import catalog
 from app.postgres_game_tactics import (
     ALWAYS, DAMAGE_EFFECTS, EFFECT, FEEDING_ANATOMY, SKILL_ACTIONS, automatic_healing, can_use_skill,
@@ -27,6 +28,12 @@ from slime_engine.geometry import grid_distance, within_range
 from slime_engine.targeting import ATTACK_RANGE, AttackOption, preferred_attack, skill_range
 from app.domain.battle_footprint import ID, POSITION, UNITS
 from slime_engine.spawn import SIDE
+from slime_engine.health import HP_SCALE
+from app.swordplay_ai import can_trigger_return_wind
+
+ACTION_POLICY = "monsterActionPolicy"
+SLOT_POLICY = 1
+EARLY_CARE = Fraction(3, 4)
 
 
 def equip_monster(unit, species, variant=None):
@@ -40,11 +47,16 @@ def equip_monster(unit, species, variant=None):
     skills = profile["skills"].copy()
     attrs = profile["attributes"] if variant else dict(body=stats["body"], spirit=profile["spirit"])
     physical = skills.get(PHYSICAL_ACTIVITY, 0)
+    # 구 전투의 행동 순서를 유지하기 위해 새 사본을 만들 때만 정책을 기록한다.
+    unit[ACTION_POLICY] = SLOT_POLICY
     unit.update(combatSkillPolicy=1, learnedSkills=skills, equipment=dict(slots={}),
                 basicAttackAvailable=physical > 0)
     # 원본은 변형 무기의 보너스를 더하기 전에 AP를 계산한다.
-    capture_tactics(unit, dict(attributes=attrs, skills=skills, battleActionLoadout=list(profile[BATTLE_ACTION_LOADOUT]),
-                               feedingAnatomy=profile[FEEDING_ANATOMY]))
+    tactics = dict(attributes=attrs, skills=skills, battleActionLoadout=list(profile[BATTLE_ACTION_LOADOUT]),
+                   feedingAnatomy=profile[FEEDING_ANATOMY])
+    if LEARNED_ACTIONS in profile:
+        tactics[LEARNED_ACTIONS] = profile[LEARNED_ACTIONS]
+    capture_tactics(unit, tactics)
     if not variant:
         return
     body = attrs["body"]
@@ -86,12 +98,13 @@ def attack_choice(battle: dict, actor: dict, target: dict, attacks: dict[str, di
         if direct_melee_attack(actor, skill, key):
             damage = common.melee_limit(recipient, damage, sword.guard_value(recipient))
         cost = skill[AP_COST]
-        # 피해와 비용이 같은 기본 공격이 있으면 흡수 효과가 있는 스킬만 별도로 비교한다.
-        if options:
-            first = options[0]
-            if (first.action_id == PHYSICAL_ACTIVITY and first.damage == damage
-                    and first.ap_cost == cost and not skill[DRAIN]):
-                continue
+        # 구 전투는 기본 공격 동률 우선을 보존한다. 새 사본은 같은 비용과 피해의 편성 동작을 보여 준다.
+        if options and options[0].action_id == PHYSICAL_ACTIVITY:
+            basic = options[0]
+            if basic.damage == damage and basic.ap_cost == cost and not skill[DRAIN]:
+                if actor.get(ACTION_POLICY) != SLOT_POLICY:
+                    continue
+                options.pop(0)
         options.append(AttackOption(damage, cost, key, (key, skill, target)))
 
     guard = sword.preferred_guard(actor)
@@ -138,6 +151,32 @@ def support_choice(battle: dict, actor: dict, enemies: list[dict], attacks: dict
     return None
 
 
+def counter_choice(battle: dict, actor: dict, targets: list[dict], selected: AttackOption) -> tuple | None:
+    """마지막 공격 한 번의 예산만 남고 즉시 처치하기 어려울 때 단독 근접 상대에게 반격을 예약한다."""
+    if len(targets) != 1 or actor[AP] >= 2 * selected.ap_cost:
+        return None
+    enemy = targets[0]
+    if grid_distance(actor[POSITION], enemy[POSITION]) != 1:
+        return None
+    expected = Fraction(selected.damage + 1, 2) if DAMAGE_RANDOM in battle else selected.damage
+    if exact_hp(enemy) <= expected * HP_SCALE or not can_trigger_return_wind(battle, enemy):
+        return None
+    return skill_choice(battle, actor, dict(actionId=sword.RETURN_WIND, targetId=enemy[ID]))
+
+
+def early_care(battle: dict, actor: dict, allies: list[dict], skills: dict[str, dict]) -> tuple | None:
+    """긴급 회복을 선택하지 못하면 기본 공격 여유를 남긴 채 가장 저렴한 회복으로 중간 부상을 돌본다."""
+    cheapest = min(skills, key=lambda key: (skills[key][AP_COST], key))
+    if actor[AP] < skills[cheapest][AP_COST] + basic_attack_cost(battle):
+        return None
+    for unit in sorted(allies, key=lambda ally: (health_ratio(ally), ally[ID])):
+        if HALF_HEALTH < health_ratio(unit) <= EARLY_CARE:
+            choice = skill_choice(battle, actor, dict(actionId=cheapest, targetId=unit[ID], condition=ALWAYS))
+            if choice:
+                return choice
+    return None
+
+
 def decide(battle: dict, actor: dict, targets: list[dict]) -> tuple:
     """위기 대응과 돌진을 검토한 뒤 회복·접근·공격을 비교한다. 선택은 AP나 난수를 소비하지 않는다."""
     healing_skills, attacks = {}, {}
@@ -172,10 +211,12 @@ def decide(battle: dict, actor: dict, targets: list[dict]) -> tuple:
     if healing_skills:
         allies = [unit for unit in battle[UNITS] if unit[SIDE] == actor[SIDE]]
         healing = automatic_healing(battle, actor, allies, healing_skills)
+        if not healing and actor.get(ACTION_POLICY) == SLOT_POLICY:
+            healing = early_care(battle, actor, allies, healing_skills)
         if healing:
             return healing, None
 
-    support = support_choice(battle, actor, targets, attacks)
+    support = support_choice(battle, actor, targets, attacks) if available_skills else None
     if support:
         return support
 
@@ -195,4 +236,8 @@ def decide(battle: dict, actor: dict, targets: list[dict]) -> tuple:
     selected = attack_choice(battle, actor, target, attacks)
     if selected is None:
         return ACTION_END_TURN, None
+    if actor.get(ACTION_POLICY) == SLOT_POLICY and sword.RETURN_WIND in available_skills:
+        counter = counter_choice(battle, actor, targets, selected)
+        if counter:
+            return counter, target
     return selected.action, target

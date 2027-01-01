@@ -13,7 +13,7 @@ from app.field_monster_view import SPECIES_ID
 from app.domain.battle_stats import MAIN_HAND, LONGSWORD_TECHNIQUE as CUT, PHYSICAL_ACTIVITY as ATTACK, SLOTS
 from app.combat_stats import LOADOUT, SKILLS
 from app.longsword_identifiers import BATTLE_ACTION_LOADOUT, BATTLE_SKILL_LOADOUT
-from app.postgres_game_progression import SKILL_BASELINES
+from app.learning_policy import grant_skill
 from app.postgres_game_inventory import STARTER_SOURCE, apply_healing, catalog, equip, refresh
 from app.domain import game_states
 from app.domain.monster_species import FIELD_RABBIT as RABBIT, REED_CRAWLER as CRAWLER
@@ -258,13 +258,10 @@ def should_visit(stop, data, progress):
     return True
 
 
-def teach(data: dict, skill: str) -> bool:
+def teach(data: dict, skill: str, recipient: str | None = None) -> bool:
     """첫 수업은 SP를 쓰지 않는다. 기존 숙련도와 성장 기준은 보존한다."""
-    if skill in data[SKILLS]:
-        return False
-    data[SKILLS][skill] = 1
-    data.setdefault(SKILL_BASELINES, {})[skill] = 1
-    return True
+    lesson = (recipient, SCENE, swordplay.CUT) if skill == CUT else None
+    return grant_skill(data, skill, 1, lesson=lesson)
 
 
 def equip_training_sword(db, player, request_id, now):
@@ -286,7 +283,7 @@ def equip_training_sword(db, player, request_id, now):
         equip(db, player, command, now)
 
 
-def confirm(data, projected, body) -> bool:
+def confirm(data, projected, body, recipient) -> bool:
     """위치 확인 뒤 진행하고 새 검술 슬롯에 맞춰 지급품 장착이 필요한지 반환한다."""
     progress = data[PLAYBACK][PROGRESS]
     stop = Stop(progress[STOP])
@@ -307,16 +304,21 @@ def confirm(data, projected, body) -> bool:
     learned_sword = False
     for following in ORDER[ORDER.index(stop) + 1:]:
         # 이미 사냥한 몬스터의 길목을 건너뛰어도 수업은 한 번 받는다.
-        if following == Stop.SLIME and teach(data, CUT):
+        if following == Stop.SLIME and teach(data, CUT, recipient):
             health = player_health(data)
             apply_healing(data, health, health.maximum_hp)
             slots = data.setdefault(BATTLE_SKILL_LOADOUT, [])
             action_slots = data.get(BATTLE_ACTION_LOADOUT)
+            if action_slots is None:
+                from app.postgres_game_tactics import available_battle_actions, inherited_slots
+                action_slots = inherited_slots(data, available_battle_actions(data))
             occupied = slots if action_slots is None else action_slots
             if len(occupied) < catalog()[SKILL_INDEX][LOADOUT_LIMIT]:
                 if action_slots is not None:
                     action_slots.append(swordplay.CUT)
-                slots.append(CUT)
+                    data[BATTLE_ACTION_LOADOUT] = action_slots
+                if CUT not in slots:
+                    slots.append(CUT)
                 learned_sword = True
         if following == Stop.PAYMENT:
             teach(data, SPEAKING)

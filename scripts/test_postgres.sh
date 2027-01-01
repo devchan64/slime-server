@@ -18,7 +18,11 @@ export DB_PORT
 DB_PORT=$(docker port "$container" 5432/tcp | cut -d: -f2)
 for attempt in {1..30}; do
     if docker exec "$container" pg_isready -h 127.0.0.1 -U slime -d slime_test >/dev/null; then
-        python -m unittest discover -s tests -p 'postgres*cases.py' -v
+        if (( $# )); then
+            python -m unittest -v "$@"
+        else
+            python -m unittest discover -s tests -p 'postgres*cases.py' -v
+        fi
         exit 0
     fi
     sleep 1
