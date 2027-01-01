@@ -93,6 +93,8 @@ FINDINGS = "findings"
 logger = logging.getLogger(__name__)
 ENTRY_LABEL = "entryLabel"
 ENTRY_REGION = "entryRegion"
+INSPECTION_REGION_PREFIX = "inspection-"
+STEP_POSITION = "at"
 
 
 def image_url(asset, doc):
@@ -126,8 +128,12 @@ def required_region(step, state, bindings, header):
     if step["op"] == codes.BATTLE:
         encounter = story_journey.encounter_for_step(bindings, step)
         return {"position": dict(encounter["encounterPosition"], mapId=encounter["mapId"])}
-    if "at" in step:
-        return {"position": bindings["positions"][step["at"]]}
+    if STEP_POSITION in step:
+        site = step[STEP_POSITION]
+        # 조사 도중에도 기존 도착 칸에서 확인을 마칠 수 있도록 같은 영역을 사용한다.
+        if step["op"] == INSPECT and INSPECTION_REGION_PREFIX + site in regions:
+            return regions[INSPECTION_REGION_PREFIX + site]
+        return {POSITION: bindings["positions"][site]}
     if not state.sequence:
         return regions.get(header.get(ENTRY_REGION, "entry"))
     return None

@@ -119206,6 +119206,23 @@
               "row": 10
             },
             "label": "이동 · 중심 접점 · 밝은 돌"
+          },
+          "inspection-look": {
+            "position": {
+              "mapId": "dawn-overlook",
+              "column": 14,
+              "row": 10
+            },
+            "cells": [
+              {
+                "column": 14,
+                "row": 10
+              },
+              {
+                "column": 16,
+                "row": 10
+              }
+            ]
           }
         },
         "positions": {
