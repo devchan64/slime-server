@@ -18,6 +18,7 @@ TACTICS, THREAT, COUNTER, MANEUVERS = "tactics", "threat", "counter", "maneuvers
 FEEDBACK = story_frames.FEEDBACK
 MAX_ERRORS = 3
 REQUEST_PREFIX = "character:"
+STAY_AT_ORIGIN = "stayAtOrigin"
 SELECT_PREFIX = "select:"
 ANSWER_PREFIX = "answer:"
 TACTIC_PREFIX = "tactic:"
@@ -67,7 +68,8 @@ def branches(book, choices):
 
 
 def stage_view(book, progress, key, scene, lines, *, field=False):
-    if DESTINATION in scene and scene[DESTINATION] != progress[PLACE]:
+    staying = field and scene.get(STAY_AT_ORIGIN) == progress[PLACE]
+    if not staying and DESTINATION in scene and scene[DESTINATION] != progress[PLACE]:
         places = book[ATLAS][PLACES]
         exits = places[progress[PLACE]][EXITS]
         return dict(stage=WALK, destination=scene[DESTINATION], places=places,

@@ -88,6 +88,25 @@ def picture_source(scene, key, progress):
     return directive if directive in (HOLD_PICTURE, TEXT_ONLY) else reference
 
 
+def destination_place(data, scene, places, saved_place):
+    """도착지 대신 현재 자리에서 읽어도 되는 장면은 출발 전일 때만 이동을 생략한다.
+
+    출발지와 인접한 한 칸을 벗어나거나 도착한 저장본에는 원래 목적지를 유지한다.
+    조회 중 진행 위치는 변경하지 않으며 다음 행동 성공 시 기존 저장 절차로 확정한다.
+    """
+    destination = scene.get(story.DESTINATION, saved_place)
+    if scene.get(story.STAY_AT_ORIGIN) != saved_place:
+        return destination
+    origin = places[saved_place]
+    # 바로 옆에서는 출발지로 안내한다. 읽기는 여전히 정확한 좌표에서만 허용한다.
+    point = data.get(POSITION) or {}
+    if data.get(LAST_MAP) != origin[MAP] or not all(isinstance(point.get(axis), int) for axis in (COLUMN, ROW)):
+        return destination
+    if abs(point[COLUMN] - origin[COLUMN]) + abs(point[ROW] - origin[ROW]) <= 1:
+        return saved_place
+    return destination
+
+
 def context(data):
     """목표 위치는 조회 사본에서 계산한다. 도착 전에 저장 위치나 보상을 변경하지 않는다."""
     name = key(data)
@@ -97,7 +116,7 @@ def context(data):
     progress = deepcopy(saved[name]) if name in saved else story.initial(book)
     require(story.compatible_progress(book, progress), rule_codes.STORY_CHANGED, "저장 버전을 확인하세요.")
     _, _, scene, total = story.current(book, progress)
-    place = scene.get(story.DESTINATION, progress[story.PLACE])
+    place = destination_place(data, scene, pack[story_fields.PLACES], progress[story.PLACE])
     if story_frames.FRAMES in scene:
         _, frame = story_frames.current(scene, progress)
         place = frame.get(story.DESTINATION, place)

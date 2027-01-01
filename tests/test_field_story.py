@@ -12,6 +12,20 @@ from app.rule_errors import RuleError
 
 
 class FieldStoryTest(TestCase):
+    def test_optional_origin_only_guides_nearby_saves_back(self):
+        places = [dict(mapId="ridge", column=5, row=7), dict(mapId="dream", column=2, row=2)]
+        scene = dict(destination=1, stayAtOrigin=0)
+        for location, x, y, expected in [
+            ("ridge", 5, 7, 0), ("ridge", 4, 7, 0), ("ridge", 5, 8, 0),
+            ("ridge", 4, 8, 1), ("ridge", 3, 7, 1), ("dream", 5, 7, 1),
+        ]:
+            data = dict(lastMapId=location, position=dict(column=x, row=y))
+            before = deepcopy(data)
+            self.assertEqual(field_story.destination_place(data, scene, places, 0), expected)
+            self.assertEqual(field_story.destination_place(data, dict(destination=1), places, 0), 1)
+            self.assertEqual(data, before)
+
+
     def test_dialogue_picture_applies_only_to_its_line(self):
         line = dict(speaker="화자", text="대사")
         expected = dict(actor="화자", text="대사")
