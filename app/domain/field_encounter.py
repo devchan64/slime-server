@@ -33,7 +33,7 @@ def in_engage_range(player_data: dict, monster: dict) -> bool:
     return within_field_range(player_data[POSITION], monster[POSITION], ENGAGE_RANGE)
 
 
-def aggressive_monster(player_data: dict, slots: dict, world: dict) -> dict | None:
+def aggressive_monster(player_data: dict, slots: dict, world: dict, *, radius_bonus: int = 0) -> dict | None:
     """선공 가능한 개체만 비교한다. 이전 배치에 선공 반경이 없으면 두 칸을 적용한다."""
     candidates = []
     for monster in world[MONSTERS]:
@@ -46,7 +46,7 @@ def aggressive_monster(player_data: dict, slots: dict, world: dict) -> dict | No
         ):
             continue
         radius = slot[GROUP].get(AGGRO_RANGE, DEFAULT_AGGRO_RANGE)
-        candidates.append((monster, radius))
+        candidates.append((monster, radius + radius_bonus))
     if not candidates:
         return None
     return nearest_aggressor(player_data[POSITION], candidates)

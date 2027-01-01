@@ -1,0 +1,20 @@
+managementId: config.equipment.item.dissection-knife
+data:
+  version: 1
+  name: 해부용 단검
+  englishName: Dissection Knife
+  description: 해부를 익힌 상태에서 일반 처치 시 재료 보존 판정에 해부 1레벨을 더합니다. 획득률은 그대로입니다.
+  category: tool
+  slot: tool
+  referencePriceP: 75
+  maxDurability: 40
+  weightG: 320
+  recipe:
+  - materialId: iron-ingot-low
+    quantity: 2
+  - materialId: processed-lumber-low
+    quantity: 1
+  craftSeconds: 600
+  statBonus:
+    attackFlat: 0
+    defenseFlat: 0

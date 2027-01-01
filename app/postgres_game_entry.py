@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app import field_story, story_fields, world_fields
+from app.domain import world_gear
 from app.domain import world_channels
 from app.domain import story_regions
 from app.story_playback import release as garam_release
@@ -204,7 +205,8 @@ def world_route(request: Request, destination: str = Query(min_length=1, max_len
     visible = {key for key in fields if story_fields.belongs_to_story(data, key)}
     require(origin in visible and destination in visible and origin != destination,
             rule_codes.INVALID_CONNECTION, "다른 지역을 선택하세요.")
-    options = compare(fields, visible, origin, start, destination)
+    from app.field_movement import COSTS
+    options = compare(world_gear.route_fields(data, fields, COSTS), visible, origin, start, destination)
     return dict(origin=origin, position=data["position"], destination=destination, options=options,
                 originProtected=bool(protected(fields[origin], start)))
 

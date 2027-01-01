@@ -1,4 +1,5 @@
 """기존 플레이어의 수량형 가방, 장비 개체와 전투용 장착 사본."""
+from app.domain import world_gear
 from app.domain import raw_stock, story_regions
 from app.domain import item_codes
 from app.domain.equipment_slots import ITEM_SLOT, LOADOUT_SLOTS, compatible_slots
@@ -150,15 +151,21 @@ def set_action(item, spec, performance=None):
                                  markerKind=LIGHT_MARKER if effect == PLACE_LIGHT_MARKER else ROUTE_MARKER)
 
 
-def consume(data, key, channel, now, rid):
+def consume(data, key, channel, now, rid, *, field=None):
     item = next((i for i in bag(data)["items"] if i["id"] == key and i["kind"] == item_codes.CONSUMABLE), None)
     require(item and item.get("useAction"), rule_codes.CONSUMABLE_NOT_USABLE, "사용 가능한 소모품을 선택하세요.")
     action = item["useAction"]
+    definition = item.get(world_gear.DEFINITION_ID, key)
+    if definition in world_gear.PRODUCTS:
+        require(story_regions.is_world_player(data), rule_codes.CONSUMABLE_NOT_USABLE, "오픈월드에서 사용하세요.")
     if action["type"] == PLACE_MARKER:
         markers = [r for r in data.get("personalMarkers", []) if r["expiresAt"] > now]
         markers.append(dict(id=rid, mapId=channel, kind=action["markerKind"], position=dict(data["position"]),
                             createdAt=now, expiresAt=now + action["validSeconds"]))
-        data["personalMarkers"] = markers
+        if definition == world_gear.MONSTER_INCENSE:
+            require(field and not field.get(world_gear.TOWN), rule_codes.CONSUMABLE_NOT_USABLE, "유인향은 야외에 설치하세요.")
+            markers[-1][world_gear.DEFINITION_ID] = definition
+        data[world_gear.PERSONAL_MARKERS] = markers
     else:
         heal(data, action[RESTORATION_HP])
     if "batchId" in item:

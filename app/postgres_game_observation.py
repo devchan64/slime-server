@@ -1,4 +1,5 @@
 """필드 자원 탐색과 개인 정찰 결과. 관측 결과는 요청자 영수증에만 저장한다."""
+from app.domain import world_gear
 from app.domain.battle_stats import ATTACK_PERCENT, BODY, SUPPORT_LEVEL, monster_attack, support_percent
 from functools import lru_cache
 from secrets import randbelow
@@ -104,12 +105,12 @@ def exploration_options(skills: dict) -> dict:
     return dict(fpCost=policy[FP_COST], literacyRequired=policy[LITERACY_REQUIRED], options=options)
 
 
-def scouting_options(skills: dict) -> dict:
+def scouting_options(skills: dict, data: dict | None = None) -> dict:
     """명령과 같은 거리표를 사용한다. 이전 클라이언트에 제공하는 구간은 원장과 분리한다."""
     policy = rules()[1]
     level = skills.get(SCOUTING, 0)
     minimum = policy[MINIMUM_USE_LEVEL]
-    ranges = policy[RANGES]
+    ranges = world_gear.scout_ranges(data or {}, policy[RANGES])
     return dict(
         minimumUseLevel=minimum,
         literacyRequired=policy[LITERACY_REQUIRED],
@@ -259,7 +260,7 @@ def scout(db, player, world, fields, field, mid, now):
     require(level >= policy[MINIMUM_USE_LEVEL] and data[SKILLS].get(LITERACY, 0) >= policy[LITERACY_REQUIRED],
             rule_codes.SCOUTING_SKILL_REQUIRED, "정찰과 문해 레벨을 확인하세요.")
     tiles = grid_distance(data[POSITION], monster[POSITION])
-    require(tiles <= scouting_range(level, policy[RANGES]),
+    require(tiles <= scouting_range(level, world_gear.scout_ranges(data, policy[RANGES])),
             rule_codes.SCOUTING_OUT_OF_RANGE, "정찰 가능한 거리를 벗어났습니다.")
     require(data[BALANCE] >= policy[FP_COST], rule_codes.SCOUTING_FP_REQUIRED, "정찰에 필요한 FP가 부족합니다.")
     identity = (data, field[MAP_NAME], mid, monster[INSTANCE_ID])

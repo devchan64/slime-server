@@ -1,0 +1,20 @@
+managementId: config.consumables.monster-incense
+data:
+  name: 몬스터 유인향
+  englishName: Monster Incense
+  description: 야외에 향 표식을 설치합니다. 표식 두 칸 안에서 자신에 대한 선공 몬스터의 감지 반경이 1칸 늘어납니다.
+  valueP: 20
+  weightG: 50
+  stackLimit: 20
+  effect: place_route_marker
+  validSeconds: 180
+  recipe:
+  - materialId: herb-extract-low
+    quantity: 1
+  - materialId: gelatin-low
+    quantity: 1
+  craftSeconds: 60
+  productionRecipeVersion: 1
+  productionQualityWeights:
+    herb-extract-low: 1
+    gelatin-low: 1

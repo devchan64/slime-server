@@ -1,5 +1,6 @@
 """플레이어 버전, 명령 영수증, 인벤토리와 계약 변경을 함께 커밋한다."""
 
+from app.domain import world_gear
 from app.domain import item_codes
 from app.domain.equipment_slots import LOADOUT_SLOTS
 from typing import Annotated, Literal
@@ -84,8 +85,8 @@ def protect_material(body: orders.RawProtection, token: Token):
 
 
 @router.post("/consumables/use")
-def use(body: Use, token: Token):
-    return execute(token, body, orders.CONSUME)
+def use(body: Use, token: Token, request: Request):
+    return execute(token, body, orders.CONSUME, fields=request.app.state.fields)
 
 
 @router.get(SHOP + "/catalog")
@@ -98,6 +99,7 @@ def recipes(token: Token):
                 {"kind": kind, "targetId": key, "name": spec["name"], "recipe": spec["recipe"]}
                 for kind, group in (("craft", "craft"), ("consumable", "consumables"))
                 for key, spec in items[group].items()
+                if key not in world_gear.PRODUCTS
                 if kind == item_codes.CRAFT or key in items["consumablePolicy"]["itemIds"]
             ]
         }
@@ -259,6 +261,7 @@ def city_catalog(facility: str, request: Request, token: Token, kind: Product = 
             items=[
                 production.options(player["data"], kind, key, spec)
                 for key, spec in production.recipes(kind).items()
+                if key not in world_gear.PRODUCTS or world_gear.is_world_player(player["data"])
             ]
         )
 

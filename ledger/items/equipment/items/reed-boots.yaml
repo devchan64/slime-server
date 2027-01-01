@@ -1,0 +1,20 @@
+managementId: config.equipment.item.reed-boots
+data:
+  version: 1
+  name: 갈대 장화
+  englishName: Reed Boots
+  description: 진흙과 갈대밭에서 추가 이동 비용이 발생하면 1 FP 덜 소모합니다.
+  category: boots
+  slot: feet
+  referencePriceP: 40
+  maxDurability: 50
+  weightG: 800
+  recipe:
+  - materialId: reed-thread-low
+    quantity: 2
+  - materialId: tanned-leather-low
+    quantity: 1
+  craftSeconds: 600
+  statBonus:
+    attackFlat: 0
+    defenseFlat: 0

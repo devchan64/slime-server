@@ -6,6 +6,7 @@ from functools import partial
 from operator import itemgetter
 
 from app import rule_codes
+from app.domain import world_gear
 from app.postgres_game_points import recover
 from slime_engine.costs import BASIS_POINTS, charge_step
 from slime_engine.geometry import point
@@ -60,6 +61,8 @@ def charge(field, name, data, pos, now, request_id):
         return
     tile = field_tile_at(field[TERRAIN], field[TILES], field[CODES], pos)
     cost = field[COSTS][tile]
+    if world_gear.equipped(data, world_gear.REED_BOOTS):
+        cost = world_gear.step_cost(tile, cost)
     require(cost, rule_codes.UNREACHABLE, "통행할 수 없는 지형입니다.")
     recover(data, now)
     before = data[FP]

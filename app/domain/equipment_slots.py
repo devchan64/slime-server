@@ -2,6 +2,7 @@
 
 from .battle_stats import BODY, MAIN_HAND
 
+LOADOUT = "equipmentLoadout"
 ACCESSORY_SLOTS = ("accessory_1", "accessory_2", "accessory_3", "accessory_4")
 LOADOUT_SLOTS = (MAIN_HAND, BODY, *ACCESSORY_SLOTS)
 TOOL = "tool"

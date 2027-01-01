@@ -122,7 +122,7 @@ def execute(token, body, operation, cid=None, facility=None, fields=None, card=N
                 require(False, rule_codes.STATE_CHANGED, "원물 배치와 보호 수량을 다시 확인하세요.")
         elif operation == orders.CONSUME:
             account_field_points.require_field_action(db, player, now)
-            consume(data, body.itemId, player["channel"], now, rid)
+            consume(data, body.itemId, player["channel"], now, rid, field=(fields or {}).get(state["location"]["mapId"]))
         elif cid is not None:
             result = workshop.claim(
                 db, player, getattr(body, "kind", "refining"), str(cid), now, facility or workshop.FACILITY

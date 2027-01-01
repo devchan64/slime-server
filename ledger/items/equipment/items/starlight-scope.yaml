@@ -1,0 +1,20 @@
+managementId: config.equipment.item.starlight-scope
+data:
+  version: 1
+  name: 별빛 관측경
+  englishName: Starlight Scope
+  description: 정찰을 사용할 수 있을 때 정찰 거리를 1칸 늘립니다.
+  category: tool
+  slot: tool
+  referencePriceP: 75
+  maxDurability: 40
+  weightG: 260
+  recipe:
+  - materialId: refined-crystal-low
+    quantity: 3
+  - materialId: iron-ingot-low
+    quantity: 1
+  craftSeconds: 600
+  statBonus:
+    attackFlat: 0
+    defenseFlat: 0

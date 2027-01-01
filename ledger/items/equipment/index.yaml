@@ -7,8 +7,12 @@ data:
       iron-longsword: items/iron-longsword.yaml
       leather-vest: items/leather-vest.yaml
       reed-cloak: items/reed-cloak.yaml
+      camp-tarp: items/camp-tarp.yaml
       survey-lens: items/survey-lens.yaml
+      starlight-scope: items/starlight-scope.yaml
+      dissection-knife: items/dissection-knife.yaml
       trail-boots: items/trail-boots.yaml
+      reed-boots: items/reed-boots.yaml
       training-longsword: items/training-longsword.yaml
       mist-membrane-cloak: items/mist-membrane-cloak.yaml
       sand-chitin-vest: items/sand-chitin-vest.yaml

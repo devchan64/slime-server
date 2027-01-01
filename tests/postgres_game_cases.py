@@ -2629,6 +2629,73 @@ class GameTests(TestCase):
             dict(facilityId="iseulon-workshop", entrance=dict(column=12, row=13)))
         return "/v1/game/workshops/iseulon-workshop/"
 
+    def test_world_field_gear_delivery(self):
+        """일회용 시민 계정에서 실제 제작 계약과 수령을 반복해도 한 개만 남는다."""
+        from app.postgres_game_production import recipes
+        from psycopg.types.json import Jsonb
+
+        path = self.world_workshop_close_fixture()
+        with connect() as db:
+            data = db.execute("SELECT data FROM game.players WHERE id=%s", (self.player,)).fetchone()["data"]
+            data["coins"] = 1000
+            db.execute("UPDATE game.players SET data=%s WHERE id=%s", (Jsonb(data), self.player))
+        for key in ("dissection-knife", "slime-pudding", "reed-boots", "camp-tarp", "monster-incense", "starlight-scope"):
+            kind = "craft" if key in recipes("craft") else "consumable"
+            response = self.client.get(path+"catalog", params=dict(kind=kind))
+            self.assertIn(key, [entry["id"] for entry in response.json()["items"]])
+            args = dict(kind=kind, targetId=key, quantity=1, materialInputs=recipes(kind)[key]["recipe"])
+            quote = self.client.post(path+"production-quote", json=args)
+            self.assertEqual(quote.status_code, 200, quote.text[:200])
+            order = dict(args, requestId=str(uuid4()), expectedVersion=data["version"], quoteToken=quote.json()["quoteToken"])
+            result = self.client.post(path+"contracts", json=order)
+            self.assertEqual(result.status_code, 200, result.text[:200])
+            self.assertEqual(self.client.post(path+"contracts", json=order).json(), result.json())
+            receipt = result.json()["receipt"]
+            claim = path+"contracts/"+receipt["contractId"]+"/claim"
+            payload = dict(kind=kind, expectedVersion=data["version"]+1)
+            with patch("app.application.item_operations.database_time", return_value=receipt["readyAt"]+1):
+                first = self.client.post(claim, json=payload)
+                self.assertEqual(first.status_code, 200, first.text[:200])
+                self.assertEqual(self.client.post(claim, json=payload).json(), first.json())
+            with connect() as db:
+                data = db.execute("SELECT data FROM game.players WHERE id=%s", (self.player,)).fetchone()["data"]
+                if kind == "craft":
+                    count = db.execute("SELECT count(*) AS n FROM game.equipment_instances WHERE owner_player_id=%s AND definition_id=%s", (self.player,key)).fetchone()["n"]
+                else:
+                    count = sum(batch["quantity"] for batch in data["productionBatches"] if batch["productionResult"]["productId"] == key)
+                self.assertEqual(count, 1)
+
+        from app.domain import world_gear
+        with connect() as db:
+            rows = db.execute("SELECT id,state_version,definition_id FROM game.equipment_instances WHERE owner_player_id=%s", (self.player,)).fetchall()
+        for index, row in enumerate(rows, 1):
+            args = dict(requestId=str(uuid4()), expectedVersion=data["version"], instanceId=row["id"],
+                        expectedInstanceVersion=row["state_version"], slot=f"accessory_{index}")
+            equipped = self.client.post("/v1/game/equipment/loadout", json=args)
+            self.assertEqual(equipped.status_code, 200, equipped.text[:200])
+            with connect() as db:
+                data = db.execute("SELECT data FROM game.players WHERE id=%s", (self.player,)).fetchone()["data"]
+            self.assertTrue(world_gear.equipped(data, row["definition_id"]))
+        self.assertEqual(len(rows), 4)
+        with connect() as db:
+            data["hp"] = 1
+            db.execute("UPDATE game.players SET data=%s WHERE id=%s", (Jsonb(data), self.player))
+        self.client.app.state.fields["iseulon"]["town"] = True
+        for key in ("slime-pudding", "monster-incense"):
+            batch = next(b for b in data["productionBatches"] if b["productionResult"]["productId"] == key)
+            args = dict(requestId=str(uuid4()), expectedVersion=data["version"], itemId="production-batch:"+batch["batchId"])
+            url = "/v1/game/consumables/use"
+            response = self.client.post(url, json=args)
+            if key == "monster-incense":
+                self.assertEqual(response.status_code, 409, response.text[:200])
+            else:
+                self.assertEqual(response.status_code, 200, response.text[:200])
+                self.assertEqual(self.client.post(url, json=args).json(), response.json())
+            with connect() as db:
+                data = db.execute("SELECT data FROM game.players WHERE id=%s", (self.player,)).fetchone()["data"]
+            self.assertEqual(data["hp"], 4)
+            self.assertEqual(len(data["productionBatches"]), 1)
+
     def test_world_repair_before_inheritance_snapshot(self):
         """마감 전 사용한 장비의 수리 결과를 확정한 다음 같은 개체를 승계 후보로 고정한다."""
         from app.application import season_points
