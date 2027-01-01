@@ -8,7 +8,7 @@ files:
 - path: assets/maps/city_layouts/index.yaml
   sha256: 7e9c60482a68b9b149be858198ac7d3cbcb0af5ce714a262583dcead8057c92a
 - path: assets/maps/city_layouts/iseulon.yaml
-  sha256: 538cdb1a50594ea2e1bf451e39e702200e239112163fc4b8e685eec66a5a1562
+  sha256: fc604ac9eba40508538df27b43b5ac85f22368e043528affb2adeab82b7bf65e
 - path: assets/maps/city_layouts/jaeul.yaml
   sha256: 33ca52be13fbd82f9aefc8228561ac9f17950f7c875acf5eefddaa0f12726d6e
 - path: assets/maps/city_layouts/potpass.yaml
@@ -20,7 +20,7 @@ files:
 - path: assets/maps/city_layouts/starwell.yaml
   sha256: 6dacd3c7a9dbea2af76a1574cd34f66d5ad04bd837cac2378cdc7929aefe5eb1
 - path: assets/maps/city_layouts/stonewarm.yaml
-  sha256: 0837bbbd45a1cd78a538e0d57d01c4eed379ac5ab098daf6b9a874ed909b1c3b
+  sha256: 6689f40b695d91c808fc6d8551f00e12b37c5999795d5cd649c84a2eeedaa7d4
 - path: assets/maps/city_layouts/waterknot.yaml
   sha256: b29b3deba7be7bd5e63ca7a0a0a75560259dbf65a5a98e4ac9da87c83e36b08a
 - path: assets/maps/city_layouts/whiteridge.yaml
