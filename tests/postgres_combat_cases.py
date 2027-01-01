@@ -401,9 +401,13 @@ class MonsterTurns(TestCase):
         enemy.update(position=dict(column=2,row=0), nextTurnApRecoveryPenalty=2)
         data = dict(hp=100)
         turn(battle, SimpleNamespace(type="END_TURN",turnId=1), data)
-        self.assertEqual((enemy["position"]["column"],hero["hp"]), (1,100))
+        self.assertEqual((enemy["position"]["column"], hero["hp"], enemy["ap"]), (1, 100, 1))
+        self.assertNotIn("nextTurnApRecoveryPenalty", enemy)
         turn(battle, SimpleNamespace(type="END_TURN",turnId=2), data)
-        self.assertEqual((enemy["ap"],hero["hp"],data["hp"]), (1,97,97))
+        # 페널티가 끝난 다음 턴에는 슬라임의 장착 액션인 몸통박치기를 쓴다.
+        attack = battle["spectatorActions"][-1]
+        self.assertEqual((attack["actionId"], attack["apCost"]), ("body_check", 4))
+        self.assertEqual((enemy["ap"], hero["hp"], data["hp"]), (0, 96, 96))
 
     def test_magic_preview_cost_and_health(self):
         from app.postgres_game_monsters import decide
