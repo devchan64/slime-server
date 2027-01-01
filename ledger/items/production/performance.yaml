@@ -424,3 +424,73 @@ data:
           attack_flat_bonus: 0
           defense_flat_bonus: 2
           maximum_durability_value: 60
+    dissection-knife:
+      version: 1
+      usage: equipment
+      maximumItemLevel: 2
+      levels:
+        '1':
+          attack_flat_bonus: 0
+          defense_flat_bonus: 0
+          maximum_durability_value: 40
+        '2':
+          attack_flat_bonus: 0
+          defense_flat_bonus: 0
+          maximum_durability_value: 48
+    slime-pudding:
+      version: 1
+      usage: consumable
+      maximumItemLevel: 2
+      levels:
+        '1':
+          restoration_hp_value: 3
+        '2':
+          restoration_hp_value: 3
+    reed-boots:
+      version: 1
+      usage: equipment
+      maximumItemLevel: 2
+      levels:
+        '1':
+          attack_flat_bonus: 0
+          defense_flat_bonus: 0
+          maximum_durability_value: 50
+        '2':
+          attack_flat_bonus: 0
+          defense_flat_bonus: 0
+          maximum_durability_value: 60
+    camp-tarp:
+      version: 1
+      usage: equipment
+      maximumItemLevel: 2
+      levels:
+        '1':
+          attack_flat_bonus: 0
+          defense_flat_bonus: 0
+          maximum_durability_value: 40
+        '2':
+          attack_flat_bonus: 0
+          defense_flat_bonus: 0
+          maximum_durability_value: 48
+    monster-incense:
+      version: 1
+      usage: consumable
+      maximumItemLevel: 2
+      levels:
+        '1':
+          effect_duration_seconds: 180
+        '2':
+          effect_duration_seconds: 216
+    starlight-scope:
+      version: 1
+      usage: equipment
+      maximumItemLevel: 2
+      levels:
+        '1':
+          attack_flat_bonus: 0
+          defense_flat_bonus: 0
+          maximum_durability_value: 40
+        '2':
+          attack_flat_bonus: 0
+          defense_flat_bonus: 0
+          maximum_durability_value: 48

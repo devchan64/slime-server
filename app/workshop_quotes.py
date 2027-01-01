@@ -1,5 +1,6 @@
 """일반·도시 공방이 공유하는 견적 산출과 견적 토큰."""
 
+from app.domain import world_gear
 from app.domain import item_codes
 import json
 from hashlib import sha256
@@ -32,7 +33,8 @@ def unit_fee(price: int, policy: dict) -> int:
     return max(policy[MINIMUM_FEE], fee)
 
 
-def quote(db, pid, kind, target, quantity=1, grade=None):
+def quote(db, pid, kind, target, quantity=1, grade=None, *, world=False):
+    require(world or target not in world_gear.PRODUCTS, rule_codes.INVALID_RECIPE, "오픈월드 공방에서 제작하세요.")
     items = catalog()
     q = {"format": FORMAT, "kind": kind, "targetId": target, "quantity": quantity, "inputs": []}
     if kind == REFINING:

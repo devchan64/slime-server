@@ -1,4 +1,5 @@
 """도시 공방의 품질 계산, 부족 재료 견적, 배치 소비와 생산 이력."""
+from app.domain import world_gear
 from app.domain import raw_stock, story_regions
 from app.workshop_water import WATER_MATERIAL_ID
 from app.domain import item_codes
@@ -101,7 +102,7 @@ def options(data, kind, key, spec):
         entry.update(batchSlots=batches, materialSlots=choices)
     elif len(choices) == 1:
         entry["materialSelection"] = choices[0]
-    elif spec.get("productionQualityWeights") or (
+    elif key in world_gear.PRODUCTS or spec.get("productionQualityWeights") or (
         story_regions.is_world_player(data) and any(slot["defaultMaterialId"] == WATER_MATERIAL_ID for slot in choices)
     ):
         entry["materialSlots"] = choices
@@ -234,7 +235,7 @@ def quote(db, player, facility, kind, key, count, materials=None, batches=None):
             q = dict(kind=kind, quantity=count, targetId=key, outputId=key, definition=spec,
                      costP=fee*count, durationSeconds=spec["craftSeconds"]*count)
         else:
-            q, _ = basic(db, player["id"], kind, key, count)
+            q, _ = basic(db, player["id"], kind, key, count, world=story_regions.is_world_player(data))
         q.update(select(data, kind, key, spec, count, materials, batches))
         q.update(unitCostP=q["costP"]//count, unitDurationSeconds=q["durationSeconds"]//count,
                  definitionId=key, selectedMaterials=q["requiredMaterials"])

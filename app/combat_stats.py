@@ -9,7 +9,7 @@ from app.domain.battle_stats import (
 )
 from app.domain.player_precision import ATTRIBUTE_POINT_FRACTION_SCALE, read_attribute_hundredths
 
-LOADOUT = "equipmentLoadout"
+from app.domain.equipment_slots import LOADOUT as LOADOUT
 SKILLS = "skills"
 ATTACK_BONUS = "attackFlat"
 DEFENSE_BONUS = "defenseFlat"

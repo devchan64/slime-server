@@ -3,7 +3,7 @@ from copy import deepcopy
 
 from slime_engine.costs import BASIS_POINTS
 
-from app.domain import encounter_arenas, game_states, raw_stock
+from app.domain import encounter_arenas, game_states, raw_stock, world_gear
 from app.domain.battle_footprint import APPEARANCE, ID, UNITS
 from app.domain.battle_stats import HP
 from app.domain.world_hunt_fields import (
@@ -27,6 +27,7 @@ POLICY = "policy"
 FIELD_INSTANCE = "monsterInstanceId"
 ACTION = "action"
 LEVEL_USED = "level"
+KNIFE_BONUS = "knifeBonus"
 
 
 def proficiency(data, policy):
@@ -36,7 +37,10 @@ def proficiency(data, policy):
     level = data.get(SKILLS, {}).get(skill)
     usable = (learned and isinstance(locks, dict) and not locks.get(skill)
               and type(level) is int and level >= 0)
-    return dict(learned=learned, usable=usable, level=level if usable else 0)
+    result = dict(learned=learned, usable=usable, level=level if usable else 0)
+    if usable and level > 0 and world_gear.equipped(data, world_gear.DISSECTION_KNIFE):
+        result[KNIFE_BONUS] = True
+    return result
 
 
 def freeze(battle, policy, participants):
@@ -96,7 +100,9 @@ def condition(battle, target):
         return raw_stock.NORMAL if level else raw_stock.DAMAGED
     if record.get(ACTION_ID) == PRESERVE:
         return preserve_quality(battle)
-    return raw_stock.ordinary_preservation(level)
+    # 처치 시점에 장비를 다시 읽지 않는다. 추첨과 담당자 선발에는 원래 숙련도를 쓴다.
+    bonus = int(battle[SNAPSHOT].get(KNIFE_BONUS) is True)
+    return raw_stock.ordinary_preservation(level + bonus)
 
 
 ROLLS = "lootRolls"

@@ -1,6 +1,7 @@
 """현재 트랜잭션 안에서 조회용 사본을 조립한다. 저장 원본은 갱신하지 않는다."""
 from app import world_fields
 
+from app.domain import world_gear
 from app.application import account_field_points
 from app.longsword_identifiers import BATTLE_ACTION_LOADOUT
 from app.domain import achievement_codes, swordplay
@@ -194,7 +195,7 @@ def field_rest_preview(data: dict, fields: dict, *, current_map_id: str) -> dict
         return preview
 
     body = read_attribute_hundredths(data, BODY)
-    recovery = recovery_hundredths(body, rest_field, position)
+    recovery = recovery_hundredths(body, rest_field, position) + world_gear.camp_bonus(data, rest_field)
     preview.update(recoveryPerMinute=recovery / HEALTH_POINT_FRACTION_SCALE)
     return preview
 
@@ -275,7 +276,7 @@ def snapshot(db, session, player):
     view = field_story.visible_map(data, field.get("view", {}))
     if story_regions.is_world_player(data):
         from app.world_routes import with_gate_protection
-        view = with_gate_protection(view, field, fields)
+        view = world_gear.movement_view(data, with_gate_protection(view, field, fields))
     if view:
         labels = field["worldV2"]["nameTranslations"]
         view.update(name=labels["ko"], nameTranslations=labels)
@@ -313,7 +314,7 @@ def snapshot(db, session, player):
         me.update(growthQuotes=growth_quotes(data))
     if data.get(MODE) == game_states.PLAYER_FIELD and SKILLS in data:
         skills = data[SKILLS]
-        me.update(exploration=exploration_options(skills), scouting=scouting_options(skills))
+        me.update(exploration=exploration_options(skills), scouting=scouting_options(skills, data))
         if story_regions.is_world_player(data):
             # 응급처치 실행과 같은 원장에서 공개 항목만 복사한다. 저장 데이터에는 넣지 않는다.
             policy = catalog()[FIRST_AID_POLICY]

@@ -1,0 +1,17 @@
+managementId: config.consumables.slime-pudding
+data:
+  name: 슬라임 푸딩
+  englishName: Slime Pudding
+  description: 정제 젤로 만든 부드러운 푸딩. HP를 3 회복합니다.
+  valueP: 6
+  weightG: 100
+  stackLimit: 20
+  effect: restore_hp
+  restorationHp: 3
+  recipe:
+  - materialId: gelatin-low
+    quantity: 1
+  craftSeconds: 45
+  productionRecipeVersion: 1
+  productionQualityWeights:
+    gelatin-low: 1

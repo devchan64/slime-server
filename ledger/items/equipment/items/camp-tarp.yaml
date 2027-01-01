@@ -1,0 +1,20 @@
+managementId: config.equipment.item.camp-tarp
+data:
+  version: 1
+  name: 휴대용 야영천
+  englishName: Camp Tarp
+  description: 야외에서 휴식할 때 분당 HP를 1 더 회복합니다.
+  category: cloak
+  slot: back
+  referencePriceP: 35
+  maxDurability: 40
+  weightG: 750
+  recipe:
+  - materialId: rabbit-thread-low
+    quantity: 3
+  - materialId: processed-lumber-low
+    quantity: 1
+  craftSeconds: 600
+  statBonus:
+    attackFlat: 0
+    defenseFlat: 0

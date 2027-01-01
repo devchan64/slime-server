@@ -1,5 +1,6 @@
 """전투 시작·행동·정산 절차. 호출자가 플레이어와 채널 잠금 및 커밋을 책임진다."""
 
+from app.domain import world_gear
 from app.domain import raw_stock, world_drops, world_mutations
 from app.battle_settlement_random import ESCAPE_HEALTH, settlement_draw
 from app.combat_stats import LONGSWORD_TECHNIQUE
@@ -104,7 +105,8 @@ def aggro(db, player, field, world, now, fields=None):
         return
     if point(data[POSITION]) in field.get(ROAD_BUFFER, ()):
         return
-    monster = aggressive_monster(data, slots, world)
+    bonus = int(world_gear.incense_active(data, player.get(world_gear.CHANNEL), now))
+    monster = aggressive_monster(data, slots, world, radius_bonus=bonus)
     if monster is not None:
         engage(db, player, field, world, monster, now, fields)
 

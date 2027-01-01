@@ -3,6 +3,7 @@
 from slime_engine.recovery import recovery_window
 
 from app import rule_codes
+from app.domain import world_gear
 from app.rule_errors import require
 from app.domain import game_states
 from app.domain.health_precision import read_health_hundredths, write_health_hundredths
@@ -74,9 +75,10 @@ def _rested_copy(health: dict, data: dict, fields: dict, minutes: int) -> dict:
     body = read_attribute_hundredths(health, BODY)
     maximum = maximum_health(body)
     result = health.copy()
+    bonus = world_gear.camp_bonus(data, field) if data.get(STARTED_AT) is not None else 0
     write_health_hundredths(
         result,
-        read_health_hundredths(health) + minutes * recovery_hundredths(body, field, position),
+        read_health_hundredths(health) + minutes * (recovery_hundredths(body, field, position) + bonus),
         maximum,
     )
     if reached_recovery_threshold(result, maximum):
