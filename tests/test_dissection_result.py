@@ -21,6 +21,17 @@ class DissectionResult(TestCase):
             self.assertEqual(saved["dissection"],dict(operatorId="hero",usableLevel=1))
             self.assertEqual(self.result,before)
 
+    def test_knife_only_on_ordinary_finish(self):
+        self.battle[drops.SNAPSHOT][drops.KNIFE_BONUS] = True
+        self.battle[drops.ROLLS][0]["unitId"] = "enemy"
+        for action, skill, applies in [("ATTACK", None, True), ("SKILL", "fire_bolt", False),
+                                       ("ATTACK", "preserve_strike", False)]:
+            self.battle[drops.FINISHES] = {"enemy": dict(action=action, actionId=skill)}
+            self.data["lastResult"] = drops.solo_report(self.result, self.battle, "hero")
+            report = last_battle_result(None, self.player, self.data)["dissection"]
+            self.assertEqual(report["usableLevel"], 1)
+            self.assertEqual(report.get("knifeBonus", False), applies)
+
     def test_no_inferred_level(self):
         snap = self.battle["dissectionSnapshot"]
         for changes in [dict(usable=False),dict(learned=False),dict(level=0),dict(operatorId="other"),

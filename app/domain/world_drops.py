@@ -246,4 +246,13 @@ def solo_report(result, battle, player_id):
     # 추첨에 실패해도 품질은 판정한다. 재료 추첨 자체가 없으면 적용 표시를 생략한다.
     if not any(roll.get(raw_stock.PRESERVATION) in (raw_stock.NORMAL, raw_stock.INTACT) for roll in battle.get(ROLLS, ())):
         return result
-    return {**result, REPORT: {OPERATOR: player_id, REPORT_LEVEL: level}}
+    report = {OPERATOR: player_id, REPORT_LEVEL: level}
+    # 혼합 처치에서는 일반 공격으로 쓰러뜨린 적의 재료 판정에만 도구 보정이 붙는다.
+    if snapshot.get(KNIFE_BONUS) is True:
+        for roll in battle[ROLLS]:
+            finish = battle.get(FINISHES, {}).get(roll.get(UNIT), {})
+            if (finish.get(ACTION) == game_states.ACTION_ATTACK and finish.get(ACTION_ID) != PRESERVE
+                    and roll.get(raw_stock.PRESERVATION) == raw_stock.ordinary_preservation(level + 1)):
+                report[KNIFE_BONUS] = True
+                break
+    return {**result, REPORT: report}

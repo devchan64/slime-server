@@ -176,6 +176,8 @@ def last_battle_result(db, player, data):
             level = report.get(world_drops.REPORT_LEVEL)
             if type(level) is int and level > 0:
                 result[world_drops.REPORT] = {world_drops.OPERATOR: player["id"], world_drops.REPORT_LEVEL: level}
+                if report.get(world_drops.KNIFE_BONUS) is True:
+                    result[world_drops.REPORT][world_drops.KNIFE_BONUS] = True
     return result
 
 
@@ -302,7 +304,9 @@ def snapshot(db, session, player):
     )
     if "personalMarkers" in data:
         me["personalMarkers"] = [
-            {k: m[k] for k in ("id", "mapId", "kind", "position", "createdAt", "expiresAt")}
+            {k: m[k] for k in ("id", "mapId", "kind", "position", "createdAt", "expiresAt")} |
+            ({world_gear.DEFINITION_ID: world_gear.MONSTER_INCENSE, "radius": world_gear.INCENSE_RADIUS}
+             if m.get(world_gear.DEFINITION_ID) == world_gear.MONSTER_INCENSE else {})
             for m in data["personalMarkers"]
             if m["mapId"] == player["channel"] and m["createdAt"] <= now < m["expiresAt"]
         ]

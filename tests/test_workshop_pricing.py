@@ -50,3 +50,20 @@ class WorkshopPricingTests(TestCase):
                 with patch.object(workshop, "owned", return_value=dict(row, current_durability=20 - missing)):
                     quote, _ = workshop.quote(None, "p", "repair", "gear")
                     self.assertEqual((quote["costP"], quote["after"]), (expected, 19))
+
+
+class RepairHistoryTests(TestCase):
+    def test_repair_name_uses_owned_snapshot_without_changing_saved_quote(self):
+        from unittest.mock import Mock
+        from app.postgres_game_city import page
+        quote = dict(format=workshop.CITY_FORMAT, kind="repair", after=19)
+        row = dict(id="contract", facility_id="shop", quote=quote, instance_id="gear",
+                   started_at=1, ready_at=2, claimed_at=3)
+        gear = dict(id="gear", definition_snapshot=dict(name="스태프", englishName="Staff"))
+        db = Mock()
+        db.execute.return_value.fetchall.side_effect = [[row], [gear], [row], []]
+        for expected in ["Staff", None]:
+            result = page(db, dict(id="hero", data=dict(version=1)), "shop", "repair", None, 4)
+            public = result["entries"][0]["quote"]
+            self.assertEqual(public.get("definitionSnapshot", {}).get("englishName"), expected)
+            self.assertNotIn("definitionSnapshot", quote)

@@ -241,6 +241,12 @@ Docker 이미지는 `docker build --target postgres-auth -t slime-postgres-auth 
 
 ## PostgreSQL 공개 게임 API와 worker
 
+오픈월드 클라이언트는 다음 선택 필드를 사용할 수 있습니다.
+
+- `me.personalMarkers`의 유인향에는 `{"definitionId":"monster-incense","radius":2}`가 추가됩니다. 표식의 `mapId`는 현재 채널 ID와 비교하며 만료 시각부터 표시하지 않습니다.
+- 단독 승리 결과의 `dissection`에 `{"usableLevel":1,"knifeBonus":true}`가 있으면 일반 공격으로 처치한 대상의 재료 보존 판정에만 1레벨을 더했습니다. 숙련도와 획득률은 그대로입니다.
+- 도시 수리 계약 목록은 소유 장비의 표시명을 확인할 수 있을 때 `quote.definitionSnapshot`에 `name`과 `englishName`을 제공합니다. 표시명이 없으면 계약 종류만 표시합니다.
+
 전투 기록의 `battle.log[].actionId`는 시전한 액션을 식별합니다. 회복 스킬의 선택 필드 `healing`은 최대 체력 제한을 적용한 실제 회복량(HP)입니다. 예를 들어 체력이 9/10에서 10/10이 되면 `{"actionId":"healing_weave","healing":1}`로 기록합니다. 이전 기록에 값이 없으면 회복량을 표시하지 않습니다.
 
 `postgres-game` 이미지는 자체 인증 API와 공개 샘플 월드를 함께 제공한다. SQLite 샘플과 같은 HTTP 경로를 사용한다. 플레이어와 전투, 탐사 명령은 PostgreSQL에 저장한다. 맵과 전투 설정은 이미지에 포함된 `config/community-*.yaml`에서 읽는다. 게임 원장을 사용하는 채널은 아래 게임 월드 절차로 초기화한다.

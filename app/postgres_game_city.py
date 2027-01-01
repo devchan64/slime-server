@@ -135,7 +135,7 @@ def claim_refining(db, player, facility, cid, now):
 
 
 def page(db, player, facility, kind, after, now):
-    from app.postgres_game_workshop import REFINING, TABLES, public_quote, verified_quote, review_entry
+    from app.postgres_game_workshop import REFINING, REPAIR, TABLES, public_quote, verified_quote, review_entry
 
     table = TABLES[kind]
     args = (player["id"], facility)
@@ -145,6 +145,16 @@ def page(db, player, facility, kind, after, now):
                            (*args, cursor)).fetchone(), rule_codes.NOT_FOUND, "계약 커서를 확인하세요.", 404)
     rows = db.execute(f"""SELECT * FROM game.{table} WHERE owner_player_id=%s AND facility_id=%s
         AND id>%s ORDER BY id LIMIT 51""", (*args, cursor)).fetchall()
+    # 저장 견적과 검증 토큰은 유지하고 현재 소유한 장비의 표시명만 응답에 더한다.
+    repair_names = {}
+    if kind == REPAIR and rows:
+        equipment = db.execute("""SELECT id, definition_snapshot FROM game.equipment_instances
+            WHERE owner_player_id=%s AND id=ANY(%s)""",
+            (player["id"], [row["instance_id"] for row in rows[:50]])).fetchall()
+        for gear in equipment:
+            spec = gear["definition_snapshot"]
+            if spec.get("name") and spec.get("englishName"):
+                repair_names[gear["id"]] = dict(name=spec["name"], englishName=spec["englishName"])
     entries, reviews = [], []
     for row in rows[:50]:
         item = receipt(row)
@@ -158,6 +168,8 @@ def page(db, player, facility, kind, after, now):
                 reviews.append(review_entry(row, kind))
                 continue
             item.update(kind=kind, quote=public_quote(q))
+            if kind == REPAIR and row["instance_id"] in repair_names:
+                item["quote"]["definitionSnapshot"] = repair_names[row["instance_id"]]
         status = "CLAIMED" if row["claimed_at"] is not None else "READY" if now >= row["ready_at"] else "IN_PROGRESS"
         entries.append(dict(item, claimedAt=row["claimed_at"], status=status))
     return dict(serverTime=now, playerVersion=player["data"]["version"], entries=entries, reviewRequired=reviews,
