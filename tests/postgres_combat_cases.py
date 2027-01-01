@@ -471,7 +471,10 @@ class TerrainMovementTests(TestCase):
 
     def test_cheaper_detour_within_step_limit(self):
         from app.postgres_game_movement import path_to, preview
+        from app.postgres_game_movement import MOVEMENT_POLICY
+        # 누진 정책 도입 전에 저장한 전장은 지형 비용만으로 우회로를 고른다.
         battle, hero = self.board(["puuuuuup","pppppppp"],9)
+        battle["battlefield"].pop(MOVEMENT_POLICY)
         dest = dict(column=7,row=0)
         self.assertEqual(len(path_to(battle,hero,dest)),9)
         option = next(o for o in preview(battle,hero) if o["position"]==dest)
@@ -479,6 +482,21 @@ class TerrainMovementTests(TestCase):
         hero["ap"]=7
         self.assertEqual(len(path_to(battle,hero,dest)),7)
         self.assertEqual(battle["movementRandom"]["counter"],0)
+
+    def test_progressive_cost_favors_shorter_route(self):
+        from app.postgres_game_movement import path_to, preview
+
+        battle, hero = self.board(["puuuuuup", "pppppppp"], 19)
+        dest = dict(column=7, row=0)
+        # 직행 최소 11, 예상 13.1 AP. 평지 우회는 9칸에 누진 비용 10 AP가 더해진다.
+        self.assertEqual(len(path_to(battle, hero, dest)), 7)
+        option = next(o for o in preview(battle, hero) if o["position"] == dest)
+        self.assertAlmostEqual(option["expectedApCost"], 13.1)
+        hero["ap"] = 11
+        self.assertEqual(len(path_to(battle, hero, dest)), 7)
+        hero["ap"] = 10
+        self.assertEqual(path_to(battle, hero, dest), [])
+        self.assertEqual(battle["movementRandom"]["counter"], 0)
 
     def test_charges_stop_and_replay(self):
         from copy import deepcopy

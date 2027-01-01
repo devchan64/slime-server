@@ -6298,6 +6298,13 @@ class GameTests(TestCase):
                 step = me["storyPrologue"]
                 self.assertEqual(step["action"], "traceEvent:" + action)
                 me = command(path, me["version"], action=step["action"], stepRequestId=step["requestId"])
+                # 삽화가 붙은 포획·인계 장면은 행동 직후 같은 장면의 결과를 한 번 더 읽는다.
+                if trace_story.pictures.CUES in trace_story.release()[step["sceneId"]]:
+                    result_step = me["storyPrologue"]
+                    self.assertEqual(result_step["sceneId"], step["sceneId"])
+                    self.assertEqual(result_step["action"], "CONTINUE")
+                    self.assertNotEqual(result_step["requestId"], step["requestId"])
+                    me = command(path, me["version"], action=result_step["action"], stepRequestId=result_step["requestId"])
             self.assertEqual(me["storyPrologue"]["sceneId"], "07.08")
 
             # 각 결말 직전의 저장을 읽어 실제 명령, 재로그인, 중복 완료를 대조한다.
