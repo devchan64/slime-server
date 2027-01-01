@@ -14,6 +14,7 @@ from app.domain.battle_skills import (
     ACTIONS, CONFIRMED_SKILL, DAMAGE_EFFECTS, DEFENSE_RATE as DEFENSE_RATE, EFFECT, MAGIC_DAMAGE, defense_rate,
     PHYSICAL_DAMAGE, PHYSICAL_DRAIN as PHYSICAL_DRAIN, REQUIRES_FEEDING_ANATOMY, SKILL_ID,
 )
+from slime_engine.health import HP_SCALE
 from app.domain.battle_stats import (
     BODY, EQUIPMENT, MAIN_HAND, REQUIRED_EQUIPMENT, BASIC_ATTACK_AVAILABLE, LONGSWORD,
     ATTACK_VALUE, DEFENSE_VALUE, SPIRIT, hit_damage,
@@ -627,7 +628,10 @@ def execute_skill(battle, actor, action, target, action_id, *, hit=None, seconda
         target["guard"] = True
         return
     if action[EFFECT] == HEALING:
+        before = exact_hp(target)
         heal(target, healing_power(actor, action))
+        if hit is not None:
+            hit[HEALING] = (exact_hp(target) - before) / HP_SCALE
         return
     if action.get(SKILL_ID) == LONGSWORD_TECHNIQUE and parried(battle, actor, target):
         if hit is not None:

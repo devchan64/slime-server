@@ -241,6 +241,8 @@ Docker 이미지는 `docker build --target postgres-auth -t slime-postgres-auth 
 
 ## PostgreSQL 공개 게임 API와 worker
 
+전투 기록의 `battle.log[].actionId`는 시전한 액션을 식별합니다. 회복 스킬의 선택 필드 `healing`은 최대 체력 제한을 적용한 실제 회복량(HP)입니다. 예를 들어 체력이 9/10에서 10/10이 되면 `{"actionId":"healing_weave","healing":1}`로 기록합니다. 이전 기록에 값이 없으면 회복량을 표시하지 않습니다.
+
 `postgres-game` 이미지는 자체 인증 API와 공개 샘플 월드를 함께 제공한다. SQLite 샘플과 같은 HTTP 경로를 사용한다. 플레이어와 전투, 탐사 명령은 PostgreSQL에 저장한다. 맵과 전투 설정은 이미지에 포함된 `config/community-*.yaml`에서 읽는다. 게임 원장을 사용하는 채널은 아래 게임 월드 절차로 초기화한다.
 
 ### DB 준비

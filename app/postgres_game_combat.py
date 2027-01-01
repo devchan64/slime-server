@@ -500,7 +500,7 @@ def strike(battle, source, target, guard=False, defense_multiplier=1, *, preserv
     return damage
 
 
-def record_action(battle, actor, action, target=None, *, motion="melee", damage=None,
+def record_action(battle, actor, action, target=None, *, motion="melee", damage=None, healing=None,
                   action_id=None, movement=None, ap_before=None, intended=None, followup=False):
     """행동 종료 효과를 한 번 적용하고 회복 전 잔액을 기록한다. 중단된 이동도 실제로 지나간 칸의 비용만 남긴다."""
     unit = battle[UNITS][actor]
@@ -524,6 +524,8 @@ def record_action(battle, actor, action, target=None, *, motion="melee", damage=
         if action not in seen:
             seen.append(action)
     entry = dict(actorIndex=actor, action=action, turnId=battle[TURN_ID])
+    if healing is not None:
+        entry["healing"] = healing
     if ap_before is not None:
         remaining = battle[UNITS][actor][AP]
         entry.update(apCost=ap_before - remaining, apAfter=remaining)

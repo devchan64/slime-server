@@ -211,6 +211,15 @@ class LoanTacticsTests(TestCase):
         self.assertEqual(self.actor["ap"],0)
         self.assertEqual(self.skill("fire_bolt"),"END_TURN")
 
+    def test_healing_log_caps_recovery_at_missing_hp(self):
+        from app.postgres_game_battle_view import action_log
+        self.battle["id"] = "healing-test"
+        self.hero["hp"] = 9
+        self.skill("healing_weave")
+        event = action_log(self.battle)[-1]
+        self.assertEqual((event["actionId"], event["healing"]), ("healing_weave", 1))
+        self.assertNotIn("damage", event)
+
     def test_heal_and_escort(self):
         from app.postgres_game_tactics import hit_target
         self.assertEqual(self.skill("healing_weave"),"SKILL")
