@@ -722,4 +722,4 @@ files:
 - path: assets/maps/terrain/maps/windrow-road.yaml
   sha256: cb25bc869d97a5dacf836445bf99450164f483198798a0a1824d1337791442cd
 - path: assets/maps/world-map.yaml
-  sha256: 81f2e9cf3b3725b1a1bd19cb3f643806b17155b8b36e860cc354b673a4d281d9
+  sha256: 5e915f857c34cd8b4a9674bba7625f59630e5c7a2c83f27377fbd70953f30ac4
