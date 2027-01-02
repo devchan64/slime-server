@@ -87,6 +87,12 @@ def report_materials(entries, *, distribution=False):
         ko = material_label(spec.get("name"), saved.get("ko"), item.get("name"), saved.get("en"), key)
         en = material_label(spec.get("englishName"), saved.get("en"), ko)
         row = dict(materialId=key, quantity=item["quantity"], name=ko, nameTranslations=dict(ko=ko, en=en))
+        grades = item.get(world_drops.PRESERVATION_COUNTS)
+        if not distribution and isinstance(grades, dict) and grades and all(
+            key in world_drops.REPORT_QUALITIES and type(count) is int and count > 0
+            for key, count in grades.items()
+        ) and sum(grades.values()) == row["quantity"]:
+            row[world_drops.PRESERVATION_COUNTS] = grades.copy()
         if distribution:
             row.update(
                 mineQuantity=item.get("mineQuantity", 0),

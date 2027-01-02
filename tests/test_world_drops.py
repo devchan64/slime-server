@@ -152,3 +152,19 @@ class WorldDrops(TestCase):
         medium, = [row for row in uses if row["inputQuantity"] == 5]
         self.assertEqual(medium["cities"], [dict(ko="reedhaven", en="reedhaven")])
         self.assertNotIn("processing", record)
+
+    def test_recent_result_keeps_only_granted_quality_counts(self):
+        from unittest.mock import patch
+        from app.application import player_view
+
+        self.battle[drops.FINISHES] = {}
+        self.battle[drops.ROLLS] = [dict(materialId="fur", quantity=1, preservation=grade)
+                                   for grade in ("normal", "intact")]
+        result = dict(materials=[dict(materialId="fur", quantity=2)])
+        recent = drops.solo_report(result, self.battle, "hero")
+        with patch.object(player_view, "catalog", return_value=dict(materials={})):
+            row, = player_view.report_loot(recent)["materials"]
+            self.assertEqual(row["preservationCounts"], dict(normal=1, intact=1))
+            self.assertNotIn("preservationCounts", result["materials"][0])
+            recent["materials"][0]["preservationCounts"]["intact"] = 3
+            self.assertNotIn("preservationCounts", player_view.report_loot(recent)["materials"][0])

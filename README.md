@@ -521,6 +521,8 @@ docker compose -f compose.postgres.yaml -f compose.fields.yaml -f compose.story.
 
 오픈월드 단독 사냥에서 승리하면 `lastResult.dissection`에 재료 품질 판정에 실제로 적용된 해부 담당자와 숙련도가 표시될 수 있다. 예를 들어 `{"operatorId":"player-1","usableLevel":1}`은 본인의 해부 1레벨이 적용됐다는 뜻이다. 재료를 얻지 못해도 표시될 수 있다. 이전 기록이나 파티·대여 동료 전투 등에서 이 필드가 없으면 적용 여부를 추정하지 않는다.
 
+단독 승리 시 `lastResult.materials[]`의 선택 필드 `preservationCounts`는 실제 지급된 원물의 품질별 수량이다. 예를 들어 `{"materialId":"fur","quantity":2,"preservationCounts":{"normal":1,"intact":1}}`은 보통 1개와 온전 1개다. 손상은 `damaged`로 표시한다. 합계가 지급량과 다르거나 이전 기록에 정보가 없으면 등급을 추정하지 않는다.
+
 독립 검사에서는 임시 DB와 임의 포트를 사용한다. 저장소 루트에서 다음 명령을 실행하면 역할 생성부터 신규 계정의 입장, 이동, 공방 수령, 맵 전환, 전투, 재시작과 worker 중단 감지까지 확인하고 검사 프로젝트를 제거한다.
 
 ```bash

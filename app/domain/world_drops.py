@@ -229,7 +229,33 @@ def receive_support(data, reward_id, materials, origins):
         data[raw_stock.BATCHES][key][-1].update(origin, direct=False)
 
 
+PRESERVATION_COUNTS = "preservationCounts"
+REPORT_QUALITIES = (raw_stock.DAMAGED, raw_stock.NORMAL, raw_stock.INTACT)
+
+
 def solo_report(result, battle, player_id):
+    """개인 지급 수량과 일치할 때만 최근 결과 사본에 품질을 붙인다. 정산 영수증은 유지한다."""
+    report = dissection_report(result, battle, player_id)
+    if not result.get(MATERIALS) or not battle.get(ROLLS) or FINISHES not in battle:
+        return report
+    if PARTY in battle or STORY_SCENE in battle or battle.get(PARTICIPANTS) != [player_id]:
+        return report
+    counts = {}
+    for roll, numbers in allocated(battle, player_id):
+        quality = roll.get(raw_stock.PRESERVATION)
+        if quality in REPORT_QUALITIES:
+            by_quality = counts.setdefault(roll[MATERIAL], {})
+            by_quality[quality] = by_quality.get(quality, 0) + len(numbers)
+    materials = []
+    for entry in result[MATERIALS]:
+        grades = counts.get(entry[MATERIAL])
+        if grades and sum(grades.values()) == entry[raw_stock.QUANTITY]:
+            entry = dict(entry, preservationCounts=grades)
+        materials.append(entry)
+    return dict(report, materials=materials)
+
+
+def dissection_report(result, battle, player_id):
     """단독 사냥에서 실제 추첨에 사용한 양수 숙련도만 표시한다. 원래 영수증은 변경하지 않는다."""
     snapshot = battle.get(SNAPSHOT)
     if not isinstance(snapshot, dict) or STORY_SCENE in battle or PARTY in battle:
