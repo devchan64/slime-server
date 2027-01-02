@@ -66,7 +66,7 @@ def configure_skills(data, body, kind):
             len(set(ids)) == len(ids) <= index[LOADOUT_LIMIT]
             and all(k in index["includes"]["skills"] and k in data.get("skills", {}) for k in ids),
             rule_codes.INVALID_SKILL_LOADOUT,
-            "보유 스킬만 슬롯 한도 내에서 중복 없이 지정하세요.",
+            "보유 지식만 슬롯 한도 내에서 중복 없이 지정하세요.",
         )
         if body.actionIds is not None:
             selected = body.actionIds

@@ -338,21 +338,21 @@ def card_command(db, player, body, key, facility, now):
     command = dict(kind="purchase" if facility else "use", cardId=key)
     if facility:
         entry = next((e for e in bookshop(db, player, facility, now) if e["cardId"] == key), None)
-        require(entry, rule_codes.SKILL_CARD_NOT_SOLD, "이 서점에서 판매하지 않는 스킬카드입니다.")
-        require(not entry["learned"], rule_codes.SKILL_ALREADY_LEARNED, "이미 습득한 스킬입니다.")
-        require(not entry["owned"], rule_codes.SKILL_CARD_ALREADY_OWNED, "이미 보관 중인 스킬카드입니다.")
+        require(entry, rule_codes.SKILL_CARD_NOT_SOLD, "이 서점에서 판매하지 않는 지식 카드입니다.")
+        require(not entry["learned"], rule_codes.SKILL_ALREADY_LEARNED, "이미 습득한 지식입니다.")
+        require(not entry["owned"], rule_codes.SKILL_CARD_ALREADY_OWNED, "이미 보관 중인 지식 카드입니다.")
         require((entry["definitionVersion"], entry["priceP"]) == (body.definitionVersion, body.priceP),
-                rule_codes.STATE_CHANGED, "스킬카드 가격과 버전을 확인하세요.")
+                rule_codes.STATE_CHANGED, "지식 카드 가격과 버전을 확인하세요.")
         require(data["coins"] >= body.priceP, rule_codes.SKILL_CARD_MONEY_REQUIRED, "잔액이 부족합니다.")
         command.update(facilityId=facility, definitionVersion=body.definitionVersion, priceP=body.priceP)
         owned[key] = dict(source="purchase", sourceId=rid, acquiredAt=now, definitionSnapshot=cards()[key])
         data[COINS] = pay_cost(data[COINS], body.priceP)
         result = dict(cardId=key, priceP=body.priceP, storage="ACCOUNT", expiresAt=None)
     else:
-        require(key in owned, rule_codes.SKILL_CARD_NOT_OWNED, "보유한 스킬카드를 선택하세요.")
+        require(key in owned, rule_codes.SKILL_CARD_NOT_OWNED, "보유한 지식 카드를 선택하세요.")
         spec = owned[key]["definitionSnapshot"]
         skill = spec["grantsSkill"]
-        require(skill not in data["skills"], rule_codes.SKILL_ALREADY_LEARNED, "이미 습득한 스킬입니다.")
+        require(skill not in data["skills"], rule_codes.SKILL_ALREADY_LEARNED, "이미 습득한 지식입니다.")
         require(data["skills"].get("literacy", 0) >= spec["literacyRequired"],
                 rule_codes.SKILL_CARD_LITERACY_REQUIRED, "문해 레벨이 부족합니다.")
         level = trace_story.card_level(data, key, owned[key])

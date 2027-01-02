@@ -175,7 +175,7 @@ def instruction(data, stop):
         return f"{hint} 초원 북문으로 가세요.", "이슬온으로 출발"
     if stop == Stop.TRAINING:
         if DISSECTION in skills:
-            return "몬스터 해부를 배웠습니다. 남은 SP는 문해와 몬스터학에 쓸 수 있습니다.", "수업 마치기"
+            return "몬스터 해부를 배웠습니다. 남은 SP는 문해와 몬스터 생태에 쓸 수 있습니다.", "수업 마치기"
         if DISSECTION_CARD in cards:
             return "보관함에서 몬스터 해부 카드를 사용하세요. 문해 1이 필요합니다.", "카드 사용 미루기"
         if not data.get(MATERIALS, {}).get(JELLY):
@@ -185,9 +185,9 @@ def instruction(data, stop):
         if skills.get(LORE, 0) >= 1:
             return "이제 몬스터의 체력 상태를 두 단계로 살필 수 있습니다.", "초원으로 돌아가기"
         if LORE in skills:
-            return "몬스터학을 1레벨로 키우세요. 0레벨은 체력이 보이지 않습니다.", "성장은 다음에"
-        action = "보관함에서 카드를 사용하세요." if LORE_CARD in cards else "서점에서 몬스터학 카드를 사고 보관함에서 사용하세요."
-        return f"문해 {skills.get(LITERACY, 0)}/3 · 문해 1→3에 3 SP, 몬스터학 0→1에 1 SP. {action}", "나중에 배우기"
+            return "몬스터 생태를 1레벨로 키우세요. 0레벨은 체력이 보이지 않습니다.", "성장은 다음에"
+        action = "보관함에서 카드를 사용하세요." if LORE_CARD in cards else "서점에서 몬스터 생태 카드를 사고 보관함에서 사용하세요."
+        return f"문해 {skills.get(LITERACY, 0)}/3 · 문해 1→3에 3 SP, 몬스터 생태 0→1에 1 SP. {action}", "나중에 배우기"
     if stop == Stop.HUNT:
         if has_completed_species_hunt(data, RABBIT):
             return "들토끼 첫 사냥 완료. 전리품을 확인하세요.", "수레로 돌아가기"
@@ -204,7 +204,7 @@ def instruction(data, stop):
         Stop.GUILD: ("길드에서 리네에게 해부를 배운다.", "리네 만나기"),
         Stop.LESSON: ("리네의 수업을 마쳤다.", "길드 나서기"),
         Stop.DETOUR: ("서점에 들른다.", "서점으로"),
-        Stop.SHOP: ("장화 대신 몬스터학을 배운다.", "서점 둘러보기"),
+        Stop.SHOP: ("장화 대신 몬스터 생태를 배운다.", "서점 둘러보기"),
         Stop.RABBIT: ("이슬온 남문으로 나가 들토끼 곁에서 수레를 세운다.", "사냥 준비"),
         Stop.RETURN: ("기다려 준 카일에게 돌아간다.", "수레에 합류"),
     }[stop]

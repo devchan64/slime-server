@@ -12,6 +12,7 @@ from app.domain.swordplay import BODY_GUARD
 from app.learning_policy import fingerprint
 from app.longsword_identifiers import BATTLE_ACTION_LOADOUT
 
+RESERVE_PROFILES = "reserveProfiles"
 OVERLAYS = "monsterProfiles"
 PROFILE_HASH = "profileHash"
 SOURCES = "actionSources"
@@ -77,3 +78,20 @@ def apply_profiles(base, variants, species, overlays, policy, actions):
             raise ValueError(f"기본종 누락 {identifier}")
         target[identifier] = convert_profile(identifier, entry, species[parent], spec, policy, actions)
     return updated, forms
+
+def validate_reserve_profiles(profiles, policy):
+    """배치 보류 개체는 전수 조건만 검증하고 조우와 전투 목록에 추가하지 않는다."""
+    if not isinstance(profiles, dict):
+        raise ValueError("보류 프로필 목록을 확인하세요.")
+    for name, entry in profiles.items():
+        if not isinstance(entry, dict):
+            raise ValueError(f"보류 프로필 형식 오류 {name}")
+        levels = entry.get(KNOWLEDGE)
+        attributes = entry.get(ATTRIBUTES)
+        sources = entry.get(SOURCES)
+        if (not isinstance(levels, dict) or not levels or not isinstance(attributes, dict)
+                or not isinstance(sources, dict) or not sources
+                or any(type(value) is not int or value < 1 for value in attributes.values())):
+            raise ValueError(f"보류 프로필 누락 {name}")
+        routes = {action: ActionSource(source) for action, source in sources.items()}
+        policy.lessons.starting_rights(name, levels, attributes, entry.get(FEEDING_ANATOMY, False), routes)

@@ -12,7 +12,7 @@ from app.longsword_identifiers import BATTLE_ACTION_LOADOUT
 
 from app.content_release import collect
 from app.learning_policy import KNOWLEDGE_PATH, compile_policy
-from app.monster_knowledge import OVERLAYS, RISK_INPUT, apply_profiles
+from app.monster_knowledge import OVERLAYS, RESERVE_PROFILES, RISK_INPUT, apply_profiles, validate_reserve_profiles
 from app.domain.knowledge import KNOWLEDGE
 from app.domain.player import DATA
 from app.postgres_game_inventory import catalog
@@ -75,6 +75,7 @@ def load_profiles(files, rules):
     if KNOWLEDGE_PATH in files:
         document = yaml.safe_load(files[KNOWLEDGE_PATH])[DATA]
         policy = compile_policy(document, rules[ACTIONS])
+        validate_reserve_profiles(document.get(RESERVE_PROFILES, {}), policy)
         originals, forms = apply_profiles(originals, forms, species, document.get(OVERLAYS, {}), policy, rules[ACTIONS])
     return originals, forms, species
 

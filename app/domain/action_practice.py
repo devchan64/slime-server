@@ -1,11 +1,11 @@
 """제한된 연습 동작의 순서를 판정한다. 전투 명령과 자원 소비는 호출하지 않는다."""
 from uuid import uuid4
 
-from app import rule_codes
+from app.domain import rule_codes
 from app.domain.learning_record import fingerprint
 from app.domain.action_learning import ACTION_IDS, OPPORTUNITIES, RECIPIENT, SELECTED
 from app.domain.skill_loadout import ActionSource, LEARNED_ACTIONS, RULE_VERSION, SOURCE_KIND
-from app.rule_errors import require
+from app.domain.rule_errors import require
 
 DRILLS = "actionDrills"
 STEPS = "steps"

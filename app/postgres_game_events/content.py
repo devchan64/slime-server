@@ -57,5 +57,5 @@ def read_stored_skill_cards(data):
 def store_player_skill_card(data, key, source, source_id, now):
     spec = cards()[key]
     if key in read_stored_skill_cards(data) or spec["grantsSkill"] in data["skills"]:
-        raise ValueError("이미 보유한 스킬 또는 카드입니다.")
+        raise ValueError("이미 보유한 지식 또는 카드입니다.")
     data.setdefault("skillCards", {})[key] = dict(source=source, sourceId=source_id, acquiredAt=now, definitionSnapshot=spec)

@@ -124,7 +124,7 @@ def action_log(battle):
             entry["targetId"] = units[target]["id"]
         if "sequence" in presentation:
             entry["executionId"] = f'{battle["id"]}:{presentation["sequence"]}'
-        # 행동자의 저장 스킬을 사용해 이전 전투 기록에도 호위 효과를 표시한다.
+        # 행동자의 저장 지식을 사용해 이전 전투 기록에도 호위 효과를 표시한다.
         if entry["action"] == game_states.ACTION_SKILL:
             skill = units[index].get(SKILL_ACTIONS, {}).get(record.get(ACTION_ID), {})
             if skill.get(EFFECT) in ESCORT_EFFECTS:

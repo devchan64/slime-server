@@ -1,4 +1,4 @@
-"""플레이어와 대여 동료의 전투 시작 AP와 장착 스킬을 고정한다."""
+"""플레이어와 대여 동료의 전투 시작 AP와 장착 액션을 고정한다."""
 from app.domain import support_magic, battle_learning
 from app.domain import common_actions as common
 from app.domain import game_states, swordplay as sword
@@ -94,9 +94,9 @@ class AutomaticBattleRule(BaseModel):
         if (self.condition == ALWAYS) != (self.hpPercent is None):
             raise ValueError('HP 조건에만 1~100의 비율이 필요합니다.')
         if (self.action == game_states.ACTION_SKILL) != (self.actionId is not None):
-            raise ValueError('스킬 행동에만 액션 ID가 필요합니다.')
+            raise ValueError('지식 행동에만 액션 ID가 필요합니다.')
         if self.actionId is not None and self.actionId not in catalog()['actions']:
-            raise ValueError('등록되지 않은 자동전투 스킬 액션입니다.')
+            raise ValueError('등록되지 않은 자동전투 액션입니다.')
         return self
 
 
@@ -210,7 +210,7 @@ def available_battle_actions(data: dict) -> dict:
 
 
 def inherited_slots(data: dict, available: dict) -> list[str] | None:
-    """이관 당시 스킬 편성은 당시 보유분만 포함한다. 새 전수는 명시 편성으로만 추가한다."""
+    """이관 당시 지식 편성은 당시 보유분만 포함한다. 새 전수는 명시 편성으로만 추가한다."""
     if BATTLE_ACTION_LOADOUT in data:
         return None
     receipts = skill_loadout.learned_actions(data)
@@ -225,7 +225,7 @@ def inherited_slots(data: dict, available: dict) -> list[str] | None:
 
 
 def capture_tactics(unit: dict, data: dict) -> None:
-    """전투 시작 시점의 AP와 스킬을 유닛에 고정한다. 영성이 없는 기록은 1점으로 본다."""
+    """전투 시작 시점의 AP와 지식을 유닛에 고정한다. 영성이 없는 기록은 1점으로 본다."""
     rules = catalog()
     spirit = _spirit_hundredths(data)
     skills = data.get(SKILLS, {})

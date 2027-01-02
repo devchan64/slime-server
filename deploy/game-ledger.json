@@ -417,13 +417,11 @@
   "ledger/skills/entries/ice_magic.yaml": "config.skills.entries.ice-magic",
   "ledger/skills/entries/literacy.yaml": "config.skills.entries.literacy",
   "ledger/skills/entries/longsword_technique.yaml": "config.skills.entries.longsword-technique",
-  "ledger/skills/entries/mathematics.yaml": "config.skills.entries.mathematics",
   "ledger/skills/entries/mineral_exploration.yaml": "config.skills.entries.mineral-exploration",
   "ledger/skills/entries/mobility_technique.yaml": "config.skills.entries.mobility-technique",
   "ledger/skills/entries/monster_dissection.yaml": "config.skills.entries.monster-dissection",
   "ledger/skills/entries/monster_lore.yaml": "config.skills.entries.monster-lore",
   "ledger/skills/entries/physical_activity.yaml": "config.skills.entries.physical-activity",
-  "ledger/skills/entries/science.yaml": "config.skills.entries.science",
   "ledger/skills/entries/scouting.yaml": "config.skills.entries.scouting",
   "ledger/skills/entries/seongmunjigi.yaml": "config.skills.entries.seongmunjigi",
   "ledger/skills/entries/speaking.yaml": "config.skills.entries.speaking",
@@ -434,6 +432,7 @@
   "ledger/skills/exploration.yaml": "config.skills.exploration-policy",
   "ledger/skills/first-aid.yaml": "config.skills.first-aid-policy",
   "ledger/skills/index.yaml": "config.skills.index",
+  "ledger/skills/knowledge.yaml": "config.knowledge.index",
   "ledger/skills/scouting-risk.yaml": "config.skills.scouting-risk-policy",
   "ledger/skills/scouting.yaml": "config.skills.scouting-policy"
 }

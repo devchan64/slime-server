@@ -1,0 +1,1552 @@
+managementId: config.knowledge.index
+data:
+  definitions:
+  - knowledgeId: physical_activity
+    entryRequirements: {}
+    growthRequirements:
+      body: half
+  - knowledgeId: literacy
+    entryRequirements: {}
+    growthRequirements:
+      intellect: third
+  - knowledgeId: speaking
+    entryRequirements: {}
+    growthRequirements:
+      intellect: third
+  - knowledgeId: commerce
+    entryRequirements:
+      speaking: 1
+    growthRequirements:
+      intellect: half
+      speaking: third
+      literacy: afterThree
+  - knowledgeId: monster_lore
+    entryRequirements: {}
+    growthRequirements:
+      intellect: half
+      literacy: advanced
+  - knowledgeId: monster_dissection
+    entryRequirements: {}
+    growthRequirements:
+      body: third
+      monster_lore: advanced
+  - knowledgeId: scouting
+    entryRequirements: {}
+    growthRequirements:
+      intellect: third
+      physical_activity: advanced
+  - knowledgeId: hunting
+    entryRequirements:
+      physical_activity: 1
+    growthRequirements:
+      body: third
+      physical_activity: half
+  - knowledgeId: first_aid
+    entryRequirements:
+      literacy: 1
+    growthRequirements:
+      intellect: third
+      literacy: third
+  - knowledgeId: mineral_exploration
+    entryRequirements:
+      scouting: 1
+    growthRequirements:
+      intellect: half
+      scouting: advanced
+  - knowledgeId: treasure_exploration
+    entryRequirements:
+      scouting: 1
+    growthRequirements:
+      intellect: half
+      scouting: advanced
+  - knowledgeId: defense_technique
+    entryRequirements:
+      physical_activity: 1
+    growthRequirements:
+      body: half
+      physical_activity: half
+  - knowledgeId: mobility_technique
+    entryRequirements:
+      physical_activity: 1
+    growthRequirements:
+      body: half
+      physical_activity: half
+  - knowledgeId: longsword_technique
+    entryRequirements:
+      physical_activity: 1
+    growthRequirements:
+      body: half
+      physical_activity: half
+  - knowledgeId: galdaechum
+    entryRequirements:
+      physical_activity: 1
+    growthRequirements:
+      body: half
+      physical_activity: half
+  - knowledgeId: ttangullim
+    entryRequirements:
+      physical_activity: 1
+    growthRequirements:
+      body: heavyWeapon
+      physical_activity: half
+  - knowledgeId: byeorakgaji
+    entryRequirements:
+      physical_activity: 1
+    growthRequirements:
+      body: heavyWeapon
+      physical_activity: half
+  - knowledgeId: yeoul
+    entryRequirements:
+      physical_activity: 1
+    growthRequirements:
+      body: half
+      physical_activity: half
+  - knowledgeId: hanjulgi
+    entryRequirements:
+      physical_activity: 1
+    growthRequirements:
+      body: third
+      intellect: half
+      physical_activity: third
+  - knowledgeId: dalmaji
+    entryRequirements:
+      physical_activity: 1
+    growthRequirements:
+      body: half
+      physical_activity: half
+  - knowledgeId: seongmunjigi
+    entryRequirements:
+      physical_activity: 1
+      defense_technique: 1
+    growthRequirements:
+      body: half
+      physical_activity: half
+      defense_technique: advanced
+  - knowledgeId: escort_tactics
+    entryRequirements:
+      physical_activity: 1
+    growthRequirements:
+      body: half
+      intellect: third
+      defense_technique: advanced
+  - knowledgeId: thermal_studies
+    entryRequirements: {}
+    growthRequirements:
+      intellect: spellControl
+  - knowledgeId: flow_studies
+    entryRequirements: {}
+    growthRequirements:
+      intellect: spellControl
+  - knowledgeId: material_studies
+    entryRequirements: {}
+    growthRequirements:
+      intellect: spellControl
+  - knowledgeId: vital_studies
+    entryRequirements: {}
+    growthRequirements:
+      intellect: spellControl
+  - knowledgeId: attunement_studies
+    entryRequirements: {}
+    growthRequirements:
+      intellect: spellControl
+  - knowledgeId: phase_studies
+    entryRequirements:
+      thermal_studies: 2
+      material_studies: 1
+    growthRequirements:
+      intellect: spellControl
+      thermal_studies: spellControl
+      material_studies: third
+  - knowledgeId: growth_studies
+    entryRequirements:
+      vital_studies: 2
+      material_studies: 1
+    growthRequirements:
+      intellect: spellControl
+      vital_studies: spellControl
+      material_studies: third
+  - knowledgeId: resonance_studies
+    entryRequirements:
+      attunement_studies: 2
+    growthRequirements:
+      intellect: spellControl
+      attunement_studies: spellControl
+  - knowledgeId: memory_studies
+    entryRequirements:
+      attunement_studies: 2
+    growthRequirements:
+      intellect: spellControl
+      attunement_studies: spellControl
+  - knowledgeId: dream_studies
+    entryRequirements:
+      memory_studies: 2
+      resonance_studies: 2
+    growthRequirements:
+      intellect: spellControl
+      memory_studies: spellControl
+      resonance_studies: spellControl
+  mappingVersion: 1
+  legacyMapping:
+    physical_activity: physical_activity
+    literacy: literacy
+    speaking: speaking
+    commerce: commerce
+    monster_lore: monster_lore
+    monster_dissection: monster_dissection
+    scouting: scouting
+    hunting: hunting
+    first_aid: first_aid
+    mineral_exploration: mineral_exploration
+    treasure_exploration: treasure_exploration
+    defense_technique: defense_technique
+    mobility_technique: mobility_technique
+    longsword_technique: longsword_technique
+    galdaechum: galdaechum
+    ttangullim: ttangullim
+    byeorakgaji: byeorakgaji
+    yeoul: yeoul
+    hanjulgi: hanjulgi
+    dalmaji: dalmaji
+    seongmunjigi: seongmunjigi
+    escort_tactics: escort_tactics
+    fire_magic: thermal_studies
+    enhancement_magic: material_studies
+    weakening_magic: attunement_studies
+    ice_magic: phase_studies
+    healing_magic: growth_studies
+  actionKnowledge:
+    hunting: hunting
+    fire_magic: thermal_studies
+    ice_magic: phase_studies
+    healing_magic: growth_studies
+    escort_tactics: escort_tactics
+    physical_activity: physical_activity
+    defense_technique: defense_technique
+    mobility_technique: mobility_technique
+    enhancement_magic: material_studies
+    weakening_magic: attunement_studies
+    longsword_technique: longsword_technique
+  actionLessons:
+  - actionId: hunting_strike
+    minimumAttributes: {}
+    routes:
+    - battle
+    - card
+    - habit
+    - lesson
+  - actionId: hunting_ambush
+    minimumAttributes: {}
+    routes:
+    - battle
+    - habit
+    - lesson
+  - actionId: hunting_draining_bite
+    minimumAttributes: {}
+    routes:
+    - habit
+    - lesson
+  - actionId: fire_bolt
+    minimumAttributes:
+      spirit: 2
+    routes:
+    - card
+    - lesson
+    - transmission
+  - actionId: fire_lance
+    minimumAttributes:
+      spirit: 3
+    routes:
+    - lesson
+    - transmission
+  - actionId: fire_burst
+    minimumAttributes:
+      spirit: 6
+    routes:
+    - lesson
+    - transmission
+  - actionId: ice_shard
+    minimumAttributes:
+      spirit: 2
+    routes:
+    - card
+    - lesson
+    - transmission
+  - actionId: ice_lance
+    minimumAttributes:
+      spirit: 3
+    routes:
+    - lesson
+    - transmission
+  - actionId: ice_piercer
+    minimumAttributes:
+      spirit: 6
+    routes:
+    - lesson
+    - transmission
+  - actionId: healing_weave
+    minimumAttributes:
+      spirit: 2
+    routes:
+    - card
+    - innate
+    - lesson
+    - transmission
+  - actionId: healing_mend
+    minimumAttributes:
+      spirit: 3
+    routes:
+    - lesson
+    - transmission
+  - actionId: healing_restore
+    minimumAttributes:
+      spirit: 6
+    routes:
+    - lesson
+    - transmission
+  - actionId: escort_protect
+    minimumAttributes: {}
+    routes:
+    - battle
+    - card
+    - lesson
+  - actionId: escort_rally_guard
+    minimumAttributes: {}
+    routes:
+    - battle
+    - lesson
+  - actionId: escort_swap_positions
+    minimumAttributes: {}
+    routes:
+    - lesson
+  - actionId: body_check
+    minimumAttributes: {}
+    routes:
+    - battle
+    - innate
+    - lesson
+  - actionId: short_charge
+    minimumAttributes: {}
+    routes:
+    - battle
+    - innate
+    - lesson
+  - actionId: crouch
+    minimumAttributes: {}
+    routes:
+    - battle
+    - innate
+    - lesson
+  - actionId: retreat
+    minimumAttributes: {}
+    routes:
+    - battle
+    - innate
+    - lesson
+  - actionId: enhancement_magic_1
+    minimumAttributes:
+      spirit: 2
+    routes:
+    - card
+    - innate
+    - lesson
+  - actionId: enhancement_magic_2
+    minimumAttributes:
+      spirit: 3
+    routes:
+    - lesson
+  - actionId: enhancement_magic_3
+    minimumAttributes:
+      spirit: 4
+    routes:
+    - lesson
+  - actionId: weakening_magic_1
+    minimumAttributes:
+      spirit: 2
+    routes:
+    - card
+    - innate
+    - lesson
+  - actionId: weakening_magic_2
+    minimumAttributes:
+      spirit: 3
+    routes:
+    - lesson
+  - actionId: weakening_magic_3
+    minimumAttributes:
+      spirit: 4
+    routes:
+    - lesson
+  - actionId: longsword_cut
+    minimumAttributes: {}
+    routes:
+    - battle
+    - card
+    - lesson
+    - transmission
+  - actionId: longsword_guard
+    minimumAttributes: {}
+    routes:
+    - battle
+    - lesson
+    - transmission
+  - actionId: longsword_wind_path
+    minimumAttributes: {}
+    routes:
+    - lesson
+    - transmission
+  - actionId: longsword_return_wind
+    minimumAttributes: {}
+    routes:
+    - battle
+    - lesson
+    - transmission
+  cardExercises:
+    hunting-card:
+      '2': hunting_strike
+    fire-magic-card:
+      '2': fire_bolt
+    ice-magic-card:
+      '2': ice_shard
+    healing-magic-card:
+      '2': healing_weave
+    escort-tactics-card:
+      '2': escort_protect
+    enhancement-magic-card:
+      '1': enhancement_magic_1
+    weakening-magic-card:
+      '1': weakening_magic_1
+    longsword-card:
+      '2': longsword_cut
+  actionDrills:
+    hunting_strike:
+      lesson:
+        names: &id001
+          ko: 먹이 제압
+          en: Subdue Prey
+        steps:
+        - ko: 움직임 읽기
+          en: Read the movement
+        - ko: 앞길 가로막기
+          en: Block the path
+        - ko: 표적 붙잡기
+          en: Hold the target
+        facilityId: iseulon-bookshop
+        facilityNames:
+          ko: 이슬온 서점
+          en: Iseulon Bookshop
+      card:
+        names: *id001
+        steps:
+        - ko: 발자국 따라가기
+          en: Follow the tracks
+        - ko: 진로 막기
+          en: Cut off the route
+        - ko: 먹이 모형 제압
+          en: Subdue the decoy
+    hunting_ambush:
+      lesson:
+        names:
+          ko: 매복 급습
+          en: Ambush
+        steps:
+        - ko: 풀숲에 숨기
+          en: Hide in the grass
+        - ko: 표적이 다가올 때까지 기다리기
+          en: Wait for the approach
+        - ko: 한 번에 덮치기
+          en: Pounce
+        facilityId: iseulon-bookshop
+        facilityNames:
+          ko: 이슬온 서점
+          en: Iseulon Bookshop
+    hunting_draining_bite:
+      lesson:
+        names:
+          ko: 포식의 일격
+          en: Devouring Bite
+        steps:
+        - ko: 먹잇감 붙들기
+          en: Hold the prey
+        - ko: 물어 움직임 멈추기
+          en: Bite to stop movement
+        - ko: 먹이 삼키기
+          en: Swallow
+        facilityId: iseulon-bookshop
+        facilityNames:
+          ko: 이슬온 서점
+          en: Iseulon Bookshop
+    fire_bolt:
+      lesson:
+        names: &id002
+          ko: 불씨 탄
+          en: Ember Bolt
+        steps:
+        - ko: 화덕에서 불씨 떼기
+          en: Draw an ember
+        - ko: 표적에 불씨 보내기
+          en: Send it to the target
+        - ko: 남은 불길 끄기
+          en: Extinguish the flame
+        facilityId: stonewarm-bookshop
+        facilityNames:
+          ko: 돌온재 서점
+          en: Stonewarm Bookshop
+      card:
+        names: *id002
+        steps:
+        - ko: 불씨 하나 피우기
+          en: Light an ember
+        - ko: 표식 맞히기
+          en: Hit the mark
+        - ko: 불길 끄기
+          en: Put it out
+    fire_lance:
+      lesson:
+        names:
+          ko: 화염 창
+          en: Flame Lance
+        steps:
+        - ko: 불길 끌어올리기
+          en: Raise the flame
+        - ko: 폭 좁히기
+          en: Narrow the flame
+        - ko: 가늘게 뻗은 채 유지하기
+          en: Hold the slender shape
+        facilityId: stonewarm-bookshop
+        facilityNames:
+          ko: 돌온재 서점
+          en: Stonewarm Bookshop
+    fire_burst:
+      lesson:
+        names:
+          ko: 집중 화염
+          en: Focused Flame
+        steps:
+        - ko: 한 점에 열 모으기
+          en: Gather heat
+        - ko: 표적에서 터뜨리기
+          en: Ignite at the target
+        - ko: 열 공급 끊기
+          en: Cut the heat supply
+        facilityId: stonewarm-bookshop
+        facilityNames:
+          ko: 돌온재 서점
+          en: Stonewarm Bookshop
+    ice_shard:
+      lesson:
+        names: &id003
+          ko: 얼음 파편
+          en: Ice Shard
+        steps:
+        - ko: 물방울 띄우기
+          en: Lift a droplet
+        - ko: 작은 조각으로 얼리기
+          en: Freeze a shard
+        - ko: 표적에 보내기
+          en: Launch it
+        facilityId: reedhaven-bookshop
+        facilityNames:
+          ko: 갈대나루 서점
+          en: Reedhaven Bookshop
+      card:
+        names: *id003
+        steps:
+        - ko: 물방울 받기
+          en: Catch a drop
+        - ko: 한 조각 얼리기
+          en: Freeze a fragment
+        - ko: 표식에 쏘기
+          en: Aim at the mark
+    ice_lance:
+      lesson:
+        names:
+          ko: 빙결 창
+          en: Frost Lance
+        steps:
+        - ko: 긴 얼음 틀 잡기
+          en: Shape a long shaft
+        - ko: 갈라진 곳 다지기
+          en: Seal the cracks
+        - ko: 형태를 지켜 보내기
+          en: Launch without bending
+        facilityId: reedhaven-bookshop
+        facilityNames:
+          ko: 갈대나루 서점
+          en: Reedhaven Bookshop
+    ice_piercer:
+      lesson:
+        names:
+          ko: 관통 고드름
+          en: Piercing Ice
+        steps:
+        - ko: 먼 표적 겨누기
+          en: Aim at a distant mark
+        - ko: 얼음 끝에 힘 모으기
+          en: Focus force at the tip
+        - ko: 끝부터 관통시키기
+          en: Pierce tip first
+        facilityId: reedhaven-bookshop
+        facilityNames:
+          ko: 갈대나루 서점
+          en: Reedhaven Bookshop
+    healing_weave:
+      lesson:
+        names: &id004
+          ko: 상처 엮기
+          en: Weave Wounds
+        steps:
+        - ko: 상처 양끝 찾기
+          en: Find the wound edges
+        - ko: 양쪽 경계 맞추기
+          en: Align both sides
+        - ko: 틈 잇기
+          en: Join the gap
+        facilityId: iseulon-bookshop
+        facilityNames:
+          ko: 이슬온 서점
+          en: Iseulon Bookshop
+      card:
+        names: *id004
+        steps:
+        - ko: 생가지의 얕은 상처 찾기
+          en: Find a nick on a twig
+        - ko: 양쪽 껍질 맞대기
+          en: Bring the bark together
+        - ko: 이음새 닫기
+          en: Seal the seam
+    healing_mend:
+      lesson:
+        names:
+          ko: 상처 봉합
+          en: Mend Wounds
+        steps:
+        - ko: 벌어진 상처 살피기
+          en: Inspect the open wound
+        - ko: 한쪽 끝 고정하기
+          en: Secure one end
+        - ko: 상처를 따라 봉합하기
+          en: Stitch along the wound
+        facilityId: iseulon-bookshop
+        facilityNames:
+          ko: 이슬온 서점
+          en: Iseulon Bookshop
+    healing_restore:
+      lesson:
+        names:
+          ko: 생명 회복
+          en: Restore Life
+        steps:
+        - ko: 손상 범위 짚기
+          en: Identify the damage
+        - ko: 넓게 회복 유도하기
+          en: Spread the healing
+        - ko: 경계에서 회복 멈추기
+          en: Stop at the boundary
+        facilityId: iseulon-bookshop
+        facilityNames:
+          ko: 이슬온 서점
+          en: Iseulon Bookshop
+    escort_protect:
+      lesson:
+        names: &id005
+          ko: 보호
+          en: Protect
+        steps:
+        - ko: 동료에게 닥친 위험 찾기
+          en: Spot danger to an ally
+        - ko: 동료 앞에 들어서기
+          en: Step in front
+        - ko: 충격 대신 받기
+          en: Take the hit
+        facilityId: iseulon-bookshop
+        facilityNames:
+          ko: 이슬온 서점
+          en: Iseulon Bookshop
+      card:
+        names: *id005
+        steps:
+        - ko: 동료 표식 확인
+          en: Locate the ally marker
+        - ko: 위험이 오는 방향 읽기
+          en: Read the incoming threat
+        - ko: 사이에 자리 잡기
+          en: Step between
+    escort_rally_guard:
+      lesson:
+        names:
+          ko: 방어 지휘
+          en: Direct Defense
+        steps:
+        - ko: 떨어진 동료 찾기
+          en: Locate a distant ally
+        - ko: 충격 시점 가늠하기
+          en: Gauge the impact time
+        - ko: 방어 신호 보내기
+          en: Signal a defense
+        facilityId: iseulon-bookshop
+        facilityNames:
+          ko: 이슬온 서점
+          en: Iseulon Bookshop
+    escort_swap_positions:
+      lesson:
+        names:
+          ko: 자리 교대
+          en: Swap Places
+        steps:
+        - ko: 동료와 눈 맞추기
+          en: Meet your ally's gaze
+        - ko: 옆으로 길 열기
+          en: Step aside
+        - ko: 서로 자리 바꾸기
+          en: Trade places
+        facilityId: iseulon-bookshop
+        facilityNames:
+          ko: 이슬온 서점
+          en: Iseulon Bookshop
+    body_check:
+      lesson:
+        names:
+          ko: 몸통박치기
+          en: Body Check
+        steps:
+        - ko: 발 디디기
+          en: Plant your foot
+        - ko: 어깨에 중심 싣기
+          en: Lean into your shoulder
+        - ko: 표적에 충격 전하기
+          en: Transfer the impact
+        facilityId: iseulon-bookshop
+        facilityNames:
+          ko: 이슬온 서점
+          en: Iseulon Bookshop
+    short_charge:
+      lesson:
+        names:
+          ko: 돌진
+          en: Charge
+        steps:
+        - ko: 직선 경로 확인
+          en: Check the straight path
+        - ko: 단숨에 거리 좁히기
+          en: Close the distance
+        - ko: 표식 앞에서 멈추기
+          en: Stop before the mark
+        facilityId: iseulon-bookshop
+        facilityNames:
+          ko: 이슬온 서점
+          en: Iseulon Bookshop
+    crouch:
+      lesson:
+        names:
+          ko: 웅크리기
+          en: Crouch
+        steps:
+        - ko: 발 벌리기
+          en: Spread your feet
+        - ko: 중심 낮추기
+          en: Lower your stance
+        - ko: 한 차례 충격 견디기
+          en: Absorb one hit
+        facilityId: iseulon-bookshop
+        facilityNames:
+          ko: 이슬온 서점
+          en: Iseulon Bookshop
+    retreat:
+      lesson:
+        names:
+          ko: 이탈
+          en: Retreat
+        steps:
+        - ko: 상대의 발 위치 읽기
+          en: Read the opponent's footing
+        - ko: 거리가 벌어지는 발판 찾기
+          en: Find a safer foothold
+        - ko: 그 발판으로 물러서기
+          en: Step back
+        facilityId: iseulon-bookshop
+        facilityNames:
+          ko: 이슬온 서점
+          en: Iseulon Bookshop
+    enhancement_magic_1:
+      lesson:
+        names: &id006
+          ko: 보호막 엮기
+          en: Weave Shield
+        steps:
+        - ko: 충격 방향 읽기
+          en: Read the impact direction
+        - ko: 막 세우기
+          en: Raise the barrier
+        - ko: 충격 흘리기
+          en: Deflect the blow
+        facilityId: stonewarm-bookshop
+        facilityNames:
+          ko: 돌온재 서점
+          en: Stonewarm Bookshop
+      card:
+        names: *id006
+        steps:
+        - ko: 훈련 표식 감싸기
+          en: Wrap the training marker
+        - ko: 막 굳히기
+          en: Set the shield
+        - ko: 한 차례 충격 줄이기
+          en: Soften one hit
+    enhancement_magic_2:
+      lesson:
+        names:
+          ko: 보호막 두르기
+          en: Wrap Shield
+        steps:
+        - ko: 떨어진 동료 겨누기
+          en: Target a distant ally
+        - ko: 동료 앞에 막 펼치기
+          en: Spread the barrier
+        - ko: 거리를 두고 형태 유지하기
+          en: Maintain its shape at range
+        facilityId: stonewarm-bookshop
+        facilityNames:
+          ko: 돌온재 서점
+          en: Stonewarm Bookshop
+    enhancement_magic_3:
+      lesson:
+        names:
+          ko: 보호막 굳히기
+          en: Harden Shield
+        steps:
+        - ko: 먼 동료의 위치 잡기
+          en: Locate a distant ally
+        - ko: 충격 지점에 막 겹치기
+          en: Layer the barrier
+        - ko: 큰 충격 분산하기
+          en: Disperse a heavy impact
+        facilityId: stonewarm-bookshop
+        facilityNames:
+          ko: 돌온재 서점
+          en: Stonewarm Bookshop
+    weakening_magic_1:
+      lesson:
+        names: &id007
+          ko: 기력 흐리기
+          en: Cloud Vigor
+        steps:
+        - ko: 상대의 준비 동작 읽기
+          en: Read the windup
+        - ko: 힘 싣는 순간 짚기
+          en: Time the exertion
+        - ko: 타격에 간섭하기
+          en: Disrupt the hit
+        facilityId: reedhaven-bookshop
+        facilityNames:
+          ko: 갈대나루 서점
+          en: Reedhaven Bookshop
+      card:
+        names: *id007
+        steps:
+        - ko: 연습 상대 지켜보기
+          en: Watch the sparring partner
+        - ko: 다음 타격의 시작 짚기
+          en: Identify the next windup
+        - ko: 한 차례 힘 덜어내기
+          en: Dampen one blow
+    weakening_magic_2:
+      lesson:
+        names:
+          ko: 기력 누르기
+          en: Suppress Vigor
+        steps:
+        - ko: 거리 벌리기
+          en: Step away
+        - ko: 힘이 실릴 때까지 기다리기
+          en: Wait for exertion
+        - ko: 멀리서 간섭하기
+          en: Disrupt from a distance
+        facilityId: reedhaven-bookshop
+        facilityNames:
+          ko: 갈대나루 서점
+          en: Reedhaven Bookshop
+    weakening_magic_3:
+      lesson:
+        names:
+          ko: 기력 봉하기
+          en: Seal Vigor
+        steps:
+        - ko: 먼 상대의 동작 읽기
+          en: Read the distant movement
+        - ko: 힘이 모인 지점 짚기
+          en: Pinpoint the force
+        - ko: 한 번에 힘 크게 흩기
+          en: Disperse it at once
+        facilityId: reedhaven-bookshop
+        facilityNames:
+          ko: 갈대나루 서점
+          en: Reedhaven Bookshop
+    longsword_cut:
+      lesson:
+        names: &id008
+          ko: 베기
+          en: Slash
+        steps:
+        - ko: 칼날 세우기
+          en: Raise the blade
+        - ko: 한 번 베기
+          en: Slash once
+        - ko: 검 거두기
+          en: Sheathe the sword
+        facilityId: iseulon-bookshop
+        facilityNames:
+          ko: 이슬온 서점
+          en: Iseulon Bookshop
+      card:
+        names: *id008
+        steps:
+        - ko: 무딘 연습검 들기
+          en: Lift a blunt practice sword
+        - ko: 표식 베기
+          en: Cut the mark
+        - ko: 칼 거두기
+          en: Lower the sword
+    longsword_guard:
+      lesson:
+        names:
+          ko: 롱소드 방어
+          en: Longsword Guard
+        steps:
+        - ko: 검 비스듬히 들기
+          en: Angle the blade
+        - ko: 날에 충격 받기
+          en: Catch the blow
+        - ko: 검을 따라 흘리기
+          en: Guide it along the blade
+        facilityId: iseulon-bookshop
+        facilityNames:
+          ko: 이슬온 서점
+          en: Iseulon Bookshop
+    longsword_wind_path:
+      lesson:
+        names:
+          ko: 바람길
+          en: Wind Path
+        steps:
+        - ko: 가까운 표적 정하기
+          en: Select a nearby mark
+        - ko: 먼 표적과 나란히 맞추기
+          en: Align it with a distant one
+        - ko: 한 궤적으로 베기
+          en: Cut in a single arc
+        facilityId: iseulon-bookshop
+        facilityNames:
+          ko: 이슬온 서점
+          en: Iseulon Bookshop
+    longsword_return_wind:
+      lesson:
+        names:
+          ko: 되바람
+          en: Returning Wind
+        steps:
+        - ko: 검으로 받아내기
+          en: Catch with the blade
+        - ko: 빈틈에 되치기
+          en: Counter in the opening
+        - ko: 한 호흡 쉬기
+          en: Pause for breath
+        facilityId: iseulon-bookshop
+        facilityNames:
+          ko: 이슬온 서점
+          en: Iseulon Bookshop
+  independentStudies:
+    flow_studies:
+      names:
+        ko: 물결
+        en: Wave
+      facilityId: reedhaven-bookshop
+      facilityNames:
+        ko: 갈대나루 서점
+        en: Reedhaven Bookshop
+    vital_studies:
+      names:
+        ko: 심장
+        en: Heart
+      facilityId: iseulon-bookshop
+      facilityNames:
+        ko: 이슬온 서점
+        en: Iseulon Bookshop
+    resonance_studies:
+      names:
+        ko: 울림
+        en: Resonance
+      facilityId: reedhaven-bookshop
+      facilityNames:
+        ko: 갈대나루 서점
+        en: Reedhaven Bookshop
+    memory_studies:
+      names:
+        ko: 기억
+        en: Memory
+      facilityId: starwell-bookshop
+      facilityNames:
+        ko: 별우물 서점
+        en: Starwell Bookshop
+    dream_studies:
+      names:
+        ko: 꿈
+        en: Dream
+      facilityId: starwell-bookshop
+      facilityNames:
+        ko: 별우물 서점
+        en: Starwell Bookshop
+  startingKnowledge:
+    garam:
+      physical_activity: 1
+      literacy: 1
+    WORLD_STORY: &id009
+      physical_activity: 1
+      speaking: 0
+    seasonRestart: *id009
+    feinn:
+      physical_activity: 1
+    saenyeok:
+      physical_activity: 1
+    trace:
+      physical_activity: 1
+  knowledgeNames:
+    physical_activity: 신체활동
+    literacy: 문해
+    speaking: 말하기
+    commerce: 상업
+    monster_lore: 몬스터 생태
+    monster_dissection: 몬스터 해부
+    scouting: 정찰
+    hunting: 사냥기술
+    first_aid: 응급처치
+    mineral_exploration: 광물탐색
+    treasure_exploration: 보물탐색
+    defense_technique: 방어기술
+    mobility_technique: 기동기술
+    longsword_technique: 길바람
+    galdaechum: 갈대춤
+    ttangullim: 땅울림
+    byeorakgaji: 벼락가지
+    yeoul: 여울
+    hanjulgi: 한줄기
+    dalmaji: 달맞이
+    seongmunjigi: 성문지기
+    escort_tactics: 호위 전술
+    thermal_studies: 불꽃
+    flow_studies: 물결
+    material_studies: 금속
+    vital_studies: 심장
+    attunement_studies: 감각
+    phase_studies: 얼음
+    growth_studies: 새싹
+    resonance_studies: 울림
+    memory_studies: 기억
+    dream_studies: 꿈
+  subjects:
+    physical_activity: 균형과 몸의 협응
+    literacy: 기록의 독해와 의미 구분
+    speaking: 맥락에 맞는 구두 전달
+    commerce: 거래 조건과 가치 판단
+    monster_lore: 종별 생태와 상태 해석
+    monster_dissection: 사체 구조와 재료 분리
+    scouting: 위험도와 무리 판독
+    hunting: 추적과 먹이 확보
+    first_aid: 부상 판단과 붕대 처치
+    mineral_exploration: 광맥의 지형 단서 판독
+    treasure_exploration: 인공 흔적과 은닉지 판독
+    defense_technique: 하중과 충격에 대한 자세
+    mobility_technique: 중심 이동과 거리 조절
+    longsword_technique: 호위용 롱소드의 연속 궤적
+    galdaechum: 장창의 간격과 유도
+    ttangullim: 양손망치의 중량 전달
+    byeorakgaji: 양손도끼와 결의 판독
+    yeoul: 맨손으로 상대의 중심과 기세 제어
+    hanjulgi: 장총의 조준과 호흡
+    dalmaji: 장봉 양끝의 거리 운용
+    seongmunjigi: 도끼창으로 길목을 지키는 제식
+    escort_tactics: 대형과 보호 우선순위
+    thermal_studies: 물질 사이의 열 분포와 이동
+    flow_studies: 물과 공기의 흐름과 경계
+    material_studies: 힘을 받은 물질의 변형과 복원
+    vital_studies: 살아 있는 개체의 내부 활동과 유지
+    attunement_studies: 자극과 관찰자의 인식 사이의 관계
+    phase_studies: 물질이 상태를 바꾸는 조건과 변화 뒤의 성질
+    growth_studies: 살아 있는 조직의 형성과 재생
+    resonance_studies: 서로 떨어진 관찰자와 장소 사이에 변화가 맞물리는 조건
+    memory_studies: 경험이 남고 재구성되며 출처가 뒤섞이는 과정
+    dream_studies: 꿈의 내용과 깨어 있는 쪽의 변화가 서로 영향을 주는 조건
+  monsterProfiles:
+    slime:
+      profileHash: 7401afe5b5734f84fd9ba68dc2762dccfb316ac65fdd864a0ee0c494b420612a
+      knowledgeLevels:
+        physical_activity: 1
+      actionSources:
+        body_check: innate
+    field-rabbit:
+      profileHash: a44519bc1cfdd56bbca23891c4bffbc8d45b59e7a051325c6903d7a20bc023b6
+      knowledgeLevels:
+        physical_activity: 2
+        hunting: 1
+        mobility_technique: 1
+      actionSources:
+        retreat: innate
+    beast:
+      profileHash: 74c71e9b653e6cb064e3af992d167c23744ee24eb66c3fea1a3a0de8c4c8e7da
+      knowledgeLevels:
+        physical_activity: 3
+        hunting: 5
+      actionSources:
+        hunting_strike: habit
+        hunting_ambush: habit
+    giant:
+      profileHash: e5cdfd69bdf14262b75ad9f93397b53f53e60d9e0f41baa821934a9ddadc3c1f
+      knowledgeLevels:
+        physical_activity: 2
+        growth_studies: 2
+        vital_studies: 2
+        material_studies: 1
+      actionSources:
+        healing_weave: innate
+    ash-fox:
+      profileHash: 8a2c54f47ee009b10ca62b68ebf5f1f41cecc18880a874db0a54ab2ad82085ce
+      knowledgeLevels:
+        physical_activity: 4
+        hunting: 4
+        mobility_technique: 1
+      actionSources:
+        hunting_ambush: habit
+        retreat: innate
+    crystal-lizard:
+      profileHash: cec3b845d49373eeceea6fc852f11ad6420d2668240a52e4e5749c9e6acde7ec
+      knowledgeLevels:
+        physical_activity: 3
+        hunting: 4
+        defense_technique: 1
+      actionSources:
+        hunting_ambush: habit
+        crouch: innate
+    lantern-moth:
+      profileHash: f26983660caa014a028ecdd85ce238b1cf3083971e5a47519dddb972bc410da0
+      knowledgeLevels:
+        physical_activity: 2
+        hunting: 1
+        mobility_technique: 1
+      actionSources:
+        retreat: innate
+    reed-crawler:
+      profileHash: b0a2364e1a86b708b6e00e6cd6744377a61a3da9ee69b1b426119338719ace86
+      knowledgeLevels:
+        physical_activity: 2
+        hunting: 2
+        defense_technique: 1
+      actionSources:
+        crouch: innate
+        hunting_strike: habit
+    ridge-boar:
+      profileHash: 100c4f2712128cccc4fb7159ae1418875e2c648290d70526151dff1681c88a85
+      knowledgeLevels:
+        physical_activity: 4
+        hunting: 3
+      actionSources:
+        short_charge: innate
+        body_check: innate
+    stone-crab:
+      profileHash: c7f4feab44c2ebaa3d7903af57957954eccf7d273f4e3d1ac510b0fb42fa263a
+      knowledgeLevels:
+        physical_activity: 3
+        hunting: 3
+        defense_technique: 1
+      actionSources:
+        crouch: innate
+        hunting_strike: habit
+    moss-turtle:
+      profileHash: 2d3b09b65c4bfa30c0f83b18160146b07a99d6627d8a1b419a293f0950cc43fb
+      knowledgeLevels:
+        physical_activity: 2
+        hunting: 1
+        defense_technique: 1
+        material_studies: 1
+      actionSources:
+        crouch: innate
+        body_check: innate
+        enhancement_magic_1: innate
+    mist-frog:
+      profileHash: 4672cdfd11d96c0c7faf496ac86a055c05c2feaf6d1c704774e11fe1c4dde980
+      knowledgeLevels:
+        physical_activity: 2
+        hunting: 1
+        mobility_technique: 1
+        attunement_studies: 1
+      actionSources:
+        retreat: innate
+        weakening_magic_1: innate
+    sand-scorpion:
+      profileHash: fc4b4995042980e4aa34934fc2524a35fb7865d85644f24c0c2950e0f7995ead
+      knowledgeLevels:
+        physical_activity: 2
+        hunting: 1
+        mobility_technique: 1
+      actionSources:
+        hunting_strike: habit
+        retreat: innate
+    ember-hedgehog:
+      profileHash: 135c6757899e01229ed389c48d6e97dde65c7239bd65655ef543044a99f384fd
+      knowledgeLevels:
+        physical_activity: 2
+        hunting: 1
+        defense_technique: 1
+      actionSources:
+        crouch: innate
+        body_check: innate
+    crystal-bat:
+      profileHash: 93a0b3553bd5e3f77fac1e561da7c7476e791d0b463ce0979979dfb5a385388c
+      knowledgeLevels:
+        physical_activity: 2
+        hunting: 1
+        mobility_technique: 1
+      actionSources:
+        retreat: innate
+    spore-snail:
+      profileHash: 23719f7ba4aa07fed2a23fdcca32d25ede278540e474298f5e6e5467bbf0c770
+      knowledgeLevels:
+        physical_activity: 2
+        hunting: 1
+      actionSources:
+        hunting_strike: habit
+    straw-scarecrow:
+      profileHash: 6007c6a8800c632bec98e9540a71ab2f2aa6f1bebede27b06ee37d2fc74966f7
+      knowledgeLevels:
+        physical_activity: 1
+      actionSources:
+        body_check: innate
+    apple-mimic:
+      profileHash: 44251f00f6a00fe5c5ce8e37e3eefdfb8c75d51723b7e8da9331dcac32f9ca3c
+      knowledgeLevels:
+        physical_activity: 1
+      actionSources:
+        body_check: innate
+    chestnut-knight:
+      profileHash: e63387c5a362e474cc98af24d7366caf4701b296a64b99c6f01608053c9584d9
+      knowledgeLevels:
+        physical_activity: 1
+        defense_technique: 1
+      actionSources:
+        crouch: innate
+    lotus-duck:
+      profileHash: 83310f325db34f7db1b3474c22a6ec6e4094207ea1dfd42d71896e970d221f72
+      knowledgeLevels:
+        physical_activity: 1
+        mobility_technique: 1
+      actionSources:
+        retreat: innate
+    amber-mole:
+      profileHash: 138537d5204cd71ce85e59a925dc912a4ce339ed27e9648760b9c35a20b6b2aa
+      knowledgeLevels:
+        physical_activity: 2
+      actionSources:
+        short_charge: innate
+    coal-panda:
+      profileHash: 6bd8a338d0c6e639a85a3bb7704d135d2ce48666c9c534861c02b789b0d1fd8c
+      knowledgeLevels:
+        physical_activity: 2
+      actionSources:
+        body_check: innate
+    salt-penguin:
+      profileHash: e3d89c259cd02c3bb9be622f8d75dad3c7248533d62b721c8c9573c430a0b16f
+      knowledgeLevels:
+        physical_activity: 1
+        mobility_technique: 1
+      actionSources:
+        retreat: innate
+    cactus-golem:
+      profileHash: c2001f8582b365bbaf02c0322df329625a1a60fb81ea8b1d5769ba1e510a14a1
+      knowledgeLevels:
+        physical_activity: 2
+        defense_technique: 1
+      actionSources:
+        crouch: innate
+    crescent-owl:
+      profileHash: 248458034e18389985b4a8eaee824545a26b6af69fc9c4627ec5156f9e5be757
+      knowledgeLevels:
+        physical_activity: 1
+        mobility_technique: 1
+      actionSources:
+        retreat: innate
+    cloud-ram:
+      profileHash: 508014b88ea9d9bb9863856449bbc6c7d24cae24b92d09f2a414c14b0e624908
+      knowledgeLevels:
+        physical_activity: 2
+      actionSources:
+        short_charge: innate
+    jade-beetle:
+      profileHash: 40002c3819c18701c6e8e10c2585ce56acdcfdeb41662cddeb91fcf578de3da1
+      knowledgeLevels:
+        physical_activity: 1
+      actionSources:
+        short_charge: innate
+    turnip-sprout:
+      profileHash: c7dc5b790cc9f48f072709b9a10bcb441958b0afae0856bbcdf2ee076bc47b0c
+      knowledgeLevels:
+        physical_activity: 1
+      actionSources:
+        body_check: innate
+    stone-ear-vole:
+      profileHash: d9dccebaddb26f29a45fdca03be41da468458cce01d34091b6585268be7d7ad0
+      knowledgeLevels:
+        physical_activity: 1
+        mobility_technique: 1
+      actionSources:
+        retreat: innate
+    reed-weasel:
+      profileHash: 1d5c958dd999b25236b9155f056d365528580a20ba30e736fbf5c13db0ad28ba
+      knowledgeLevels:
+        physical_activity: 2
+        mobility_technique: 1
+      actionSources:
+        retreat: innate
+    giant-sword-keeper:
+      profileHash: ef60d3eefb6c0b18041487e99ab7c02c1966c211b4a9f619820c44a10ec4e19d
+      knowledgeLevels:
+        physical_activity: 3
+        longsword_technique: 6
+      actionSources:
+        longsword_cut: transmission
+        longsword_guard: transmission
+        longsword_wind_path: transmission
+        longsword_return_wind: transmission
+    giant-boundary-keeper:
+      profileHash: f811489cc68cbad5e68107d495e5c4b0336debbb58b097a32c4751730ba596ff
+      knowledgeLevels:
+        physical_activity: 4
+        longsword_technique: 7
+      actionSources:
+        longsword_cut: transmission
+        longsword_guard: transmission
+        longsword_wind_path: transmission
+        longsword_return_wind: transmission
+    giant-ember-reader:
+      profileHash: 9577a8947f48c75e6a59628c701066ea4b949911e9038120e31c87c16387fc4e
+      knowledgeLevels:
+        physical_activity: 1
+        thermal_studies: 7
+        growth_studies: 1
+        vital_studies: 2
+        material_studies: 1
+      actionSources:
+        fire_bolt: transmission
+        fire_lance: transmission
+        fire_burst: transmission
+        healing_weave: transmission
+    giant-frost-reader:
+      profileHash: c47109d73651048765018f931f0d2489b7808990af2b1b0b4913848caa966cab
+      knowledgeLevels:
+        physical_activity: 1
+        phase_studies: 7
+        growth_studies: 4
+        thermal_studies: 4
+        material_studies: 3
+        vital_studies: 3
+      actionSources:
+        ice_shard: transmission
+        ice_lance: transmission
+        ice_piercer: transmission
+        healing_weave: transmission
+        healing_mend: transmission
+    beast-elder:
+      profileHash: cf9cf9efdd1e044ea983444b54408bd942a1fa13c708f5f46dcfdbe144084785
+      knowledgeLevels:
+        physical_activity: 5
+        hunting: 7
+      actionSources:
+        hunting_strike: habit
+        hunting_ambush: habit
+        hunting_draining_bite: habit
+  reserveProfiles:
+    이탄 슬라임:
+      knowledgeLevels:
+        physical_activity: 3
+      actionSources:
+        body_check: innate
+      attributes:
+        body: 4
+        intellect: 1
+        spirit: 1
+    뿌리굴 토끼:
+      knowledgeLevels:
+        physical_activity: 4
+        hunting: 2
+      actionSources:
+        body_check: innate
+        hunting_strike: habit
+      attributes:
+        body: 4
+        intellect: 1
+        spirit: 1
+    묵은등불 나방:
+      knowledgeLevels:
+        physical_activity: 4
+        hunting: 3
+      actionSources:
+        hunting_strike: habit
+      attributes:
+        body: 5
+        intellect: 1
+        spirit: 1
+    갈대둑 지킴벌레:
+      knowledgeLevels:
+        physical_activity: 3
+        hunting: 4
+      actionSources:
+        hunting_ambush: habit
+        hunting_strike: habit
+      attributes:
+        body: 7
+        intellect: 1
+        spirit: 1
+    현무껍질 게:
+      knowledgeLevels:
+        physical_activity: 5
+        hunting: 5
+      actionSources:
+        hunting_strike: habit
+        hunting_ambush: habit
+      attributes:
+        body: 9
+        intellect: 1
+        spirit: 1
+    잿길 추적여우:
+      knowledgeLevels:
+        physical_activity: 5
+        hunting: 6
+      actionSources:
+        hunting_ambush: habit
+        body_check: innate
+      attributes:
+        body: 9
+        intellect: 3
+        spirit: 1
+    광맥잠복 도마뱀:
+      knowledgeLevels:
+        physical_activity: 5
+        hunting: 5
+      actionSources:
+        hunting_ambush: habit
+      attributes:
+        body: 11
+        intellect: 1
+        spirit: 1
+    능선돌파 멧돼지:
+      knowledgeLevels:
+        physical_activity: 6
+        hunting: 6
+      actionSources:
+        short_charge: innate
+      attributes:
+        body: 12
+        intellect: 1
+        spirit: 1
+    불씨 배우미:
+      knowledgeLevels:
+        physical_activity: 1
+        thermal_studies: 1
+      actionSources:
+        fire_bolt: transmission
+      attributes:
+        body: 4
+        intellect: 2
+        spirit: 3
+    뿌리 봉합꾼:
+      knowledgeLevels:
+        physical_activity: 2
+        growth_studies: 7
+        vital_studies: 4
+        material_studies: 3
+      actionSources:
+        healing_weave: transmission
+        healing_mend: transmission
+        healing_restore: transmission
+      attributes:
+        body: 7
+        intellect: 4
+        spirit: 7
+  entryLessons:
+    commerce:
+      names:
+        ko: 상업
+        en: Commerce
+      facilityId: iseulon-bookshop
+      facilityNames:
+        ko: 이슬온 서점
+        en: Iseulon Bookshop
+    mobility_technique:
+      names:
+        ko: 기동기술
+        en: Mobility
+      facilityId: iseulon-bookshop
+      facilityNames:
+        ko: 이슬온 서점
+        en: Iseulon Bookshop
+    defense_technique:
+      names:
+        ko: 방어기술
+        en: Defense
+      facilityId: iseulon-bookshop
+      facilityNames:
+        ko: 이슬온 서점
+        en: Iseulon Bookshop
+    galdaechum:
+      names:
+        ko: 갈대춤
+        en: Galdaechum
+      facilityId: iseulon-bookshop
+      facilityNames:
+        ko: 이슬온 서점
+        en: Iseulon Bookshop
+    ttangullim:
+      names:
+        ko: 땅울림
+        en: Ttangullim
+      facilityId: iseulon-bookshop
+      facilityNames:
+        ko: 이슬온 서점
+        en: Iseulon Bookshop
+    byeorakgaji:
+      names:
+        ko: 벼락가지
+        en: Byeorakgaji
+      facilityId: iseulon-bookshop
+      facilityNames:
+        ko: 이슬온 서점
+        en: Iseulon Bookshop
+    yeoul:
+      names:
+        ko: 여울
+        en: Yeoul
+      facilityId: iseulon-bookshop
+      facilityNames:
+        ko: 이슬온 서점
+        en: Iseulon Bookshop
+    hanjulgi:
+      names:
+        ko: 한줄기
+        en: Hanjulgi
+      facilityId: iseulon-bookshop
+      facilityNames:
+        ko: 이슬온 서점
+        en: Iseulon Bookshop
+    dalmaji:
+      names:
+        ko: 달맞이
+        en: Dalmaji
+      facilityId: iseulon-bookshop
+      facilityNames:
+        ko: 이슬온 서점
+        en: Iseulon Bookshop
+    seongmunjigi:
+      names:
+        ko: 성문지기
+        en: Seongmunjigi
+      facilityId: iseulon-bookshop
+      facilityNames:
+        ko: 이슬온 서점
+        en: Iseulon Bookshop

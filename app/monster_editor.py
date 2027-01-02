@@ -63,15 +63,27 @@ def validate_profile_changes(files):
         load_profiles(files, load_catalog(files))
 
 
-def register_documents(db, request: dict, files: dict, changes: dict) -> int:
+def register_documents(db, request: dict, files: dict, changes: dict, *, retired: frozenset[str] = frozenset()) -> int:
     """검증된 변경 묶음을 등록한다. 배포 색인과 맵 잠금은 영수증과 ZIP에만 포함한다."""
     revision = request[REVISION]
     target = files | changes
+    # 폐기 시 기존 본문과 영수증은 보존하고 현재 카탈로그와 발행본에서만 제외한다.
+    if retired:
+        approved = json.loads(files[APPROVAL_PATH])
+        if retired & changes.keys() or not retired <= approved.keys():
+            raise ValueError("폐기할 원장 경로를 확인하세요.")
+        for name in retired:
+            del target[name]
+            del approved[name]
+        if json.loads(target[APPROVAL_PATH]) != approved:
+            raise ValueError("폐기 대상과 승인 목록이 다릅니다.")
     validate_profile_changes(target)
     identifiers = json.loads(target[APPROVAL_PATH])
     receipts = [(uuid5(UUID(request[REQUEST]), name), revision, name,
                  sha256(files[name]).hexdigest() if name in files else EMPTY_HASH, sha256(body).hexdigest())
                 for name, body in changes.items()]
+    receipts.extend((uuid5(UUID(request[REQUEST]), name), revision, name, sha256(files[name]).hexdigest(), EMPTY_HASH)
+                    for name in sorted(retired))
     with db.transaction():
         row = catalog(db)
         entries = row[ENTRIES]
@@ -95,6 +107,9 @@ def register_documents(db, request: dict, files: dict, changes: dict) -> int:
             if name in (APPROVAL_PATH, MAP_ASSET_LOCK_PATH.name):
                 continue
             path = name.removeprefix(LEDGER_PREFIX)
+            if name in retired:
+                del entries[path]
+                continue
             if name not in files and path in entries:
                 raise ValueError(f"편집 DB에 이미 등록된 경로 {name}")
             db.execute("""INSERT INTO content.development_documents(ledger_name,path,source_hash,body)

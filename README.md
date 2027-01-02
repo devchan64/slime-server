@@ -855,12 +855,12 @@ Kubernetes DB 담당자는 일반 배포 설정과 마이그레이션 설정을 
 
 이슬온 서점의 스킬카드로 0레벨을 습득하고 지성 2·영성 2부터 성장한다. 1·4·7레벨 액션은 각각 4·5·6 AP로 다음 유효 직접 피해를 3·5·7만큼 한 번 줄인다. 대상의 다음 차례가 끝나면 만료된다. 전투 응답의 `magicBarrier`와 `magicWeakness`는 각각 받는 피해와 가하는 피해의 감소량이다. 대상 미리보기에도 같은 필드를 사용한다. `python3 -m unittest tests.test_support_magic`로 확인한다.
 
-## 선택적 지식과 액션 전수 정책
+## 지식과 액션 전수 정책
 
-공개 샘플은 추가 문서 없이 기존 스킬 규칙으로 실행할 수 있다. 지식 규칙을 사용하는 월드는 발행 목록에 `ledger/skills/knowledge.yaml` 문서(`config.knowledge.index`)를 등록한다. 문서의 `data` 예시는 [공개 시작 구성 테스트](tests/test_learning_start.py)와 [전수 테스트](tests/test_action_learning.py)에 있다.
+SQLite 샘플은 기존 규칙으로 실행한다. 게임 원장은 32개 지식과 전투 액션 30개를 적용한다. 발행 목록에 `ledger/skills/knowledge.yaml` 문서(`config.knowledge.index`)를 등록한다. 문서의 `data` 예시는 [공개 시작 구성 테스트](tests/test_learning_start.py)와 [전수 테스트](tests/test_action_learning.py)에 있다.
 
 - `mappingVersion`, `definitions`, `legacyMapping`으로 입문·승급 조건과 기존 숙련의 대응을 정의한다. `actionKnowledge`, `actionLessons`, `cardExercises`로 실행 정의와 전수 경로를 연결한다. 카드만 사용하면 과제가 남는다.
-- `startingKnowledge`는 승인된 시작 경로에 적용한다. `independentStudies`, `actionDrills`, `monsterProfiles`의 대상은 별도로 지정한다. 기존 계정은 정책 파일 추가만으로 이관되지 않는다. [이관 계획](app/application/knowledge_migration.py)과 [단계별 대조](app/application/knowledge_rollout.py)는 사본을 반환하며 DB에 쓰지 않는다.
+- `startingKnowledge`는 승인된 시작 경로에 적용한다. `entryLessons` 10종은 입문 시 기존 성장 목록과 지식을 함께 등록한다. `independentStudies` 5종은 교습 화면에서 성장하며 `actionDrills`는 전수 과제다. `monsterProfiles`는 등록된 35종, `reserveProfiles`는 출현시키지 않는 10종의 조건 검증에만 쓰인다. 기존 계정은 정책 파일 추가만으로 이관되지 않는다. [이관 계획](app/application/knowledge_migration.py)과 [단계별 대조](app/application/knowledge_rollout.py)는 사본을 반환하며 DB에 쓰지 않는다.
 - 이관 기록의 `knowledgeLevels`와 `knowledgeGrowthBaselines`는 기존 `skills` 및 성장 기준선과 함께 보관한다. `learnedActions`에는 전수 근거를 기록한다. 정책 지문 불일치 시 보유 동작은 유지하고 학습 쓰기를 차단한다.
 - 본인 조회의 `learnedActionIds`는 보유 목록이다. 명시한 `battleActionLoadout`이 없을 때만 `inheritedBattleActionIds`로 구형 편성을 보여 준다. 빈 배열은 전체 해제다. 전투 중에는 시작 시점 사본을 우선한다.
 - POST 요청은 `/v1/game/knowledge/study`, `/v1/game/actions/practice`, `/v1/game/battle-reviews`를 사용한다. [요청 형식](app/postgres_game_items.py)과 [실제 요청 예시](tests/postgres_game_cases.py)를 참고한다. 같은 명령을 재시도할 때 요청 ID와 본문을 유지한다.

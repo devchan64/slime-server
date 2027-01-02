@@ -2,7 +2,7 @@ managementId: config.skills.entries.physical-activity
 data:
   name: 신체활동
   icon: ◇
-  description: 걷기·달리기·뛰기·주먹질·발차기 · 레벨 1부터 일반 공격 스킬 포함
+  description: 걷기·달리기·뛰기·주먹질·발차기 · 레벨 1부터 일반 공격 액션 포함
   initial: true
   english:
     name: "Physical Activity"

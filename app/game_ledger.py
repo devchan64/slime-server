@@ -54,7 +54,7 @@ def load_game_ledger(root=DEFAULT_LEDGER):
             raise ValueError(f"참조 문서 누락 {source} → {ref}")
     if KNOWLEDGE_DOCUMENT in documents:
         from app.domain.swordplay import current_actions
-        from app.learning_policy import compile_policy
+        from app.domain.learning_policy import compile_policy
 
         if SKILL_ACTIONS_DOCUMENT not in documents:
             raise ValueError("지식 전수에 필요한 액션 정의가 없습니다.")

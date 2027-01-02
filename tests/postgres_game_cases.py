@@ -5000,7 +5000,7 @@ class GameTests(TestCase):
         self.assertEqual(saved["lootRolls"][0]["preservation"], "normal")
 
     def test_world_direct_drop(self):
-        """실제 전투 생성 이후 스킬 잠금이 생겨도 해부 판정과 개체별 표본을 유지한다."""
+        """실제 전투 생성 이후 지식 잠금이 생겨도 해부 판정과 개체별 표본을 유지한다."""
         _, _, channel = self.world_encounter_pair()
         with connect() as db:
             pid = db.execute("SELECT player_id FROM game.story_characters WHERE owner_id=%s AND selected",

@@ -47,7 +47,7 @@ class GuildTrainingDefinition(BaseModel):
             or not current_achievement_definition.completionRecordOnly
             or len(current_achievement_definition.checklist) != 1
         ):
-            raise ValueError("입문 수업은 포인트·직접 스킬 지급 없는 일반 완료 업적에 연결해야 합니다.")
+            raise ValueError("입문 수업은 포인트·직접 지식 지급 없는 일반 완료 업적에 연결해야 합니다.")
         current_completion_criterion = next(iter(current_achievement_definition.checklist.values()))
         if (
             current_completion_criterion.event != achievement_codes.EVENT_COMPLETED

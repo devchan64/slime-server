@@ -5,7 +5,7 @@ from app.domain import game_states
 from app.domain.skill_growth import growth_shortfalls, INCLUDES
 from app.domain.skill_loadout import SKILL_INDEX
 from app.domain.knowledge import BASELINES, KNOWLEDGE
-from app.learning_policy import FACILITY, LOCATIONS, NAMES, SKILL_BASELINES, policy_for
+from app.learning_policy import FACILITY, LOCATIONS, NAMES, SKILL_BASELINES, grant_skill, policy_for
 from app.rule_errors import RuleError, require
 from app.postgres_game_inventory import catalog
 from app.domain.player_precision import ATTRIBUTES as ATTRIBUTE_GROUP, PLAYER_ATTRIBUTE_FIELD_NAMES, capture_attribute_precision
@@ -71,12 +71,12 @@ def next_skill_shortfalls(data: dict, skill: str) -> dict:
 
 
 def grow_skill(data, skill):
-    require(skill in catalog()[SKILL_INDEX][INCLUDES][SKILLS] and skill in data[SKILLS], rule_codes.INVALID_SKILL, "성장시킬 스킬을 선택하세요.")
+    require(skill in catalog()[SKILL_INDEX][INCLUDES][SKILLS] and skill in data[SKILLS], rule_codes.INVALID_SKILL, "성장시킬 지식을 선택하세요.")
     _grow(data, SKILLS, skill)
 
 
 def growth_count(data, category, skill=None):
-    """CP는 합산, 스킬 지정 시에는 해당 스킬의 성장 횟수만 반환한다."""
+    """CP는 합산, 지식 지정 시에는 해당 지식의 성장 횟수만 반환한다."""
     require(category in (ATTRIBUTE_GROUP, SKILLS), rule_codes.INVALID_PROGRESSION, "성장 분류가 올바르지 않습니다.")
     capture_attribute_precision(data)
     attributes = list(data[ATTRIBUTE_GROUP].values())
@@ -90,16 +90,16 @@ def growth_count(data, category, skill=None):
                         for current_attribute_name, current_start_level in current_attribute_baselines.items()),
                 rule_codes.INVALID_PROGRESSION, "시작 능력치가 올바르지 않습니다.")
         return sum(attributes) - sum(current_attribute_baselines.values())
-    require(skill is None or skill in data[SKILLS], rule_codes.INVALID_SKILL, "보유 스킬을 선택하세요.")
+    require(skill is None or skill in data[SKILLS], rule_codes.INVALID_SKILL, "보유 지식을 선택하세요.")
     counts = skill_growth_counts(data)
     return sum(counts.values()) if skill is None else counts[skill]
 
 
 def skill_growth_counts(data: dict) -> dict[str, int]:
-    """시작 레벨을 제외한 성장 횟수를 보유 스킬마다 한 번씩 계산한다."""
+    """시작 레벨을 제외한 성장 횟수를 보유 지식마다 한 번씩 계산한다."""
     counts = {}
     for key, level in data[SKILLS].items():
-        # 직전 저장 계약은 모든 스킬을 1레벨로 지급했다.
+        # 직전 저장 계약은 모든 지식을 1레벨로 지급했다.
         baseline = data.get(SKILL_BASELINES, {}).get(key, 1)
         require(type(baseline) is int and baseline >= 0
                 and type(level) is int and level >= baseline,
@@ -170,14 +170,23 @@ def study_choices(data: dict) -> list[dict]:
     policy = policy_for(data)
     if not policy:
         return []
+    entries = {key: subject for key, subject in policy.entry_lessons.items() if key not in data[KNOWLEDGE]}
     return [dict(study_quote(data, policy, key), names=subject[NAMES],
                  facilityId=subject[FACILITY], facilityNames=subject[LOCATIONS])
-            for key, subject in policy.studies.items()]
+            for key, subject in (policy.studies | entries).items()]
 
 
 def study_knowledge(data: dict, key: str, target: int, facility: str | None) -> dict:
     """상위 명령이 서점 방문과 버전을 확인한다. 입문 시 기준선만 만들고 액션은 지급하지 않는다."""
     policy = policy_for(data)
+    if policy and key in policy.entry_lessons:
+        require(target == 0 and key not in data[KNOWLEDGE], rule_codes.STALE_STATE, "입문 상태를 확인하세요.")
+        require(facility == policy.entry_lessons[key][FACILITY],
+                rule_codes.FACILITY_ACCESS_REQUIRED, "지정된 입문 장소를 확인하세요.")
+        # 일반 성장 목록과 지식 기록을 한 번에 지급한다. 액션은 별도로 전수받는다.
+        skill = next(skill for skill, owner in policy.mapping.items() if owner == key)
+        require(grant_skill(data, skill, 0), rule_codes.INVALID_PROGRESSION, "기존 지식 기록을 확인하세요.")
+        return dict(knowledgeId=key, level=0, spent="0")
     require(policy and key in policy.studies, rule_codes.INVALID_SKILL, "교습 가능한 지식을 선택하세요.")
     expected = policy.studies[key][FACILITY] if target == 0 else None
     require(facility == expected, rule_codes.FACILITY_ACCESS_REQUIRED, "지정된 교습처를 확인하세요.")

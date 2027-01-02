@@ -21,13 +21,13 @@ CURVES = {
 def validate_growth_rules(index: dict) -> None:
     """조건이 없는 항목과 정의 누락을 구분하고 순환 선행 관계는 발행 전에 거절한다."""
     if not isinstance(index, dict) or not isinstance(index.get(INCLUDES), dict):
-        raise ValueError("스킬 색인 형식을 확인하세요.")
+        raise ValueError("지식 색인 형식을 확인하세요.")
     rules = index.get(REQUIREMENTS)
     skills = index[INCLUDES].get(SKILLS)
     if not isinstance(skills, dict) or not skills or set(skills).intersection(PLAYER_ATTRIBUTE_FIELD_NAMES):
-        raise ValueError("스킬 등록 목록과 능력치 이름을 확인하세요.")
+        raise ValueError("지식 등록 목록과 능력치 이름을 확인하세요.")
     if not isinstance(rules, dict) or rules.keys() != skills.keys():
-        raise ValueError("등록 스킬과 성장 조건 목록이 다릅니다.")
+        raise ValueError("등록 지식과 성장 조건 목록이 다릅니다.")
     graph = TopologicalSorter()
     for skill, requirements in rules.items():
         if not isinstance(requirements, dict) or not requirements:

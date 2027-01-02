@@ -17,6 +17,13 @@ class GrowthRequirementsTests(TestCase):
                          attributes=dict(body=4, intellect=1, spirit=1),
                          skills=dict(physical_activity=3, longsword_technique=6))
 
+    def test_commerce_only_requires_intellect_and_speaking(self):
+        validate_growth_rules(self.index)
+        self.assertTrue({"mathematics", "science"}.isdisjoint(self.index[REQUIREMENTS]))
+        for level in (1, 4, 7, 10):
+            self.assertEqual(level_requirements(self.index, "commerce", level),
+                             {"intellect": (level + 1) // 2, "speaking": (level + 2) // 3})
+
     def test_unmet_prerequisite_does_not_spend_or_equip(self):
         before = deepcopy(self.data)
         self.assertEqual(next_skill_shortfalls(self.data, "longsword_technique"),

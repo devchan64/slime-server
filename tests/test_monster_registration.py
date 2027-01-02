@@ -60,3 +60,15 @@ class SpawnSplitTests(TestCase):
                 validate_spawn_registration([old], [smaller, bad], "scarecrow")
         with self.assertRaises(ValueError):
             validate_spawn_registration([old], [dict(smaller, id="moved"), added], "scarecrow")
+
+
+class LedgerRetirementTests(TestCase):
+    def test_retirement_requires_matching_approval_list_before_db_access(self):
+        from app.monster_editor import register_documents
+
+        name = "ledger/example.yaml"
+        approval = "deploy/game-ledger.json"
+        files = {name: b"example", approval: b'{"ledger/example.yaml":"config.example"}'}
+        for changes in ({}, {approval: b"{}", name: b"changed"}, {approval: b'{"extra":"other"}'}):
+            with self.subTest(changes=changes), self.assertRaisesRegex(ValueError, "폐기"):
+                register_documents(None, {"revision": 0}, files, changes, retired=frozenset({name}))

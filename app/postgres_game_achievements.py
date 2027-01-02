@@ -1,4 +1,4 @@
-"""서버 검증 이벤트로 업적 체크리스트·포인트 원장·스킬 획득을 함께 갱신한다."""
+"""서버 검증 이벤트로 업적 체크리스트·포인트 원장·지식 획득을 함께 갱신한다."""
 from app.domain import achievement_codes
 from app.learning_policy import grant_skill
 from app.domain.equipment_slots import REQUIRED_TOOL
@@ -123,16 +123,16 @@ def record_event(data, event, source_id, now, *, current_target_identifier=None,
         monster_definition(current_target_identifier)
     elif event == achievement_codes.SKILL_USE:
         if current_target_identifier not in skills():
-            raise ValueError('등록되지 않은 스킬의 사용 업적입니다.')
+            raise ValueError('등록되지 않은 지식의 사용 업적입니다.')
     elif current_target_identifier is not None:
-        raise ValueError('사냥·스킬 사용에만 별도 대상을 지정합니다.')
+        raise ValueError('사냥·액션 사용에만 별도 대상을 지정합니다.')
     has_target = event in TARGETED_EVENTS
     if (
         type(current_event_quantity) is not int
         or current_event_quantity < 1
         or (not has_target and current_event_quantity != 1)
     ):
-        raise ValueError('사냥·스킬 사용 수량은 양의 정수이며 다른 이벤트의 수량은 1이어야 합니다.')
+        raise ValueError('사냥·액션 사용 수량은 양의 정수이며 다른 이벤트의 수량은 1이어야 합니다.')
     current_matching_identifier = current_target_identifier if has_target else source_id
     current_event_catalog = CATALOG if current_achievement_catalog is None else current_achievement_catalog
     if event == achievement_codes.SPECIES_HUNT:
@@ -266,7 +266,7 @@ SKILL_USE_POINT_REWARD = 1
 @lru_cache(maxsize=8)
 def build_skill_use_catalog(current_season_identifier):
     if not isinstance(current_season_identifier, str) or not re.fullmatch(r'[a-z][a-z0-9_]*', current_season_identifier):
-        raise ValueError('스킬 사용 업적의 시즌 ID가 올바르지 않습니다.')
+        raise ValueError('액션 사용 업적의 시즌 ID가 올바르지 않습니다.')
     current_achievement_definitions = {}
     for current_skill_identifier, current_skill_definition in skills().items():
         for current_target_count in SKILL_USE_TARGET_COUNTS:

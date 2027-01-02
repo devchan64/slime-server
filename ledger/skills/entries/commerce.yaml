@@ -2,8 +2,8 @@ managementId: config.skills.entries.commerce
 data:
   name: 상업
   icon: ◇
-  description: 상업 스킬. 구체적인 습득 조건과 효과는 후속 설계 대상입니다.
+  description: 거래 조건과 가치를 판단합니다. 말하기 1레벨로 이슬온 서점에서 입문하고 4레벨부터 문해 1이 필요합니다.
   initial: false
   english:
-    name: "Commerce"
-    description: "Commerce skill. Acquisition requirements and effects are not yet defined."
+    name: Commerce
+    description: Assess terms and value. Begin at Iseulon Bookshop with Speaking 1. Level 4 also requires Literacy 1.

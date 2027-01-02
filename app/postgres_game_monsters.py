@@ -181,7 +181,7 @@ def decide(battle: dict, actor: dict, targets: list[dict]) -> tuple:
     """위기 대응과 돌진을 검토한 뒤 회복·접근·공격을 비교한다. 선택은 AP나 난수를 소비하지 않는다."""
     healing_skills, attacks = {}, {}
     attack_ranges = []
-    # 방출 뒤에는 배운 스킬을 보존하되 접근 거리와 공격 선택 모두 기본 공격만 기준으로 삼는다.
+    # 방출 뒤에는 배운 지식을 보존하되 접근 거리와 공격 선택 모두 기본 공격만 기준으로 삼는다.
     available_skills = {} if actor.get(spore_snail.PHASE) == spore_snail.SPENT else actor[SKILL_ACTIONS]
     if any(key in available_skills for key in common.SELF_ACTIONS) and health_ratio(actor) <= HALF_HEALTH:
         if any(grid_distance(actor[POSITION], enemy[POSITION]) == 1 for enemy in targets):
@@ -222,7 +222,7 @@ def decide(battle: dict, actor: dict, targets: list[dict]) -> tuple:
 
     if actor[BASIC_ATTACK_AVAILABLE]:
         cost = basic_attack_cost(battle)
-        # 지금 쓸 수 있는 스킬이 없을 때만 이후 턴의 기본 공격을 위해 접근한다.
+        # 지금 쓸 수 있는 지식이 없을 때만 이후 턴의 기본 공격을 위해 접근한다.
         if actor[AP] >= cost or (not attack_ranges and can_accumulate_ap(actor, battle, cost)):
             attack_ranges.append((actor[ATTACK_RANGE], cost))
 

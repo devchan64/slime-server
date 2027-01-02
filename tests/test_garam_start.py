@@ -16,7 +16,7 @@ class GaramStartTests(TestCase):
 
     def advance(self, stop):
         body = SimpleNamespace(stepRequestId="step", action=hunt.COMMAND + stop, requestId="request")
-        return hunt.confirm(self.data, dict(requestId="step"), body)
+        return hunt.confirm(self.data, dict(requestId="step"), body, "sample")
 
     def test_free_lessons_after_deferring_hunts(self):
         self.assertEqual(self.data["skills"], {"physical_activity": 1, "literacy": 1})

@@ -907,13 +907,13 @@ def prepare_action(battle: dict, action: Action) -> ActionPlan:
         require(target and in_range(hero, hero[POSITION], target), rule_codes.OUT_OF_RANGE, "공격 대상을 확인하세요.")
         return ActionPlan(fixed_cost=cost, target_index=units.index(target), preserve=preserve)
     if action.type == escort_ai.GUARD:
-        require(not hero.get(sword.POLICY), rule_codes.INVALID_ACTION, "사용 가능한 방어 스킬을 선택하세요.")
+        require(not hero.get(sword.POLICY), rule_codes.INVALID_ACTION, "사용 가능한 방어 액션을 선택하세요.")
         cost = guard_cost(projected)
         require(AP not in hero or hero[AP] >= cost, rule_codes.INSUFFICIENT_AP, "행동력이 부족합니다.")
         return ActionPlan(fixed_cost=cost)
     if action.type == game_states.ACTION_SKILL:
         skill = hero.get(SKILL_ACTIONS, {}).get(action.actionId)
-        require(skill and AP in hero, rule_codes.SKILL_UNAVAILABLE, "장착 스킬을 확인하세요.")
+        require(skill and AP in hero, rule_codes.SKILL_UNAVAILABLE, "장착 액션을 확인하세요.")
         require(hero[AP] >= skill[AP_COST], rule_codes.INSUFFICIENT_AP, "행동력이 부족합니다.")
         if action.actionId == sword.POINT:
             cell = action.position and action.position.model_dump()
@@ -923,7 +923,7 @@ def prepare_action(battle: dict, action: Action) -> ActionPlan:
         target_id = hero[ID] if action.actionId in (*sword.GUARDS, *common.SELF_ACTIONS) and action.targetId is None else action.targetId
         rule = dict(actionId=action.actionId, targetId=target_id, condition=ALWAYS)
         choice = skill_choice(projected, hero, rule)
-        require(choice, rule_codes.SKILL_UNAVAILABLE, "장착 스킬, 행동력, 장비와 대상을 확인하세요.")
+        require(choice, rule_codes.SKILL_UNAVAILABLE, "장착 액션, 행동력, 장비와 대상을 확인하세요.")
         secondary_index = None
         if action.actionId == sword.DOUBLE:
             cell = action.position and action.position.model_dump()

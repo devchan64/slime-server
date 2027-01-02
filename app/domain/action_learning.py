@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 from types import MappingProxyType
 
-from app import rule_codes
+from app.domain import rule_codes
 from app.domain.battle_skills import REQUIRED_LEVEL, REQUIRES_FEEDING_ANATOMY, SKILL_ID
 from app.domain.knowledge import KnowledgeCatalog, KNOWLEDGE
 from app.domain.player_precision import ATTRIBUTES, PLAYER_ATTRIBUTE_FIELD_NAMES
@@ -11,7 +11,7 @@ from app.domain.skill_loadout import (
     learned_actions,
 )
 from app.domain.swordplay import BODY_GUARD
-from app.rule_errors import require
+from app.domain.rule_errors import require
 
 OPPORTUNITIES = "actionOpportunities"
 ACTION_IDS = "actionIds"

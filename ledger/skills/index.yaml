@@ -8,8 +8,6 @@ data:
       literacy: entries/literacy.yaml
       speaking: entries/speaking.yaml
       monster_lore: entries/monster_lore.yaml
-      mathematics: entries/mathematics.yaml
-      science: entries/science.yaml
       commerce: entries/commerce.yaml
       monster_dissection: entries/monster_dissection.yaml
       scouting: entries/scouting.yaml
@@ -88,17 +86,9 @@ data:
       intellect: third
     speaking:
       intellect: third
-    mathematics:
-      intellect: half
-      literacy: third
-    science:
-      intellect: half
-      literacy: third
-      mathematics: advanced
     commerce:
       intellect: half
       speaking: third
-      mathematics: advanced
     monster_lore:
       intellect: half
       literacy: advanced
