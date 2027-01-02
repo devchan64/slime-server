@@ -1,6 +1,8 @@
 """신규 전투의 검술 개방, 미리보기와 실제 공방을 같은 공개 전장으로 검증한다."""
 from copy import deepcopy
 from unittest import TestCase
+from unittest.mock import Mock, patch
+from contextlib import ExitStack
 from uuid import uuid4
 
 from app.battle_commands import Action
@@ -40,6 +42,93 @@ class SwordplayTests(TestCase):
         self.assertNotIn("battleActionLoadout", player_tactics(self.battle, self.enemy, "hero", []))
         self.hero["battleActionLoadout"] = []
         self.assertEqual(player_tactics(self.battle, self.hero, "hero", [], arrivals=[])["battleActionLoadout"], [])
+
+    def world_fighter(self, category, slots, physical=1):
+        self.sword['category'] = category
+        self.hero.pop('basicAttackAvailable', None)
+        capture_tactics(self.hero, dict(openWorldOnly=True, playMode='WORLD_STORY',
+            attributes=dict(body=5, spirit=5), skills=dict(physical_activity=physical, longsword_technique=16),
+            battleActionLoadout=slots))
+        self.battle.update(worldFinishes={}, drops=dict(materials=[dict(chanceBasisPoints=1000)]),
+                           dissectionSnapshot=dict(level=1, learned=True, usable=True))
+
+    def test_world_weapons_allow_basic_and_preserve_without_cut(self):
+        for category in ('longsword', 'staff'):
+            for slots in ([], ['longsword_cut']):
+                with self.subTest(category=category, slots=slots):
+                    self.world_fighter(category, slots)
+                    view = player_tactics(self.battle, self.hero, 'hero', [], arrivals=[])
+                    self.assertTrue(view['attacks'])
+                    self.assertTrue(view['preserveStrike']['targets'])
+                    for key, cost in ((None, view['basicAttackApCost']), ('preserve_strike', 4)):
+                        command = Action(type='ATTACK', actionId=key, targetId='foe', turnId=1,
+                                         battleId=self.battle['id'], endTurn=False)
+                        self.assertEqual(prepare_action(self.battle, command).fixed_cost, cost)
+        self.sword['currentDurability'] = 0
+        self.world_fighter('longsword', [])
+        self.assertFalse(self.hero['basicAttackAvailable'])
+        self.sword['currentDurability'] = 20
+        self.world_fighter('staff', [], physical=0)
+        view = player_tactics(self.battle, self.hero, 'hero', [], arrivals=[])
+        self.assertFalse(view['attacks'])
+        self.assertNotIn('preserveStrike', view)
+
+    def test_world_guard_cannot_replace_an_attack_or_use_a_staff(self):
+        from app.postgres_game_combat import player_auto_step, world_auto_stalled
+        from app.postgres_game_tactics import meets_skill_requirements
+        for category in ('staff', 'longsword'):
+            self.world_fighter(category, ['longsword_guard'])
+            self.assertEqual(player_auto_step(self.battle)['type'], 'ATTACK')
+        self.sword['category'] = 'staff'
+        guard = self.hero['battleSkillActions']['longsword_guard']
+        guard.pop('requiredEquipment', None)
+        before = deepcopy(self.battle)
+        self.assertFalse(meets_skill_requirements(self.hero, 'longsword_guard', guard))
+        with self.assertRaises(RuleError):
+            prepare_action(self.battle, self.command('longsword_guard'))
+        with self.assertRaises(ValueError):
+            execute_skill(self.battle, self.hero, guard, self.hero, 'longsword_guard')
+        self.assertEqual(before, self.battle)
+        self.hero['basicAttackAvailable'] = False
+        command = player_auto_step(self.battle)
+        self.assertEqual(command['type'], 'END_TURN')
+        self.assertTrue(world_auto_stalled(self.battle, command))
+        self.world_fighter('staff', ['body_check', 'longsword_guard'])
+        self.hero['basicAttackAvailable'] = False
+        command = player_auto_step(self.battle)
+        self.assertEqual(command['actionId'], 'body_check')
+        self.assertFalse(world_auto_stalled(self.battle, command))
+        self.hero['ap'] = 0
+        self.assertFalse(world_auto_stalled(self.battle, player_auto_step(self.battle)))
+
+    def test_world_worker_stops_before_charging_an_unplayable_turn(self):
+        from app import postgres_game_auto as worker
+        self.world_fighter('longsword', ['longsword_guard'])
+        self.hero.update(basicAttackAvailable=False, automaticPlay=True)
+        self.battle.update(version=1, format=worker.FORMAT, mapId='sample',
+                           autoPlay=dict(nextAt=0, connection='live', generation=1))
+        player = dict(id='hero', channel='sample', active=False,
+                      data=dict(openWorldOnly=True, playMode='WORLD_STORY', fp=10))
+        channel = dict(map_definition_id='sample', data=dict(status=worker.game_states.CHANNEL_OPEN))
+        db = Mock()
+        db.execute.return_value.fetchone.side_effect = [player, channel, dict(data=self.battle), (1,)]
+        fields = dict(sample=dict(name='sample'))
+        with ExitStack() as stack:
+            for owner, name, value in (
+                (worker.world_fields, 'for_player', fields), (worker, 'compatible_battle', self.battle),
+                (worker, 'database_time', 1), (worker.world_season, 'active', True),
+                (worker.account_field_points, 'lock_battle_account', True), (worker, 'publish', None),
+            ):
+                stack.enter_context(patch.object(owner, name, return_value=value))
+            perform = stack.enter_context(patch.object(worker, 'perform'))
+            persist = stack.enter_context(patch.object(worker, 'persist_battle'))
+            row = dict(pid='hero', channel='sample', id=self.battle['id'], version=1)
+            self.assertTrue(worker.advance(db, fields, row))
+            perform.assert_not_called()
+            persist.assert_called_once()
+        self.assertNotIn('autoPlay', self.battle)
+        self.assertFalse(self.hero['automaticPlay'])
+        self.assertEqual((self.battle['turnId'], player['data']['fp']), (1, 10))
 
     def learn(self, level, physical):
         capture_tactics(self.hero, dict(attributes=dict(body=5, spirit=5),

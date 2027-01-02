@@ -246,7 +246,11 @@ def capture_tactics(unit: dict, data: dict) -> None:
         unit[FEEDING_ANATOMY] = data[FEEDING_ANATOMY]
     unit[sword.POLICY] = 1
     weapon = unit[EQUIPMENT][SLOTS].get(MAIN_HAND)
-    if weapon and weapon.get(CATEGORY) == LONGSWORD:
+    # 오픈월드의 일반 공격과 보존 타격은 검술 슬롯과 독립적으로 열린다.
+    if story_regions.is_world_player(data):
+        broken_sword = weapon and weapon.get(CATEGORY) == LONGSWORD and not sword.armed(unit)
+        unit[BASIC_ATTACK_AVAILABLE] = skills.get(PHYSICAL_ACTIVITY, 0) >= 1 and not broken_sword
+    elif weapon and weapon.get(CATEGORY) == LONGSWORD:
         unit[BASIC_ATTACK_AVAILABLE] = False
     if sword.armed(unit) and ATTRIBUTES in data:
         # 검술 성장분은 동작 위력에만 더한다.
@@ -297,6 +301,8 @@ def can_use_skill(actor: dict, key: str, action: dict, budget: int) -> bool:
 
 def meets_skill_requirements(actor: dict, key: str, action: dict) -> bool:
     """이동이나 AP 회복만으로 충족할 수 없는 사용자·신체·장비 조건을 확인한다."""
+    if key == sword.SWORD_GUARD and not sword.armed(actor):
+        return False
     if key in common.SELF_ACTIONS and key in actor.get(common.USED, ()):
         return False
     if key == GUILD_THRUST and not guild_spear(actor):
@@ -565,6 +571,8 @@ def multi_attack_value(battle: dict, actor: dict, target: dict, key: str, maximu
 
 
 def execute_skill(battle, actor, action, target, action_id, *, hit=None, secondary=None, cell=None):
+    if action_id == sword.SWORD_GUARD and not sword.armed(actor):
+        raise ValueError("롱소드 방어에는 사용 가능한 롱소드가 필요합니다.")
     destination = None
     if action[EFFECT] in support_magic.EFFECTS or action_id in (*common.SELF_ACTIONS, common.CHARGE, common.BODY_CHECK):
         if not actor[HP] or not target[HP] or not skill_choice(

@@ -6,7 +6,7 @@ from typing import NamedTuple
 from app import story_duel
 from app.domain import support_magic, battle_learning
 from app.learning_policy import readable_policy
-from app.domain.battle_skills import EFFECT
+from app.domain.battle_skills import DAMAGE_EFFECTS, EFFECT
 from app.story_fields import STORY_LAYOUTS
 from app.domain.encounter_arenas import GUARDIAN_ARENA, REGION_ARENAS, encounter_candidates
 from app.swordplay_ai import sword_choice
@@ -85,6 +85,7 @@ BASE_STATS = "baseStats"
 DROPS = "drops"
 DISSECTION_LEVEL = world_drops.LEVEL
 LOOT_ROLLS = "lootRolls"
+AUTO_COMMAND_TYPE = "type"
 ACTOR_INDEX = "actorIndex"
 SKILL_USES = "skillUses"
 TURN_ID = "turnId"
@@ -582,6 +583,27 @@ def wear_support_weapon(battle: dict, unit: dict) -> None:
     )
 
 
+def world_damage_actions(actor):
+    """등록된 공격만 고려한다. 방어·반격 대기는 직접 공격으로 세지 않는다."""
+    for key, skill in actor.get(SKILL_ACTIONS, {}).items():
+        if skill[EFFECT] in DAMAGE_EFFECTS and meets_skill_requirements(actor, key, skill):
+            yield key, skill
+
+
+def world_auto_stalled(battle, command):
+    """기본 자동전투에서 AP를 이월해도 공격 수단이 없으면 다음 유료 턴 전에 멈춘다."""
+    if world_drops.FINISHES not in battle or command[AUTO_COMMAND_TYPE] != game_states.ACTION_END_TURN:
+        return False
+    actor = battle[UNITS][battle.get(ACTOR_INDEX, 0)]
+    if actor.get(AUTOMATIC_PATTERN):
+        return False
+    if actor.get(BASIC_ATTACK_AVAILABLE, True) and can_accumulate_ap(actor, battle, basic_attack_cost(battle)):
+        return False
+    # 현재 쓸 수 있는 공격은 이미 선택을 마쳤다. AP가 더 필요할 때만 다음 턴을 기다린다.
+    return not any(actor[AP] < skill[AP_COST] and can_accumulate_ap(actor, battle, skill[AP_COST])
+                   for _, skill in world_damage_actions(actor))
+
+
 def automatic_action(battle, actor, target):
     pattern = actor.get(AUTOMATIC_PATTERN)
     attack_cost = basic_attack_cost(battle)
@@ -609,6 +631,18 @@ def automatic_action(battle, actor, target):
     if not pattern:
         if actor.get(sword.POLICY) and (sword.armed(actor) or not basic_enabled or ap < attack_cost):
             choice = sword_choice(battle, actor)
+            # 월드 기본 전술에서 방어만 반복하지 않도록 실제로 실행할 수 있는 공격을 먼저 찾는다.
+            if (world_drops.FINISHES in battle and actor[ID] in battle.get(PARTICIPANTS, ())
+                    and (not choice or choice[0] in sword.GUARDS)):
+                if basic_enabled and reachable and ap >= attack_cost:
+                    return game_states.ACTION_ATTACK
+                for key, _ in world_damage_actions(actor):
+                    attack = skill_choice(battle, actor, dict(actionId=key, condition=ALWAYS))
+                    if attack:
+                        return attack
+                if not basic_enabled or not can_accumulate_ap(actor, battle, attack_cost):
+                    return escort_ai.END_TURN
+                choice = None
             if choice:
                 return choice
             if sword.armed(actor) and sword.CUT in actor[SKILL_ACTIONS] and not reachable and ap > 0:

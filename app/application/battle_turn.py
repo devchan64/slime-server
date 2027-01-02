@@ -44,7 +44,7 @@ from app.domain.spawn_count import PLACEMENT, PLACEMENT_TYPE, roll_spawn_count
 from app.domain.battle_footprint import ID, POSITION, SIZE
 from app.domain.field_terrain import TERRAIN, ROAD_BUFFER, monster_spawn_cells
 from slime_engine.field_spawn import spawn_candidates
-from app.domain.battle_stats import HP
+from app.domain.battle_stats import BASIC_ATTACK_AVAILABLE, CATEGORY, HP, LONGSWORD, MAIN_HAND, SLOTS, EQUIPMENT
 from app.domain.health_precision import HEALTH_POINT_FRACTION_SCALE, read_health_hundredths, write_health_hundredths
 from app.domain.player import DATA, advance_version
 from slime_engine.recovery import recovery_window
@@ -245,6 +245,8 @@ def perform(db, player, field, world, battle, action, now, *, leader=None):
         ):
             if wear_weapon(db, player, battle, now):
                 hero["attack"], hero["defense"] = player_stats(data)
+                if (hero.get(EQUIPMENT, {}).get(SLOTS, {}).get(MAIN_HAND) or {}).get(CATEGORY) == LONGSWORD:
+                    hero[BASIC_ATTACK_AVAILABLE] = False
             hero["equipment"] = data.get("equipmentLoadout") or {"slots": {}}
         if not automatic or outcome or not battle.get("continuingTurn"):
             break
