@@ -92,3 +92,56 @@ class PublishedKnowledgeTests(TestCase):
         self.assertEqual(len(study_choices(player)), 5)
         self.assertEqual(player["knowledgeLevels"], dict.fromkeys(policy.lessons.knowledge.rules, 8))
         self.assertEqual(player["learnedActions"], {})
+
+    def test_each_card_opens_one_subject_and_preserves_its_growth_path(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from app.item_catalog import cards
+        from app.postgres_game_economy import bookshop, card_command, card_info, facilities
+        from app.postgres_game_progression import study_choices
+        from app.rule_errors import RuleError
+
+        policy = published_policy()
+        subjects = set()
+        for card, spec in cards().items():
+            with self.subTest(card=card):
+                skill = spec["grantsSkill"]
+                subject = policy.mapping.get(skill, skill)
+                subjects.add(subject)
+                data = world_entry.starting_data("sample", "sample", world_entry.initial(), 0,
+                                                 story_pending=False, learning_scope=GARAM)
+                # 각 카드 외의 선행 과목은 이미 성장한 캐릭터로 구매부터 사용까지 확인한다.
+                levels = {key: 8 for key in policy.lessons.knowledge.rules if key != subject}
+                skills = {key: levels[owner] for key, owner in policy.mapping.items() if owner in levels}
+                facility = spec.get("purchaseFacilityIds", ["iseulon-bookshop"])[0]
+                city = facilities()[facility]["cityId"]
+                data.update(knowledgeLevels=levels, knowledgeGrowthBaselines=levels.copy(),
+                            skills=skills, skillGrowthBaselines=skills.copy(), coins=1000,
+                            attributes=dict(body=20, intellect=20, spirit=20),
+                            citizenships=[dict(playerId="sample", cityId=city, source="initial", startsAt=0, expiresAt=10)])
+                player = dict(id="sample", data=data)
+                with patch("app.postgres_game_economy.city_rate", return_value=10000):
+                    entry = next(row for row in bookshop(None, player, facility, 1) if row["cardId"] == card)
+                    purchase = SimpleNamespace(requestId="buy", definitionVersion=entry["definitionVersion"],
+                                               priceP=entry["priceP"])
+                    card_command(None, player, purchase, card, facility, 1)
+                self.assertEqual(data["coins"], 1000 - spec["basePriceP"])
+                use = SimpleNamespace(requestId="read")
+                if subject == "dream_studies":
+                    data["knowledgeLevels"].pop("memory_studies")
+                    with self.assertRaises(RuleError):
+                        card_command(None, player, use, card, None, 2)
+                    self.assertIn(card, data["skillCards"])
+                    data["knowledgeLevels"]["memory_studies"] = 8
+                card_command(None, player, use, card, None, 2)
+                self.assertNotIn(card, data["skillCards"])
+                self.assertTrue(card_info(data, card, spec)["learned"])
+                self.assertEqual(data["knowledgeLevels"][subject], 0)
+                self.assertEqual(data["knowledgeGrowthBaselines"][subject], 0)
+                if subject in policy.studies:
+                    self.assertNotIn(skill, data["skills"])
+                    choice = next(row for row in study_choices(data) if row["knowledgeId"] == subject)
+                    self.assertEqual(choice["targetLevel"], 1)
+                else:
+                    self.assertEqual(data["skills"][skill], 0)
+        self.assertEqual(subjects, set(policy.lessons.knowledge.rules))

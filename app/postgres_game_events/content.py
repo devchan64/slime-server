@@ -7,7 +7,7 @@ from pydantic import StringConstraints
 
 from app.content_release import collect
 from app.postgres_game_city import facilities
-from app.item_catalog import cards
+from app.item_catalog import cards, learned_card_subject
 from app.postgres_game_inventory import catalog
 
 CityCatalogIdentifier = Annotated[str, StringConstraints(pattern=r'^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$')]
@@ -56,6 +56,6 @@ def read_stored_skill_cards(data):
 
 def store_player_skill_card(data, key, source, source_id, now):
     spec = cards()[key]
-    if key in read_stored_skill_cards(data) or spec["grantsSkill"] in data["skills"]:
+    if key in read_stored_skill_cards(data) or learned_card_subject(data, spec["grantsSkill"]):
         raise ValueError("이미 보유한 지식 또는 카드입니다.")
     data.setdefault("skillCards", {})[key] = dict(source=source, sourceId=source_id, acquiredAt=now, definitionSnapshot=spec)

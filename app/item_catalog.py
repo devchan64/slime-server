@@ -1,8 +1,11 @@
-"""장비·소모품·재료·스킬 카드 원본을 교차 검증해 읽기 전용으로 공유한다."""
+"""장비·소모품·재료·지식 카드 원본을 교차 검증해 읽기 전용으로 공유한다."""
 
 from functools import lru_cache
 
 import yaml
+
+from app.domain.knowledge import KNOWLEDGE
+from app.domain.skill_growth import SKILLS
 
 from app.domain.starter_equipment import EQUIPMENT_INDEX, LEDGER_DATA, TRACE_STARTER, WORLD_STARTER
 from app.domain.swordplay import current_actions
@@ -84,3 +87,8 @@ def load_catalog(files):
         "skillIndex": yaml.safe_load(files["ledger/skills/index.yaml"])["data"],
         "actions": actions,
     }
+
+
+def learned_card_subject(data: dict, subject: str) -> bool:
+    """별도 교습 지식은 일반 성장 목록에 없으므로 지식 원장도 확인한다."""
+    return subject in data[SKILLS] or subject in data.get(KNOWLEDGE, {})

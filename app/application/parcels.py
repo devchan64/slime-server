@@ -17,7 +17,7 @@ from app.channel_jobs import database_time
 from app.db import connect
 from app.longsword_identifiers import project_longsword_identifiers
 from app.postgres_game_achievements import project_retired_attachments
-from app.item_catalog import cards
+from app.item_catalog import cards, learned_card_subject
 from app.postgres_game_economy import names
 from app.postgres_game_inventory import catalog, history
 from app.rule_errors import require
@@ -99,7 +99,7 @@ def grant(db, player, parcel, item, now):
     elif category == item_codes.SKILL_CARD:
         owned = data.setdefault("skillCards", {})
         require(
-            quantity == 1 and key not in owned and spec["grantsSkill"] not in data["skills"],
+            quantity == 1 and key not in owned and not learned_card_subject(data, spec["grantsSkill"]),
             rule_codes.INVALID_STATE,
             "중복 카드가 있어 소포를 보존합니다.",
         )

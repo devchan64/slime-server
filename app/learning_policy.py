@@ -90,6 +90,15 @@ def grant_skill(data: dict, skill: str, level: int, *, lesson: tuple[str | None,
     if owned and (not lesson or MIGRATION not in data):
         return False
     policy = policy_for(data)
+    # 별도 교습 과목은 일반 성장 목록에 복제하지 않고 교습과 같은 기준선으로 입문한다.
+    if card_use and (published := published_policy()) and skill in published.studies:
+        require(policy and level == 0, rule_codes.INVALID_PROGRESSION, "지식 이관 상태를 확인하세요.")
+        require(skill not in data[KNOWLEDGE] and skill not in data[BASELINES],
+                rule_codes.SKILL_ALREADY_LEARNED, "이미 습득한 지식입니다.")
+        missing = policy.lessons.knowledge.shortfalls(skill, level, data[ATTRIBUTES], data[KNOWLEDGE])
+        require(not missing, rule_codes.SKILL_GROWTH_REQUIRED, "입문에 필요한 지식을 확인하세요.")
+        data[KNOWLEDGE][skill] = data[BASELINES][skill] = level
+        return True
     baseline = level
     if policy:
         key = policy.knowledge_id(skill)

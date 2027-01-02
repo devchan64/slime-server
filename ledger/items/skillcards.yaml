@@ -120,3 +120,183 @@ data:
       valueP: 50
       purchaseFacilityIds:
       - iseulon-bookshop
+    physical-activity-card:
+      version: 1
+      name: 신체활동 지식 카드
+      englishName: Physical Activity Knowledge Card
+      grantsSkill: physical_activity
+      literacyRequired: 1
+      basePriceP: 30
+      valueP: 30
+      purchaseFacilityIds:
+      - iseulon-bookshop
+    literacy-card:
+      version: 1
+      name: 문해 지식 카드
+      englishName: Literacy Knowledge Card
+      grantsSkill: literacy
+      literacyRequired: 0
+      basePriceP: 30
+      valueP: 30
+      purchaseFacilityIds:
+      - iseulon-bookshop
+    speaking-card:
+      version: 1
+      name: 말하기 지식 카드
+      englishName: Speaking Knowledge Card
+      grantsSkill: speaking
+      literacyRequired: 1
+      basePriceP: 30
+      valueP: 30
+      purchaseFacilityIds:
+      - iseulon-bookshop
+    commerce-card:
+      version: 1
+      name: 상업 지식 카드
+      englishName: Commerce Knowledge Card
+      grantsSkill: commerce
+      literacyRequired: 1
+      basePriceP: 30
+      valueP: 30
+      purchaseFacilityIds:
+      - iseulon-bookshop
+    defense-technique-card:
+      version: 1
+      name: 방어기술 지식 카드
+      englishName: Defense Knowledge Card
+      grantsSkill: defense_technique
+      literacyRequired: 2
+      basePriceP: 40
+      valueP: 40
+      purchaseFacilityIds:
+      - iseulon-bookshop
+    mobility-technique-card:
+      version: 1
+      name: 기동기술 지식 카드
+      englishName: Mobility Knowledge Card
+      grantsSkill: mobility_technique
+      literacyRequired: 2
+      basePriceP: 40
+      valueP: 40
+      purchaseFacilityIds:
+      - iseulon-bookshop
+    galdaechum-card:
+      version: 1
+      name: 갈대춤 지식 카드
+      englishName: Galdaechum Knowledge Card
+      grantsSkill: galdaechum
+      literacyRequired: 2
+      basePriceP: 40
+      valueP: 40
+      purchaseFacilityIds:
+      - iseulon-bookshop
+    ttangullim-card:
+      version: 1
+      name: 땅울림 지식 카드
+      englishName: Ttangullim Knowledge Card
+      grantsSkill: ttangullim
+      literacyRequired: 2
+      basePriceP: 40
+      valueP: 40
+      purchaseFacilityIds:
+      - iseulon-bookshop
+    byeorakgaji-card:
+      version: 1
+      name: 벼락가지 지식 카드
+      englishName: Byeorakgaji Knowledge Card
+      grantsSkill: byeorakgaji
+      literacyRequired: 2
+      basePriceP: 40
+      valueP: 40
+      purchaseFacilityIds:
+      - iseulon-bookshop
+    yeoul-card:
+      version: 1
+      name: 여울 지식 카드
+      englishName: Yeoul Knowledge Card
+      grantsSkill: yeoul
+      literacyRequired: 2
+      basePriceP: 40
+      valueP: 40
+      purchaseFacilityIds:
+      - iseulon-bookshop
+    hanjulgi-card:
+      version: 1
+      name: 한줄기 지식 카드
+      englishName: Hanjulgi Knowledge Card
+      grantsSkill: hanjulgi
+      literacyRequired: 2
+      basePriceP: 40
+      valueP: 40
+      purchaseFacilityIds:
+      - iseulon-bookshop
+    dalmaji-card:
+      version: 1
+      name: 달맞이 지식 카드
+      englishName: Dalmaji Knowledge Card
+      grantsSkill: dalmaji
+      literacyRequired: 2
+      basePriceP: 40
+      valueP: 40
+      purchaseFacilityIds:
+      - iseulon-bookshop
+    seongmunjigi-card:
+      version: 1
+      name: 성문지기 지식 카드
+      englishName: Seongmunjigi Knowledge Card
+      grantsSkill: seongmunjigi
+      literacyRequired: 2
+      basePriceP: 40
+      valueP: 40
+      purchaseFacilityIds:
+      - iseulon-bookshop
+    flow-studies-card:
+      version: 1
+      name: 물결 지식 카드
+      englishName: Wave Knowledge Card
+      grantsSkill: flow_studies
+      literacyRequired: 3
+      basePriceP: 50
+      valueP: 50
+      purchaseFacilityIds:
+      - reedhaven-bookshop
+    vital-studies-card:
+      version: 1
+      name: 심장 지식 카드
+      englishName: Heart Knowledge Card
+      grantsSkill: vital_studies
+      literacyRequired: 3
+      basePriceP: 50
+      valueP: 50
+      purchaseFacilityIds:
+      - iseulon-bookshop
+    resonance-studies-card:
+      version: 1
+      name: 울림 지식 카드
+      englishName: Resonance Knowledge Card
+      grantsSkill: resonance_studies
+      literacyRequired: 3
+      basePriceP: 50
+      valueP: 50
+      purchaseFacilityIds:
+      - reedhaven-bookshop
+    memory-studies-card:
+      version: 1
+      name: 기억 지식 카드
+      englishName: Memory Knowledge Card
+      grantsSkill: memory_studies
+      literacyRequired: 3
+      basePriceP: 50
+      valueP: 50
+      purchaseFacilityIds:
+      - starwell-bookshop
+    dream-studies-card:
+      version: 1
+      name: 꿈 지식 카드
+      englishName: Dream Knowledge Card
+      grantsSkill: dream_studies
+      literacyRequired: 3
+      basePriceP: 50
+      valueP: 50
+      purchaseFacilityIds:
+      - starwell-bookshop

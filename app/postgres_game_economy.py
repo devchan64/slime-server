@@ -16,7 +16,7 @@ from slime_engine.costs import BASIS_POINTS, relative_rates, scale_amount_neares
 
 from app.channel_jobs import database_time
 from app.content_release import collect
-from app.item_catalog import cards
+from app.item_catalog import cards, learned_card_subject
 from app.domain.action_practice import CARD_RECEIPTS, GUIDE
 from app.domain.action_learning import OPPORTUNITIES
 from app.learning_policy import grant_skill
@@ -307,7 +307,7 @@ def barter(data, payment, price):
 def card_info(data, key, spec):
     return dict(cardId=key, definitionVersion=spec["version"], nameTranslations=names(spec),
                 grantsSkill=spec["grantsSkill"], literacyRequired=spec["literacyRequired"],
-                learned=spec["grantsSkill"] in data["skills"])
+                learned=learned_card_subject(data, spec["grantsSkill"]))
 
 
 def bookshop(db, player, facility, now):
@@ -352,7 +352,7 @@ def card_command(db, player, body, key, facility, now):
         require(key in owned, rule_codes.SKILL_CARD_NOT_OWNED, "보유한 지식 카드를 선택하세요.")
         spec = owned[key]["definitionSnapshot"]
         skill = spec["grantsSkill"]
-        require(skill not in data["skills"], rule_codes.SKILL_ALREADY_LEARNED, "이미 습득한 지식입니다.")
+        require(not learned_card_subject(data, skill), rule_codes.SKILL_ALREADY_LEARNED, "이미 습득한 지식입니다.")
         require(data["skills"].get("literacy", 0) >= spec["literacyRequired"],
                 rule_codes.SKILL_CARD_LITERACY_REQUIRED, "문해 레벨이 부족합니다.")
         level = trace_story.card_level(data, key, owned[key])
